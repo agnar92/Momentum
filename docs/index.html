@@ -50,15 +50,16 @@
       <label class="mut"><input id="duz" type="checkbox"> tylko <span class="jakosc duzy-z">🏛 Duży zwycięzca</span></label>
       <label class="mut"><input id="dyw" type="checkbox"> tylko 💰 stabilna dywidenda</label>
       <label class="mut"><input id="buf" type="checkbox"> tylko 🏰 przewaga Buffetta</label>
+      <label class="mut" title="Oceny 0–10 za wzrost i za wycenę (percentyle wśród 500 spółek) — w testach nie wskazywały lepszych spółek; wycena na liście to PEG i DCF"><input id="dod" type="checkbox"> Dodatki: oceny Wzrost i Wycena (0–10)</label>
       <label class="mut"><input id="ins" type="checkbox"> tylko 👤 zarząd kupuje akcje</label>
       <label class="mut" title="Etap 95: jedyna cecha z potwierdzoną przewagą — spółki z oceną Siła finansowa ≥ 7 o 16 pp lepsze od reszty w 3 lata (2012–2026)"><input id="sila" type="checkbox"> tylko Siła finansowa ≥ 7</label>
       <span id="ile" class="mut male"></span>
     </div>
     <div id="err" class="blad" hidden></div>
-    <div class="tabela-wrap"><table>
+    <div class="tabela-wrap"><table id="tab">
       <thead><tr>
         <th></th><th data-k="ogolna" class="n">#</th><th data-k="nazwa">Spółka</th><th data-k="ogolna" class="n">Ocena ogólna</th>
-        <th data-k="wzrost" class="n">Wzrost</th><th data-k="sila" class="n">Siła</th><th data-k="wycena" class="n">Wycena</th><th>Typ</th><th data-k="peg" class="n">PEG</th><th data-k="dcf" class="n">DCF</th><th>Wycena DCF</th>
+        <th data-k="wzrost" class="n dod">Wzrost</th><th data-k="sila" class="n">Siła</th><th data-k="wycena" class="n dod">Wycena</th><th>Typ</th><th data-k="peg" class="n">PEG</th><th data-k="dcf" class="n">DCF</th><th>Wycena PEG / DCF</th>
         <th data-k="lr" class="n">7/7</th><th data-k="jak" class="n">Jakość</th><th data-k="zw" class="n">1 rok</th><th data-k="mc" class="n">Kapit.</th>
       </tr></thead>
       <tbody id="lista"></tbody>
