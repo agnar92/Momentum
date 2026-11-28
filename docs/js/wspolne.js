@@ -172,6 +172,14 @@
         if (!r || r.typ === "Wychodząca z kłopotów" || !ok(r.peg) || r.peg <= 0) return null;
         return r.peg < 0.5 ? "bardzo tania" : r.peg < 1 ? "tania" : r.peg <= 2 ? "dobra" : "droga";
     }
+    // średnia krocząca z n ostatnich notowań (null, dopóki za mało danych); dla tygodniowych cen SMA 40 ≈ SMA 200 dni sesji
+    function sma(wart, n) {
+        return wart.map((_, i) => {
+            if (i < n - 1) return null;
+            const okno = wart.slice(i - n + 1, i + 1);
+            return okno.every(ok) ? okno.reduce((a, b) => a + b, 0) / n : null;
+        });
+    }
     function jakosc77(r) {
         const s = r && r.st && r.st[JAKOSC];
         return !!(s && s[0] === s[1] && s[1] > 0);
@@ -453,7 +461,7 @@
         };
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", przycisk); else przycisk();
     }
-    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, przewaga, PRZEWAGA, swiatla, ranking, TYPY_LYNCH, buffettFiltr, buffettReszta, dobraWycena, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
+    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, sma, przewaga, PRZEWAGA, swiatla, ranking, TYPY_LYNCH, buffettFiltr, buffettReszta, dobraWycena, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
     if (typeof module !== "undefined" && module.exports) module.exports = W;
     else root.W = W;
 })(typeof window !== "undefined" ? window : this);

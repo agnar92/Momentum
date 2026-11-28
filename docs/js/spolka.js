@@ -1132,7 +1132,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         el.innerHTML = `<div class="pr-werdykt" style="border-left-color:${sw(stK)}"><div><div class="mut male">Buffett + Lynch krok po kroku</div>
               <h2 style="margin:2px 0">${!maBf ? "Brak danych do filtra Buffetta" : k3 === 3 ? "Przechodzi filtr Buffetta" : `Filtr Buffetta: ${k3} z 3 reguł`}${maBf ? ` · reszta reguł ${r5}/5` : ""}</h2></div>
             <div class="bl-chipy">${tn ? `<span class="przew duzy">${esc(tn)}</span>` : ""}${wyc && sledzony && tn !== "Wychodząca z kłopotów" ? `<span class="przew duzy">PEG ${W.fmtNum(peg)} · ${esc(wyc[0].split(" —")[0])}</span>` : ""}</div></div>
-          <div class="bl-cena"><div class="bl-cena-gl"><b>Cena akcji — 5 lat</b><span class="mut male">${W.ok(K.zw && K.zw["5l"]) ? `5 lat ${W.fmtPct(K.zw["5l"], 0, true)}` : ""}${W.ok(K.zw && K.zw["1r"]) ? ` · rok ${W.fmtPct(K.zw["1r"], 0, true)}` : ""}</span></div><div id="bl-cena-svg"></div></div>
+          <div class="bl-cena"><div class="bl-cena-gl"><b>Cena akcji — 5 lat</b><span class="mut male">${W.ok(K.zw && K.zw["5l"]) ? `5 lat ${W.fmtPct(K.zw["5l"], 0, true)}` : ""}${W.ok(K.zw && K.zw["1r"]) ? ` · rok ${W.fmtPct(K.zw["1r"], 0, true)}` : ""}</span></div><div id="bl-cena-sma" class="mut male"></div><div id="bl-cena-svg"></div></div>
           <div class="bl-krok">${krokNr(1, "Filtr Buffetta: 3 kluczowe reguły", stK, maBf ? `${k3}/3` : "")}
             <div class="mut male">Marża netto, dług i koszty sprzedaży — w testach (etap 111 i 117) razem +44 pp po 3 latach nad resztą zbioru.</div>${maBf ? pytania(klucz) : '<p class="mut">Brak danych z raportów.</p>'}${maBf ? marzeWykres() : ""}</div>
           <div class="bl-krok">${krokNr(2, "Scoring: pozostałe 5 reguł Buffetta", maBf ? (r5 >= 4 ? "z" : r5 >= 2 ? "o" : "c") : "b", maBf ? `${r5}/5` : "")}
@@ -1145,7 +1145,11 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
             ${wyc && sledzony && tn !== "Wychodząca z kłopotów" ? `<p style="margin:6px 0">${kropka(wyc[1], `<b>${esc(wyc[0])}</b>`)} — ${peg < 0.5 ? "bardzo tanie spółki mają często powód (słabnący biznes, niepewne prognozy)" : peg < 1 ? "taniej niż uczciwie; sprawdź, czy prognoza wzrostu jest realna" : peg <= 2 ? "to jest szukana strefa: uczciwa cena za dobrą spółkę" : "wzrost jest już w cenie"}.</p>` : ""}
             <div id="wycena" class="kr-wycena"></div></div>
           <button id="pelna-btn" type="button" class="pr-pelna" aria-expanded="false">Dodatki: 3 światła i pełna analiza (bez potwierdzonej przewagi) ▾</button>`;
-        if (K.ceny && K.ceny.c && K.ceny.c.length) WY.linia($("bl-cena-svg"), K.ceny.d, K.ceny.c, (v) => (GPW ? W.fmtNum(v, 0) + " zł" : "$" + W.fmtNum(v, 0)), 220);
+        if (K.ceny && K.ceny.c && K.ceny.c.length) {
+            const s40 = W.sma(K.ceny.c, 40), os = s40[s40.length - 1], cn = K.ceny.c[K.ceny.c.length - 1];
+            WY.linia($("bl-cena-svg"), K.ceny.d, K.ceny.c, (v) => (GPW ? W.fmtNum(v, 0) + " zł" : "$" + W.fmtNum(v, 0)), 220, [{ nazwa: "SMA 40 tyg.", kolor: "#f59e0b", w: s40 }]);
+            $("bl-cena-sma").innerHTML = W.ok(os) ? `<span class="bl-leg"><i style="background:#f59e0b"></i>SMA 40 tygodni (≈ SMA 200 dni) · cena ${cn >= os ? "powyżej" : "poniżej"} średniej o <b>${W.fmtPct(Math.abs(cn / os - 1), 0)}</b></span>` : "";
+        }
         else $("bl-cena-svg").innerHTML = '<p class="mut">Brak notowań.</p>';
         $("pelna-btn").addEventListener("click", () => pelna($("dodatki").hidden, true));
         { const o = !$("dodatki").hidden; $("pelna-btn").setAttribute("aria-expanded", String(o)); $("pelna-btn").textContent = o ? "Zwiń dodatki ▴" : "Dodatki: 3 światła i pełna analiza (bez potwierdzonej przewagi) ▾"; }
