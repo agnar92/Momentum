@@ -1058,25 +1058,25 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         // 2. Bezpieczna? (gotówka vs dług)
         const nc = num(m.net_cash_mc), de = num(m.de);
         const s2 = nc !== null && nc > 0 ? "z" : de === null ? "b" : de <= 0.5 ? "z" : de < 1 ? "o" : "c";
-        // 3. Akcjonariusz zarabia? (wypłaty, liczba akcji, cena)
+        // 4. Co dostaje akcjonariusz (informacyjnie): wypłaty, liczba akcji, cena
         const ost = y.length ? y[y.length - 1] : null;
         const wyp12 = ltm && (num(ltm[3]) !== null || num(ltm[4]) !== null) ? (num(ltm[3]) || 0) + (num(ltm[4]) || 0) : ost && (num(ost[6]) !== null || num(ost[7]) !== null) ? (num(ost[6]) || 0) + (num(ost[7]) || 0) : null;
         const akcje = num(m.akcje_3l), c5 = K.zw && ok(K.zw["5l"]) ? K.zw["5l"] : null;
-        const testy = [wyp12 === null ? null : wyp12 > 0, akcje === null ? null : akcje <= 0.01, c5 === null ? null : c5 > 0].filter((v) => v !== null);
-        const udz = testy.length ? testy.filter(Boolean).length / testy.length : null;
-        const s3 = testy.length < 2 ? "b" : udz >= 0.99 ? "z" : udz >= 0.6 ? "o" : "c";
-        const sw = [s1, s2, s3], g = sw.filter((x) => x === "z").length, r = sw.filter((x) => x === "c").length;
-        const werdykt = g === 3 ? "Zdrowa firma, a akcjonariusz zarabia" : g >= 2 && r === 0 ? "Raczej dobra kondycja — sprawdź żółte" : r >= 2 || g === 0 ? "Słaba kondycja albo braki w danych — ostrożnie" : "Obraz mieszany — sprawdź czerwone";
+        // 3. Rośnie? (etap 123: zarabia + bezpieczna + przychody ≥ 5 %/rok = +27,6 pp / 5 lat; światło „akcjonariusz” nie wskazywało lepszych spółek, więc nie wchodzi do werdyktu)
+        const g3 = num(m.rev_cagr3), r1 = num(m.rev_1y), sR = g3 === null ? "b" : g3 >= 0.05 ? "z" : g3 > 0 ? "o" : "c";
+        const sw = [s1, s2, sR], g = sw.filter((x) => x === "z").length, r = sw.filter((x) => x === "c").length;
+        const werdykt = g === 3 ? "Zarabia, jest bezpieczna i rośnie" : g >= 2 && r === 0 ? "Raczej dobra kondycja — sprawdź żółte" : r >= 2 || g === 0 ? "Słaba kondycja albo braki w danych — ostrożnie" : "Obraz mieszany — sprawdź czerwone";
         const kl = g === 3 ? "z" : r >= 2 || g === 0 ? "c" : "o";
         const pr = GPW ? null : W.przewaga({ o: { sila: K.oceny && K.oceny.sila }, fm: m.fcf_margin, nc: m.net_cash_mc, bf: W.buffettM(m) ? 1 : 0 });
         const lin = (stan, tekst, wart) => `<div class="pr-linia"><span class="pr-kropka" style="background:${SW[stan][0]}">${SW[stan][1]}</span><span>${tekst}</span><b>${wart}</b></div>`;
         const pct = (v, d = 0) => (v === null ? "brak" : W.fmtPct(v, d, true));
-        const kafel = (stan, nr, tytul, pyt, wykres, linie) => `<div class="pr-kafel" style="border-top-color:${SW[stan][0]}"><div class="pr-gl"><span class="pr-kropka duza" style="background:${SW[stan][0]}">${SW[stan][1]}</span><div><b>${tytul}</b><div class="mut male">${pyt}</div></div></div><div id="${wykres}" class="pr-wykres"></div>${linie}</div>`;
+        const kafel = (stan, nr, tytul, pyt, wykres, linie) => `<div class="pr-kafel" style="border-top-color:${stan === "i" ? "#2a78d6" : SW[stan][0]}"><div class="pr-gl"><span class="pr-kropka duza" style="background:${stan === "i" ? "#2a78d6" : SW[stan][0]}">${stan === "i" ? "i" : SW[stan][1]}</span><div><b>${tytul}</b><div class="mut male">${pyt}</div></div></div><div id="${wykres}" class="pr-wykres"></div>${linie}</div>`;
         $("prosto").innerHTML = `<div class="pr-werdykt" style="border-left-color:${SW[kl][0]}"><div><div class="mut male">Stan spółki jednym spojrzeniem</div><h2 style="margin:2px 0">${esc(werdykt)}</h2></div>${pr ? `<a class="przew${pr.n >= 2 ? " duzy" : ""}" href="dziala.html" title="Cechy z potwierdzoną przewagą w badaniach">⭐ ${pr.n}/3 cech z potwierdzoną przewagą</a>` : ""}</div>
           <div class="pr-siatka">
             ${kafel(s1, 1, "1. Czy zarabia?", "zysk i wolna gotówka z działalności", "pr-w1", lin(nm === null ? "b" : nm > 0 ? "z" : "c", "Marża netto (zysk z każdego 1 $ sprzedaży)", pct(nm)) + lin(fm === null ? "b" : fm >= 0.10 ? "z" : fm > 0 ? "o" : "c", "Wolna gotówka (FCF) z przychodów", pct(fm)))}
             ${kafel(s2, 2, "2. Czy jest bezpieczna?", "gotówka a dług", "pr-w2", lin(nc === null ? "b" : nc > 0 ? "z" : "o", "Gotówka netto (gotówka − dług)", nc === null ? "brak" : (nc > 0 ? "+" : "") + W.fmtPct(nc, 0) + " kapitalizacji") + lin(de === null ? "b" : de <= 0.5 ? "z" : de < 1 ? "o" : "c", "Dług ÷ kapitał własny", de === null ? "brak" : W.fmtNum(de, 2)))}
-            ${kafel(s3, 3, "3. Czy akcjonariusz zarabia?", "wypłaty, liczba akcji i cena", "pr-w3", lin(wyp12 === null ? "b" : wyp12 > 0 ? "z" : "c", "Dywidendy + skup akcji (12 mies.)", wyp12 === null ? "brak" : W.fmtUsd(wyp12, 0) + " " + WAL) + lin(akcje === null ? "b" : akcje <= 0.01 ? "z" : "c", "Liczba akcji w 3 lata (mniej = lepiej)", pct(akcje, 1)) + lin(c5 === null ? "b" : c5 > 0 ? "z" : "c", "Cena akcji w 5 lat", pct(c5)))}
+            ${kafel(sR, 3, "3. Czy rośnie?", "przychody, czyli powód, dla którego inni chcą akcji", "pr-w4", lin(g3 === null ? "b" : g3 >= 0.05 ? "z" : g3 > 0 ? "o" : "c", "Przychody, średnio rocznie w 3 lata", pct(g3, 1)) + lin(r1 === null ? "b" : r1 >= 0.05 ? "z" : r1 > 0 ? "o" : "c", "Przychody, ostatni rok", pct(r1, 1)))}
+            ${kafel("i", 4, "4. Co dostaje akcjonariusz", "informacyjnie — w badaniach to nie wskazywało lepszych spółek", "pr-w3", lin(wyp12 === null ? "b" : wyp12 > 0 ? "z" : "c", "Dywidendy + skup akcji (12 mies.)", wyp12 === null ? "brak" : W.fmtUsd(wyp12, 0) + " " + WAL) + lin(akcje === null ? "b" : akcje <= 0.01 ? "z" : "c", "Liczba akcji w 3 lata (mniej = lepiej)", pct(akcje, 1)) + lin(c5 === null ? "b" : c5 > 0 ? "z" : "c", "Cena akcji w 5 lat", pct(c5)))}
           </div>
           <p class="mut male" style="margin:10px 0 0">To opis stanu z raportów, nie prognoza ceny. Zielone = spełnione, żółte = pośrednio, czerwone = słabo. <a href="dziala.html">Co w badaniach dawało przewagę →</a></p>
           <button id="pelna" type="button" class="pr-pelna" aria-expanded="false">Pełna analiza krok po kroku ▾</button>`;
@@ -1085,6 +1085,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
             WY.slupki($("pr-w1"), ety, [{ nazwa: "Zysk netto", kolor: "#16a34a", w: yy.map((x) => x[2]) }, { nazwa: "FCF", kolor: "#10b981", w: yy.map((x) => x[3]) }], usdOs, 170);
             WY.slupki($("pr-w3"), ety, [{ nazwa: "FCF", kolor: "#10b981", w: yy.map((x) => x[3]) }, { nazwa: "Wypłaty (dywidendy + skup)", kolor: "#2a78d6", w: yy.map((x) => (num(x[6]) === null && num(x[7]) === null ? null : (num(x[6]) || 0) + (num(x[7]) || 0))) }], usdOs, 170);
         } else { $("pr-w1").innerHTML = '<p class="mut male">Brak rocznych raportów.</p>'; $("pr-w3").innerHTML = '<p class="mut male">Brak rocznych raportów.</p>'; }
+        if (ety.length) WY.slupki($("pr-w4"), ety, [{ nazwa: "Przychody", kolor: "#2a78d6", w: yy.map((x) => x[1]) }], usdOs, 170); else $("pr-w4").innerHTML = '<p class="mut male">Brak rocznych raportów.</p>';
         if (qq.length) WY.slupki($("pr-w2"), qq.map((x) => x[0].slice(0, 7)), [{ nazwa: "Gotówka", kolor: "#2a78d6", w: qq.map((x) => x[4]) }, { nazwa: "Dług", kolor: "#eb6834", w: qq.map((x) => x[5]) }], usdOs, 170);
         else $("pr-w2").innerHTML = '<p class="mut male">Brak kwartalnych bilansów.</p>';
         $("pelna").addEventListener("click", () => pelna($("krok").hidden, true));

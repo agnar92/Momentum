@@ -399,7 +399,7 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 
 /* prosty widok spółki: 3 pytania */
 .pr-werdykt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-left: 6px solid #94a3b8; padding: 4px 0 4px 14px; margin-bottom: 14px; }
-.pr-siatka { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pr-siatka { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .pr-kafel { border: 1px solid var(--siatka); border-top: 5px solid #94a3b8; border-radius: 12px; padding: 12px; background: var(--pole); min-width: 0; }
 .pr-gl { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .pr-gl b { font-size: 16px; }
