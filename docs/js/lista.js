@@ -14,13 +14,15 @@
     let MIEJSCA = {};
     function rysuj() {
         const [strat, min] = ($("strategia").value || "|").split("|");
-        const f = { q: $("q").value, sektor: $("sektor").value, typ: $("typ").value, wycena: $("wycena").value, strategia: strat, min: +min, obserwowane: $("obs").checked, lista: obs, jakosc: $("jak").checked, duzy: $("duz").checked, dyw: $("dyw").checked, buffett: $("buf").checked, insiderzy: $("ins").checked, sila: $("sila").checked };
-        const rows = W.sortuj(W.filtruj(D.rows, f), st.sort, st.kier);
+        const f = { q: $("q").value, sektor: $("sektor").value, typ: $("typ").value, wycena: $("wycena").value, strategia: strat, min: +min, obserwowane: $("obs").checked, lista: obs, jakosc: $("jak").checked, duzy: $("duz").checked, dyw: $("dyw").checked, buffett: $("buf").checked, insiderzy: $("ins").checked, sila: $("sila").checked, przewaga: $("prz").checked };
+        let rows = W.sortuj(W.filtruj(D.rows, f), st.sort, st.kier);
+        if (f.przewaga) rows = rows.map((r, i) => [r, i]).sort((a, b) => (W.buffettReszta(b[0]) - W.buffettReszta(a[0])) || ((W.dobraWycena(a[0]) === "dobra" ? 0 : 1) - (W.dobraWycena(b[0]) === "dobra" ? 0 : 1)) || a[1] - b[1]).map((x) => x[0]);
+        $("prz-btn").setAttribute("aria-pressed", f.przewaga ? "true" : "false");
         $("ile").textContent = `${rows.length} z ${D.rows.length} spółek`;
         $("lista").innerHTML = rows.map((r) => `<tr data-t="${esc(r.t)}">
             <td><span class="gw ${obs.includes(r.t) ? "" : "off"}" data-gw="${esc(r.t)}" title="Obserwuj">★</span></td>
             <td class="n mut">${MIEJSCA[r.t] || "–"}</td>
-            <td class="firma"><b>${esc(r.n)}</b>${W.jakosc77(r) ? ' <span class="jakosc" title="Spełnia wszystkie 7 kryteriów jakości">✔ Jakość 7/7</span>' : ""}${W.duzy(r) ? ' <span class="jakosc duzy-z" title="Duża spółka rosnąca od 10+ lat z dobrymi fundamentami — PEG 1–2 to cena godziwa">🏛 Duży zwycięzca</span>' : ""}${r.dw ? ' <span class="dyw" title="Dywidenda wypłacana co roku przez 5 lat, bez cięcia">💰</span>' : ""}${r.bf ? ' <span class="dyw" title="Przewaga Buffetta: marża netto > 20 %, dług długoterminowy ≤ 4 × zysk, SG&A < 30 % zysku brutto">🏰</span>' : ""}${r.ik ? ` <span class="dyw" title="Zarząd lub rada kupili akcje na rynku w ostatnich 12 mies. (${r.ik} os.) — wg Lyncha dobry znak">👤</span>` : ""}<small>${esc(r.t)} · ${esc(r.s || "")} · ${esc(r.i || "")}</small></td>
+            <td class="firma"><b>${esc(r.n)}</b>${W.buffettFiltr(r) ? ` <span class="przew" title="Przechodzi 3 kluczowe reguły Buffetta; reszta 8 reguł: ${W.buffettReszta(r)} z 5">🏰 reszta ${W.buffettReszta(r)}/5</span>${W.dobraWycena(r) === "dobra" ? ' <span class="jakosc" title="PEG 1–2: wycena uczciwa za dobrą spółkę">✓ dobra wycena</span>' : W.dobraWycena(r) === "bardzo tania" ? ' <span class="przew" title="PEG poniżej 0,5: bardzo tanie spółki często mają haczyk — sprawdź">bardzo tania — haczyk?</span>' : W.dobraWycena(r) === "tania" ? ' <span class="przew" title="PEG 0,5–1: taniej niż uczciwie">tania</span>' : ""}` : ""}${W.jakosc77(r) ? ' <span class="jakosc" title="Spełnia wszystkie 7 kryteriów jakości">✔ Jakość 7/7</span>' : ""}${W.duzy(r) ? ' <span class="jakosc duzy-z" title="Duża spółka rosnąca od 10+ lat z dobrymi fundamentami — PEG 1–2 to cena godziwa">🏛 Duży zwycięzca</span>' : ""}${r.dw ? ' <span class="dyw" title="Dywidenda wypłacana co roku przez 5 lat, bez cięcia">💰</span>' : ""}${r.bf ? ' <span class="dyw" title="Przewaga Buffetta: marża netto > 20 %, dług długoterminowy ≤ 4 × zysk, SG&A < 30 % zysku brutto">🏰</span>' : ""}${r.ik ? ` <span class="dyw" title="Zarząd lub rada kupili akcje na rynku w ostatnich 12 mies. (${r.ik} os.) — wg Lyncha dobry znak">👤</span>` : ""}<small>${esc(r.t)} · ${esc(r.s || "")} · ${esc(r.i || "")}</small></td>
             <td class="n ogolna">${r.sp ? `<span class="spadek" title="Fundamenty słabną 2 lata z rzędu: ${esc(r.sp.join(" i "))}">⬇</span> ` : ""}${r.moje ? `<span class="moje" title="Ocena z Twoimi danymi (${r.moje})">✎</span> ` : ""}${r.kp && r.kp[2] && !r.moje ? `<span class="uwaga" title="Niepełne dane: ${r.kp[0]} z ${r.kp[1]} wskaźników — ocena może być zaburzona">⚠</span> ` : ""}${oc(r.o.ogolna)}</td>
             <td class="n" data-l="Wzrost">${oc(r.o.wzrost)}</td><td class="n" data-l="Siła">${oc(r.o.sila)}</td><td class="n" data-l="Wycena">${oc(r.o.wycena)}</td>
             <td class="typ">${esc(r.typ || "–")}</td>
@@ -38,6 +40,8 @@
         document.querySelectorAll("th[data-k]").forEach((th) => th.addEventListener("click", () => {
             const k = th.dataset.k; st = { sort: k, kier: st.sort === k ? -st.kier : (k === "peg" || k === "nazwa" ? 1 : -1) }; zapisz(KLUCZ, st); rysuj();
         }));
+        $("prz-btn").addEventListener("click", () => { $("prz").checked = !$("prz").checked; try { localStorage.setItem("fundamenta_prz", $("prz").checked ? "1" : ""); } catch (e) { /* brak pamięci */ } rysuj(); });
+        try { $("prz").checked = localStorage.getItem("fundamenta_prz") === "1"; } catch (e) { /* brak pamięci */ }
         $("lista").addEventListener("click", (e) => {
             const g = e.target.closest("[data-gw]");
             if (g) { const t = g.dataset.gw; obs = obs.includes(t) ? obs.filter((x) => x !== t) : [...obs, t]; zapisz(OBS, obs); rysuj(); return; }
@@ -52,7 +56,7 @@
         const pl = (x) => { const [y, m, dd] = x.split("-"); return `${dd}.${m}.${y}`; };
         $("asof").textContent = pl(d.generated_at) + (d.fv_data && d.fv_data < d.generated_at ? ` (ceny i sprawozdania; prognozy EPS i marże z Finviz z ${pl(d.fv_data)})` : "");
         opcje("sektor", d.sektory);
-        opcje("typ", [...new Set(d.rows.map((r) => r.typ).filter(Boolean))].sort());
+        opcje("typ", W.TYPY_LYNCH);
         opcje("wycena", ["Bardzo tania", "Niedowartościowana", "Wyceniona uczciwie", "Droga", "Bardzo droga"]);
         podlacz(); rysuj();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie udało się wczytać data/lista.json (${e.message}). Uruchom workflow „Dane spółek” w GitHub Actions.`; });

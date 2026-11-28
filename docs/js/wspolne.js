@@ -106,7 +106,7 @@
         return rows.filter((r) => (!q || r.t.toLowerCase().includes(q) || (r.n || "").toLowerCase().includes(q))
             && (!f.sektor || r.s === f.sektor) && (!f.typ || r.typ === f.typ) && (!f.wycena || r.et === f.wycena)
             && (!f.strategia || (r.st[f.strategia] && r.st[f.strategia][0] >= (f.min || r.st[f.strategia][1])))
-            && (!f.obserwowane || (f.lista || []).includes(r.t)) && (!f.jakosc || jakosc77(r)) && (!f.duzy || duzy(r)) && (!f.dyw || !!r.dw) && (!f.buffett || !!r.bf) && (!f.insiderzy || !!r.ik) && (!f.sila || (r.o && ok(r.o.sila) && r.o.sila >= 7)));
+            && (!f.obserwowane || (f.lista || []).includes(r.t)) && (!f.jakosc || jakosc77(r)) && (!f.duzy || duzy(r)) && (!f.dyw || !!r.dw) && (!f.buffett || !!r.bf) && (!f.insiderzy || !!r.ik) && (!f.sila || (r.o && ok(r.o.sila) && r.o.sila >= 7)) && (!f.przewaga || buffettFiltr(r)));
     }
     // znacznik jakości: spełnia wszystkie 7 kryteriów listy „Jakość” (etapy 74–75, 83)
     const JAKOSC = "Jakość (7 kryteriów)";
@@ -118,6 +118,59 @@
     // 🏰 Przewaga Buffetta (etap 111): marża netto > 20 % w 2 latach, dług długoterminowy ≤ 4 × zysk netto, SG&A < 30 % zysku brutto
     function buffettM(m) {
         return !!(m && ok(m.bf_nm) && m.bf_nm > 0.2 && ok(m.bf_dlug_lat) && m.bf_dlug_lat <= 4 && ok(m.bf_sga_gp) && m.bf_sga_gp < 0.3);
+    }
+    // ⭐ Przewaga potwierdzona testami (etapy 117 i 121; na stronie „Co działa”): 🏰 Buffett (marża netto > 20 %, dług ≤ 4× zysk, SG&A < 30 %), Siła finansowa ≥ 7,
+    // marża FCF ≥ 10 % przy gotówce netto > 0. Liczy się, ile z 3 spełnia spółka; to opis cech, nie rekomendacja.
+    const PRZEWAGA = [
+        { k: "bf", nazwa: "🏰 Przewaga Buffetta", skrot: "Buffett", edge: "+44 pp / 3 lata" },
+        { k: "sila", nazwa: "Siła finansowa ≥ 7", skrot: "Siła ≥ 7", edge: "+45 pp / 3 lata" },
+        { k: "got", nazwa: "FCF ≥ 10 % przychodów i gotówka netto", skrot: "FCF + gotówka", edge: "+25 pp / 5 lat" },
+    ];
+    function przewaga(r) {
+        const s = r && r.o && ok(r.o.sila) ? r.o.sila : (r && ok(r.sila) ? r.sila : null);
+        const fm = r && (ok(r.fm) ? r.fm : r.fcf_margin), nc = r && (ok(r.nc) ? r.nc : r.net_cash_mc);
+        const bf = !!(r && (r.bf || buffettM(r)));
+        const w = { bf, sila: s !== null && s >= 7, got: !!(ok(fm) && fm >= 0.10 && ok(nc) && nc > 0) };
+        return Object.assign(w, { n: (w.bf ? 1 : 0) + (w.sila ? 1 : 0) + (w.got ? 1 : 0) });
+    }
+    // Trzy światła (zarabia + bezpieczna + rośnie; etap 123: +27,6 pp / 5 lat) i ranking WEWNĄTRZ spółek, które spełniają wszystkie trzy (etap 126):
+    // Q2 = średnia z [Q, percentyl Siły], Q = średnia percentyli w puli z [marża FCF, FCF ÷ zobowiązania, wzrost przychodów 3 l, ROCE] (min. 3 znane);
+    // Q2 w puli „zarabia + bezpieczna”: +19,5 pp / 36 mies., +39,6 pp / 60 mies., obie połowy dodatnie. Opis cech, nie rekomendacja.
+    function swiatla(r) {
+        const zarabia = !!r && ok(r.nm) && r.nm > 0 && ok(r.fm) && r.fm >= 0.10;
+        const bezpieczna = !!r && ((ok(r.nc) && r.nc > 0) || (ok(r.de) && r.de >= 0 && r.de <= 0.5));
+        const rosnie = !!r && ok(r.g3) && r.g3 >= 0.05;
+        return { zarabia, bezpieczna, rosnie, n: (zarabia ? 1 : 0) + (bezpieczna ? 1 : 0) + (rosnie ? 1 : 0) };
+    }
+    function percentylWPuli(wartosci) {
+        const v = wartosci.filter(ok).sort((a, b) => a - b), n = v.length;
+        return (x) => {
+            if (!ok(x) || !n) return null;
+            const lo = v.findIndex((y) => y >= x), hi = v.length - 1 - [...v].reverse().findIndex((y) => y <= x);
+            return ((lo + hi) / 2 + 0.5) / n;
+        };
+    }
+    function ranking(wiersze) {
+        const pula = (wiersze || []).filter((r) => swiatla(r).n === 3);
+        const sila = (r) => (r.o && ok(r.o.sila) ? r.o.sila : null);
+        const p = { fm: percentylWPuli(pula.map((r) => r.fm)), fl: percentylWPuli(pula.map((r) => r.fl)), g3: percentylWPuli(pula.map((r) => r.g3)), roce: percentylWPuli(pula.map((r) => r.roce)), sila: percentylWPuli(pula.map(sila)) };
+        const wyn = pula.map((r) => {
+            const q = [p.fm(r.fm), p.fl(r.fl), p.g3(r.g3), p.roce(r.roce)].filter((x) => x !== null);
+            const ps = p.sila(sila(r));
+            return { t: r.t, q2: q.length >= 3 && ps !== null ? (q.reduce((a, b) => a + b, 0) / q.length + ps) / 2 : null };
+        });
+        const kol = wyn.filter((x) => x.q2 !== null).sort((a, b) => b.q2 - a.q2), mapa = {};
+        kol.forEach((x, i) => { mapa[x.t] = { miejsce: i + 1, z: kol.length, q2: x.q2 }; });
+        return mapa;
+    }
+    // Filtr „Buffett + Lynch” (user, Nov 2026): 3 kluczowe reguły Buffetta (🏰: marża netto > 20 %, dług ≤ 4× zysk, SG&A < 30 %; etapy 111 i 117) + jeden z typów Lyncha,
+    // które śledzimy (stabilnie rosnąca, szybko rosnąca, wychodząca z kłopotów); scoring = ile z pozostałych 5 z 8 reguł Buffetta spełnia (0–5); wycena „dobra” = PEG 1–2.
+    const TYPY_LYNCH = ["Stabilnie rosnąca", "Szybko rosnąca", "Wychodząca z kłopotów"];
+    const buffettFiltr = (r) => !!r && !!r.bf && TYPY_LYNCH.includes(r.typ);
+    function buffettReszta(r) { const s = r && r.st && r.st["Buffett (8 reguł)"]; return s ? Math.max(0, s[0] - 3) : null; }
+    function dobraWycena(r) {
+        if (!r || r.typ === "Wychodząca z kłopotów" || !ok(r.peg) || r.peg <= 0) return null;
+        return r.peg < 0.5 ? "bardzo tania" : r.peg < 1 ? "tania" : r.peg <= 2 ? "dobra" : "droga";
     }
     function jakosc77(r) {
         const s = r && r.st && r.st[JAKOSC];
@@ -400,7 +453,7 @@
         };
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", przycisk); else przycisk();
     }
-    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
+    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, przewaga, PRZEWAGA, swiatla, ranking, TYPY_LYNCH, buffettFiltr, buffettReszta, dobraWycena, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
     if (typeof module !== "undefined" && module.exports) module.exports = W;
     else root.W = W;
 })(typeof window !== "undefined" ? window : this);

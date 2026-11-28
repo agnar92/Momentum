@@ -350,6 +350,14 @@ def notowana_5_lat(c, dzis=None):
     return dt.date.fromisoformat(c[0][0]) <= (dzis or dt.date.today()) - dt.timedelta(days=round(4.9 * 365.25))
 
 
+def fcf_do_zobowiazan(m):
+    """FCF 12 mies. ÷ zobowiązania ogółem (aktywa − kapitał własny); None, gdy brak danych (etap 125 / 126)."""
+    a, e, f = m.get("aktywa"), m.get("equity"), m.get("fcf_ttm")
+    if a is None or e is None or f is None or a - e <= 0:
+        return None
+    return round(f / (a - e), 4)
+
+
 def buduj(fv, ex, px, top=500, kandydaci=None, log=print, zd=None, dod=None):
     """500 największych wg kapitalizacji (bez wykluczonych sektorów) spośród spółek notowanych co najmniej 5 lat (użytkownik: „top 500 po kapitalizacji,
     które są minimum 5 lat na rynku”); `kandydaci` = tickery z pobranymi danymi (domyślnie top wg kapitalizacji). Brak kursów (błąd yfinance) -> wiek
@@ -462,7 +470,7 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
                           o=r["oceny"], typ=r["typy"][0][0] if r["typy"] else None, peg=r["m"].get("peg"), pe=r["m"].get("pe"),
                           dcf_pot=r["m"].get("dcf_pot"), et=r["etykieta"], st=st, zw=r["zw"], rev_1y=r["m"].get("rev_1y"), rev_cagr5=r["m"].get("rev_cagr5"),
                           roe=r["m"].get("roe"), de=r["m"].get("de"), eps_next5=r["m"].get("eps_next5"), sp=r["m"].get("spadek_2l"), ow=len(r["ostrzezenia"]) or None, dw=r["m"].get("dywidenda_stabilna") or None, bf=1 if ocena.buffett3(r["m"]) else None, ik=r["m"].get("ins_kupujacy") or None, cy=1 if ocena.cykliczna(r["m"]) else None, csz=1 if r["m"].get("cykl_szczyt") else None,
-                          zd=sum(1 for z in r["zdarzenia"] or [] if z["poz"] == 2) or None, om=r["m"].get("od_maks_12m"),
+                          zd=sum(1 for z in r["zdarzenia"] or [] if z["poz"] == 2) or None, om=r["m"].get("od_maks_12m"), fm=r["m"].get("fcf_margin"), nc=r["m"].get("net_cash_mc"), nm=r["m"].get("nm"), g3=r["m"].get("rev_cagr3"), roce=r["m"].get("roce"), fl=fcf_do_zobowiazan(r["m"]),
                           kp=[r["kompletnosc"]["liczone"], r["kompletnosc"]["wszystkie"], r["kompletnosc"]["niepelne"]]))
         karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r["ceny"] else None

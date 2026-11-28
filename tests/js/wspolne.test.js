@@ -190,3 +190,38 @@ test("dokup: pierwszy zakup bez PEG 0–2, gdy fundamenty bardzo dobre (Jakość
     assert.deepStrictEqual(k, { H: 200, I: 200, J: 0, K: 0, L: 0 });     // J — zwykłe fundamenty, PEG 3; K — posiadana, PEG 3 → czeka; L — ⬇
     assert.ok(d.pozycje.find((x) => x.t === "K").powod.includes("dokup przy 0–2"));
 });
+
+test("przewaga: liczy 3 cechy z potwierdzoną przewagą", () => {
+    assert.strictEqual(W.przewaga({ o: { sila: 7.5 }, fm: 0.2, nc: 0.01, bf: 1 }).n, 3);
+    assert.strictEqual(W.przewaga({ o: { sila: 6.9 }, fm: 0.2, nc: -0.01 }).n, 0);
+    const p = W.przewaga({ o: { sila: 8 }, fm: 0.1, nc: 0.05 });
+    assert.deepStrictEqual([p.bf, p.sila, p.got, p.n], [false, true, true, 2]);
+    assert.strictEqual(W.przewaga({}).n, 0);
+});
+
+test("swiatla i ranking: 3 światła, a wśród spełniających miejsce wg Q2", () => {
+    const baza = { nm: 0.2, fm: 0.15, nc: 0.01, de: 0.3, g3: 0.1, fl: 0.3, roce: 0.2, o: { sila: 7 } };
+    assert.strictEqual(W.swiatla(baza).n, 3);
+    assert.strictEqual(W.swiatla({ ...baza, fm: 0.05 }).zarabia, false);
+    assert.strictEqual(W.swiatla({ ...baza, nc: -0.1, de: 0.8 }).bezpieczna, false);
+    assert.strictEqual(W.swiatla({ ...baza, g3: 0.04 }).rosnie, false);
+    const wiersze = [
+        { t: "A", ...baza }, { t: "B", ...baza, fm: 0.3, fl: 0.6, g3: 0.2, roce: 0.4, o: { sila: 9 } },
+        { t: "C", ...baza, fm: 0.12, fl: 0.1, g3: 0.06, roce: 0.1, o: { sila: 6 } }, { t: "X", ...baza, fm: 0.02 },
+    ];
+    const rk = W.ranking(wiersze);
+    assert.deepStrictEqual([rk.B.miejsce, rk.A.miejsce, rk.C.miejsce, rk.B.z], [1, 2, 3, 3]);
+    assert.strictEqual(rk.X, undefined);
+});
+
+test("filtr Buffetta + Lynch: 3 reguły, typ, reszta reguł i wycena", () => {
+    const r = { t: "X", bf: 1, typ: "Stabilnie rosnąca", peg: 1.3, st: { "Buffett (8 reguł)": [6, 8] } };
+    assert.strictEqual(W.buffettFiltr(r), true);
+    assert.strictEqual(W.buffettFiltr({ ...r, bf: null }), false);
+    assert.strictEqual(W.buffettFiltr({ ...r, typ: "Cykliczna" }), false);
+    assert.strictEqual(W.buffettFiltr({ ...r, typ: "Wychodząca z kłopotów" }), true);
+    assert.strictEqual(W.buffettReszta(r), 3);
+    assert.strictEqual(W.buffettReszta({}), null);
+    assert.deepStrictEqual([0.3, 0.8, 1.3, 2.5].map((peg) => W.dobraWycena({ ...r, peg })), ["bardzo tania", "tania", "dobra", "droga"]);
+    assert.strictEqual(W.dobraWycena({ ...r, typ: "Wychodząca z kłopotów" }), null);
+});
