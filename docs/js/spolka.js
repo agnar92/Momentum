@@ -1007,12 +1007,12 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
           ${ocenaWlasna()}
           ${notatka()}
           <p class="mut male">Zestawienie faktów z danych i reguł z książek — decyzję podejmujesz sam. Swoją „dwuminutową historię” spółki zapisz w <a href="portfel.html">portfelu</a>.</p>
-          <div id="wycena" class="kr-wycena"></div>`;
+          <p class="male"><a href="#wycena">Wycena PEG / DCF — krok 4 na górze strony ↑</a></p>`;
     }
     document.addEventListener("click", (e) => {
         const a = e.target.closest && e.target.closest('a[href="#wycena"]');
         if (!a || !K) return;
-        e.preventDefault(); if ($("krok").hidden) pelna(true, false); krok(KROKI.length - 1);
+        e.preventDefault();
         przewinDo($("wycena"));
     });
     // „Więcej”: pełny scoring i szczegóły pod oceną krok po kroku (domyślnie zwinięte; stan w localStorage)
@@ -1044,7 +1044,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         e.preventDefault(); szczegoly(true, true);
     });
     let krokRozmiar = null;
-    window.addEventListener("resize", () => { window.clearTimeout(krokRozmiar); krokRozmiar = window.setTimeout(() => { if (K) { if (!$("krok").hidden) krok(); proste(); } }, 200); });
+    window.addEventListener("resize", () => { window.clearTimeout(krokRozmiar); krokRozmiar = window.setTimeout(() => { if (K) { bl(); if (!$("dodatki").hidden) { krok(); proste(); } } }, 200); });
     // --- Prosty widok (user, Nov 2026: „chcę czystą informację i wizualizację stanu spółki: czy zarabia, czy oddaje pieniądze akcjonariuszom”) ---
     // 3 pytania: zarabia? bezpieczna? akcjonariusz zarabia? — sami fakty z danych, światło = zielone / żółte / czerwone; pełna analiza zwinięta pod przyciskiem
     const PELNA_KLUCZ = "fundamenta_pelna";
@@ -1078,8 +1078,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
             ${kafel(sR, 3, "3. Czy rośnie?", "przychody, czyli powód, dla którego inni chcą akcji", "pr-w4", lin(g3 === null ? "b" : g3 >= 0.05 ? "z" : g3 > 0 ? "o" : "c", "Przychody, średnio rocznie w 3 lata", pct(g3, 1)) + lin(r1 === null ? "b" : r1 >= 0.05 ? "z" : r1 > 0 ? "o" : "c", "Przychody, ostatni rok", pct(r1, 1)))}
             ${kafel("i", 4, "4. Co dostaje akcjonariusz", "informacyjnie — w badaniach to nie wskazywało lepszych spółek", "pr-w3", lin(wyp12 === null ? "b" : wyp12 > 0 ? "z" : "c", "Dywidendy + skup akcji (12 mies.)", wyp12 === null ? "brak" : W.fmtUsd(wyp12, 0) + " " + WAL) + lin(akcje === null ? "b" : akcje <= 0.01 ? "z" : "c", "Liczba akcji w 3 lata (mniej = lepiej)", pct(akcje, 1)) + lin(c5 === null ? "b" : c5 > 0 ? "z" : "c", "Cena akcji w 5 lat", pct(c5)))}
           </div>
-          <p class="mut male" style="margin:10px 0 0">To opis stanu z raportów, nie prognoza ceny. Zielone = spełnione, żółte = pośrednio, czerwone = słabo. <a href="dziala.html">Co w badaniach dawało przewagę →</a></p>
-          <button id="pelna" type="button" class="pr-pelna" aria-expanded="false">Pełna analiza krok po kroku ▾</button>`;
+          <p class="mut male" style="margin:10px 0 0">To opis stanu z raportów, nie prognoza ceny. Zielone = spełnione, żółte = pośrednio, czerwone = słabo. <a href="dziala.html">Co w badaniach dawało przewagę →</a></p>`;
         const ety = y.slice(-6).map((x) => x[0].slice(0, 4)), yy = y.slice(-6), qq = q.slice(-8);
         if (ety.length) {
             WY.slupki($("pr-w1"), ety, [{ nazwa: "Zysk netto", kolor: "#16a34a", w: yy.map((x) => x[2]) }, { nazwa: "FCF", kolor: "#10b981", w: yy.map((x) => x[3]) }], usdOs, 170);
@@ -1092,29 +1091,74 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
             const rk = W.ranking(d.rows)[K.t], w = document.querySelector("#prosto .pr-werdykt");
             if (rk && w) w.insertAdjacentHTML("beforeend", `<a class="przew duzy" href="dziala.html" title="Miejsce wśród spółek, które spełniają 3 światła: zarabia, bezpieczna, rośnie (ranking z badania, etap 126)">🏁 #${rk.miejsce} z ${rk.z} spełniających 3 światła</a>`);
         }).catch(() => { /* bez listy brak miejsca w rankingu */ });
-        $("pelna").addEventListener("click", () => pelna($("krok").hidden, true));
-        let st = null; try { st = localStorage.getItem(PELNA_KLUCZ); } catch (e) { /* tryb prywatny */ }
-        pelna(st === "1", false);
     }
     function pelna(otworz, przewin) {
-        const k = $("krok"), b = $("pelna");
-        k.hidden = !otworz;
-        if (b) { b.setAttribute("aria-expanded", String(otworz)); b.textContent = otworz ? "Zwiń pełną analizę ▴" : "Pełna analiza krok po kroku ▾"; }
+        const d = $("dodatki"), b = $("pelna-btn");
+        d.hidden = !otworz;
+        if (b) { b.setAttribute("aria-expanded", String(otworz)); b.textContent = otworz ? "Zwiń dodatki ▴" : "Dodatki: 3 światła i pełna analiza (bez potwierdzonej przewagi) ▾"; }
         try { localStorage.setItem(PELNA_KLUCZ, otworz ? "1" : "0"); } catch (e) { /* tryb prywatny */ }
-        if (otworz) krok();
-        if (otworz && przewin) przewinDo(k);
+        if (otworz) { proste(); krok(); }
+        if (otworz && przewin) przewinDo(d);
+    }
+    // --- Buffett + Lynch krok po kroku (user, Nov 2026: „filtruj po 3 ważnych regułach Buffetta, potem scoring po reszcie z 8; analiza Lyncha: typ i czy patrzeć na PEG;
+    // dwa typy — stabilnie rosnąca i szybko rosnąca, ewentualnie wychodząca z kłopotów; szukamy dobrej, nie najtańszej wyceny; PEG i DCF”) ---
+    const TYPY_LYNCH = ["Stabilnie rosnąca", "Szybko rosnąca", "Wychodząca z kłopotów"];
+    function bl() {
+        const el = $("bl");
+        SZER = el.clientWidth - 32 > 100 ? el.clientWidth - 32 : 1000;
+        const klucz = [
+            bfPyt("Marża netto > 20 % (2 lata)", /^Marża netto/, (v) => ppct(v, 0)),
+            bfPyt("Dług długoterminowy ≤ 4 × zysk netto", /^Dług długoterminowy/, (v) => (v === 0 ? "brak długu" : W.ok(v) && v < 99 ? W.fmtNum(v, 1) + " × zysk" : "strata")),
+            bfPyt("Koszty SG&A < 30 % zysku brutto", /^SG&A/, (v) => (W.ok(v) && v < 99 ? W.fmtPct(v, 0) : "–"))];
+        const reszta = [
+            bfPyt("Marża brutto > 40 % (2 lata)", /^Marża brutto/, (v) => ppct(v, 0)),
+            bfPyt("EPS rośnie w 9 z 10 lat", /^EPS rósł/, (v) => (W.ok(v) ? `${v} z ${M.bf_eps_n || 10}${M.bf_eps_zysk === false ? ", była strata" : ""}` : "–")),
+            bfPyt("Zobowiązania ÷ kapitał < 0,8", /^Zobowiązania/, (v) => (W.ok(v) && v < 99 ? W.fmtNum(v, 2) : v >= 99 ? "ujemny kapitał" : "–")),
+            bfPyt("Odsetki < 15 % zysku operacyjnego", /^Odsetki/, (v) => (W.ok(v) && v < 99 ? W.fmtPct(v, 0) : v >= 99 ? "strata" : "–")),
+            bfPyt("Capex < 25 % zysku netto (3 lata)", /^Capex/, (v) => (W.ok(v) && v < 99 ? W.fmtPct(v, 0) : v >= 99 ? "strata" : "–"))];
+        const maBf = klucz.some(Boolean) || reszta.some(Boolean);
+        const n = (l) => l.filter((x) => x && x[1] === true).length, k3 = n(klucz), r5 = n(reszta);
+        const typ = K.typy && K.typy[0] ? K.typy[0] : null, tn = typ ? typ[0] : null, sledzony = TYPY_LYNCH.includes(tn);
+        const peg = W.ok(M.peg) && M.peg > 0 ? M.peg : null;
+        const wyc = peg === null ? null : peg < 0.5 ? ["podejrzanie tanio — sprawdź, czy to nie haczyk", "c"] : peg < 1 ? ["tanio", "o"] : peg <= 2 ? ["dobra wycena", "z"] : ["droga", "c"];
+        const sw = (st) => SW[st][0];
+        const stK = !maBf ? "b" : k3 === 3 ? "z" : k3 === 2 ? "o" : "c", stT = sledzony ? "z" : "o", stW = !sledzony || tn === "Wychodząca z kłopotów" ? "b" : wyc ? wyc[1] : "b";
+        const pegTak = tn === "Stabilnie rosnąca" || tn === "Szybko rosnąca";
+        const porada = pegTak ? "Tak — patrz na PEG. Szukamy ceny dobrej, nie najniższej: za jakość rynek zawsze dopłaca. PEG 1–2 to cena uczciwa, poniżej 1 sprawdź, czy tanio nie znaczy „haczyk”."
+            : tn === "Wychodząca z kłopotów" ? "Nie — PEG nie opisuje spółki w naprawie. Patrz na to, czy przetrwa (gotówka, dług) i czy plan naprawy działa; pomaga DCF."
+            : "Ten typ nie jest wśród śledzonych (stabilnie rosnąca, szybko rosnąca, wychodząca z kłopotów); PEG zwykle nie jest dla niego właściwą miarą.";
+        const kropka = (st, t) => `<span class="pr-kropka" style="background:${sw(st)}">${SW[st][1]}</span> ${t}`;
+        const krokNr = (nr, tyt, st, ile) => `<div class="bl-gl"><span class="pr-kropka duza" style="background:${sw(st)}">${nr}</span><b>${tyt}</b>${ile ? `<span class="bl-ile">${ile}</span>` : ""}</div>`;
+        el.innerHTML = `<div class="pr-werdykt" style="border-left-color:${sw(stK)}"><div><div class="mut male">Buffett + Lynch krok po kroku</div>
+              <h2 style="margin:2px 0">${!maBf ? "Brak danych do filtra Buffetta" : k3 === 3 ? "Przechodzi filtr Buffetta" : `Filtr Buffetta: ${k3} z 3 reguł`}${maBf ? ` · reszta reguł ${r5}/5` : ""}</h2></div>
+            <div class="bl-chipy">${tn ? `<span class="przew duzy">${esc(tn)}</span>` : ""}${wyc && sledzony && tn !== "Wychodząca z kłopotów" ? `<span class="przew duzy">PEG ${W.fmtNum(peg)} · ${esc(wyc[0].split(" —")[0])}</span>` : ""}</div></div>
+          <div class="bl-krok">${krokNr(1, "Filtr Buffetta: 3 kluczowe reguły", stK, maBf ? `${k3}/3` : "")}
+            <div class="mut male">Marża netto, dług i koszty sprzedaży — w testach (etap 111 i 117) razem +44 pp po 3 latach nad resztą zbioru.</div>${maBf ? pytania(klucz) : '<p class="mut">Brak danych z raportów.</p>'}${maBf ? marzeWykres() : ""}</div>
+          <div class="bl-krok">${krokNr(2, "Scoring: pozostałe 5 reguł Buffetta", maBf ? (r5 >= 4 ? "z" : r5 >= 2 ? "o" : "c") : "b", maBf ? `${r5}/5` : "")}
+            ${maBf ? pytania(reszta) : ""}</div>
+          <div class="bl-krok">${krokNr(3, "Typ spółki wg Lyncha — czy patrzeć na PEG", stT, "")}
+            ${typ ? `<div style="display:flex;justify-content:space-between;margin:6px 0"><b style="font-size:17px">${esc(typ[0])}</b><span class="mut male">dopasowanie ${typ[1]} %</span></div><div class="dopas"><i style="width:${typ[1]}%"></i></div>
+            <div class="mut male" style="margin-top:6px">${esc((LYNCH[typ[0]] && LYNCH[typ[0]][0]) || typ[2] || "")}</div>` : '<p class="mut">Brak dopasowanego typu.</p>'}
+            <p style="margin:8px 0 0"><b>Czy patrzeć na PEG?</b> ${esc(porada)}</p></div>
+          <div class="bl-krok">${krokNr(4, "Wycena: PEG i DCF — dobra, nie najtańsza", stW, wyc && sledzony ? `PEG ${W.fmtNum(peg)}` : "")}
+            ${wyc && sledzony && tn !== "Wychodząca z kłopotów" ? `<p style="margin:6px 0">${kropka(wyc[1], `<b>${esc(wyc[0])}</b>`)} — ${peg < 0.5 ? "bardzo tanie spółki mają często powód (słabnący biznes, niepewne prognozy)" : peg < 1 ? "taniej niż uczciwie; sprawdź, czy prognoza wzrostu jest realna" : peg <= 2 ? "to jest szukana strefa: uczciwa cena za dobrą spółkę" : "wzrost jest już w cenie"}.</p>` : ""}
+            <div id="wycena" class="kr-wycena"></div></div>
+          <button id="pelna-btn" type="button" class="pr-pelna" aria-expanded="false">Dodatki: 3 światła i pełna analiza (bez potwierdzonej przewagi) ▾</button>`;
+        $("pelna-btn").addEventListener("click", () => pelna($("dodatki").hidden, true));
+        { const o = !$("dodatki").hidden; $("pelna-btn").setAttribute("aria-expanded", String(o)); $("pelna-btn").textContent = o ? "Zwiń dodatki ▴" : "Dodatki: 3 światła i pełna analiza (bez potwierdzonej przewagi) ▾"; }
+        wycena();
     }
     function krok(i) {
         if (i !== undefined) S.krok = i;
         const k = S.krok || 0, el = $("krok");
-        SZER = el.clientWidth - 32 || 1000;
+        SZER = el.clientWidth - 32 > 100 ? el.clientWidth - 32 : 1000;
         el.innerHTML = `<h2>Ocena krok po kroku</h2><div class="pod">Przegląd w minutę: kolor kafelka = ile reguł (7/7, Buffett, Lynch) spółka spełnia — kliknij kafelek, żeby zobaczyć szczegóły. Pozostałe dane i oceny — w <a href="#szczegoly">Szczegółach ↓</a>.</div>
           ${przeglad()}
           <div class="kr-kroki">${KROKI.map((n, j) => `<button data-kr="${j}" class="${j === k ? "akt" : ""}"><span>${j + 1}</span>${n}</button>`).join("")}</div>
           <div class="kr-tresc"><h3>${k + 1}. ${KROKI[k]}</h3>${krokTresc(k)}</div>
           <div class="kr-nawig">${k > 0 ? `<button data-kr="${k - 1}">← ${KROKI[k - 1]}</button>` : "<span></span>"}${k < KROKI.length - 1 ? `<button data-kr="${k + 1}" class="dalej">${KROKI[k + 1]} →</button>` : ""}</div>`;
         el.querySelectorAll("button[data-kr]").forEach((b) => b.addEventListener("click", () => { krok(+b.dataset.kr); przewinDo(el); }));
-        if (k === KROKI.length - 1) { wycena(); podlaczOcenyLynch(el); podlaczNotatke(el); }  // panel PEG / DCF (edytowalny) i ocena własna na końcu
+        if (k === KROKI.length - 1) { podlaczOcenyLynch(el); podlaczNotatke(el); }  // ocena własna i notatka na końcu; panel PEG / DCF jest w kroku 4 na górze strony
     }
 
     function sprawozdania(tryb) {
@@ -1157,6 +1201,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         WL = (czytajWl()[k.t] || {}).w || {};
         if (Object.keys(WL).length) zastosuj();
         if (!GPW) fetch("data/sektory.json").then((r) => r.json()).then((d) => { ROZ = d; if (Object.keys(WL).length) { zastosuj(); odswiez(); } }).catch(() => {});
-        domyslne(); top(); krok(0); proste(); liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
+        domyslne(); top(); krok(0); proste(); bl(); { let st = null; try { st = localStorage.getItem(PELNA_KLUCZ); } catch (e) { /* tryb prywatny */ } pelna(st === "1", false); } liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje 500 największych spółek USA."}`; });
 })();

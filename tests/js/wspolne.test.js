@@ -213,3 +213,15 @@ test("swiatla i ranking: 3 światła, a wśród spełniających miejsce wg Q2", 
     assert.deepStrictEqual([rk.B.miejsce, rk.A.miejsce, rk.C.miejsce, rk.B.z], [1, 2, 3, 3]);
     assert.strictEqual(rk.X, undefined);
 });
+
+test("filtr Buffetta + Lynch: 3 reguły, typ, reszta reguł i wycena", () => {
+    const r = { t: "X", bf: 1, typ: "Stabilnie rosnąca", peg: 1.3, st: { "Buffett (8 reguł)": [6, 8] } };
+    assert.strictEqual(W.buffettFiltr(r), true);
+    assert.strictEqual(W.buffettFiltr({ ...r, bf: null }), false);
+    assert.strictEqual(W.buffettFiltr({ ...r, typ: "Cykliczna" }), false);
+    assert.strictEqual(W.buffettFiltr({ ...r, typ: "Wychodząca z kłopotów" }), true);
+    assert.strictEqual(W.buffettReszta(r), 3);
+    assert.strictEqual(W.buffettReszta({}), null);
+    assert.deepStrictEqual([0.3, 0.8, 1.3, 2.5].map((peg) => W.dobraWycena({ ...r, peg })), ["bardzo tania", "tania", "dobra", "droga"]);
+    assert.strictEqual(W.dobraWycena({ ...r, typ: "Wychodząca z kłopotów" }), null);
+});

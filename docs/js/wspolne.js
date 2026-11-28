@@ -106,7 +106,7 @@
         return rows.filter((r) => (!q || r.t.toLowerCase().includes(q) || (r.n || "").toLowerCase().includes(q))
             && (!f.sektor || r.s === f.sektor) && (!f.typ || r.typ === f.typ) && (!f.wycena || r.et === f.wycena)
             && (!f.strategia || (r.st[f.strategia] && r.st[f.strategia][0] >= (f.min || r.st[f.strategia][1])))
-            && (!f.obserwowane || (f.lista || []).includes(r.t)) && (!f.jakosc || jakosc77(r)) && (!f.duzy || duzy(r)) && (!f.dyw || !!r.dw) && (!f.buffett || !!r.bf) && (!f.insiderzy || !!r.ik) && (!f.sila || (r.o && ok(r.o.sila) && r.o.sila >= 7)) && (!f.przewaga || swiatla(r).n === 3));
+            && (!f.obserwowane || (f.lista || []).includes(r.t)) && (!f.jakosc || jakosc77(r)) && (!f.duzy || duzy(r)) && (!f.dyw || !!r.dw) && (!f.buffett || !!r.bf) && (!f.insiderzy || !!r.ik) && (!f.sila || (r.o && ok(r.o.sila) && r.o.sila >= 7)) && (!f.przewaga || buffettFiltr(r)));
     }
     // znacznik jakości: spełnia wszystkie 7 kryteriów listy „Jakość” (etapy 74–75, 83)
     const JAKOSC = "Jakość (7 kryteriów)";
@@ -162,6 +162,15 @@
         const kol = wyn.filter((x) => x.q2 !== null).sort((a, b) => b.q2 - a.q2), mapa = {};
         kol.forEach((x, i) => { mapa[x.t] = { miejsce: i + 1, z: kol.length, q2: x.q2 }; });
         return mapa;
+    }
+    // Filtr „Buffett + Lynch” (user, Nov 2026): 3 kluczowe reguły Buffetta (🏰: marża netto > 20 %, dług ≤ 4× zysk, SG&A < 30 %; etapy 111 i 117) + jeden z typów Lyncha,
+    // które śledzimy (stabilnie rosnąca, szybko rosnąca, wychodząca z kłopotów); scoring = ile z pozostałych 5 z 8 reguł Buffetta spełnia (0–5); wycena „dobra” = PEG 1–2.
+    const TYPY_LYNCH = ["Stabilnie rosnąca", "Szybko rosnąca", "Wychodząca z kłopotów"];
+    const buffettFiltr = (r) => !!r && !!r.bf && TYPY_LYNCH.includes(r.typ);
+    function buffettReszta(r) { const s = r && r.st && r.st["Buffett (8 reguł)"]; return s ? Math.max(0, s[0] - 3) : null; }
+    function dobraWycena(r) {
+        if (!r || r.typ === "Wychodząca z kłopotów" || !ok(r.peg) || r.peg <= 0) return null;
+        return r.peg < 0.5 ? "bardzo tania" : r.peg < 1 ? "tania" : r.peg <= 2 ? "dobra" : "droga";
     }
     function jakosc77(r) {
         const s = r && r.st && r.st[JAKOSC];
@@ -444,7 +453,7 @@
         };
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", przycisk); else przycisk();
     }
-    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, przewaga, PRZEWAGA, swiatla, ranking, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
+    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, przewaga, PRZEWAGA, swiatla, ranking, TYPY_LYNCH, buffettFiltr, buffettReszta, dobraWycena, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
     if (typeof module !== "undefined" && module.exports) module.exports = W;
     else root.W = W;
 })(typeof window !== "undefined" ? window : this);

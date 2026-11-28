@@ -411,3 +411,10 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 .pr-pelna { margin-top: 14px; width: 100%; font: inherit; font-weight: 600; padding: 10px; border-radius: 10px; border: 1px solid var(--siatka); background: var(--tlo2); color: var(--tekst); cursor: pointer; }
 .pr-pelna:hover { background: var(--hover); }
 @media (max-width: 800px) { .pr-siatka { grid-template-columns: 1fr; } }
+
+/* Buffett + Lynch krok po kroku */
+.bl-krok { border-top: 1px solid var(--siatka); padding: 14px 0 6px; margin-top: 12px; }
+.bl-gl { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.bl-gl b { font-size: 17px; }
+.bl-ile { margin-left: auto; font-weight: 700; }
+.bl-chipy { display: flex; flex-wrap: wrap; gap: 8px; }
