@@ -225,3 +225,8 @@ test("filtr Buffetta + Lynch: 3 reguły, typ, reszta reguł i wycena", () => {
     assert.deepStrictEqual([0.3, 0.8, 1.3, 2.5].map((peg) => W.dobraWycena({ ...r, peg })), ["bardzo tania", "tania", "dobra", "droga"]);
     assert.strictEqual(W.dobraWycena({ ...r, typ: "Wychodząca z kłopotów" }), null);
 });
+
+test("sma: średnia krocząca, null przy braku danych", () => {
+    assert.deepStrictEqual(W.sma([1, 2, 3, 4, 5], 3), [null, null, 2, 3, 4]);
+    assert.deepStrictEqual(W.sma([1, null, 3, 4], 2), [null, null, null, 3.5]);
+});

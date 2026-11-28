@@ -50,16 +50,21 @@
         el.innerHTML = s + '<div class="legenda">' + serie.map((x) => `<span><i style="background:${x.kolor}"></i>${x.nazwa}</span>`).join("") + "</div>";
         el.querySelectorAll("rect[data-tip]").forEach((r) => { r.addEventListener("mousemove", (e) => tip(e, r.dataset.tip)); r.addEventListener("mouseleave", (e) => tip(e, null)); });
     }
-    function linia(el, daty, wart, fmt, wys = 240) {
+    function linia(el, daty, wart, fmt, wys = 240, dodatkowe = []) {
         const w = Math.max(320, el.clientWidth || 600), L = 56, B = 24, T = 10;
         if (!wart.length) { el.innerHTML = '<p class="mut">Brak notowań.</p>'; return; }
-        const ticks = osY(Math.min(...wart), Math.max(...wart));
+        const wszystkie = wart.concat(...dodatkowe.map((d) => d.w.filter((v) => v !== null && Number.isFinite(v))));
+        const ticks = osY(Math.min(...wszystkie), Math.max(...wszystkie));
         const y = skala(ticks[0], ticks[ticks.length - 1], wys - B - T, 0), yy = (v) => T + y(v);
         const x = (i) => L + (w - L - 8) * i / Math.max(1, wart.length - 1);
         let s = `<svg viewBox="0 0 ${w} ${wys}" width="100%" height="${wys}" xmlns="${NS}">`;
         ticks.forEach((v) => { s += `<line x1="${L}" x2="${w}" y1="${yy(v)}" y2="${yy(v)}" stroke="var(--siatka)"/><text x="${L - 6}" y="${yy(v) + 4}" text-anchor="end">${fmt(v)}</text>`; });
         const kol = wart[wart.length - 1] >= wart[0] ? "#10b981" : "#ef4444";
         s += `<polyline fill="none" stroke="${kol}" stroke-width="2" points="${wart.map((v, i) => `${x(i)},${yy(v)}`).join(" ")}"/>`;
+        dodatkowe.forEach((d) => {
+            const pts = d.w.map((v, i) => (v !== null && Number.isFinite(v) ? `${x(i)},${yy(v)}` : null)).filter(Boolean);
+            if (pts.length > 1) s += `<polyline fill="none" stroke="${d.kolor}" stroke-width="2" stroke-dasharray="${d.kreski || ""}" points="${pts.join(" ")}"/>`;
+        });
         const co = Math.ceil(daty.length / 8);
         daty.forEach((d, i) => { if (i % co === 0) s += `<text x="${x(i)}" y="${wys - 6}" text-anchor="middle">${d.slice(2, 7)}</text>`; });
         s += `<rect x="${L}" y="0" width="${w - L}" height="${wys}" fill="transparent" class="nakladka"/></svg>`;
@@ -68,7 +73,7 @@
         nak.addEventListener("mousemove", (e) => {
             const b = svg.getBoundingClientRect(), px = (e.clientX - b.left) * w / b.width;
             const i = Math.max(0, Math.min(wart.length - 1, Math.round((px - L) / ((w - L - 8) / Math.max(1, wart.length - 1)))));
-            tip(e, `${daty[i]}: ${fmt(wart[i])}`);
+            tip(e, `${daty[i]}: ${fmt(wart[i])}` + dodatkowe.map((d) => (d.w[i] !== null && Number.isFinite(d.w[i]) ? `<br>${d.nazwa}: ${fmt(d.w[i])}` : "")).join(""));
         });
         nak.addEventListener("mouseleave", (e) => tip(e, null));
     }
