@@ -106,7 +106,7 @@
         return rows.filter((r) => (!q || r.t.toLowerCase().includes(q) || (r.n || "").toLowerCase().includes(q))
             && (!f.sektor || r.s === f.sektor) && (!f.typ || r.typ === f.typ) && (!f.wycena || r.et === f.wycena)
             && (!f.strategia || (r.st[f.strategia] && r.st[f.strategia][0] >= (f.min || r.st[f.strategia][1])))
-            && (!f.obserwowane || (f.lista || []).includes(r.t)) && (!f.jakosc || jakosc77(r)) && (!f.duzy || duzy(r)) && (!f.dyw || !!r.dw) && (!f.buffett || !!r.bf) && (!f.insiderzy || !!r.ik) && (!f.sila || (r.o && ok(r.o.sila) && r.o.sila >= 7)) && (!f.przewaga || przewaga(r).n >= 2));
+            && (!f.obserwowane || (f.lista || []).includes(r.t)) && (!f.jakosc || jakosc77(r)) && (!f.duzy || duzy(r)) && (!f.dyw || !!r.dw) && (!f.buffett || !!r.bf) && (!f.insiderzy || !!r.ik) && (!f.sila || (r.o && ok(r.o.sila) && r.o.sila >= 7)) && (!f.przewaga || swiatla(r).n === 3));
     }
     // znacznik jakości: spełnia wszystkie 7 kryteriów listy „Jakość” (etapy 74–75, 83)
     const JAKOSC = "Jakość (7 kryteriów)";
@@ -132,6 +132,36 @@
         const bf = !!(r && (r.bf || buffettM(r)));
         const w = { bf, sila: s !== null && s >= 7, got: !!(ok(fm) && fm >= 0.10 && ok(nc) && nc > 0) };
         return Object.assign(w, { n: (w.bf ? 1 : 0) + (w.sila ? 1 : 0) + (w.got ? 1 : 0) });
+    }
+    // Trzy światła (zarabia + bezpieczna + rośnie; etap 123: +27,6 pp / 5 lat) i ranking WEWNĄTRZ spółek, które spełniają wszystkie trzy (etap 126):
+    // Q2 = średnia z [Q, percentyl Siły], Q = średnia percentyli w puli z [marża FCF, FCF ÷ zobowiązania, wzrost przychodów 3 l, ROCE] (min. 3 znane);
+    // Q2 w puli „zarabia + bezpieczna”: +19,5 pp / 36 mies., +39,6 pp / 60 mies., obie połowy dodatnie. Opis cech, nie rekomendacja.
+    function swiatla(r) {
+        const zarabia = !!r && ok(r.nm) && r.nm > 0 && ok(r.fm) && r.fm >= 0.10;
+        const bezpieczna = !!r && ((ok(r.nc) && r.nc > 0) || (ok(r.de) && r.de >= 0 && r.de <= 0.5));
+        const rosnie = !!r && ok(r.g3) && r.g3 >= 0.05;
+        return { zarabia, bezpieczna, rosnie, n: (zarabia ? 1 : 0) + (bezpieczna ? 1 : 0) + (rosnie ? 1 : 0) };
+    }
+    function percentylWPuli(wartosci) {
+        const v = wartosci.filter(ok).sort((a, b) => a - b), n = v.length;
+        return (x) => {
+            if (!ok(x) || !n) return null;
+            const lo = v.findIndex((y) => y >= x), hi = v.length - 1 - [...v].reverse().findIndex((y) => y <= x);
+            return ((lo + hi) / 2 + 0.5) / n;
+        };
+    }
+    function ranking(wiersze) {
+        const pula = (wiersze || []).filter((r) => swiatla(r).n === 3);
+        const sila = (r) => (r.o && ok(r.o.sila) ? r.o.sila : null);
+        const p = { fm: percentylWPuli(pula.map((r) => r.fm)), fl: percentylWPuli(pula.map((r) => r.fl)), g3: percentylWPuli(pula.map((r) => r.g3)), roce: percentylWPuli(pula.map((r) => r.roce)), sila: percentylWPuli(pula.map(sila)) };
+        const wyn = pula.map((r) => {
+            const q = [p.fm(r.fm), p.fl(r.fl), p.g3(r.g3), p.roce(r.roce)].filter((x) => x !== null);
+            const ps = p.sila(sila(r));
+            return { t: r.t, q2: q.length >= 3 && ps !== null ? (q.reduce((a, b) => a + b, 0) / q.length + ps) / 2 : null };
+        });
+        const kol = wyn.filter((x) => x.q2 !== null).sort((a, b) => b.q2 - a.q2), mapa = {};
+        kol.forEach((x, i) => { mapa[x.t] = { miejsce: i + 1, z: kol.length, q2: x.q2 }; });
+        return mapa;
     }
     function jakosc77(r) {
         const s = r && r.st && r.st[JAKOSC];
@@ -414,7 +444,7 @@
         };
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", przycisk); else przycisk();
     }
-    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, przewaga, PRZEWAGA, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
+    const W = { WALUTA: "USD", OGOLNA, bardzoDobre, prognozaTypu, zwrotAkcjonariusza, ZAKRES_TYPU, buffettM, dokup, DOKUP, punkty, sredniKoszt, duzy, DUZY, CENA_TYPU, jakosc77, JAKOSC, przewaga, PRZEWAGA, swiatla, ranking, etykietaPeg, pozycjaPeg, GRUPY, skladOceny, percentyl, ocenyZ, POLA_WLASNE, miejsce, fmtPct, fmtNum, fmtUsd, fmtCena, dcf, prognoza, implikowane, scenariusze, pegScen, pegEtykieta, etykieta, pozycjaWyceny, opisPercentyla, klasaOceny, filtruj, sortuj, ttmSeria, fazyLat, FAZY, peg25, LIMIT_LYNCH, ok };
     if (typeof module !== "undefined" && module.exports) module.exports = W;
     else root.W = W;
 })(typeof window !== "undefined" ? window : this);

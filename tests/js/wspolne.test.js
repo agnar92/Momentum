@@ -198,3 +198,18 @@ test("przewaga: liczy 3 cechy z potwierdzoną przewagą", () => {
     assert.deepStrictEqual([p.bf, p.sila, p.got, p.n], [false, true, true, 2]);
     assert.strictEqual(W.przewaga({}).n, 0);
 });
+
+test("swiatla i ranking: 3 światła, a wśród spełniających miejsce wg Q2", () => {
+    const baza = { nm: 0.2, fm: 0.15, nc: 0.01, de: 0.3, g3: 0.1, fl: 0.3, roce: 0.2, o: { sila: 7 } };
+    assert.strictEqual(W.swiatla(baza).n, 3);
+    assert.strictEqual(W.swiatla({ ...baza, fm: 0.05 }).zarabia, false);
+    assert.strictEqual(W.swiatla({ ...baza, nc: -0.1, de: 0.8 }).bezpieczna, false);
+    assert.strictEqual(W.swiatla({ ...baza, g3: 0.04 }).rosnie, false);
+    const wiersze = [
+        { t: "A", ...baza }, { t: "B", ...baza, fm: 0.3, fl: 0.6, g3: 0.2, roce: 0.4, o: { sila: 9 } },
+        { t: "C", ...baza, fm: 0.12, fl: 0.1, g3: 0.06, roce: 0.1, o: { sila: 6 } }, { t: "X", ...baza, fm: 0.02 },
+    ];
+    const rk = W.ranking(wiersze);
+    assert.deepStrictEqual([rk.B.miejsce, rk.A.miejsce, rk.C.miejsce, rk.B.z], [1, 2, 3, 3]);
+    assert.strictEqual(rk.X, undefined);
+});

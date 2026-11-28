@@ -1088,6 +1088,10 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (ety.length) WY.slupki($("pr-w4"), ety, [{ nazwa: "Przychody", kolor: "#2a78d6", w: yy.map((x) => x[1]) }], usdOs, 170); else $("pr-w4").innerHTML = '<p class="mut male">Brak rocznych raportów.</p>';
         if (qq.length) WY.slupki($("pr-w2"), qq.map((x) => x[0].slice(0, 7)), [{ nazwa: "Gotówka", kolor: "#2a78d6", w: qq.map((x) => x[4]) }, { nazwa: "Dług", kolor: "#eb6834", w: qq.map((x) => x[5]) }], usdOs, 170);
         else $("pr-w2").innerHTML = '<p class="mut male">Brak kwartalnych bilansów.</p>';
+        if (!GPW) fetch("data/lista.json").then((x) => x.json()).then((d) => {
+            const rk = W.ranking(d.rows)[K.t], w = document.querySelector("#prosto .pr-werdykt");
+            if (rk && w) w.insertAdjacentHTML("beforeend", `<a class="przew duzy" href="dziala.html" title="Miejsce wśród spółek, które spełniają 3 światła: zarabia, bezpieczna, rośnie (ranking z badania, etap 126)">🏁 #${rk.miejsce} z ${rk.z} spełniających 3 światła</a>`);
+        }).catch(() => { /* bez listy brak miejsca w rankingu */ });
         $("pelna").addEventListener("click", () => pelna($("krok").hidden, true));
         let st = null; try { st = localStorage.getItem(PELNA_KLUCZ); } catch (e) { /* tryb prywatny */ }
         pelna(st === "1", false);
