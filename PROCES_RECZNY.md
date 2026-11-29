@@ -5,14 +5,18 @@ Podstawa: testy z `research/` (etapy 111, 117, 130, 132): przyszłe zwroty przew
 
 ## Krok 1. Screener (Finviz, konto niepotrzebne) — 5 minut raz w miesiącu
 
-Adres (wklej do przeglądarki):
+**Rygorystyczny filtr (ok. 15–20 spółek)** — wklej adres do przeglądarki:
 
-https://finviz.com/screener.ashx?v=161&f=cap_largeover,fa_netmargin_o20,fa_grossmargin_o40,fa_ltdebteq_u0.5,fa_quickratio_o1&o=-netmargin
+https://finviz.com/screener.ashx?v=161&f=cap_largeover,fa_netmargin_o25,fa_grossmargin_o60,fa_opermargin_o30,fa_debteq_u0.5&o=-netmargin
 
-Co to robi: duże spółki (kapitalizacja > 10 mld $), marża netto > 20 %, marża brutto > 40 %, dług długoterminowy / kapitał < 0,5, quick ratio > 1; sortowanie po marży netto. Widok 161 pokazuje kolumny finansowe (Profit M, Debt/Eq).
-Gdyby adres przestał działać: Screener → zakładka Fundamental → ustaw te cztery filtry ręcznie (Net Profit Margin > 20 %, Gross Margin > 40 %, LT Debt/Equity < 0.5, Quick Ratio > 1) + Descriptive → Market Cap: +Large.
+Co robi: kapitalizacja > 10 mld $, marża netto > 25 %, marża brutto > 60 %, marża operacyjna > 30 %, dług / kapitał < 0,5; sortowanie po marży netto. Widok 161 pokazuje marże i Debt/Eq.
+Na danych z 28.11.2026 (nasza lista 500) filtr zostawia 18 spółek (MSFT, NVDA, GOOG, GOOGL, TSM, META, MU, PLTR, ANET, ADI, ISRG, VRTX, REGN, FTNT, NTES, RMD, UTHR, EXEL); 11 z nich spełnia wszystkie 3 klucze Buffetta (marża netto, dług, SG&A), reszta wymaga sprawdzenia SG&A w kroku 2.
 
-Odrzuć ręcznie sektory: Financial, Basic Materials, Energy, Utilities, Real Estate (trudne do przewidzenia; wyłączone w testach).
+Luźniejszy wariant (ok. 40 spółek): zmień `fa_netmargin_o25,fa_grossmargin_o60,fa_opermargin_o30` na `fa_netmargin_o20,fa_grossmargin_o50`.
+Ściślejszy (ok. 12 spółek): `fa_netmargin_o25,fa_grossmargin_o65,fa_opermargin_o30`.
+Gdyby adres przestał działać: Screener → zakładka Fundamental → ustaw te filtry ręcznie (Net Profit Margin, Gross Margin, Operating Margin, Debt/Equity) + Descriptive → Market Cap: +Large.
+
+Odrzuć ręcznie sektory: Financial, Basic Materials, Energy, Utilities, Real Estate (filtr marży brutto usuwa większość, ale nie wszystkie). Uwaga na spółki cykliczne (pamięci i półprzewodniki: MU, WDC, LRCX) — chwilowo wysokie marże w szczycie cyklu; sprawdź, czy marże były wysokie także 3–5 lat temu.
 
 Z listy zapisz tickery do arkusza (kolumny: ticker, data, decyzja, powód).
 
