@@ -18,7 +18,10 @@ for t in P['t'].unique():
 print('tickerów z cenami:', P['t'].nunique(), 'z CIK:', len(tk2cik), flush=True)
 dei = A[A.zrodlo == 'dei'].assign(end=lambda d: pd.to_datetime(d['end'])).sort_values('end'); wad = A[A.zrodlo == 'wad'].assign(end=lambda d: pd.to_datetime(d['end'])).sort_values('end')
 dei_g = {c: g for c, g in dei.groupby('cik')}; wad_g = {c: g for c, g in wad.groupby('cik')}
-def akcje(cik, t):
+SPL = pd.read_parquet('splity.parquet'); SPL['data'] = pd.to_datetime(SPL['data']); SPL_g = {k: g for k, g in SPL.groupby('t')}
+def po_splitach(tk, end):
+    g = SPL_g.get(tk); return 1.0 if g is None else float(g[(g.data > end) & (g.data <= end + pd.DateOffset(years=2, months=2))]['mnoznik'].prod())   # frames: późniejsze 10-K przeliczają średnią akcji o splity do 2 lat po końcu roku
+def akcje(cik, t, tk):
     a = np.nan; b = np.nan
     g = dei_g.get(cik)
     if g is not None:
@@ -27,8 +30,7 @@ def akcje(cik, t):
     g = wad_g.get(cik)
     if g is not None:
         x = g[(g.end + pd.Timedelta(days=75) <= t) & (g.end > t - pd.Timedelta(days=600))]
-        if len(x): b = float(x.iloc[-1]['val'])
-    if np.isfinite(a) and np.isfinite(b) and max(a, b) / max(min(a, b), 1) > 3: return b   # rozbieżność > 3× -> średnia roczna (stabilniejsza)
+        if len(x): b = float(x.iloc[-1]['val']) / po_splitach(tk, x.iloc[-1]['end'])
     return a if np.isfinite(a) else b
 rows = []
 for y in range(2012, 2027):
@@ -36,7 +38,7 @@ for y in range(2012, 2027):
     for r in b.itertuples():
         c = tk2cik.get(r.t)
         if c is None or not (r.close > 0): continue
-        sh = akcje(c, t)
+        sh = akcje(c, t, r.t)
         if np.isfinite(sh): rows.append((y, r.t, c, r.close, sh, r.close * sh, r.vol * r.close))
 U = pd.DataFrame(rows, columns=['rok', 't', 'cik', 'cena', 'akcje', 'kap', 'obrot'])
 U = U[(U['kap'] < 6e12) & (U['obrot'] >= 0.001 * U['kap'])]   # odrzucenie błędnych liczb akcji (absurdalna kapitalizacja przy znikomym obrocie)
