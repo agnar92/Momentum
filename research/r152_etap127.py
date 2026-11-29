@@ -43,7 +43,7 @@ FAKT = {n: np.full((NT, NS), np.nan) for n in ('V', 'Q', 'G', 'M', 'R', 'W', 'J'
 for m in WSZ:
     i = im_[m]; ok = ELIG[i]
     if ok.sum() < 20: continue
-    V = sr([pc_sek(X['pe'][i], ok, False), pc_sek(X['ps'][i], ok, False), pc_sek(X['fcf_yield'][i], ok), pc_sek(X['ksiegowa_rynkowa'][i], ok, False), pc_sek(X['ev_przych'][i], ok, False)], 2)
+    V = sr([pc_sek(X['pe'][i], ok, False), pc_sek(X['ps'][i], ok, False), pc_sek(X['fcf_yield'][i], ok), pc_sek(X['ksiegowa_rynkowa'][i], ok), pc_sek(X['ev_przych'][i], ok, False)], 2)
     Q = sr([pc(X['roce'][i], ok), pc(X['roe'][i], ok), pc(X['fcf_margin'][i], ok), pc(X['de'][i], ok, False), pc(X['qr'][i], ok)], 3)
     G = sr([pc(X['rev_cagr3'][i], ok), pc(X['rev_1y'][i], ok), pc(X['ni_1y'][i], ok)], 2)
     M_ = sr([pc(X['C6_mom12_1'][i], ok), pc(X['C6_mom6'][i], ok)], 1)
