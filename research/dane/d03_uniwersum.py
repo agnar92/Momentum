@@ -19,15 +19,17 @@ print('tickerów z cenami:', P['t'].nunique(), 'z CIK:', len(tk2cik), flush=True
 dei = A[A.zrodlo == 'dei'].assign(end=lambda d: pd.to_datetime(d['end'])).sort_values('end'); wad = A[A.zrodlo == 'wad'].assign(end=lambda d: pd.to_datetime(d['end'])).sort_values('end')
 dei_g = {c: g for c, g in dei.groupby('cik')}; wad_g = {c: g for c, g in wad.groupby('cik')}
 def akcje(cik, t):
+    a = np.nan; b = np.nan
     g = dei_g.get(cik)
     if g is not None:
-        s = g[(g.end <= t) & (g.end > t - pd.Timedelta(days=400))]
-        if len(s): return float(s.iloc[-1]['val'])
+        x = g[(g.end <= t) & (g.end > t - pd.Timedelta(days=400))]
+        if len(x): a = float(x.iloc[-1]['val'])
     g = wad_g.get(cik)
     if g is not None:
-        s = g[(g.end + pd.Timedelta(days=75) <= t) & (g.end > t - pd.Timedelta(days=600))]
-        if len(s): return float(s.iloc[-1]['val'])
-    return np.nan
+        x = g[(g.end + pd.Timedelta(days=75) <= t) & (g.end > t - pd.Timedelta(days=600))]
+        if len(x): b = float(x.iloc[-1]['val'])
+    if np.isfinite(a) and np.isfinite(b) and max(a, b) / max(min(a, b), 1) > 3: return b   # rozbieżność > 3× -> średnia roczna (stabilniejsza)
+    return a if np.isfinite(a) else b
 rows = []
 for y in range(2012, 2027):
     ym = pd.Period(f'{y}-01', 'M'); b = P[P.ym == ym].drop_duplicates('t'); t = pd.Timestamp(f'{y}-01-31')
@@ -37,20 +39,27 @@ for y in range(2012, 2027):
         sh = akcje(c, t)
         if np.isfinite(sh): rows.append((y, r.t, c, r.close, sh, r.close * sh, r.vol * r.close))
 U = pd.DataFrame(rows, columns=['rok', 't', 'cik', 'cena', 'akcje', 'kap', 'obrot'])
+U = U[(U['kap'] < 6e12) & (U['obrot'] >= 0.001 * U['kap'])]   # odrzucenie błędnych liczb akcji (absurdalna kapitalizacja przy znikomym obrocie)
 U = U.sort_values(['rok', 'cik', 'obrot'], ascending=[True, True, False]).drop_duplicates(['rok', 'cik'])
 U['rank'] = U.groupby('rok')['kap'].rank(ascending=False, method='first')
 kand = U[U['rank'] <= 800]; ciks = sorted(kand['cik'].unique()); print('CIK kandydatów:', len(ciks), flush=True)
+import os
+SC = json.load(open('sic_cache.json')) if os.path.exists('sic_cache.json') else {}
 def sic(c):
+    if str(c) in SC: return (c,) + tuple(SC[str(c)])
     for p in range(4):
         try:
-            d = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://data.sec.gov/submissions/CIK{c:010d}.json", headers=H), timeout=60).read()); return c, d.get('sic'), d.get('sicDescription')
+            d = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://data.sec.gov/submissions/CIK{c:010d}.json", headers=H), timeout=60).read())
+            k10 = any(str(f).startswith('10-K') for f in d.get('filings', {}).get('recent', {}).get('form', []))
+            SC[str(c)] = [d.get('sic'), d.get('sicDescription'), k10]; return (c,) + tuple(SC[str(c)])
         except Exception: time.sleep(2 * (p + 1))
-    return c, None, None
+    return c, None, None, False
 S = {}
 with cf.ThreadPoolExecutor(6) as ex:
-    for i, (c, s, d) in enumerate(ex.map(sic, ciks)):
-        S[c] = (s, d)
+    for i, (c, s_, d_, k_) in enumerate(ex.map(sic, ciks)):
+        S[c] = (s_, d_, k_)
         if i % 300 == 0: print('sic', i, flush=True)
+json.dump(SC, open('sic_cache.json', 'w'))
 def wyk(s):
     try: s = int(s)
     except Exception: return None
@@ -59,6 +68,6 @@ def wyk(s):
     if 1000 <= s <= 1099 or 1400 <= s <= 1499 or 2600 <= s <= 2699 or 2800 <= s <= 2829 or 2860 <= s <= 2899 or 3300 <= s <= 3399 or s in (2421, 2429): return 'Basic Materials'
     if 4900 <= s <= 4999: return 'Utilities'
     return 'OK' if True else None
-U['sic'] = U['cik'].map(lambda c: S.get(c, (None, None))[0]); U['sic_opis'] = U['cik'].map(lambda c: S.get(c, (None, None))[1]); U['wyk'] = U['sic'].map(wyk)
+U['sic'] = U['cik'].map(lambda c: S.get(c, (None, None, False))[0]); U['sic_opis'] = U['cik'].map(lambda c: S.get(c, (None, None, False))[1]); U['k10'] = U['cik'].map(lambda c: bool(S.get(c, (None, None, False))[2])); U['wyk'] = U['sic'].map(wyk)
 U.to_parquet('uniwersum.parquet', index=False)
 print('KONIEC', len(U), flush=True)
