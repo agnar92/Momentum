@@ -53,3 +53,7 @@ Nie sprzedawaj z powodu samej ceny lub wyceny — takie sygnały nie miały potw
 ## Czego proces NIE jest
 
 Nie był testowany jako całość; poszczególne elementy mają testy (jakość działa, wycena i timing nie). Finviz nie ma filtra na SG&A, marżę FCF ani liczbę akcji — dlatego krok 2 jest ręczny.
+
+## Narzędzie offline: `docs/raport.html`
+
+Jeden statyczny plik HTML (bez serwera, bez bibliotek). Zapisz go na dysk i otwórz w przeglądarce. Wczytujesz plik „companyfacts” z SEC (adres pokazuje strona po wpisaniu numeru CIK), a strona sama liczy pięć parametrów z kroku 2, daje werdykt „przechodzi / nie przechodzi” i prostą wycenę DCF (+ P/E, FCF yield, PEG). Działa dla spółek raportujących w us-gaap (większość amerykańskich); zagraniczne (20-F / IFRS) sprawdź ręcznie.

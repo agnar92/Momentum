@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raport spółki — sprawdzenie i wycena z raportów SEC</title>
+<style>
+:root{--t:#fff;--t2:#f3f4f6;--tx:#111827;--sz:#6b7280;--lin:#d1d5db;--ok:#15803d;--zle:#b91c1c;--ak:#1d4ed8}
+@media (prefers-color-scheme:dark){:root{--t:#0f172a;--t2:#1e293b;--tx:#e5e7eb;--sz:#94a3b8;--lin:#334155;--ok:#4ade80;--zle:#f87171;--ak:#60a5fa}}
+*{box-sizing:border-box}body{margin:0;background:var(--t);color:var(--tx);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:24px 0 8px}
+.sz{color:var(--sz)}.box{background:var(--t2);border:1px solid var(--lin);border-radius:8px;padding:12px;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--lin);padding:5px 8px;text-align:right}th:first-child,td:first-child{text-align:left}
+input{background:var(--t);color:var(--tx);border:1px solid var(--lin);border-radius:6px;padding:6px 8px;font:inherit;width:120px}
+button{background:var(--ak);color:#fff;border:0;border-radius:6px;padding:7px 12px;font:inherit;cursor:pointer}
+.ok{color:var(--ok);font-weight:600}.zle{color:var(--zle);font-weight:600}.wrap{overflow-x:auto}
+label{display:inline-block;margin:4px 12px 4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Raport spółki z danych SEC</h1>
+<p class="sz">Jeden plik, bez serwera i bez internetu (poza pobraniem danych SEC). Wczytujesz plik „companyfacts” z SEC, strona liczy 5 parametrów jakości i prostą wycenę. Informacja, nie porada inwestycyjna.</p>
+
+<div class="box">
+<b>1. Pobierz dane z SEC (raz na spółkę)</b>
+<ol>
+<li>Znajdź numer CIK spółki: <a href="https://www.sec.gov/search-filings/cik-lookup" target="_blank" rel="noopener">sec.gov — CIK lookup</a> (np. Microsoft = 789019).</li>
+<li>Wpisz CIK: <input id="cik" placeholder="789019"> <button id="link">Pokaż adres pliku</button> <button id="pobierz">Spróbuj pobrać tutaj</button></li>
+<li>Jeśli „pobierz tutaj” nie zadziała (SEC często blokuje takie zapytania z przeglądarki), otwórz pokazany adres w nowej karcie, zapisz plik (Ctrl+S) i wczytaj go niżej.</li>
+<li>Wczytaj plik: <input type="file" id="plik" accept=".json" style="width:auto"></li>
+</ol>
+<div id="komunikat" class="sz"></div>
+</div>
+
+<div id="wynik" hidden>
+<h2 id="nazwa"></h2>
+<h2>2. Pięć parametrów jakości</h2>
+<div class="box" id="werdykt"></div>
+<div class="wrap"><table id="tab"></table></div>
+<p class="sz">Dane z rocznych raportów 10-K (waluta raportu). Brak wiersza = spółka nie raportuje tego pod standardowym znacznikiem — uzupełnij ręcznie z raportu.</p>
+
+<h2>3. Wycena (DCF jak na stronie głównej)</h2>
+<div class="box">
+<label>Cena akcji <input id="cena" type="number" step="0.01" placeholder="np. 420"></label>
+<label>Wzrost przychodów g (%/rok) <input id="g" type="number" step="0.1"></label>
+<label>Marża FCF po SBC (%) <input id="marza" type="number" step="0.1"></label>
+<label>Stopa dyskonta (%) <input id="r" type="number" step="0.1" value="10"></label>
+<label>Wzrost końcowy (%) <input id="tg" type="number" step="0.1" value="3"></label>
+<button id="licz">Przelicz</button>
+<div id="wycena" style="margin-top:10px"></div>
+</div>
+<p class="sz">Zasady jak w aplikacji: przychody rosną g przez 5 lat, potem wzrost liniowo spada do wzrostu końcowego przez kolejne 5 lat; FCF = przychody × marża; wartość = (suma zdyskontowanych FCF + gotówka − dług) ÷ liczba akcji. Marża pomniejszona o koszt akcji pracowniczych (SBC). Domyślne g to mniejsza z CAGR przychodów 3 l. i 25 %; popraw ją własną prognozą (np. wzrost zysku, który podaje spółka lub analitycy). Wycena nie była w testach wskaźnikiem wyboru spółki — to tylko orientacja co do ceny.</p>
+</div>
+</main>
+<script>
+/* ===== logika (testowalna bez DOM) ===== */
+const Raport = (function () {
+  const DNI = 24 * 3600 * 1000;
+  function wartosci(facts, tagi, rodzaj) {
+    // {end: val}: dla każdej daty pierwszy tag z listy, który ma wartość; raporty roczne 10-K; przy powtórkach najnowsze „filed”
+    const out = {};
+    for (const tag of tagi) {
+      const g = (facts["us-gaap"] || {})[tag]; if (!g) continue;
+      const jedn = Object.values(g.units || {})[0]; if (!jedn) continue;
+      const najn = {};
+      for (const x of jedn) {
+        if (x.fp !== "FY" || !/^10-K/.test(x.form || "")) continue;
+        if (rodzaj === "dur") { if (!x.start) continue; const d = (Date.parse(x.end) - Date.parse(x.start)) / DNI; if (d < 340 || d > 390) continue; }
+        if (!najn[x.end] || x.filed > najn[x.end].filed) najn[x.end] = x;
+      }
+      for (const e in najn) if (!(e in out)) out[e] = najn[e].val;
+    }
+    return out;
+  }
+  function wokol(map, end) { // dokładna data albo ±10 dni
+    if (end in map) return map[end];
+    const t = Date.parse(end);
+    for (const e in map) if (Math.abs(Date.parse(e) - t) <= 10 * DNI) return map[e];
+    return null;
+  }
+  function przetworz(d) {
+    const f = d.facts, T = {
+      rev: ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "SalesRevenueGoodsNet"],
+      gp: ["GrossProfit"], koszt: ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
+      sga: ["SellingGeneralAndAdministrativeExpense"], sm: ["SellingAndMarketingExpense", "SellingExpense"], ga: ["GeneralAndAdministrativeExpense"],
+      ocf: ["NetCashProvidedByUsedInOperatingActivities"], capex: ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
+      ni: ["NetIncomeLoss", "ProfitLoss"], sbc: ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"],
+      sh: ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"],
+      cash: ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
+      inw: ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
+      dlt: ["LongTermDebtNoncurrent", "LongTermDebt", "LongTermNotesPayable"], dkr: ["LongTermDebtCurrent", "DebtCurrent", "ShortTermBorrowings"]
+    };
+    const M = {};
+    for (const k in T) M[k] = wartosci(f, T[k], ["cash", "inw", "dlt", "dkr"].includes(k) ? "inst" : "dur");
+    const lata = Object.keys(M.rev).sort().slice(-6); // do 6 ostatnich lat obrotowych (5 + 1 do wzrostu)
+    const wiersze = lata.map((e, i) => {
+      const g = (k) => { const v = wokol(M[k], e); return v === null || v === undefined ? null : v; };
+      const rev = g("rev"); let gp = g("gp"); if (gp === null && rev !== null && g("koszt") !== null) gp = rev - g("koszt");
+      let sga = g("sga"); if (sga === null && (g("sm") !== null || g("ga") !== null)) sga = (g("sm") || 0) + (g("ga") || 0);
+      const ocf = g("ocf"), capex = g("capex"), fcf = ocf !== null && capex !== null ? ocf - Math.abs(capex) : null, sbc = g("sbc");
+      const cash = (g("cash") || 0) + (g("inw") || 0), dlug = (g("dlt") || 0) + (g("dkr") && g("dkr") !== g("dlt") ? g("dkr") : 0);
+      const prev = i > 0 ? wokol(M.rev, lata[i - 1]) : null;
+      return { end: e, rev, gp, sga, sgaGp: sga !== null && gp ? sga / gp : null, fcf, sbc, fcfM: fcf !== null && rev ? fcf / rev : null, fcfSbcM: fcf !== null && rev ? (fcf - (sbc || 0)) / rev : null,
+        ni: g("ni"), cash: g("cash") === null && g("inw") === null ? null : cash, dlug: g("dlt") === null && g("dkr") === null ? null : dlug, sh: g("sh"), wzrost: prev && rev ? rev / prev - 1 : null };
+    });
+    return { nazwa: d.entityName, wiersze: wiersze.slice(-5), wszystkie: wiersze };
+  }
+  function ocena(w) { // w: wiersze (5 lat, od najstarszego)
+    const ost = w[w.length - 1], r = [];
+    r.push({ n: "1. SG&A ÷ zysk brutto < 30 %", v: ost.sgaGp, ok: ost.sgaGp === null ? null : ost.sgaGp < 0.30, fmt: "proc" });
+    const f4 = w.slice(-4).map((x) => x.fcfM), fcfOk = f4.every((x) => x !== null) ? f4.every((x) => x > 0) && ost.fcfM >= 0.10 : null;
+    r.push({ n: "2. Marża FCF ≥ 10 % i FCF dodatni 4 lata", v: ost.fcfM, ok: fcfOk, fmt: "proc" });
+    const brakDlugu = ost.dlug === null && ost.cash !== null, dl = brakDlugu ? 0 : ost.dlug;
+    const net = ost.cash !== null && dl !== null ? ost.cash - dl : null, dn = ost.ni > 0 && dl !== null ? dl / ost.ni : null;
+    r.push({ n: "3. Gotówka netto > 0 albo dług ≤ 4× zysk netto", v: net, ok: net === null && dn === null ? null : (net !== null && net > 0) || (dn !== null && dn <= 4), fmt: "kwota", dod: (dn !== null ? "dług ÷ zysk = " + dn.toFixed(1).replace(".", ",") + "×" : "") + (brakDlugu ? "; brak znaczników długu w raporcie — przyjęto 0, sprawdź w 10-K" : "") });
+    const a = w[w.length - 4] && w[w.length - 4].sh, b = ost.sh, zm = a && b ? b / a - 1 : null;
+    r.push({ n: "4. Liczba akcji w 3 lata nie rośnie > 2 %", v: zm, ok: zm === null ? null : zm <= 0.02, fmt: "proc" });
+    const wz = w.map((x) => x.wzrost).filter((x) => x !== null), lat10 = wz.filter((x) => x > 0.10).length;
+    r.push({ n: "5. Przychody > 10 % w ≥ 3 z 5 lat", v: lat10, ok: wz.length ? lat10 >= 3 : null, fmt: "lata", dod: "z " + wz.length + " lat z danymi" });
+    const trzy = r[0].ok === true && r[1].ok === true && r[2].ok === true, dod = r[3].ok === true || r[4].ok === true;
+    const spadek = w.length >= 3 && w[w.length - 1].wzrost !== null && w[w.length - 2].wzrost !== null && w[w.length - 1].wzrost < 0 && w[w.length - 2].wzrost < 0;
+    const brak = r.some((x) => x.ok === null);
+    return { kryteria: r, przechodzi: trzy && dod && !spadek, spadek, brak };
+  }
+  function dcf(p) {
+    const { rev, marza, g, akcje, gotowka = 0, dlug = 0, r = 0.10, tg = 0.03, lata = 5, wyg = 5 } = p;
+    if (!(rev > 0) || !(marza > 0) || !(akcje > 0) || !isFinite(g) || r <= tg) return null;
+    let pv = 0, v = rev; const n = lata + wyg;
+    for (let t = 1; t <= n; t++) { const gt = t <= lata ? g : g + (tg - g) * (t - lata) / wyg; v *= 1 + gt; pv += v * marza / Math.pow(1 + r, t); }
+    pv += v * marza * (1 + tg) / (r - tg) / Math.pow(1 + r, n);
+    return (pv + gotowka - dlug) / akcje;
+  }
+  function domyslne(w) {
+    const ost = w[w.length - 1], a = w[w.length - 4], cagr = a && a.rev > 0 && ost.rev > 0 ? Math.pow(ost.rev / a.rev, 1 / 3) - 1 : null;
+    const m = w.map((x) => x.fcfSbcM).filter((x) => x !== null).sort((x, y) => x - y), med = m.length ? m[Math.floor((m.length - 1) / 2)] : null;
+    return { g: cagr === null ? null : Math.max(0, Math.min(0.25, cagr)), marza: med === null ? null : Math.max(0, Math.min(0.6, med)) };
+  }
+  return { przetworz, ocena, dcf, domyslne };
+})();
+if (typeof module !== "undefined") module.exports = Raport;
+</script>
+<script>
+/* ===== interfejs ===== */
+(function () {
+  if (typeof document === "undefined") return;
+  const $ = (id) => document.getElementById(id); let dane = null;
+  const proc = (x) => x === null || x === undefined || !isFinite(x) ? "–" : (x * 100).toFixed(1).replace(".", ",") + " %";
+  const kw = (x) => x === null || x === undefined || !isFinite(x) ? "–" : (Math.abs(x) >= 1e9 ? (x / 1e9).toFixed(2).replace(".", ",") + " mld" : (x / 1e6).toFixed(0) + " mln");
+  const msg = (t) => { $("komunikat").textContent = t; };
+  function adres() { const c = String($("cik").value).replace(/\D/g, ""); if (!c) { msg("Wpisz numer CIK."); return null; } return "https://data.sec.gov/api/xbrl/companyfacts/CIK" + c.padStart(10, "0") + ".json"; }
+  $("link").onclick = () => { const a = adres(); if (a) { $("komunikat").innerHTML = 'Adres pliku: <a href="' + a + '" target="_blank" rel="noopener">' + a + "</a> — otwórz, zapisz (Ctrl+S) i wczytaj w kroku 4."; } };
+  $("pobierz").onclick = async () => { const a = adres(); if (!a) return; msg("Pobieranie…"); try { const r = await fetch(a); if (!r.ok) throw new Error(r.status); pokaz(await r.json()); } catch (e) { msg("Nie udało się pobrać z przeglądarki (blokada SEC / CORS). Użyj przycisku „Pokaż adres pliku”, zapisz plik i wczytaj go ręcznie."); } };
+  $("plik").onchange = (e) => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { pokaz(JSON.parse(rd.result)); } catch (x) { msg("To nie jest poprawny plik JSON z SEC."); } }; rd.readAsText(f); };
+  function pokaz(d) {
+    if (!d.facts || !d.facts["us-gaap"]) { msg("Brak danych us-gaap w pliku (spółka zagraniczna raportuje inaczej — użyj raportu 10-K / 20-F ręcznie)."); return; }
+    dane = Raport.przetworz(d); if (!dane.wiersze.length) { msg("Brak rocznych raportów 10-K w pliku."); return; }
+    msg("Wczytano: " + dane.nazwa); $("wynik").hidden = false; $("nazwa").textContent = dane.nazwa;
+    const o = Raport.ocena(dane.wiersze);
+    $("werdykt").innerHTML = (o.przechodzi ? '<span class="ok">✔ Przechodzi filtr jakości</span>' : '<span class="zle">✘ Nie przechodzi filtru jakości</span>') + (o.spadek ? ' · <span class="zle">przychody spadają drugi rok z rzędu</span>' : "") + (o.brak ? ' · <span class="sz">brak części danych — uzupełnij z raportu</span>' : "") +
+      "<ul>" + o.kryteria.map((k) => "<li>" + k.n + ": <b>" + (k.fmt === "proc" ? proc(k.v) : k.fmt === "kwota" ? kw(k.v) : k.v === null ? "–" : k.v) + "</b> " + (k.dod ? "<span class='sz'>(" + k.dod + ")</span> " : "") + (k.ok === null ? "<span class='sz'>brak danych</span>" : k.ok ? '<span class="ok">✔</span>' : '<span class="zle">✘</span>') + "</li>").join("") + "</ul>";
+    const w = dane.wiersze, wk = [["Koniec roku obrotowego", (x) => x.end], ["Przychody", (x) => kw(x.rev)], ["Wzrost przychodów", (x) => proc(x.wzrost)], ["Zysk brutto", (x) => kw(x.gp)], ["SG&A", (x) => kw(x.sga)], ["SG&A ÷ zysk brutto", (x) => proc(x.sgaGp)],
+      ["Zysk netto", (x) => kw(x.ni)], ["Wolne przepływy (FCF)", (x) => kw(x.fcf)], ["Marża FCF", (x) => proc(x.fcfM)], ["Marża FCF po SBC", (x) => proc(x.fcfSbcM)], ["Gotówka (z inwestycjami krótkoterm.)", (x) => kw(x.cash)], ["Dług", (x) => kw(x.dlug)], ["Liczba akcji (średnia rozwodniona)", (x) => x.sh === null ? "–" : (x.sh / 1e6).toFixed(0) + " mln"]];
+    $("tab").innerHTML = wk.map(([n, f], i) => (i === 0 ? "<tr>" : "<tr>") + (i === 0 ? "<th>" + n + "</th>" + w.map((x) => "<th>" + f(x) + "</th>").join("") : "<td>" + n + "</td>" + w.map((x) => "<td>" + f(x) + "</td>").join("")) + "</tr>").join("");
+    const dm = Raport.domyslne(dane.wszystkie); $("g").value = dm.g === null ? "" : (dm.g * 100).toFixed(1); $("marza").value = dm.marza === null ? "" : (dm.marza * 100).toFixed(1); $("wycena").textContent = "";
+  }
+  $("licz").onclick = () => {
+    if (!dane) return; const w = dane.wiersze, ost = w[w.length - 1], cena = parseFloat($("cena").value), g = parseFloat($("g").value) / 100, m = parseFloat($("marza").value) / 100, r = parseFloat($("r").value) / 100, tg = parseFloat($("tg").value) / 100;
+    const p = { rev: ost.rev, marza: m, g, akcje: ost.sh, gotowka: ost.cash || 0, dlug: ost.dlug || 0, r, tg };
+    const bear = Raport.dcf({ ...p, g: g * 0.6, marza: m * 0.85 }), baza = Raport.dcf(p), bull = Raport.dcf({ ...p, g: g * 1.2, marza: m * 1.1 });
+    if (baza === null) { $("wycena").textContent = "Brak danych do wyceny (przychody, marża, liczba akcji lub stopa dyskonta ≤ wzrostu końcowego)."; return; }
+    const pot = (v) => isFinite(cena) && cena > 0 ? " (" + (v / cena - 1 >= 0 ? "+" : "") + ((v / cena - 1) * 100).toFixed(0) + " % vs cena)" : "";
+    const pe = isFinite(cena) && ost.ni > 0 && ost.sh ? cena / (ost.ni / ost.sh) : null, fy = isFinite(cena) && ost.fcf && ost.sh ? ost.fcf / (ost.sh * cena) : null;
+    $("wycena").innerHTML = "Wartość na akcję: pesymistyczna <b>" + bear.toFixed(2) + "</b>" + pot(bear) + " · bazowa <b>" + baza.toFixed(2) + "</b>" + pot(baza) + " · optymistyczna <b>" + bull.toFixed(2) + "</b>" + pot(bull) +
+      (pe !== null ? "<br>P/E (ostatni rok): <b>" + pe.toFixed(1).replace(".", ",") + "</b>" : "") + (fy !== null ? " · FCF yield: <b>" + proc(fy) + "</b>" : "") + (pe !== null && g > 0 ? " · PEG przy g = " + (g * 100).toFixed(1) + " %: <b>" + (pe / (g * 100)).toFixed(2).replace(".", ",") + "</b>" : "");
+  };
+})();
+</script>
+</body>
+</html>
