@@ -6,8 +6,8 @@ CIKS = sorted(U[U.rank2 <= 600]['cik'].unique()); print('CIK:', len(CIKS), flush
 T = {'rev': ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet', 'SalesRevenueGoodsNet'], 'gp': ['GrossProfit'], 'koszt': ['CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold'],
      'sga': ['SellingGeneralAndAdministrativeExpense'], 'sm': ['SellingAndMarketingExpense', 'SellingExpense'], 'ga': ['GeneralAndAdministrativeExpense'], 'ocf': ['NetCashProvidedByUsedInOperatingActivities'],
      'capex': ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'], 'ni': ['NetIncomeLoss', 'ProfitLoss'], 'cash': ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'],
-     'inw': ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'], 'dlt': ['LongTermDebtNoncurrent', 'LongTermDebt', 'LongTermNotesPayable'], 'dkr': ['LongTermDebtCurrent', 'DebtCurrent', 'ShortTermBorrowings']}
-INV = {tag: k for k, v in T.items() for tag in v}; INST = {'cash', 'inw', 'dlt', 'dkr'}
+     'inw': ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'], 'dlt': ['LongTermDebtNoncurrent', 'LongTermDebt', 'LongTermNotesPayable'], 'dkr': ['LongTermDebtCurrent', 'DebtCurrent', 'ShortTermBorrowings'], 'eq': ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest']}
+INV = {tag: k for k, v in T.items() for tag in v}; INST = {'cash', 'inw', 'dlt', 'dkr', 'eq'}
 def pob(c):
     for p in range(5):
         try:
