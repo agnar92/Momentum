@@ -13,11 +13,10 @@ LISTY = {'rev': PR['rev'], 'ni': ['NetIncomeLoss', 'ProfitLoss'], 'koszt': ['Cos
          'inw': ['ShortTermInvestments', 'MarketableSecuritiesCurrent', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'], 'dlt': ['LongTermDebtNoncurrent', 'LongTermDebt', 'LongTermNotesPayable'], 'dkr': ['LongTermDebtCurrent', 'DebtCurrent', 'ShortTermBorrowings'], 'sm': ['SellingAndMarketingExpense', 'SellingExpense'], 'capex': ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets']}
 F['p'] = [LISTY[k].index(t) if k in LISTY and t in LISTY[k] else 0 for k, t in zip(F.k, F.tag)]
 F = F.sort_values(['cik', 'k', 'end', 'p', 'filed'])
-B = F.drop_duplicates(['cik', 'k', 'end'])            # najlepszy tag, najwcześniej złożony
-FD = {c: g for c, g in B.groupby('cik')}
+FD = {c: g for c, g in F.groupby('cik')}
 def pobierz(g, k, end, t, tol=12):
     s = g[(g.k == k) & (g.filed <= t) & ((g.end - end).abs() <= pd.Timedelta(days=tol))]
-    return None if s.empty else float(s.iloc[0]['val'])
+    return None if s.empty else float(s.sort_values(['p', 'filed']).iloc[0]['val'])
 rows = []
 for r in U.itertuples():
     g = FD.get(r.cik)
@@ -39,8 +38,8 @@ for r in U.itertuples():
     gr = [revs[i] / revs[i + 1] - 1 for i in range(5) if revs[i] and revs[i + 1]]
     rows.append(dict(rok=r.rok, t=r.t, cik=r.cik, kap=r.kap, nm=ni / rev if ni is not None else np.nan, gm=gp / rev if gp is not None else np.nan, sga_gp=sga / gp if sga is not None and gp and gp > 0 else np.nan,
                      fcf_m=(ocf - abs(cx)) / rev if ocf is not None and cx is not None else np.nan, ltd_ni=(dlug / ni if ni and ni > 0 else (99.0 if ni is not None else np.nan)) if (dlt is not None or dkr is not None) or ni is not None else np.nan,
-                     nc_mc=(cash - dlug) / r.kap if (cash or dlug) else np.nan, capex_ni=abs(cx) / ni if cx is not None and ni and ni > 0 else (99.0 if cx is not None and ni is not None else np.nan), lata10=sum(1 for x in gr if x > 0.10) if len(gr) >= 4 else np.nan))
-X = pd.DataFrame(rows); print('wiersze z fundamentami:', len(X), X.groupby('rok').size().to_dict(), flush=True)
+                     nc_mc=(cash - dlug) / r.kap if (cash or dlug) else np.nan, capex_ni=abs(cx) / ni if cx is not None and ni and ni > 0 else (99.0 if cx is not None and ni is not None else np.nan), lata10=sum(1 for x in gr if x > 0.10) if len(gr) >= 4 else np.nan, pos5=sum(1 for x in gr if x > 0) if len(gr) == 5 else np.nan, cagr5=(revs[0] / revs[5]) ** 0.2 - 1 if revs[0] and revs[5] and revs[5] > 0 else np.nan, e_anchor=e))
+X = pd.DataFrame(rows); X.to_parquet('cechy.parquet', index=False); print('wiersze z fundamentami:', len(X), X.groupby('rok').size().to_dict(), flush=True)
 CE = {'SG&A ÷ zysk brutto (mniej = lepiej)': ('sga_gp', -1), 'marża FCF': ('fcf_m', 1), 'marża netto': ('nm', 1), 'marża brutto': ('gm', 1), 'gotówka netto ÷ kapitalizacja': ('nc_mc', 1), 'capex ÷ zysk netto (mniej = lepiej)': ('capex_ni', -1)}
 for n, (c, k) in CE.items(): X['p_' + c] = X.groupby('rok')[c].rank(pct=True) if k == 1 else 1 - X.groupby('rok')[c].rank(pct=True)
 pc = [f'p_{c}' for c, k in CE.values()]; X['n'] = X[pc].notna().sum(1); X['Q'] = np.where(X['n'] >= 3, (X[pc].sum(1) + 0.5 * (len(pc) - X['n'])) / len(pc), np.nan)
