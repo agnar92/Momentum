@@ -2,7 +2,7 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 _s = open(os.path.join(HERE, 'd10_etap136.py')).read()
 exec(_s[:_s.index("H = {12:")])
-m0 = pd.Period('2025-01', 'M')
+m0 = pd.Period('2024-12', 'M')
 AP2 = P[P.t.isin(set(X.t))].drop_duplicates(['t', 'ym']).pivot(index='ym', columns='t', values='adj').sort_index()
 def zw0(t):
     s = AP2[t].dropna().loc[m0:]; return s.iloc[-1] / s.iloc[0] - 1 if len(s) and s.index[0] == m0 else np.nan

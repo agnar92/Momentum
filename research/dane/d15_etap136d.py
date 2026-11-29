@@ -55,11 +55,11 @@ def symuluj(wejscie, trzymaj, limit=0.10):
     return pd.Series(wart), poz
 def cagr(s, a, b=None):
     x = s.loc[a:b] if b else s.loc[a:]; return (x.iloc[-1] / x.iloc[0]) ** (12 / (len(x) - 1)) - 1
-P0, P1, P25 = pd.Period('2012-01', 'M'), pd.Period('2019-01', 'M'), pd.Period('2025-01', 'M')
+P0, P1, P25 = pd.Period('2012-01', 'M'), pd.Period('2019-01', 'M'), pd.Period('2024-12', 'M')
 S0 = SPY.loc[P0:DO]; S0 = S0 / S0.iloc[0]
 def linia(n, s, poz=None):
     return {'portfel': n, 'rocznie 2012–26': f'{100 * cagr(s, P0):.1f} %', '2012–18': f'{100 * cagr(s, P0, P1):.1f} %', '2019–26': f'{100 * cagr(s, P1):.1f} %', 'obsunięcie': f"{100 * float((s / s.cummax() - 1).min()):.0f} %", 'śr. pozycji': '—' if poz is None else f'{np.mean(list(poz.values())):.1f}',
-            'od I 2025': f'{100 * (s.loc[DO] / s.loc[P25] - 1):+.1f} %', 'pozycji XI 2026': '—' if poz is None else str(poz[MIES[-2]]) + ' (przegląd X 2026)'}
+            'od końca XII 2024': f'{100 * (s.loc[DO] / s.loc[P25] - 1):+.1f} %', 'pozycji XI 2026': '—' if poz is None else str(poz[MIES[-2]]) + ' (przegląd X 2026)'}
 rows = [linia('SPY (S&P 500)', S0)]; wyn = {}
 for n, we, tr in (('A: wejście 7/7, trzymanie ≥ 6/7 (reguła użytkownika, przegląd miesięczny, PEG z historii)', 7, 6), ('dla porównania: wejście ≥ 6/7, trzymanie ≥ 6/7', 6, 6), ('dla porównania: co miesiąc od nowa 7/7', 7, 7)):
     s, poz = symuluj(we, tr); wyn[n] = (s, poz); rows.append(linia(n, s, poz)); print(rows[-1], flush=True)

@@ -3,7 +3,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _s = open(os.path.join(HERE, 'd10_etap136.py')).read()
 exec(_s[:_s.index("H = {12:")])
 SPYj = json.loads(urllib.request.urlopen(f"https://eodhd.com/api/eod/SPY.US?period=m&from=2024-10-01&api_token={os.environ['EODHD_API_KEY']}&fmt=json", timeout=60).read())
-SPY = pd.Series({pd.Period(r['date'][:7], 'M'): r['adjusted_close'] for r in SPYj}); m0 = pd.Period('2025-01', 'M')
+SPY = pd.Series({pd.Period(r['date'][:7], 'M'): r['adjusted_close'] for r in SPYj}); m0 = pd.Period('2024-12', 'M')
 print('okres:', m0, '→', DO, ' SPY:', round(100 * (SPY[DO] / SPY[m0] - 1), 1), '%', flush=True)
 def zwrot(t): 
     s = AP[t].dropna(); s = s.loc[m0:]
