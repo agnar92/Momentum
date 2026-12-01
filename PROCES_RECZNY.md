@@ -61,3 +61,20 @@ Nie był testowany jako całość; poszczególne elementy mają testy (jakość 
 ## Narzędzie offline: `docs/raport.html`
 
 Jeden statyczny plik HTML (bez serwera, bez bibliotek). Zapisz go na dysk i otwórz w przeglądarce. Wczytujesz plik „companyfacts” z SEC (adres pokazuje strona po wpisaniu numeru CIK), a strona sama liczy pięć parametrów z kroku 2, daje werdykt „przechodzi / nie przechodzi” i prostą wycenę DCF (+ P/E, FCF yield, PEG). Działa dla spółek raportujących w us-gaap (większość amerykańskich); zagraniczne (20-F / IFRS) sprawdź ręcznie.
+
+## Część dywidendowa (stabilna) — screener Finviz i ręczna kontrola
+
+Wynik testu (etap 137b, 2012–26): 10 wzrostowych (🏰, najwyższy wynik jakości) + 10 stabilnych (dywidenda rośnie 5 lat z rzędu, najwyższa stopa), po 5 %: 16,6 % rocznie, obsunięcie −18,9 %, najgorszy rok −6,2 %, stopa dywidendy ok. 3 % (SPY 14,2 %, −23,9 %, −18,2 %).
+
+**Krok 1. Finviz** (wklej adres):
+
+https://finviz.com/screener.ashx?v=161&f=cap_largeover,fa_div_o3,fa_payoutratio_u75&o=-dividendyield
+
+Duże spółki (> 10 mld $), stopa dywidendy > 3 %, wypłata < 75 % zysku; sortowanie od najwyższej stopy; widok 161 pokazuje kolumnę Dividend i Payout Ratio. Luźniej: zmień `fa_div_o3` na `fa_div_o2` (> 2 %). Gdyby adres nie działał: Screener → Fundamental → Dividend Yield, Payout Ratio; Descriptive → Market Cap: +Large.
+Na naszych danych z 28.11.2026 (top 500 bez banków, naftowych, energetyki, REIT-ów): stopa ≥ 3 % ma 67 spółek, ≥ 2 % 127 spółek; z dodatkowym warunkiem „dywidenda rośnie 5 lat z rzędu” zostaje 21 (≥ 3 %) lub 55 (≥ 2 %).
+
+**Krok 2. Ręcznie: czy dywidenda rosła w każdym z 5 ostatnich lat.** Finviz nie ma darmowego filtra na serię podwyżek. Dla każdej spółki z listy otwórz `stockanalysis.com/stocks/TICKER/dividend/` i sprawdź, czy roczna dywidenda na akcję w każdym z ostatnich 5 pełnych lat była wyższa niż rok wcześniej (min. o 0,5 %); nie może być obniżki ani roku bez podwyżki.
+
+**Krok 3. Wybór 10.** Z tych, które przeszły krok 2, bierz 10 o najwyższej stopie dywidendy (zbyt wysoka stopa > 8 % bywa sygnałem kłopotów — odrzuć lub sprawdź powód). Po 5 % konta każda. Przegląd raz w roku (styczeń): sprzedaj spółkę, której dywidenda spadła lub przestała rosnąć, i uzupełnij z listy.
+
+**Sektory:** test nie obejmował banków, naftowych, energetyki, REIT-ów i materiałów — Finviz pokaże je z wysoką stopą, usuń ich ręcznie albo świadomie włącz (nie sprawdzałem tego).
