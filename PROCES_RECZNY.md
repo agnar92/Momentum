@@ -13,7 +13,7 @@ Co robi: kapitalizacja > 10 mld $, marża netto > 25 %, marża brutto > 60 %, ma
 Na danych z 28.11.2026 (nasza lista 500) filtr zostawia 18 spółek (MSFT, NVDA, GOOG, GOOGL, TSM, META, MU, PLTR, ANET, ADI, ISRG, VRTX, REGN, FTNT, NTES, RMD, UTHR, EXEL); 11 z nich spełnia wszystkie 3 klucze Buffetta (marża netto, dług, SG&A), reszta wymaga sprawdzenia SG&A w kroku 2.
 
 Luźniejszy wariant (ok. 40 spółek): zmień `fa_netmargin_o25,fa_grossmargin_o60,fa_opermargin_o30` na `fa_netmargin_o20,fa_grossmargin_o50`.
-Ściślejszy (ok. 12 spółek): `fa_netmargin_o25,fa_grossmargin_o65,fa_opermargin_o30`.
+Ściślejszy (ok. 12 spółek): `fa_netmargin_o25,fa_grossmargin_o70,fa_opermargin_o30`.
 Gdyby adres przestał działać: Screener → zakładka Fundamental → ustaw te filtry ręcznie (Net Profit Margin, Gross Margin, Operating Margin, Debt/Equity) + Descriptive → Market Cap: +Large.
 
 Odrzuć ręcznie sektory: Financial, Basic Materials, Energy, Utilities, Real Estate (filtr marży brutto usuwa większość, ale nie wszystkie). Uwaga na spółki cykliczne (pamięci i półprzewodniki: MU, WDC, LRCX) — chwilowo wysokie marże w szczycie cyklu; sprawdź, czy marże były wysokie także 3–5 lat temu.
@@ -68,9 +68,9 @@ Wynik testu (etap 137b, 2012–26): 10 wzrostowych (🏰, najwyższy wynik jako�
 
 **Krok 1. Finviz** (wklej adres):
 
-https://finviz.com/screener.ashx?v=161&f=cap_largeover,fa_div_o3,fa_payoutratio_u75&o=-dividendyield
+https://finviz.com/screener.ashx?v=161&f=cap_largeover,fa_div_o3,fa_payoutratio_u70&o=-dividendyield
 
-Duże spółki (> 10 mld $), stopa dywidendy > 3 %, wypłata < 75 % zysku; sortowanie od najwyższej stopy; widok 161 pokazuje kolumnę Dividend i Payout Ratio. Luźniej: zmień `fa_div_o3` na `fa_div_o2` (> 2 %). Gdyby adres nie działał: Screener → Fundamental → Dividend Yield, Payout Ratio; Descriptive → Market Cap: +Large.
+Duże spółki (> 10 mld $), stopa dywidendy > 3 %, wypłata < 70 % zysku; sortowanie od najwyższej stopy; widok 161 pokazuje kolumnę Dividend i Payout Ratio. Luźniej: zmień `fa_div_o3` na `fa_div_o2` (> 2 %). Gdyby adres nie działał: Screener → Fundamental → Dividend Yield, Payout Ratio; Descriptive → Market Cap: +Large.
 Na naszych danych z 28.11.2026 (top 500 bez banków, naftowych, energetyki, REIT-ów): stopa ≥ 3 % ma 67 spółek, ≥ 2 % 127 spółek; z dodatkowym warunkiem „dywidenda rośnie 5 lat z rzędu” zostaje 21 (≥ 3 %) lub 55 (≥ 2 %).
 
 **Krok 2. Ręcznie: czy dywidenda rosła w każdym z 5 ostatnich lat.** Finviz nie ma darmowego filtra na serię podwyżek. Dla każdej spółki z listy otwórz `stockanalysis.com/stocks/TICKER/dividend/` i sprawdź, czy roczna dywidenda na akcję w każdym z ostatnich 5 pełnych lat była wyższa niż rok wcześniej (min. o 0,5 %); nie może być obniżki ani roku bez podwyżki.
