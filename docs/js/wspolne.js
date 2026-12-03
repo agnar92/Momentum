@@ -321,7 +321,7 @@
         return out;
     }
 
-    // składniki ocen (jak GRUPY w momentum/ocena.py): [pole, nazwa]
+    // składniki ocen: wzrost / wycena na surowych wskaźnikach; siła finansowa na czterech filarach
     const GRUPY = {
         wzrost: [["rev_1y", "Przychody 1 rok"], ["rev_cagr3", "Przychody 3 lata (rocznie)"], ["rev_cagr5", "Przychody 5 lat (rocznie)"], ["ni_1y", "Zysk netto 1 rok"],
             ["ni_5y", "Zysk netto 5 lat"], ["eps_next5", "Prognoza EPS 5 lat"], ["rev_lata_10", "Lata z przychodami > 10 %"], ["zysk_lata", "Lata ze wzrostem zysku"], ["przysp", "Tempo przychodów (przyspiesza)"]],
