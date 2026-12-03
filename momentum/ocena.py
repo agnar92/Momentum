@@ -466,7 +466,7 @@ OGOLNA = GRUPY["sila"]
 
 
 def percentyle(rows, pole, kier, grupa=None):
-    """Dla każdego wiersza: percentyl wartości `pole` wśród wszystkich spółek (grupa=None; etap 77, decyzja użytkownika: odniesienie do całej 500)
+    """Dla każdego wiersza: percentyl wartości `pole` wśród wszystkich spółek (grupa=None; etap 77, decyzja użytkownika: odniesienie do całego uniwersum)
     albo w jego grupie (np. grupa="sector"); 0..1, 1 = najlepiej wg kierunku, None gdy brak."""
     klucz = (lambda r: r[grupa]) if grupa else (lambda r: "wszystkie")
     od_sek = {}
