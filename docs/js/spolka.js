@@ -800,16 +800,16 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
           ${etk.map((e) => `<text x="${e.x + 6}" y="${e.y + 4}" class="kr-tx kr-tx-b" style="fill:${kol[e.k]}">${W.fmtCena(e.w.ceny[5])}</text>`).join("")}
         </svg>`;
     }
-    // werdykt: co przemawia za, a co przeciw — zebrane z kryteriów 7/7, list Lyncha (bez ocen własnych) oraz ostrzeżeń
+    // werdykt: dodatkowe reguły Lyncha i ostrzeżenia, bez powtarzania checklist z kroków
     function zaPrzeciwListy() {
         const za = [], przeciw = [], byl = new Set();
         const dodaj = (co, ok, zr) => { if (ok === null || ok === undefined || byl.has(co)) return; byl.add(co); (ok ? za : przeciw).push([co, zr]); };
         const L = K.lynch || {};
         // Kryteria 7/7 i wspólna lista „przed zakupem” są już pokazane w odpowiednich krokach.
         // W werdykcie zostają tylko dodatkowe, niepowtórzone reguły zależne od typu spółki.
-        const pokazaneWKrokach = [/PEG/i, /P\\/E/i, /sprzedaż nie hamuje/i, /wzrost przychodów nie hamuje/i,
+        const pokazaneWKrokach = [/PEG/i, /P\/E/i, /sprzedaż nie hamuje/i, /wzrost przychodów nie hamuje/i,
             /fundamenty nie słabną/i, /wysoka marża netto/i, /dywidenda bez cięć/i, /sprzedaż nie spada 2 lata/i,
-            /zarząd nie rozwadnia/i, /gotówka netto dodatnia/i, /niskie P\\/E nie przy zysku na szczycie/i];
+            /zarząd nie rozwadnia/i, /gotówka netto dodatnia/i, /niskie P\/E nie przy zysku na szczycie/i];
         (L.lista || []).forEach(([co, , ok]) => { if (!pokazaneWKrokach.some((re) => re.test(co))) dodaj(co, ok, "Lynch: dodatkowa reguła"); });
         (L.unikaj || []).forEach(([co, w, ok]) => { if (!/oceń sam/.test(w) && ok === false) dodaj(co, false, "Lynch: czego unikać"); });
         (K.ostrzezenia || []).forEach((t) => dodaj(typeof t === "string" ? t : (t.t || t[0] || ""), false, "ostrzeżenie"));
