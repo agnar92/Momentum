@@ -884,11 +884,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (i === 0) {
             const p = f ? f.pyt : {}, sf = SF;
             const z = sf.zysk.filter(W.ok), zOst = z[z.length - 1], zRos = z.length >= 2 && zOst > z[z.length - 2];
-            const zw = [];
-            if (W.ok(M.div) && M.div > 0) zw.push(`dywidenda ${W.fmtPct(M.div, 1)} rocznie`);
-            if (W.ok(M.skup_netto_mc) && M.skup_netto_mc > 0) zw.push(`skup netto ${W.fmtPct(M.skup_netto_mc, 1)} kapitalizacji`);
-            const mob = SZER < 700, szG = mob ? SZER - 60 : (SZER - 90) / 2, szP = mob ? SZER - 80 : (SZER - 140) / 3;
-            const pod = (n, w, kolor, fmt, odZera = true) => `<div class="kr-pod"><div class="mut male">${n}</div>${mini(sf.et, w, kolor, fmt, 110, szP, odZera)}</div>`;
+            const mob = SZER < 700, szG = mob ? SZER - 60 : (SZER - 90) / 2;
             return `<div class="kr-pyt">
               <div class="pole"><div class="kr-q"><span class="kr-nr">1</span><b>Czy przychody rosną?</b></div>
                 <div class="kr-odp">${tn(p.przychody)} ${W.ok(M.rev_cagr3) ? `${W.fmtPct(M.rev_cagr3, 0, true)} rocznie przez 3 lata, ${W.fmtPct(M.rev_1y, 0, true)} w ostatnim roku` : ""}</div>
@@ -896,9 +892,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
               <div class="pole"><div class="kr-q"><span class="kr-nr">2</span><b>Czy zarabia?</b></div>
                 <div class="kr-odp">${tn(p.zysk)} ${W.ok(zOst) ? `${kw(zOst)} ${WAL} ${sf.zyskNazwa}${z.length >= 2 ? (zRos ? ", rośnie" : ", spada") : ""}` : ""}</div>
                 ${mini(sf.et, sf.zysk, "var(--zielony)", kw, 150, szG)}</div></div>
-              <div class="pole kr-zwrot"><div class="kr-q"><span class="kr-nr">3</span><b>Czy oddaje gotówkę akcjonariuszom?</b></div>
-                <div class="kr-odp">${tn(f ? p.zwrot : null)} ${esc(zw.join(", "))}</div>
-                <div class="kr-pody">${pod("Skup akcji (rocznie)", sf.skup, "var(--fiolet)", kw)}${pod("Liczba akcji (mniej = skup)", sf.akcje, "var(--fiolet)", szt, false)}${pod("Dywidendy wypłacone (rocznie)", sf.dyw, "var(--fiolet)", kw)}</div></div>
               ${f ? `<div class="kr-faza"><div class="kr-faza-t">${esc(K.t)} jest w fazie <b>${f.nr}: ${esc(f.nazwa)}</b></div>
                 ${etapy(f.nr)}<p class="male" style="margin:10px 0 6px">${esc(CYKL[f.nr])}</p>${wykresFaz(sf)}</div>`
                 : '<p class="mut">Za mało danych, żeby określić fazę spółki.</p>'}`;
