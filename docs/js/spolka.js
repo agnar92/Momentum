@@ -807,9 +807,9 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
         const L = K.lynch || {};
         // Kryteria 7/7 i wspólna lista „przed zakupem” są już pokazane w odpowiednich krokach.
         // W werdykcie zostają tylko dodatkowe, niepowtórzone reguły zależne od typu spółki.
-        const pokazaneWKrokach = [/PEG/i, /P\/E/i, /sprzedaż nie hamuje/i, /wzrost przychodów nie hamuje/i,
-            /fundamenty nie słabną/i, /wysoka marża netto/i, /dywidenda bez cięć/i, /sprzedaż nie spada 2 lata/i,
-            /zarząd nie rozwadnia/i, /gotówka netto dodatnia/i, /niskie P\/E nie przy zysku na szczycie/i];
+        const pokazaneWKrokach = [/PEG/i, /P.?E/i, /fundamenty nie słabną/i, /wysoka marża netto/i,
+            /dywidenda bez cięć/i, /sprzedaż nie spada 2 lata/i, /zarząd nie rozwadnia/i, /gotówka netto dodatnia/i,
+            /niskie P.?E nie przy zysku na szczycie/i, /fundusze/i, /zmiany w zarządzie/i];
         (L.lista || []).forEach(([co, , ok]) => { if (!pokazaneWKrokach.some((re) => re.test(co))) dodaj(co, ok, "Lynch: dodatkowa reguła"); });
         (L.unikaj || []).forEach(([co, w, ok]) => { if (!/oceń sam/.test(w) && ok === false) dodaj(co, false, "Lynch: czego unikać"); });
         (K.ostrzezenia || []).forEach((t) => dodaj(typeof t === "string" ? t : (t.t || t[0] || ""), false, "ostrzeżenie"));
