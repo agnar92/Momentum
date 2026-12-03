@@ -430,12 +430,12 @@ def zmiana_akcji(sh, splity=()):
 def rozklady(rows):
     """{"wszystkie": {pole: posortowane wartości}} — do przeliczenia oceny w przeglądarce, gdy użytkownik wpisze brakujące dane."""
     out = {}
-    for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA)]:
-        for p, _ in pola:
-            for r in rows:
-                v = r["m"].get(p)
-                if v is not None and not (p in ("pe", "peg", "pfcf", "ps") and v <= 0):
-                    out.setdefault("wszystkie", {}).setdefault(p, []).append(round(v, 4))
+    surowe = list(GRUPY["wzrost"]) + SILA_SUROWE + list(GRUPY["wycena"])
+    for p, _ in surowe:
+        for r in rows:
+            v = r["m"].get(p)
+            if v is not None and not (p in ("pe", "peg", "pfcf", "ps") and v <= 0) and not (p == "de" and v < 0):
+                out.setdefault("wszystkie", {}).setdefault(p, []).append(round(v, 4))
     return {s: {p: sorted(v) for p, v in d.items() if len(v) >= 5} for s, d in out.items()}
 
 
@@ -445,13 +445,23 @@ def _pct(x):
 
 
 # --- oceny względem sektora --------------------------------------------------------------------------------------
+SILA_SUROWE = [
+    ("gm", 1), ("om", 1), ("nm", 1), ("roe", 1), ("roa", 1), ("roce", 1), ("fcf_margin", 1),
+    ("de", -1), ("qr", 1), ("net_cash_mc", 1), ("akcje_3l", -1), ("capex_przych", -1), ("kapital_3l", -1), ("roic", 1),
+]
+# Każdy filar liczy się raz. Mediana percentyli ogranicza wpływ kilku silnie skorelowanych wskaźników.
+SKLAD_OGOLNEJ = {
+    "marze": (("gm", "om", "nm"), 2),
+    "zwrot": (("roe", "roa", "roce", "roic"), 2),
+    "bilans": (("de", "qr", "net_cash_mc"), 2),
+    "przeplywy": (("fcf_margin", "akcje_3l"), 1),
+}
 GRUPY = {
     "wzrost": [("rev_1y", 1), ("rev_cagr3", 1), ("rev_cagr5", 1), ("ni_1y", 1), ("ni_5y", 1), ("eps_next5", 1), ("rev_lata_10", 1), ("zysk_lata", 1), ("przysp", 1)],
-    "sila": [("gm", 1), ("om", 1), ("nm", 1), ("roe", 1), ("roa", 1), ("roce", 1), ("fcf_margin", 1), ("de", -1), ("qr", 1), ("net_cash_mc", 1),
-             ("akcje_3l", -1), ("capex_przych", -1), ("kapital_3l", -1), ("roic", 1)],
+    "sila": [("marze", 1), ("zwrot", 1), ("bilans", 1), ("przeplywy", 1)],
     "wycena": [("pe", -1), ("peg", -1), ("ps", -1), ("pfcf", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
 }
-# Ocena ogólna opiera się na sile finansowej; wzrost i wycena są pokazywane osobno.
+# Ocena ogólna = zrównoważona jakość finansowa: cztery filary po 25 %. Wzrost i wycena pozostają osobno.
 OGOLNA = GRUPY["sila"]
 
 
@@ -468,7 +478,7 @@ def percentyle(rows, pole, kier, grupa=None):
     for r in rows:
         v = r["m"].get(pole)
         lst = od_sek.get(klucz(r), [])
-        if v is None or len(lst) < 5 or (pole in ("pe", "peg", "pfcf", "ps") and v <= 0):
+        if v is None or len(lst) < 5 or (pole in ("pe", "peg", "pfcf", "ps") and v <= 0) or (pole == "de" and v < 0):
             out.append(None)
             continue
         mn = sum(x < v for x in lst)
@@ -479,7 +489,7 @@ def percentyle(rows, pole, kier, grupa=None):
 
 
 BRAK = 0.5                       # punkty (percentyl) za wskaźnik bez danych
-POLA_MEDIAN = [p for pola in GRUPY.values() for p, _ in pola] + ["fpe", "pb", "div", "roic"]
+POLA_MEDIAN = [p for p, _ in GRUPY["wzrost"]] + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["fpe", "pb", "div", "roic"]
 
 
 def mediany(rows):
@@ -517,33 +527,42 @@ def cykliczna(m):
 
 
 def oceny(rows):
-    """Uzupełnia r['pct'] (percentyle wskaźników), r['oceny'] (wzrost, siła, wycena, ogólna; 0-10) i r['med500'] (mediany wszystkich spółek)."""
+    """Percentyle wskaźników oraz oceny 0–10. Siła/ogólna = cztery zrównoważone filary jakości finansowej."""
     for r in rows:
         m = r["m"]
         m["net_cash_mc"] = m["net_cash"] / m["mcap"] if m.get("net_cash") is not None and m.get("mcap") else None
         m["fcf_yield"] = m["fcf_ttm"] / m["mcap"] if m.get("fcf_ttm") is not None and m.get("mcap") else None
         r["pct"] = {}
-    for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA)]:
+    surowe_grupy = {"wzrost": GRUPY["wzrost"], "sila": SILA_SUROWE, "wycena": GRUPY["wycena"]}
+    for pola in surowe_grupy.values():
         for pole, kier in pola:
             for r, p in zip(rows, percentyle(rows, pole, kier)):
                 r["pct"][pole] = p
     for r in rows:
+        for nazwa, (pola, minimum) in SKLAD_OGOLNEJ.items():
+            wartosci = sorted(r["pct"][p] for p in pola if r["pct"].get(p) is not None)
+            if len(wartosci) >= minimum:
+                n = len(wartosci)
+                r["pct"][nazwa] = wartosci[n // 2] if n % 2 else (wartosci[n // 2 - 1] + wartosci[n // 2]) / 2
+            else:
+                r["pct"][nazwa] = None
         if cykliczna(r["m"]):
-            r["pct"]["peg"] = None       # cykliczne: PEG pomijamy w ocenie wyceny (liczy się jak brak danych — neutralnie)
-    wszystkie = sum(len(p) for p in GRUPY.values())
+            r["pct"]["peg"] = None  # cykliczne: PEG pomijamy w ocenie wyceny
+    wszystkie = sum(len(p) for p in surowe_grupy.values())
     for r in rows:
-        n = sum(1 for g, pola in GRUPY.items() for p, _ in pola if r["pct"].get(p) is not None)
+        n = sum(1 for pola in surowe_grupy.values() for p, _ in pola if r["pct"].get(p) is not None)
         o = {}
         for g, pola in GRUPY.items():
             v = [r["pct"][p] for p, _ in pola if r["pct"].get(p) is not None]
-            # brak danych = neutralne 50 pkt (środek sektora): brakujące wskaźniki nie zawyżają ani nie zaniżają oceny
-            o[g] = round(10 * (sum(v) + BRAK * (len(pola) - len(v))) / len(pola), 1) if len(v) >= 2 else None
-        v = [r["pct"][p] for p, _ in OGOLNA if r["pct"].get(p) is not None]
-        o["ogolna"] = round(10 * (sum(v) + BRAK * (len(OGOLNA) - len(v))) / len(OGOLNA), 1) if len(v) >= 2 else None
+            minimum = 3 if g == "sila" else 2
+            # Brak filaru = neutralne 50 pkt, ale ocena powstaje dopiero przy pokryciu co najmniej 3 z 4 filarów.
+            o[g] = round(10 * (sum(v) + BRAK * (len(pola) - len(v))) / len(pola), 1) if len(v) >= minimum else None
+        o["ogolna"] = o["sila"]
         r["oceny"] = o
-        # niepełne dane (młoda spółka, emitent zagraniczny bez raportów us-gaap): < 75 % wskaźników albo w którejś kategorii < 60 % jej wskaźników
-        slabe = [g for g, pola in GRUPY.items() if sum(1 for p, _ in pola if r["pct"].get(p) is not None) < 0.6 * len(pola)]
-        r["kompletnosc"] = dict(liczone=n, wszystkie=wszystkie, niepelne=n < 0.75 * wszystkie or bool(slabe), kategorie=slabe)
+        # Kompletność nadal mierzy wszystkie surowe wskaźniki, nie cztery zagregowane filary.
+        slabe = [g for g, pola in surowe_grupy.items() if sum(1 for p, _ in pola if r["pct"].get(p) is not None) < 0.6 * len(pola)]
+        r["kompletnosc"] = dict(liczone=n, wszystkie=wszystkie, niepelne=n < 0.75 * wszystkie or bool(slabe), kategorie=slabe,
+                                ogolna_liczone=sum(r["pct"].get(p) is not None for p, _ in OGOLNA), ogolna_wszystkie=len(OGOLNA))
     med = mediany(rows)
     for r in rows:
         r["med500"] = med
