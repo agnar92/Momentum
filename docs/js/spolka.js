@@ -25,7 +25,7 @@
         const typ = K.typy && K.typy[0];
         const wyc = K.etykieta ? `<div class="male" style="margin-top:6px">Wycena: <span class="pill p-${slug(K.etykieta)}">${esc(K.etykieta)}</span>${W.ok(m.peg) && m.peg > 0 ? ` PEG ${W.fmtNum(m.peg)}` : ""} · <a href="#wycena">PEG / DCF w podsumowaniu ↓</a></div>` : "";
         $("top").innerHTML = `
-          <div class="naglowek"><h1>${esc(K.n)} <span class="tick">${esc(K.t)}</span>${jak77() ? ' <span class="jakosc duzy" title="Spełnia wszystkie 7 kryteriów jakości — szczegóły w sekcji Strategie">✔ Jakość 7/7</span>' : ""}${duz6() ? ' <span class="jakosc duzy duzy-z" title="Duża spółka rosnąca od 10+ lat — PEG 1–2 to cena godziwa">🏛 Duży zwycięzca</span>' : ""}${M.dywidenda_stabilna ? ' <span class="jakosc duzy" title="Dywidenda co roku przez 5 lat, bez cięcia">💰 Stabilna dywidenda</span>' : ""}${W.buffettM(M) ? ' <span class="jakosc duzy" title="Marża netto > 20 % (2 lata), dług długoterminowy ≤ 4 × zysk, SG&A < 30 % zysku brutto — szczegóły w sekcji Strategie">🏰 Przewaga Buffetta</span>' : ""}</h1>
+          <div class="naglowek"><h1>${esc(K.n)} <span class="tick">${esc(K.t)}</span>${jak77() ? ' <span class="jakosc duzy" title="Spełnia wszystkie 7 kryteriów jakości — szczegóły w sekcji Strategie">✔ Jakość 7/7</span>' : ""}${duz6() ? ' <span class="jakosc duzy duzy-z" title="Duża spółka rosnąca od 10+ lat — PEG 1–2 to cena godziwa">🏛 Duży zwycięzca</span>' : ""}${M.dywidenda_stabilna ? ' <span class="jakosc duzy" title="Dywidenda co roku przez 5 lat, bez cięcia">💰 Stabilna dywidenda</span>' : ""}</h1>
             <div class="mut">${esc(K.sector || "")} · ${esc(K.industry || "")} · ${esc(K.country || "")}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">strona firmy</a>` : ""}${K.cik ? ` · <a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(K.cik)}&type=10-K" target="_blank" rel="noopener">raporty w SEC</a>` : ""}</div>
             <div id="do-portfela" style="margin-top:10px"></div></div>
           <div class="siatka2">
@@ -117,7 +117,7 @@
         const sp = m.spadek_2l ? `<div class="ostrzezenie">⬇ <b>Fundamenty słabną 2 lata z rzędu:</b> ${esc(m.spadek_2l.join(" i "))} ${m.spadek_2l.length > 1 ? "spadają" : "spada"} rok do roku teraz i rok wcześniej — wg Twojej reguły sygnał do sprzedaży (badanie, etap 77: takie spółki w 5 lat średnio −4 pp względem średniej).</div>` : "";
         const ow = (K.ostrzezenia || []).length ? `<div class="ostrzezenie">❗ <b>Ostrzeżenia (realność prognozy, jakość zysku, zdarzenia):</b><ul style="margin:4px 0 0 18px;padding:0">${K.ostrzezenia.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
         $("liczby").innerHTML = ostrz + sp + ow + wlasne() + `
-          <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.7">OCENA OGÓLNA</div><div style="font-size:13px">na tle ${ZB2}</div><div style="font-size:11px;opacity:.7;margin-top:2px">= jakość: siła finansowa + reguły Buffetta (SG&A, capex); wzrost i wycena osobno</div></div>${oc(o.ogolna)}</div>
+          <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.7">OCENA OGÓLNA</div><div style="font-size:13px">na tle ${ZB2}</div><div style="font-size:11px;opacity:.7;margin-top:2px">= ocena ogólna oparta na sile finansowej</div></div>${oc(o.ogolna)}</div>
           ${[["Wzrost", o.wzrost, "wzrost"], ["Siła finansowa", o.sila, "sila"], ["Wycena (im wyżej, tym taniej)", o.wycena, "wycena"]].map(([n, v, k]) => `<div class="wiersz-oceny"><span>${n}${miejsceTxt(k)}</span>${oc(v)}</div>`).join("")}
           <div class="mut male" style="margin:6px 0">${miejsceTxt("ogolna").replace(" · ", "Ocena ogólna: ")} ${GPW ? "" : `· <a href="porownaj.html?t=${encodeURIComponent(K.t)}">porównaj z innymi spółkami →</a>`}</div>
           <div class="liczby" style="margin-top:12px">
@@ -188,10 +188,8 @@
         const fv = (n, v) => {
             if (!W.ok(v)) return "–";
             if (/≥ 30 % długu/.test(n) && v >= 9.9) return "brak długu";
-            if (/Buffett|akcje własne|4 × zysk|zysku netto \(3 lata\)|SG&A/.test(n) && v >= 99) return /kapitał/.test(n) ? "ujemny kapitał" : "strata";
             if (/4 × zysk/.test(n)) return v <= 0 ? "brak długu" : W.fmtNum(v, 1) + " × zysk";
             if (/Zobowiązania/.test(n)) return W.fmtNum(v);
-            if (/≥ 9 z 10 lat/.test(n)) return v + " z " + M.bf_eps_n + (M.bf_eps_zysk === false ? ", była strata" : "");
             if (/Odsetki/.test(n) && v >= 99) return "strata operacyjna";
             if (/Dług|PEG/.test(n)) return W.fmtNum(v);
             if (/FCF > 0/.test(n)) return W.fmtUsd(v);
@@ -201,7 +199,7 @@
             if (/ROE wyższe/.test(n)) return (n.match(/niż (.*)$/) || ["", ""])[1] + " " + W.fmtPct(v, 0) + " → dziś " + W.fmtPct(M.roe_sec, 0);
             return W.fmtPct(v, 1);
         };
-        $("strategie").innerHTML = `<h2>Strategie</h2><div class="pod">Kryteria z naszego badania (research/), z filmów autora (Zyskowność, Przepływy pieniężne) i 8 reguł Buffetta z książki Mary Buffett: ile z nich spółka dziś spełnia.</div><div class="kol3">` +
+        $("strategie").innerHTML = `<h2>Strategie</h2><div class="pod">Kryteria z naszego badania (research/) oraz z filmów autora: ile z nich spółka dziś spełnia.</div><div class="kol3">` +
             Object.entries(K.strategie).map(([n, kr]) => {
                 const ile = kr.filter((x) => x[2]).length;
                 return `<div class="kol" style="border:1px solid var(--linia);border-radius:10px;padding:10px"><div style="display:flex;justify-content:space-between"><b>${esc(n)}</b>
@@ -614,13 +612,11 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
     }
     const zalicz = (idx) => { const l = lista77(); if (!l) return [0, 0]; const x = idx.map((i) => l[i]).filter(Boolean); return [x.filter((k) => k[2]).length, x.length]; };
     // --- pytania w krokach: jedna linia = ✓/✗ · krótkie pytanie · liczba (użytkownik: „bardziej obrazowo … na pierwszy rzut oka, max 1 minuta”);
-    // fakty z danych, reguły Lyncha i Buffetta tak, jak je opisali; progi, których nie podali, są nasze
+    // fakty z danych i reguły Petera Lyncha; progi, których nie podał autor, są nasze
     const ikona3 = (s) => (s === true ? '<b class="kr-tak">✓</b>' : s === false ? '<b class="kr-nie">✗</b>' : '<span class="mut">–</span>');
     const pytania = (l) => `<div class="kr-pytania">${l.filter(Boolean).map(([q, st, odp, zr]) => `<div class="kr-p"><span class="kr-p-i">${ikona3(st)}</span>
         <span class="kr-p-q">${esc(q)}${zr ? ` <span class="kr-zr">${esc(zr)}</span>` : ""}</span><span class="kr-p-a">${odp}</span></div>`).join("")}</div>`;
     const wiecejTxt = (tyt, html) => `<details class="kr-wiecej-t"><summary>${esc(tyt)}</summary><div class="male">${html}</div></details>`;
-    const bfK = (re) => { const l = K.strategie && Object.entries(K.strategie).find(([n]) => n.startsWith("Buffett")); return l ? l[1].find(([co]) => re.test(co)) : null; };
-    const bfPyt = (q, re, fmt) => { const x = bfK(re); return x ? [q, x[2], fmt(x[1]), "Buffett"] : null; };
     const ppct = (x, z = 0) => (W.ok(x) ? W.fmtPct(x, z, true) : "–");
     // cykliczne: „PEG 0–2” nie dotyczy (Lynch) — także na kartach sprzed przeliczenia danych
     const kr77 = (nazwa) => { const l = lista77(); return l ? KR_IDX[nazwa].map((j) => l[j]).filter(Boolean).map(([co, v, ok]) => (/^PEG/.test(co) && cykliczna()
@@ -629,7 +625,6 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
     function lWzrost() {
         const fz = (K.lynch && K.lynch.faza) || null;
         return kr77("Wzrost").concat([
-            bfPyt("EPS rośnie 9 z 10 lat", /^EPS rósł/, (v) => (W.ok(v) ? `${v} z ${M.bf_eps_n || 10}${M.bf_eps_zysk === false ? ", była strata" : ""}` : "–")),
             ["Zysk rośnie regularnie", W.ok(M.zysk_lata) ? M.zysk_lata >= 4 : null, W.ok(M.zysk_lata) ? `${M.zysk_lata} z 5 lat` : "–", "Lynch"],
             ["Wzrost przyspiesza", W.ok(M.przysp) ? M.przysp >= 0 : null, W.ok(M.przysp) ? (M.przysp >= 0 ? "przyspiesza" : "hamuje") : "–"],
             fz ? ["Szybka ekspansja trwa", fz[0] === "Szybka ekspansja", esc(fz[0]), "Lynch"] : null]).filter(Boolean);
@@ -637,18 +632,11 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
     function lPrzewaga() {
         const mp = M.marza_przed, mm = M.marza_przed_med;
         return kr77("Rentowność").concat([
-            bfPyt("Marża brutto > 40 %", /^Marża brutto/, (v) => ppct(v, 0)),
-            bfPyt("Marża netto > 20 %", /^Marża netto/, (v) => ppct(v, 0)),
-            bfPyt("Koszty SG&A < 30 % zysku brutto", /^SG&A/, (v) => (W.ok(v) && v < 99 ? W.fmtPct(v, 0) : "–")),
-            bfPyt("Capex < 25 % zysku", /^Capex/, (v) => (W.ok(v) && v < 99 ? W.fmtPct(v, 0) : v >= 99 ? "strata" : "–")),
             ["Marża wyższa niż w branży", W.ok(mp) && W.ok(mm) ? mp >= mm : null, W.ok(mp) ? `${W.fmtPct(mp, 0)}${W.ok(mm) ? ` vs ${W.fmtPct(mm, 0)}` : ""}` : "–", "Lynch"]]).filter(Boolean);
     }
     function lBezp() {
         const rz = M.rec_zysk, rk = M.rec_kurs_2020, rs = M.rec_spy_2020, dk = M.dlug_krotki, em = M.emerytury_mc;
         return kr77("Bezpieczeństwo").concat([
-            bfPyt("Dług spłaci z zysku w ≤ 4 lata", /^Dług długoterminowy/, (v) => (v === 0 ? "brak długu" : W.ok(v) && v < 99 ? W.fmtNum(v, 1) + " roku" : "strata")),
-            bfPyt("Odsetki < 15 % zysku operacyjnego", /^Odsetki/, (v) => (W.ok(v) && v < 99 ? W.fmtPct(v, 0) : v >= 99 ? "strata" : "–")),
-            bfPyt("Zobowiązania / kapitał < 0,8", /^Zobowiązania/, (v) => (W.ok(v) && v < 99 ? W.fmtNum(v, 2) : v >= 99 ? "ujemny kapitał" : "–")),
             ["Mało długu krótkoterminowego", W.ok(dk) ? dk <= 0.3 : (W.ok(M.debt) && M.debt <= 0 ? true : null), W.ok(dk) ? W.fmtPct(dk, 0) + " długu" : "–", "Lynch"],
             ["Emerytury bez dużego deficytu", W.ok(em) ? em > -0.05 : null, W.ok(em) ? (em < 0 ? `deficyt ${W.fmtPct(-em, 1)}` : "ok") : "–", "Lynch"],
             ["Zysk przetrwał recesję", rz ? rz[1] >= -0.25 : null, rz ? `${rz[0]}: ${W.fmtPct(rz[1], 0, true)}` : "–", "Lynch"],
@@ -815,13 +803,11 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
           ${etk.map((e) => `<text x="${e.x + 6}" y="${e.y + 4}" class="kr-tx kr-tx-b" style="fill:${kol[e.k]}">${W.fmtCena(e.w.ceny[5])}</text>`).join("")}
         </svg>`;
     }
-    // werdykt: co przemawia za, a co przeciw — zebrane z kryteriów 7/7, Buffetta i list Lyncha (bez ocen własnych) oraz ostrzeżeń
+    // werdykt: co przemawia za, a co przeciw — zebrane z kryteriów 7/7, list Lyncha (bez ocen własnych) oraz ostrzeżeń
     function zaPrzeciwListy() {
         const za = [], przeciw = [], byl = new Set();
         const dodaj = (co, ok, zr) => { if (ok === null || ok === undefined || byl.has(co)) return; byl.add(co); (ok ? za : przeciw).push([co, zr]); };
         (lista77() || []).forEach(([co, , ok]) => dodaj(co, ok, "7/7"));
-        const bf = K.strategie && Object.entries(K.strategie).find(([n]) => n.startsWith("Buffett"));
-        (bf ? bf[1] : []).forEach(([co, , ok]) => dodaj(co, ok, "Buffett"));
         const L = K.lynch || {};
         (L.zakup || []).forEach(([co, w, ok]) => { if (!/oceń sam/.test(w)) dodaj(co, ok, "Lynch"); });
         (L.lista || []).forEach(([co, , ok]) => dodaj(co, ok, "Lynch: kiedy sprzedać"));
@@ -833,7 +819,7 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
     function zaPrzeciw() {
         const { za, przeciw } = zaPrzeciwListy();
         const kol = (l, kl, tyt) => `<div class="pole kr-zp ${kl}"><div class="kr-zp-t">${tyt} <span>${l.length}</span></div>${l.map(([co, zr]) => `<div class="kr-zp-w"><span>${kl === "za" ? "✓" : "✗"}</span><span>${esc(co)} <span class="kr-zr">${esc(zr)}</span></span></div>`).join("") || '<p class="mut male">—</p>'}</div>`;
-        return `<div class="mut male" style="margin:14px 0 4px"><b>Co przemawia za, a co przeciw</b> — wszystkie sprawdzone reguły (7/7, Buffett, Lynch) i ostrzeżenia z danych</div>
+        return `<div class="mut male" style="margin:14px 0 4px"><b>Co przemawia za, a co przeciw</b> — wszystkie sprawdzone reguły (7/7, Lynch) i ostrzeżenia z danych</div>
           <div class="siatka2">${kol(za, "za", "Za")}${kol(przeciw, "przeciw", "Przeciw")}</div>`;
     }
     function ocenaWlasna() {
@@ -1034,7 +1020,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (i !== undefined) S.krok = i;
         const k = S.krok || 0, el = $("krok");
         SZER = el.clientWidth - 32 || 1000;
-        el.innerHTML = `<h2>Ocena krok po kroku</h2><div class="pod">Przegląd w minutę: kolor kafelka = ile reguł (7/7, Buffett, Lynch) spółka spełnia — kliknij kafelek, żeby zobaczyć szczegóły. Pozostałe dane i oceny — w <a href="#szczegoly">Szczegółach ↓</a>.</div>
+        el.innerHTML = `<h2>Ocena krok po kroku</h2><div class="pod">Przegląd w minutę: kolor kafelka = ile reguł (7/7, Lynch) spółka spełnia — kliknij kafelek, żeby zobaczyć szczegóły. Pozostałe dane i oceny — w <a href="#szczegoly">Szczegółach ↓</a>.</div>
           ${przeglad()}
           <div class="kr-kroki">${KROKI.map((n, j) => `<button data-kr="${j}" class="${j === k ? "akt" : ""}"><span>${j + 1}</span>${n}</button>`).join("")}</div>
           <div class="kr-tresc"><h3>${k + 1}. ${KROKI[k]}</h3>${krokTresc(k)}</div>
