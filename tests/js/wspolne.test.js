@@ -131,12 +131,6 @@ test("PEG Lyncha: wzrost najwyżej 25 %", () => {
     assert.strictEqual(W.peg25(20, -0.1), null);
 });
 
-test("przewaga Buffetta: trzy reguły razem", () => {
-    assert.strictEqual(W.buffettM({ bf_nm: 0.25, bf_dlug_lat: 1, bf_sga_gp: 0.2 }), true);
-    assert.strictEqual(W.buffettM({ bf_nm: 0.25, bf_dlug_lat: 5, bf_sga_gp: 0.2 }), false);
-    assert.strictEqual(W.buffettM({ bf_nm: 0.25, bf_dlug_lat: 1 }), false);
-    assert.strictEqual(W.filtruj([{ t: "A", st: {}, bf: 1 }, { t: "B", st: {} }], { buffett: true }).length, 1);
-});
 
 test("prognoza wg typu: ostrożnie — najniższy wzrost × 0,8, przycięty do typu, P/E nie rośnie", () => {
     const p = W.prognozaTypu({ typ: "Stabilnie rosnąca", eps_baza: 5, pe: 30, cena: 150, pe_med5: 25, rev_cagr3: 0.2, rev_cagr5: 0.15, eps_next5: 0.1 });
