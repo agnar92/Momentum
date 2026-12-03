@@ -33,7 +33,7 @@
         for (const [g, n] of [["wzrost", "Wzrost — składniki"], ["sila", "Jakość finansowa — filary"], ["wycena", "Wycena — składniki"]]) {
             h += sek(n);
             for (const [pole, nazwa] of W.GRUPY[g]) {
-                h += wiersz(nazwa, K.map((k) => { const p = k.pct[pole]; const md = k.med500 && W.ok(k.med500[pole]) ? `<br><span class="mut male">mediana 500: ${(FMT[POLA[pole]] || FMT.num)(k.med500[pole])}</span>` : "";
+                h += wiersz(nazwa, K.map((k) => { const p = k.pct[pole]; const md = k.med500 && W.ok(k.med500[pole]) ? `<br><span class="mut male">mediana uniwersum: ${(FMT[POLA[pole]] || FMT.num)(k.med500[pole])}</span>` : "";
                     return `${(FMT[POLA[pole]] || FMT.num)(k.m[pole])} <span class="mut male">(${W.ok(p) ? Math.round(100 * p) : "50*"})</span>${md}`; }), K.map((k) => k.pct[pole]));
             }
         }
