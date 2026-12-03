@@ -403,7 +403,5 @@ def test_ogolna_wymaga_trzech_filarow():
         }})
     for key in ("gm", "om", "nm", "roe", "roa", "roce", "roic"):
         rows[0]["m"][key] = None
-    for key in ("de", "qr", "net_cash"):
-        rows[0]["m"][key] = None
     O.oceny(rows)
     assert rows[0]["oceny"]["ogolna"] is None  # tylko 2/4 filary
