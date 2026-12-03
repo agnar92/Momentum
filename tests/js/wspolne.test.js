@@ -70,11 +70,23 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
     assert.strictEqual(W.percentyl(lst, 5, "rev_1y"), 0.45);
     assert.strictEqual(W.percentyl(lst, 5, "pe"), 0.55);
     assert.strictEqual(W.percentyl(lst, -1, "pe"), null);
+    assert.strictEqual(W.percentyl(lst, -0.5, "de"), null); // ujemny D/E nie jest nagradzany
     assert.strictEqual(W.percentyl([1, 2], 1, "gm"), null);
-    const pct = { rev_1y: 1, rev_cagr3: 1, gm: 0.5, om: 0.5, pe: 0.2, peg: 0.4 };
+    const pct = {
+        rev_1y: 1, rev_cagr3: 1, gm: 0.2, om: 0.4, nm: 0.8,
+        roe: 0.5, roa: 0.7, de: 0.3, qr: 0.9, fcf_margin: 0.5,
+        pe: 0.2, peg: 0.4,
+    };
     const o = W.ocenyZ(pct);
     assert.strictEqual(o.wzrost, Math.round(10 * (2 + 0.5 * 7) / 9 * 10) / 10);
-    assert.ok(o.ogolna > 0);
+    assert.strictEqual(pct.marze, 0.4); // mediana z 3 marż
+    assert.strictEqual(pct.zwrot, 0.6); // mediana z 2 dostępnych wskaźników
+    assert.strictEqual(pct.bilans, 0.6);
+    assert.strictEqual(pct.przeplywy, 0.5);
+    assert.strictEqual(o.ogolna, 5.3);
+    assert.strictEqual(o.sila, o.ogolna);
+    const tylkoDwaFilary = W.ocenyZ({ gm: 0.5, om: 0.5, roe: 0.5, roa: 0.5, pe: 0.3, peg: 0.4 });
+    assert.strictEqual(tylkoDwaFilary.ogolna, null);
 });
 
 test("znacznik Jakość 7/7 i filtr", () => {
