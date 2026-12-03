@@ -125,12 +125,12 @@
     // każdy kolejny = 10 % celu — najwyżej raz w miesiącu, tylko gdy PEG 0–2 i kurs zmienił się o co najmniej ±7 % od ostatniego zakupu. Bez zakupu przy ⬇.
     // Punkty 0–10 (tanio, ocena, wielkość) ustalają kolejność, gdy budżet miesiąca nie wystarcza na wszystko.
     const DOKUP = { limit: 0.10, pierwszy: 0.20, kolejny: 0.10, ruch: 0.07, pegMax: 2 };
-    function punkty(r, liczbaSpolek = 500) {
+    function punkty(r, liczbaSpolek) {
         if (!r || !ok(r.peg) || r.peg <= 0 || r.peg >= DOKUP.pegMax) return null;
-        const n = ok(liczbaSpolek) && liczbaSpolek > 0 ? liczbaSpolek : 500;
+        const n = ok(liczbaSpolek) && liczbaSpolek > 0 ? liczbaSpolek : null;
         const tanio = (DOKUP.pegMax - r.peg) / DOKUP.pegMax;
         const ocena = r.o && ok(r.o.ogolna) ? Math.min(1, Math.max(0, r.o.ogolna / 10)) : 0.5;
-        const wielkosc = ok(r.rank) ? Math.max(0, 1 - (r.rank - 1) / n) : 0.5;
+        const wielkosc = ok(r.rank) && n ? Math.max(0, 1 - (r.rank - 1) / n) : 0.5;
         return { tanio, ocena, wielkosc, punkty: 10 * (tanio + ocena + wielkosc) / 3 };
     }
     // bardzo dobre fundamenty (pierwszy zakup bez warunku PEG): ✔ Jakość 7/7 albo Ocena ogólna ≥ 7.
