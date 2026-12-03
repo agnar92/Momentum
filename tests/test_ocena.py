@@ -70,7 +70,7 @@ def test_wybor_bez_wykluczonych_sektorow():
     assert [r["ticker"] for r in w] == ["T0", "T2", "T4"]
 
 
-def test_universe_midcap_plus_bez_limitu_top500():
+def test_universe_midcap_plus_bez_limitu():
     import spolki
     fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=3000 + i, sector="Technology") for i in range(540)}
     fv["SMALL"] = dict(ticker="SMALL", marketCap=1999, sector="Technology")
@@ -284,8 +284,13 @@ def test_finviz_ponawia_po_odmowie(monkeypatch):
             if self.status_code != 200:
                 raise RuntimeError(self.status_code)
     kody = iter([403, 429, 200] + [200] * 10)
-    out = spolki.finviz(log=lambda *a: None, get=lambda *a, **k: R(next(kody)), pause=0)
+    params = []
+    def get(*args, **kwargs):
+        params.append(kwargs["params"])
+        return R(next(kody))
+    out = spolki.finviz(log=lambda *a: None, get=get, pause=0)
     assert "AAA" in out
+    assert params and all(p["f"] == "cap_midover" for p in params)
 
 
 def test_finviz_zapas_z_kart(tmp_path):
