@@ -16,12 +16,21 @@
 <main class="main">
   <div id="err" class="blad" hidden></div>
   <section class="karta ciemna" id="top"></section>
-  <section class="karta" id="werdykt"></section>
-  <section class="karta" id="cena"></section>
-  <section class="karta" id="buffett"></section>
-  <section class="karta" id="lynch"></section>
-  <section class="karta" id="wycena"></section>
-  <div class="stopka">Informacyjnie, nie rekomendacja: zestawienie reguł Buffetta i Lyncha z danych. Wycena DCF i PEG to model — zmieniaj założenia, żeby zobaczyć, co musi się wydarzyć, by cena była uczciwa. <a href="metoda.html">Jak liczymy</a></div>
+  <section class="karta" id="krok"></section>
+  <div class="wiecej-w" id="szczegoly"><button type="button" id="wiecej" class="wiecej" aria-expanded="false">Więcej: pełny scoring i szczegóły ▾</button></div>
+  <div id="szczegoly-tresc" hidden>
+    <section class="siatka2">
+      <div class="karta" id="liczby"></div>
+      <div class="karta" id="wykres-ceny"></div>
+    </section>
+    <section class="karta metryki" id="metryki"></section>
+    <section class="karta" id="strategie"></section>
+    <section class="karta" id="zysk-zd"></section>
+    <section class="karta" id="lynch"></section>
+    <section class="karta" id="wycena"></section>
+    <section class="karta" id="sprawozdania"></section>
+  </div>
+  <div class="stopka">Informacyjnie, nie rekomendacja. Wycena DCF i PEG to model — zmieniaj założenia, żeby zobaczyć, co musi się wydarzyć, by cena była uczciwa.</div>
 </main>
 <div id="tip" class="tooltip" hidden></div>
 <script src="js/wspolne.js"></script>
