@@ -138,7 +138,7 @@
     function dokup(pozycje, wiersze, opcje) {
         const o = { konto: null, budzet: null, kurs: 1, dzis: new Date().toISOString().slice(0, 10), ...(opcje || {}) };
         const kurs = ok(o.kurs) && o.kurs > 0 ? o.kurs : 1;            // waluta konta za 1 USD (IKE: PLN); konto, cel i kwoty w walucie konta, ceny akcji w USD
-        const liczbaSpolek = Object.keys(wiersze || {}).length || 500;
+        const liczbaSpolek = Object.keys(wiersze || {}).length;
         const wsz = pozycje.map((p) => ({ ...p, r: wiersze[p.t] || null }));
         wsz.forEach((x) => { x.cena = x.r && ok(x.r.c) ? x.r.c : null; x.wartosc = x.cena !== null ? x.cena * kurs * (x.akcje || 0) : 0; });
         const suma = wsz.reduce((a, x) => a + x.wartosc, 0), konto = ok(o.konto) && o.konto > 0 ? o.konto : suma, cel = DOKUP.limit * konto;
