@@ -354,7 +354,6 @@ def metryki(ex, fv, dzis=None, splity=()):
                         if hist["y"][j][8]:
                             hist["y"][j][8] = _r(hist["y"][j][8] * mn, 0)
                     ak = [r[8] for r in hist["y"]]
-    m.update(buffett(yr, ch, hist["y"], ex.get("debt", {}), m.get("de")))
     m.update(lynch_dane(yr, ch, hist["y"], m))
     # ostatnie 12 mies. (punkt „12 m” na wykresach): przychody, zysk operacyjny, skup, dywidendy, liczba akcji
     sk12, dv12 = ost12("skup"), ost12("dyw") if "dyw" in q else None
@@ -409,101 +408,6 @@ def lynch_dane(yr, ch, lata_y, m):
     return out
 
 
-BRAK_BF = 99.0      # strata / ujemny kapitał: reguła niespełniona (pokazywane opisem, nie liczbą)
-
-
-def buffett(yr, ch, lata_y, debt=None, de_fv=None):
-    """Reguły z „Warren Buffett and the Interpretation of Financial Statements” (etap 111). Lata obrotowe: marże z 2 ostatnich lat (najniższa), EPS 5 lat z zysku netto ÷ liczby akcji (po splitach), capex ÷ zysk z 3 lat,
-    SG&A ÷ zysk brutto z ostatniego roku; bilans z ostatniej daty kapitału."""
-    m = {}
-    rev = yr.get("rev", {})
-    fy = [e for i, e in enumerate(list(rev)) if i == len(rev) - 1 or (F.D(list(rev)[i + 1]) - F.D(e)).days > 300]
-    if len(fy) < 2:
-        return m
-    e0 = fy[-1]
-
-    def zysk_brutto(e):
-        g = yr.get("gp", {}).get(e)
-        if g is None and yr.get("koszt", {}).get(e) is not None and rev.get(e) is not None:
-            g = rev[e] - yr["koszt"][e]
-        return g
-
-    def marza(k, e):
-        a, r = (zysk_brutto(e) if k == "gp" else yr.get(k, {}).get(e)), rev.get(e)
-        return a / r if a is not None and r and r > 0 else None
-    for k, pole in (("gp", "bf_gm"), ("ni", "bf_nm")):
-        v = [marza(k, e) for e in fy[-2:]]
-        if all(x is not None for x in v):
-            m[pole] = _r(min(v))
-    # EPS (książka: 10 lat, stały wzrost): zysk netto ÷ liczba akcji na koniec roku (hist.y [2], [8] — już po splitach), do 11 lat obrotowych = 10 zmian;
-    # krótsza historia (≥ 6 lat) — z dostępnych lat, nadal najwyżej jeden rok spadku
-    y = [r for i, r in enumerate(lata_y) if i == len(lata_y) - 1 or (F.D(lata_y[i + 1][0]) - F.D(r[0])).days > 300][-11:]
-    while y and (y[0][2] is None or not y[0][8]):
-        y = y[1:]
-    if len(y) >= 6 and all(r[2] is not None and r[8] for r in y):
-        eps = [r[2] / r[8] for r in y]
-        m["bf_eps_lata"] = sum(eps[i + 1] > eps[i] for i in range(len(eps) - 1))
-        m["bf_eps_n"] = len(eps) - 1
-        m["bf_eps_zysk"] = all(v > 0 for v in eps)
-    # zobowiązania ÷ (kapitał + akcje własne), ostatnia data kapitału
-    if ch.get("eq"):
-        e = e0 if e0 in ch["eq"] else list(ch["eq"])[-1]       # bilans na koniec ostatniego roku obrotowego (jak w badaniu)
-        eq = ch["eq"][e]
-        lb = ch.get("zob", {}).get(e)
-        if lb is None and ch.get("pasywa", {}).get(e) is not None:
-            lb = ch["pasywa"][e] - eq
-        if lb is not None:
-            mian = eq + abs(ch.get("skarb", {}).get(e) or 0)
-            m["bf_de"] = _r(lb / mian) if mian > 0 else BRAK_BF
-        dl = ch.get("dlug_dl", {}).get(e)
-        if dl is None and debt:
-            dl = F.dlug(debt, e)
-        if dl is None and de_fv == 0:                     # brak tagów długu w SEC, a Finviz: dług / kapitał = 0 (np. GRMN)
-            dl = 0.0
-        ni0 = yr.get("ni", {}).get(e0)
-        if dl is not None and ni0 is not None:
-            m["bf_dlug_lat"] = 0.0 if dl <= 0 else (_r(dl / ni0) if ni0 > 0 else BRAK_BF)
-    # odsetki ÷ zysk operacyjny (ostatni rok obrotowy); brak odsetek przy braku długu = 0
-    op0, ods0 = yr.get("op", {}).get(e0), yr.get("odsetki", {}).get(e0)
-    if ods0 is None and m.get("bf_dlug_lat") == 0.0:
-        ods0 = 0.0
-    if op0 is not None and ods0 is not None:
-        m["bf_ods"] = _r(abs(ods0) / op0) if op0 > 0 else BRAK_BF
-    cx = [yr.get("capex", {}).get(e) for e in fy[-3:]]
-    ni = [yr.get("ni", {}).get(e) for e in fy[-3:]]
-    if len(fy) >= 3 and all(v is not None for v in cx + ni):
-        m["bf_capex_ni"] = _r(sum(cx) / sum(ni)) if sum(ni) > 0 else BRAK_BF
-    sga = yr.get("sga", {}).get(e0)
-    if sga is None and yr.get("sm", {}).get(e0) is not None and yr.get("ga", {}).get(e0) is not None:
-        sga = yr["sm"][e0] + yr["ga"][e0]
-    gp = zysk_brutto(e0)
-    if sga is not None and gp is not None:
-        m["bf_sga_gp"] = _r(sga / gp) if gp > 0 else BRAK_BF
-    return m
-
-
-def buffett_lista(m):
-    """Lista „Buffett (8 reguł)” — wszystkie reguły z książki Mary Buffett (użytkownik: „zdanie Buffetta jest ważniejsze niż backtesty”);
-    etap 111 potwierdził 6, odsetki i EPS 10 lat — wynik dodatni, ale niepotwierdzony (za mało danych / jedna połowa ujemna)."""
-    def lt(k, p):
-        return m.get(k) is not None and m[k] < p
-    return [("Marża brutto > 40 % (2 lata)", m.get("bf_gm"), _gt(m.get("bf_gm"), 0.40)),
-            ("Marża netto > 20 % (2 lata)", m.get("bf_nm"), _gt(m.get("bf_nm"), 0.20)),
-            ("EPS rósł w ≥ 9 z 10 lat, zawsze zysk", m.get("bf_eps_lata"),
-             m.get("bf_eps_lata") is not None and m["bf_eps_lata"] >= m["bf_eps_n"] - 1 and bool(m.get("bf_eps_zysk"))),
-            ("Zobowiązania ÷ (kapitał + akcje własne) < 0,8", m.get("bf_de"), lt("bf_de", 0.8)),
-            ("Odsetki < 15 % zysku operacyjnego", m.get("bf_ods"), lt("bf_ods", 0.15)),
-            ("Dług długoterminowy ≤ 4 × zysk netto", m.get("bf_dlug_lat"), m.get("bf_dlug_lat") is not None and m["bf_dlug_lat"] <= 4),
-            ("Capex < 25 % zysku netto (3 lata)", m.get("bf_capex_ni"), lt("bf_capex_ni", 0.25)),
-            ("SG&A < 30 % zysku brutto", m.get("bf_sga_gp"), lt("bf_sga_gp", 0.30))]
-
-
-def buffett3(m):
-    """Znacznik 🏰: trzy najsilniejsze reguły razem (marża netto > 20 %, dług ≤ 4 × zysk, SG&A < 30 % zysku brutto) — etap 111: mediana 5 lat +122 % vs +40 %."""
-    return (_gt(m.get("bf_nm"), 0.20) and m.get("bf_dlug_lat") is not None and m["bf_dlug_lat"] <= 4
-            and m.get("bf_sga_gp") is not None and m["bf_sga_gp"] < 0.30)
-
-
 def zmiana_akcji(sh, splity=()):
     """Etap 76: zmiana liczby akcji w 3 lata (ujemna = skup, dodatnia = rozwodnienie), skorygowana o splity [(data, mnożnik)]."""
     if not sh:
@@ -526,7 +430,7 @@ def zmiana_akcji(sh, splity=()):
 def rozklady(rows):
     """{"wszystkie": {pole: posortowane wartości}} — do przeliczenia oceny w przeglądarce, gdy użytkownik wpisze brakujące dane."""
     out = {}
-    for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA[-2:])]:
+    for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA)]:
         for p, _ in pola:
             for r in rows:
                 v = r["m"].get(p)
@@ -547,10 +451,8 @@ GRUPY = {
              ("akcje_3l", -1), ("capex_przych", -1), ("kapital_3l", -1), ("roic", 1)],
     "wycena": [("pe", -1), ("peg", -1), ("ps", -1), ("pfcf", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
 }
-# ocena ogólna od etapu 118 = jakość: składniki Siły + dwie reguły Buffetta (SG&A ÷ zysk brutto, capex ÷ zysk netto; mniej = lepiej).
-# Wzrost i wycena dalej liczone i pokazywane osobno, ale nie wchodzą do ogólnej (etapy 76, 117, 118: wycena ≈ 0 lub ujemnie, Siła + Buffett najlepiej
-# w latach sprawdzających 2018–23, IC 60 mies. 0,20 vs 0,11 dla starej 0,4 / 0,35 / 0,25). Strata / ujemny kapitał (BRAK_BF 99) = najgorzej.
-OGOLNA = GRUPY["sila"] + [("bf_sga_gp", -1), ("bf_capex_ni", -1)]
+# Ocena ogólna opiera się na sile finansowej; wzrost i wycena są pokazywane osobno.
+OGOLNA = GRUPY["sila"]
 
 
 def percentyle(rows, pole, kier, grupa=None):
@@ -621,7 +523,7 @@ def oceny(rows):
         m["net_cash_mc"] = m["net_cash"] / m["mcap"] if m.get("net_cash") is not None and m.get("mcap") else None
         m["fcf_yield"] = m["fcf_ttm"] / m["mcap"] if m.get("fcf_ttm") is not None and m.get("mcap") else None
         r["pct"] = {}
-    for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA[-2:])]:
+    for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA)]:
         for pole, kier in pola:
             for r, p in zip(rows, percentyle(rows, pole, kier)):
                 r["pct"][pole] = p
@@ -1051,7 +953,7 @@ def strategie(m, sektor):
            ("ROE > 15 %", m.get("roe"), _gt(m.get("roe"), 0.15)),
            ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_ttm"), 0)),
            ("Dług / kapitał 0–1", m.get("de"), m.get("de") is not None and 0 <= m["de"] < 1)]
-    out = {"Jakość (7 kryteriów)": jak, "Konsekwentny wzrost": kon, "Duży zwycięzca (10+ lat)": duz, "Buffett (8 reguł)": buffett_lista(m),
+    out = {"Jakość (7 kryteriów)": jak, "Konsekwentny wzrost": kon, "Duży zwycięzca (10+ lat)": duz,
            "Zyskowność (4 kryteria)": zys, "Przepływy pieniężne (4 kryteria)": prz}
     if not wykl:
         out = {"7/7 (niskie ryzyko)": lr, **out}
