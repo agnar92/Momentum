@@ -325,20 +325,22 @@
     const GRUPY = {
         wzrost: [["rev_1y", "Przychody 1 rok"], ["rev_cagr3", "Przychody 3 lata (rocznie)"], ["rev_cagr5", "Przychody 5 lat (rocznie)"], ["ni_1y", "Zysk netto 1 rok"],
             ["ni_5y", "Zysk netto 5 lat"], ["eps_next5", "Prognoza EPS 5 lat"], ["rev_lata_10", "Lata z przychodami > 10 %"], ["zysk_lata", "Lata ze wzrostem zysku"], ["przysp", "Tempo przychodów (przyspiesza)"]],
-        sila: [["gm", "Marża brutto"], ["om", "Marża operacyjna"], ["nm", "Marża netto"], ["roe", "ROE"], ["roa", "ROA"], ["roce", "ROCE"], ["fcf_margin", "Marża FCF"],
-            ["de", "Dług / kapitał (mniej = lepiej)"], ["qr", "Quick ratio"], ["net_cash_mc", "Gotówka netto / kapitalizacja"],
-            ["akcje_3l", "Zmiana liczby akcji 3 lata (mniej = lepiej)"], ["capex_przych", "Capex / przychody (mniej = lepiej)"],
-            ["kapital_3l", "Wzrost kapitału własnego 3 lata (mniej = lepiej)"], ["roic", "ROIC"]],
+        sila: [["marze", "Marże"], ["zwrot", "Zwrot na kapitale"], ["bilans", "Bilans"], ["przeplywy", "Przepływy i akcje"]],
         wycena: [["pe", "P/E (mniej = lepiej)"], ["peg", "PEG (mniej = lepiej)"], ["ps", "P/S (mniej = lepiej)"], ["pfcf", "P/FCF (mniej = lepiej)"],
             ["fcf_yield", "Stopa FCF"], ["dcf_pot", "Potencjał DCF"]],
     };
-    // skład oceny grupy: punkty 0-100 każdego wskaźnika (percentyl wśród 500 spółek); brak danych = neutralne 50 pkt; ocena = średnia / 10
+    // Surowe wskaźniki w czterech filarach oceny ogólnej. Wagi: 25 % na każdy filar.
+    const SKLAD_OGOLNEJ = { marze: ["gm", "om", "nm"], zwrot: ["roe", "roa", "roce", "roic"], bilans: ["de", "qr", "net_cash_mc"], przeplywy: ["fcf_margin", "akcje_3l"] };
+    const MIN_OGOLNEJ = { marze: 2, zwrot: 2, bilans: 2, przeplywy: 1 };
+    // Składowe są medianami percentyli, żeby nie liczyć kilka razy niemal tego samego zjawiska.
+    const mediana = (a) => { const x = a.slice().sort((u, v) => u - v), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
     const BRAK = 0.5;
     function skladOceny(pct, grupa, grupy) {
         const el = (grupy || GRUPY)[grupa].map(([p, n]) => ({ pole: p, nazwa: n, pkt: ok(pct[p]) ? Math.round(100 * pct[p]) : null }));
         const z = el.filter((x) => x.pkt !== null);
         const suma = z.reduce((a, x) => a + pct[x.pole], 0) + BRAK * (el.length - z.length);
-        const ocena = z.length >= 2 ? Math.round(10 * suma / el.length * 10) / 10 : null;
+        const min = el.length === 4 && el.some((x) => x.pole === "marze") ? 3 : 2;
+        const ocena = z.length >= min ? Math.round(10 * suma / el.length * 10) / 10 : null;
         return { el, ocena, liczone: z.length };
     }
     // miejsce w rankingu (1 = najlepsza) wg funkcji klucza wśród wierszy z wartością
@@ -347,17 +349,23 @@
     const DODATNIE = ["pe", "peg", "pfcf", "ps"];
     // percentyl wartości v wśród wartości wszystkich spółek (etap 77) (jak ocena.percentyle): (mniejsze + ½ równych) / n, odwrócony dla „mniej lepiej”
     function percentyl(lst, v, pole) {
-        if (!ok(v) || !lst || lst.length < 5 || (DODATNIE.includes(pole) && v <= 0)) return null;
+        if (!ok(v) || !lst || lst.length < 5 || (DODATNIE.includes(pole) && v <= 0) || (pole === "de" && v < 0)) return null;
         const mn = lst.filter((x) => x < v).length, rw = lst.filter((x) => x === v).length;
         const p = (mn + 0.5 * rw) / lst.length;
         return (KIER[pole] || 1) > 0 ? p : 1 - p;
     }
-    // Ocena ogólna opiera się na sile finansowej; wzrost i wycena są pokazywane osobno.
+    // Ocena ogólna = zrównoważona jakość finansowa; wzrost i wycena pozostają osobno.
     const OGOLNA = GRUPY.sila;
-    // oceny z percentyli (jak ocena.oceny): grupy + ogólna = jakość; grupy = składniki z karty (GPW: K.grupy z własną listą „ogolna”)
+    // Po wpisaniu własnych danych przeliczamy te same mediany filarów co w momentum/ocena.py.
     function ocenyZ(pct, grupy) {
-        const o = {};
-        Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g).ocena; });
+        if (!grupy) {
+            Object.entries(SKLAD_OGOLNEJ).forEach(([nazwa, pola]) => {
+                const v = pola.map((p) => pct[p]).filter(ok);
+                pct[nazwa] = v.length >= MIN_OGOLNEJ[nazwa] ? mediana(v) : null;
+            });
+        }
+        const G = grupy || GRUPY, o = {};
+        Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g, G).ocena; });
         o.ogolna = skladOceny(pct, "ogolna", grupy && grupy.ogolna ? grupy : { ogolna: OGOLNA }).ocena;
         return o;
     }
