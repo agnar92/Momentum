@@ -472,7 +472,7 @@ def percentyle(rows, pole, kier, grupa=None):
     od_sek = {}
     for r in rows:
         v = r["m"].get(pole)
-        if v is not None and not (pole in ("pe", "peg", "pfcf", "ps") and v <= 0):
+        if v is not None and not (pole in ("pe", "peg", "pfcf", "ps") and v <= 0) and not (pole == "de" and v < 0):
             od_sek.setdefault(klucz(r), []).append(v)
     out = []
     for r in rows:
@@ -496,7 +496,7 @@ def mediany(rows):
     """{pole: mediana wszystkich spółek} — punkt odniesienia przy każdym wskaźniku na karcie (użytkownik: odniesienie do innych akcji, nie do sektorów)."""
     out = {}
     for p in POLA_MEDIAN:
-        v = sorted(r["m"][p] for r in rows if r["m"].get(p) is not None and not (p in ("pe", "fpe", "peg", "pfcf", "ps", "pb") and r["m"][p] <= 0))
+        v = sorted(r["m"][p] for r in rows if r["m"].get(p) is not None and not (p in ("pe", "fpe", "peg", "pfcf", "ps", "pb") and r["m"][p] <= 0) and not (p == "de" and r["m"][p] < 0))
         out[p] = (v[len(v) // 2] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) / 2) if len(v) >= 5 else None
     return out
 
