@@ -945,7 +945,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         }
         const wiersze = ["Wzrost", "Rentowność", "Bezpieczeństwo", "Wycena"].map((n) => { const [a, b] = zalicz(KR_IDX[n]); return [n, a, b]; });
         const suma = wiersze.reduce((s, x) => s + x[1], 0), wsz = wiersze.reduce((s, x) => s + x[2], 0);
-        const ow = (K.ostrzezenia || []).length, brak = wiersze.flatMap(([n]) => { const l = lista77(); return l ? KR_IDX[n].map((j) => l[j]).filter((k) => k && !k[2]).map((k) => k[0]) : []; });
         const o = K.oceny || {}, h = peHistoria(), poPe = h ? (h.teraz <= h.t1 ? "tanio" : h.teraz >= h.t2 ? "drogo" : "normalnie") : null;
         const ow5 = (n, x, opis) => `<div class="kr-sum-w"><span>${n}</span>${kropki5(x)}<b>${W.ok(x) ? W.fmtNum(x, 1) : "–"}</b>${opis ? `<span class="mut male kr-sum-o">${esc(opis)}</span>` : ""}</div>`;
         return `<div class="siatka2">
@@ -961,10 +960,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
               <div class="kr-zakres-c mut"><span style="left:33.3%">${W.fmtCena(h.t1 * h.eps)}</span><span style="left:66.7%">${W.fmtCena(h.t2 * h.eps)}</span></div>
               <div class="male">Dziś ${W.fmtCena(M.price)}</div></div>` : ""}
           </div></div>
-          ${brak.length ? `<p class="male">Nie spełnia: ${esc(brak.join("; "))}.</p>` : wsz ? '<p class="male"><b>Spełnia wszystkie kryteria 7/7.</b></p>' : ""}
-          ${M.spadek_2l || ow ? `<p class="male" style="color:var(--czerwony-t)">${M.spadek_2l ? "⬇ Przychody lub zysk spadają 2 lata z rzędu. " : ""}${ow ? `❗ Ostrzeżenia: ${ow} (zob. „Kluczowe liczby”).` : ""}</p>` : ""}
           ${zaPrzeciw()}
-          ${ocenaWlasna()}
           ${notatka()}
           <p class="mut male">Zestawienie faktów z danych i reguł z książek — decyzję podejmujesz sam. Swoją „dwuminutową historię” spółki zapisz w <a href="portfel.html">portfelu</a>.</p>
           <div id="wycena" class="kr-wycena"></div>`;
@@ -1015,7 +1011,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
           <div class="kr-tresc"><h3>${k + 1}. ${KROKI[k]}</h3>${krokTresc(k)}</div>
           <div class="kr-nawig">${k > 0 ? `<button data-kr="${k - 1}">← ${KROKI[k - 1]}</button>` : "<span></span>"}${k < KROKI.length - 1 ? `<button data-kr="${k + 1}" class="dalej">${KROKI[k + 1]} →</button>` : ""}</div>`;
         el.querySelectorAll("button[data-kr]").forEach((b) => b.addEventListener("click", () => { krok(+b.dataset.kr); przewinDo(el); }));
-        if (k === KROKI.length - 1) { wycena(); podlaczOcenyLynch(el); podlaczNotatke(el); }  // panel PEG / DCF (edytowalny) i ocena własna na końcu
+        if (k === KROKI.length - 1) { wycena(); podlaczNotatke(el); }  // panel PEG / DCF (edytowalny) i ocena własna na końcu
     }
 
     function sprawozdania(tryb) {
