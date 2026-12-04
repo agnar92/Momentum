@@ -71,6 +71,9 @@ def dodaj_benchmarki(rows, minimum=5):
     for index, row in enumerate(rows):
         own = maps[index]
         for code, metric in own.items():
+            if metric.get("unit") not in {"%", "×", "pp/rok"}:
+                metric.pop("benchmark", None)
+                continue
             peers = [
                 (other, other_map[code]["value"])
                 for other_index, (other, other_map) in enumerate(zip(rows, maps))
