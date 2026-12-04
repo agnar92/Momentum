@@ -408,3 +408,94 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 @media (max-width: 800px) { .wd-pasek { grid-template-columns: 1fr; } .wd-glowny { font-size: 22px; } }
 .bl-cena-gl { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .bl-cena-gl b { font-size: 16px; }
+
+
+/* GARP + Momentum: jeden, trzyetapowy proces analizy spółki */
+.gm-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; margin-bottom:12px; }
+.gm-top h2 { margin:0 0 4px; }
+.gm-total { display:flex; flex-direction:column; gap:2px; min-width:190px; text-align:right; }
+.gm-total span, .gm-score-big span { color:var(--tekst2); font-size:11px; font-weight:700; letter-spacing:.04em; }
+.gm-total b { font-size:25px; }
+.gm-nav { margin:10px 0 16px; }
+.gm-content { min-height:280px; }
+.gm-intro { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap; margin:4px 0 14px; }
+.gm-intro h3 { margin:2px 0 4px; font-size:19px; }
+.gm-intro p { margin:0; max-width:760px; }
+.gm-score-big { display:flex; flex-direction:column; gap:2px; min-width:150px; padding:10px 14px; border:1px solid var(--linia); border-radius:12px; background:var(--tlo2); }
+.gm-score-big b { font-size:25px; }
+.gm-score-big small { color:var(--tekst2); font-size:11px; }
+.gm-score-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 18px; }
+.gm-score-card { display:flex; flex-direction:column; gap:3px; min-width:0; padding:10px 12px; border:1px solid var(--linia); border-radius:10px; background:var(--tlo2); }
+.gm-score-card b { font-size:19px; }
+.gm-section-title { display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin:16px 0 7px; }
+.gm-section-title h3 { margin:0; font-size:16px; }
+.gm-section-title p { margin:2px 0 0; }
+.gm-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; }
+.gm-metric { min-width:0; padding:8px 10px; border:1px solid var(--linia); border-radius:8px; background:var(--karta); }
+.gm-metric-main { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.gm-metric-main span { min-width:0; font-size:13px; }
+.gm-metric-main b { flex:0 0 auto; font-size:13px; text-align:right; }
+.gm-metric-meta { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:2px; color:var(--tekst2); font-size:11px; }
+.gm-metric .pas { display:block; height:5px; margin-top:6px; }
+.gm-pillars { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.gm-pillar { min-width:0; padding:10px; border:1px solid var(--linia); border-radius:10px; }
+.gm-pillar-head { display:flex; justify-content:space-between; gap:8px; padding-bottom:6px; margin-bottom:5px; border-bottom:1px solid var(--linia); }
+.gm-pillar .gm-metric { padding:6px 2px; border:0; border-radius:0; border-bottom:1px solid var(--linia); }
+.gm-pillar .gm-metric:last-child { border-bottom:0; }
+.gm-note { margin:12px 0; padding:10px 12px; border:1px solid var(--linia); border-radius:9px; background:var(--tlo2); font-size:13px; line-height:1.45; }
+.gm-alert { margin:12px 0; padding:10px 12px; border-left:4px solid var(--zolty); border-radius:8px; background:var(--tlo2); font-size:13px; line-height:1.45; }
+.gm-alert ul { margin:5px 0 0; padding-left:19px; }
+.gm-details { margin:10px 0; }
+.gm-details summary { color:var(--tekst2); cursor:pointer; font-size:13px; }
+.gm-periods { display:flex; gap:8px 16px; flex-wrap:wrap; padding:10px 12px; border-radius:8px; background:var(--tlo2); font-size:12px; }
+.gm-periods span { display:flex; gap:5px; flex-wrap:wrap; }
+.gm-verdict { padding:14px 16px; margin:10px 0 14px; border:1px solid var(--linia); border-left:5px solid var(--niebieski); border-radius:10px; background:var(--tlo2); }
+.gm-verdict b { display:block; font-size:18px; }
+.gm-verdict p { margin:5px 0 0; font-size:14px; }
+.gm-two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
+.gm-two > div { display:flex; flex-direction:column; gap:3px; padding:10px 12px; border:1px solid var(--linia); border-radius:9px; }
+.gm-two b { font-size:14px; }
+@media (max-width:700px) {
+  .gm-total { text-align:left; }
+  .gm-score-grid { grid-template-columns:1fr; }
+  .gm-metrics, .gm-pillars, .gm-two { grid-template-columns:1fr; }
+  .gm-metric-main span, .gm-metric-main b { font-size:12px; }
+  .gm-intro h3 { font-size:17px; }
+}
+
+/* Annual financial charts for the fundamental analysis panel */
+.gm-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:14px 0 18px; }
+.gm-chart-card { min-width:0; padding:12px; border:1px solid var(--linia); border-radius:11px; background:var(--tlo2); }
+.gm-chart-card:last-child:nth-child(odd) { grid-column:span 2; }
+.gm-chart-head { display:flex; flex-direction:column; gap:3px; margin-bottom:8px; }
+.gm-chart-head b { font-size:13px; }
+.gm-chart-head span { color:var(--tekst2); font-size:11px; }
+.gm-chart-card svg { display:block; width:100%; height:auto; overflow:visible; color:var(--niebieski); }
+.gm-gridline { stroke:var(--linia); stroke-width:1; stroke-dasharray:3 4; }
+.gm-axis { fill:var(--tekst2); font-size:10px; }
+.gm-line { fill:none; stroke:currentColor; stroke-width:2.8; stroke-linejoin:round; stroke-linecap:round; }
+.gm-dot { fill:var(--tlo); stroke:currentColor; stroke-width:2; }
+.gm-chart-foot { display:flex; justify-content:space-between; margin-top:5px; font-size:11px; color:var(--tekst2); }
+.gm-chart-foot b { color:var(--tekst); }
+@media(max-width:700px) { .gm-chart-grid { grid-template-columns:1fr; } .gm-chart-card:last-child:nth-child(odd) { grid-column:auto; } }
+
+
+/* Quality pillar score bars: visual comparison of profitability, cash, safety and shareholder efficiency */
+.gm-quality-bars { margin: 12px 0 18px; }
+.gm-quality-bars .gm-chart-head { margin-bottom: 10px; }
+.gm-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px minmax(110px, 1.15fr);
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.gm-bar-row > span:first-child { color: var(--tekst); }
+.gm-bar-row small { color: var(--mut); margin-left: 5px; }
+.gm-bar-row > b { text-align: right; font-variant-numeric: tabular-nums; }
+.gm-bar-row .pas { width: 100%; }
+@media (max-width: 600px) {
+  .gm-bar-row { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px 9px; }
+  .gm-bar-row .pas { grid-column: 1 / -1; }
+}

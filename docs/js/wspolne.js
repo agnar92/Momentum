@@ -332,8 +332,6 @@
             ["fcf_yield", "Stopa FCF"], ["dcf_pot", "Potencjał DCF"]],
     };
     // Surowe wskaźniki w czterech filarach oceny ogólnej. Wagi: 25 % na każdy filar.
-    const SKLAD_OGOLNEJ = { marze: ["gm", "om", "nm"], zwrot: ["roe", "roa", "roce", "roic"], bilans: ["de", "qr", "net_cash_mc"], przeplywy: ["fcf_margin", "akcje_3l"] };
-    const MIN_OGOLNEJ = { marze: 2, zwrot: 2, bilans: 2, przeplywy: 1 };
     // Składowe są medianami percentyli, żeby nie liczyć kilka razy niemal tego samego zjawiska.
     const mediana = (a) => { const x = a.slice().sort((u, v) => u - v), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
     const MIN_GRUPY = { wzrost: 4, sila: 3, wycena: 3 };
@@ -345,8 +343,8 @@
     }
     // miejsce w rankingu (1 = najlepsza) wg funkcji klucza wśród wierszy z wartością
     // kierunek wskaźnika (jak GRUPY w ocena.py): 1 = więcej lepiej, -1 = mniej lepiej
-    const KIER = { de: -1, pe: -1, peg: -1, ps: -1, pfcf: -1, akcje_3l: -1, capex_przych: -1, kapital_3l: -1 };
-    const DODATNIE = ["pe", "peg", "pfcf", "ps"];
+    const KIER = { de: -1, pe: -1, peg: -1, peg_h: -1, pe_norm_score: -1, ps: -1, pfcf: -1, akcje_3l: -1, capex_przych: -1, kapital_3l: -1 };
+    const DODATNIE = ["pe", "peg", "peg_h", "pe_norm_score", "pfcf", "ps"];
     // percentyl wartości v wśród wartości wszystkich spółek (etap 77) (jak ocena.percentyle): (mniejsze + ½ równych) / n, odwrócony dla „mniej lepiej”
     function percentyl(lst, v, pole) {
         if (!ok(v) || !lst || lst.length < 5 || (DODATNIE.includes(pole) && v <= 0) || (pole === "de" && v < 0)) return null;
@@ -355,27 +353,68 @@
         return (KIER[pole] || 1) > 0 ? p : 1 - p;
     }
     // Ocena ogólna: wzrost 40 %, jakość 35 %, wycena 25 %. Każda część musi mieć pokrycie.
-    const WAGI_OGOLNEJ = { wzrost: 0.40, sila: 0.35, wycena: 0.25 };
+    // Scoring USA: fundamenty 90 % (Quality 40 / Growth 30 / Valuation 20), Momentum 10 %.
+    // Ścieżka GPW pozostaje zgodna ze starszym scoringiem opartym na BiznesRadar.
     const OGOLNA = [["wzrost", 0.40], ["sila", 0.35], ["wycena", 0.25]];
-    function ocenyZ(pct, grupy) {
-        if (!grupy) {
-            Object.entries(SKLAD_OGOLNEJ).forEach(([nazwa, pola]) => {
-                const v = pola.map((p) => pct[p]).filter(ok);
-                pct[nazwa] = v.length >= MIN_OGOLNEJ[nazwa] ? mediana(v) : null;
-            });
-        }
-        const G = grupy || GRUPY, o = {};
-        Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g, G).ocena; });
-        o.ogolna = Object.values(WAGI_OGOLNEJ).every((_, i) => o[Object.keys(WAGI_OGOLNEJ)[i]] !== null)
-            ? Math.round(Object.entries(WAGI_OGOLNEJ).reduce((s, [g, w]) => s + o[g] * w, 0) * 10) / 10 : null;
-        return o;
+    const GROWTH_WAGI = { rev_ps_cagr3: 0.35, eps_norm_cagr3: 0.35, eps_growth_consistency: 0.20, sales_ps_accel: 0.10 };
+    const QUALITY_GROUPS = {
+        rentownosc: { fields: ["gross_profit_assets", "fcf_roic_5y", "eps_positive"], weight: 0.35, min: 2 },
+        gotowka: { fields: ["fcf_margin_5y", "fcf_positive_rate5"], weight: 0.25, min: 1 },
+        bezpieczenstwo: { fields: ["de", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"], weight: 0.20, min: 2 },
+        akcjonariusze: { fields: ["oper_margin_5y", "akcje_3l"], weight: 0.20, min: 1 }
+    };
+    const VALUATION_GROUPS = {
+        mnozniki: { fields: ["pe_norm_score", "peg_h"], weight: 0.50, min: 1 },
+        gotowka: { fields: ["fcf_yield", "dcf_pot"], weight: 0.50, min: 1 }
+    };
+    function weightedPercentileScore(pct, weights, minimum = 1, required = []) {
+        const entries = Object.entries(weights).filter(([field]) => ok(pct[field]));
+        if (entries.length < minimum || (required.length && !required.every((field) => entries.some(([name]) => name === field)))) return null;
+        const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+        return total ? 10 * entries.reduce((sum, [field, weight]) => sum + pct[field] * weight, 0) / total : null;
     }
-    // pola, które użytkownik może uzupełnić sam: [pole, nazwa, jednostka] („%” = wpisywane w procentach)
-    const POLA_WLASNE = [["rev_1y", "Przychody 1 rok", "%"], ["rev_cagr3", "Przychody 3 lata, rocznie", "%"], ["rev_cagr5", "Przychody 5 lat, rocznie", "%"],
-        ["ni_1y", "Zysk netto 1 rok", "%"], ["ni_5y", "Zysk netto 5 lat, łącznie", "%"], ["eps_next5", "Prognoza EPS 5 lat, rocznie", "%"],
-        ["rev_lata_10", "Lata z przychodami > 10 % (z 5)", ""], ["zysk_lata", "Lata ze wzrostem zysku (z 5)", ""], ["gm", "Marża brutto", "%"], ["om", "Marża operacyjna", "%"], ["nm", "Marża netto", "%"],
-        ["roe", "ROE", "%"], ["roa", "ROA", "%"], ["roce", "ROCE", "%"], ["roic", "ROIC", "%"], ["fcf_margin", "Marża FCF", "%"], ["de", "Dług / kapitał", ""], ["qr", "Quick ratio", ""],
-        ["net_cash_mc", "Gotówka − dług, % kapitalizacji", "%"], ["akcje_3l", "Zmiana liczby akcji 3 lata", "%"], ["capex_przych", "Capex / przychody", "%"], ["kapital_3l", "Wzrost kapitału własnego 3 lata, rocznie", "%"], ["pe", "P/E", ""], ["peg", "PEG", ""], ["ps", "P/S", ""], ["pfcf", "P/FCF", ""], ["fcf_yield", "Stopa FCF", "%"]];
+    function ocenyZ(pct, grupy) {
+        if (grupy) {
+            const G = grupy, o = {};
+            Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g, G).ocena; });
+            const oldWeights = { wzrost: 0.40, sila: 0.35, wycena: 0.25 };
+            o.ogolna = Object.values(oldWeights).every((_, i) => o[Object.keys(oldWeights)[i]] !== null)
+                ? Math.round(Object.entries(oldWeights).reduce((sum, [g, weight]) => sum + o[g] * weight, 0) * 10) / 10 : null;
+            return o;
+        }
+        const growth = weightedPercentileScore(pct, GROWTH_WAGI, 2, ["rev_ps_cagr3", "eps_norm_cagr3"]);
+        const qualityParts = {}, qualityWeights = {};
+        Object.entries(QUALITY_GROUPS).forEach(([name, cfg]) => {
+            const values = cfg.fields.map((field) => pct[field]).filter(ok);
+            qualityParts[name] = values.length >= cfg.min ? mediana(values) : null;
+            qualityWeights[name] = cfg.weight;
+        });
+        const quality = weightedPercentileScore(qualityParts, qualityWeights, 3);
+        const valuationParts = {}, valuationWeights = {};
+        Object.entries(VALUATION_GROUPS).forEach(([name, cfg]) => {
+            const values = cfg.fields.map((field) => pct[field]).filter(ok);
+            valuationParts[name] = values.length >= cfg.min ? mediana(values) : null;
+            valuationWeights[name] = cfg.weight;
+        });
+        const valuation = weightedPercentileScore(valuationParts, valuationWeights, 2);
+        const fundamental = [quality, growth, valuation].every(ok) ? (0.40 * quality + 0.30 * growth + 0.20 * valuation) / 0.90 : null;
+        return { wzrost: ok(growth) ? Math.round(growth * 10000) / 10000 : null,
+            sila: ok(quality) ? Math.round(quality * 10000) / 10000 : null,
+            quality: ok(quality) ? Math.round(quality * 10000) / 10000 : null,
+            wycena: ok(valuation) ? Math.round(valuation * 10000) / 10000 : null,
+            fundamental: ok(fundamental) ? Math.round(fundamental * 1000000) / 1000000 : null,
+            ogolna: ok(fundamental) ? Math.round(fundamental * 10) / 10 : null };
+    }
+    const POLA_WLASNE = [
+        ["rev_ps_cagr3","Sprzedaż na akcję — CAGR 3 lata","%"],["eps_norm_cagr3","Znormalizowany EPS — CAGR 3 lata","%"],
+        ["eps_growth_consistency","Odsetek lat ze wzrostem EPS","%"],["sales_ps_accel","Przyspieszenie sprzedaży na akcję","%"],
+        ["gross_profit_assets","Zysk brutto / aktywa","%"],["fcf_roic_5y","FCF ROIC — średnia 5 lat","%"],["eps_positive","Dodatni znormalizowany EPS",""],
+        ["fcf_margin_5y","Marża FCF — średnia 5 lat","%"],["fcf_positive_rate5","Udział lat z dodatnim FCF","%"],
+        ["de","Dług / kapitał własny",""],["qr","Quick ratio — płynność",""],["net_cash_mc","Gotówka netto / kapitalizacja","%"],["ocf_dlug","Przepływy operacyjne / dług",""],
+        ["interest_coverage","Pokrycie odsetek",""],["oper_margin_5y","Marża operacyjna — średnia 5 lat","%"],
+        ["akcje_3l","Zmiana liczby akcji — 3 lata","%"],["pe_norm_score","P/E na znormalizowanym zysku",""],
+        ["peg_h","PEG-H z historii EPS",""],["fcf_yield","FCF Yield","%"],["dcf_pot","Potencjał DCF","%"]
+    ];
 
     // dobra cena wg typu spółki (jak ocena.CENA_TYPU): [próg PEG lub null, opis]
     const CENA_TYPU = { "Duży zwycięzca (10+ lat)": [2.0, "PEG 1–2 to cena godziwa, poniżej 1 okazja, powyżej 2 drogo (zasada użytkownika; nie testowana — brak historii prognoz)"],
@@ -409,3 +448,4 @@
     if (typeof module !== "undefined" && module.exports) module.exports = W;
     else root.W = W;
 })(typeof window !== "undefined" ? window : this);
+

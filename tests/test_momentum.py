@@ -15,6 +15,10 @@ def test_momentum_12_1_i_sila_wzgledem_sp500():
     raw = M.surowe(ceny)
     assert set(raw) == {f"T{i}" for i in range(6)}
     assert raw["T0"]["ret_12_1"] > 0
+    assert raw["T0"]["data_od"] == dates[-57]
+    assert raw["T0"]["data_do"] == dates[-5]
+    assert raw["T0"]["data_6m_od"] == dates[-27]
+    assert raw["T0"]["data_6m_do"] == dates[-1]
     assert raw["T0"]["rs_12_1"] < raw["T5"]["rs_12_1"]
     assert raw["T0"]["rs_6m"] < raw["T5"]["rs_6m"]
 
@@ -31,7 +35,11 @@ def test_score_laczony_oddziela_garp_i_momentum():
 
     M.ocen(rows, ceny)
     assert rows[-1]["momentum"]["score"] > rows[0]["momentum"]["score"]
-    assert rows[-1]["garp_score"] == rows[0]["garp_score"] + 1.0
+    expected = (0.30 * rows[-1]["oceny"]["wzrost"] + 0.40 * rows[-1]["oceny"]["sila"] + 0.20 * rows[-1]["oceny"]["wycena"]) / 0.90
+    assert abs(rows[-1]["fundamental_score"] - expected) < 1e-6
+    assert rows[-1]["garp_score"] == rows[-1]["fundamental_score"]
+    expected_total = 0.90 * rows[-1]["fundamental_score"] + 0.10 * rows[-1]["momentum"]["score"]
+    assert abs(rows[-1]["combined_score"] - expected_total) < 0.02
     assert rows[-1]["combined_score"] > rows[0]["combined_score"]
     assert rows[-1]["combined_rank"] == 1
 

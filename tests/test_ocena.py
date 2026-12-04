@@ -45,17 +45,19 @@ def _dcf_reczny():
     return (pv + 50 - 20) / 10
 
 
-def test_oceny_percentyle_w_sektorze():
-    rows = [dict(sector="T", m=dict(rev_1y=0.1 * i, pe=10.0 + i, mcap=1e9)) for i in range(10)]
+def test_oceny_percentyle_w_calej_liscie():
+    rows = [dict(sector="T" if i < 5 else "Other", m=dict(
+        rev_ps_cagr3=0.02 * i, eps_norm_cagr3=0.01 * i, pe_norm_score=10.0 + i, mcap=1e9
+    )) for i in range(10)]
     O.oceny(rows)
-    assert rows[9]["pct"]["rev_1y"] > rows[0]["pct"]["rev_1y"]
-    assert rows[0]["pct"]["pe"] > rows[9]["pct"]["pe"]          # niższe P/E = lepiej
-    assert rows[0]["oceny"]["ogolna"] is None                     # za mało wskaźników
-    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 29
+    assert rows[9]["pct"]["rev_ps_cagr3"] > rows[0]["pct"]["rev_ps_cagr3"]
+    assert rows[0]["pct"]["pe_norm_score"] > rows[9]["pct"]["pe_norm_score"]  # niższe P/E = lepiej
+    assert rows[0]["oceny"]["ogolna"] is None                                 # za mało wskaźników
+    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 20
 
 
 def test_strategie_i_typy():
-    m = dict(rev_5y=0.8, rev_1y=0.2, ni_1y=0.3, roe=0.3, de=0.2, fcf_ttm=1e9, peg=0.8, rev_cagr5=0.13, roa=0.15, roe_sec=0.3, roe_wcz=0.2, roe_wcz_lat=3, roce=0.25,
+    m = dict(rev_5y=0.8, rev_1y=0.2, ni_1y=0.3, roe=0.3, de=0.2, fcf_ttm=1e9, peg=0.8, peg_h=0.8, rev_cagr5=0.13, roa=0.15, roe_sec=0.3, roe_wcz=0.2, roe_wcz_lat=3, roce=0.25,
              rev_lata_10=4, mcap=100e9, rev_lata=[0.12, 0.13, 0.12, 0.14, 0.13])
     s = O.strategie(m, "Technology")
     assert all(ok for _, _, ok in s["7/7 (niskie ryzyko)"]) and all(ok for _, _, ok in s["Jakość (7 kryteriów)"])
@@ -198,11 +200,11 @@ def test_zdarzenia_8k():
 
 
 def test_lynch_fazy_i_sygnaly():
-    m = dict(rev_1y=0.30, rev_cagr3=0.25, rev_cagr5=0.25, przysp=0.01, rev_q_yoy3=[0.35, 0.30, 0.25], peg=2.5, zapasy_1y=0.50, zapasy_przych=0.10, dlug_rosnie_kw=5)
+    m = dict(rev_1y=0.30, rev_cagr3=0.25, rev_cagr5=0.25, przysp=0.01, rev_q_yoy3=[0.35, 0.30, 0.25], peg=2.5, peg_h=2.5, zapasy_1y=0.50, zapasy_przych=0.10, dlug_rosnie_kw=5)
     assert O.faza(m)[0] == "Szybka ekspansja"
     lis = O.lynch(m, "Szybko rosnąca")["lista"]
     stany = {k: s for k, _, s, _ in lis}
-    assert stany["Sprzedaż nie hamuje 2 kwartały z rzędu"] is False and stany["P/E nie jest absurdalnie wysokie względem wzrostu (PEG < 2)"] is False
+    assert stany["Sprzedaż nie hamuje 2 kwartały z rzędu"] is False and stany["P/E nie jest absurdalnie wysokie względem historycznego wzrostu (PEG-H < 2)"] is False
     assert stany["Zapasy nie rosną szybciej niż sprzedaż"] is False and stany["Dług nie rośnie 5 kwartałów z rzędu"] is False
     assert O.faza(dict(rev_1y=0.05, rev_cagr3=0.15, rev_cagr5=0.25))[0] == "Dojrzewanie"
     s = dict(pe=30.0, pe_med5=20.0, rev_1y=0.08, rev_cagr5=0.10)
@@ -368,48 +370,92 @@ def test_typy_cykl_na_pierwszym_miejscu():
     assert O.typy_cykl(ty, {"cykliczna": 90, "cykl_spadki": 1})[0][0] == "Szybko rosnąca"
 
 
-def test_ocena_ogolna_laczy_wzrost_jakosc_i_wycene():
+def _fundamental_rows(n=30):
     rows = []
-    for k in range(30):
-        m = {"gm": .25+k/100, "om": .10+k/100, "nm": .05+k/200, "roe": .10+k/100, "roa": .05+k/200,
-             "roce": .10+k/100, "roic": .08+k/100, "de": .80-k/100, "qr": 1+k/10, "net_cash": (k-15)*1e7,
-             "mcap": 1e9, "fcf_margin": .05+k/100, "akcje_3l": .10-k/100, "fcf_ttm": 1e7, "rev_ttm": 1e8,
-             "pe": 10+k, "peg": .5+k/20, "ps": 2+k/10, "pfcf": 10+k, "fcf_yield": .1-k/100, "dcf_pot": .5-k/100,
-             "rev_1y": .5-k/100, "rev_cagr3": .4-k/100, "rev_cagr5": .3-k/100, "ni_1y": .4-k/100,
-             "ni_5y": 1-k/10, "eps_next5": .2-k/100, "rev_lata_10": 5-k/10, "zysk_lata": 5-k/10, "przysp": .1-k/100}
-        rows.append({"m": m, "sector": "Technology"})
-    rows[0]["m"]["de"] = -.5
-    O.oceny(rows)
-    assert rows[0]["pct"]["de"] is None
-    assert all(r["oceny"]["ogolna"] == round(.40*r["oceny"]["wzrost"] + .35*r["oceny"]["sila"] + .25*r["oceny"]["wycena"], 1) for r in rows)
-    before = rows[0]["oceny"]["ogolna"]
-    rows[0]["m"].update(pe=1000, peg=20, ps=100, pfcf=500, fcf_yield=-.1, dcf_pot=-.8)
-    O.oceny(rows)
-    assert rows[0]["oceny"]["ogolna"] < before
+    for k in range(n):
+        rows.append({"sector": "Technology", "m": {
+            "rev_ps_cagr3": 0.05 + k * 0.01, "eps_norm_cagr3": 0.04 + k * 0.012,
+            "eps_growth_consistency": 0.30 + k * 0.02, "sales_ps_accel": -0.02 + k * 0.002,
+            "gross_profit_assets": 0.10 + k * 0.01, "fcf_roic_5y": 0.05 + k * 0.01, "eps_positive": 1.0,
+            "fcf_margin_5y": 0.04 + k * 0.005, "fcf_positive_rate5": 0.40 + k * 0.02,
+            "de": 1.2 - k * 0.03, "qr": 0.5 + k * 0.04, "net_cash": (k - 10) * 1e7, "mcap": 1e9,
+            "ocf_dlug": 0.2 + k * 0.05, "interest_coverage": 1 + k,
+            "oper_margin_5y": 0.05 + k * 0.008, "akcje_3l": 0.12 - k * 0.01,
+            "pe": 35 - k * 0.5, "pe_norm_score": 35 - k * 0.5, "peg_h": 2.5 - k * 0.05,
+            "fcf_ttm": 1e7 + k * 1e6, "dcf_pot": -0.2 + k * 0.02,
+            "peg": 0.1 + k, "eps_next5": 0.5 + k, "pfcf": 10 + k, "ps": 2 + k
+        }})
+    return rows
 
 
-def test_ocena_ogolna_nie_powstaje_przy_braku_wyceny():
-    rows = []
-    for k in range(12):
-        m = {"gm":.2+k/100,"om":.1+k/100,"nm":.05+k/100,"roe":.1+k/100,"roa":.05+k/100,"roce":.1+k/100,"roic":.1+k/100,
-             "de":.5,"qr":1+k/10,"net_cash":k*1e6,"mcap":1e9,"fcf_margin":.05+k/100,"akcje_3l":-k/100,
-             "rev_1y":.2+k/100,"rev_cagr3":.2+k/100,"rev_cagr5":.2+k/100,"ni_1y":.2+k/100,"ni_5y":.2+k/100,
-             "eps_next5":.2+k/100,"rev_lata_10":4,"zysk_lata":4,"przysp":.1}
-        rows.append({"sector":"Technology","m":m})
+def test_new_score_quality_growth_valuation_weights():
+    rows = _fundamental_rows()
+    O.oceny(rows)
+    r = rows[-1]
+    o = r["oceny"]
+    expected = (0.40 * o["sila"] + 0.30 * o["wzrost"] + 0.20 * o["wycena"]) / 0.90
+    assert abs(o["fundamental"] - expected) < 0.001
+    assert o["ogolna"] == round(o["fundamental"], 1)
+    assert r["kompletnosc"]["ogolna_liczone"] == 3
+    assert r["pct"]["peg_h"] is not None
+    assert r["pct"]["qr"] is not None
+
+
+def test_analyst_forecasts_and_pfcf_do_not_change_score():
+    rows = _fundamental_rows()
+    O.oceny(rows)
+    before = rows[-1]["oceny"]["fundamental"]
+    rows[-1]["m"]["peg"] = 999.0
+    rows[-1]["m"]["eps_next5"] = 9.0
+    rows[-1]["m"]["pfcf"] = 9999.0
+    O.oceny(rows)
+    assert rows[-1]["oceny"]["fundamental"] == before
+
+
+def test_history_eps_growth_uses_median_and_caps_outlier():
+    series = [(f"{year}-12-31", value) for year, value in zip(range(2020, 2026), [10, 12, 14, 17, 20, 60])]
+    median, consistency, count = O.history_eps_growth(series)
+    assert count == 5
+    assert median < 1.0
+    assert consistency == 1.0
+    assert O.history_eps_growth(series[:3])[2] == 2
+
+
+def test_peg_h_uses_median_of_overlapping_three_year_eps_cagrs():
+    series = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2026), [10, 12, 14, 17, 20, 24, 29, 35])]
+    growth, windows = O.history_eps_cagr3(series)
+    expected = sorted((series[i + 3][1] / series[i][1]) ** (365.25 / (O.F.D(series[i + 3][0]) - O.F.D(series[i][0])).days) - 1
+                      for i in range(len(series) - 3))
+    assert windows == 5
+    assert growth == (expected[2])
+
+
+def test_peg_h_skips_negative_and_near_zero_eps_windows():
+    negative = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [-2, 1, 2, 3, 4, 5])]
+    near_zero = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2023), [0.01, 1, 2, 3, 4])]
+    growth, windows = O.history_eps_cagr3(negative)  # pomija okno loss-to-profit, używa dwóch późniejszych okien dodatnich
+    assert growth is not None and windows == 2
+    assert O.history_eps_cagr3(near_zero) == (None, 1)
+    crossing = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [1, 2, -1, 3, 4, 5])]
+    assert O.history_eps_cagr3(crossing) == (None, 0)
+
+
+def test_fundamental_score_requires_all_three_pillars():
+    rows = _fundamental_rows(12)
+    for row in rows:
+        row["m"]["fcf_ttm"] = None
+        row["m"]["dcf_pot"] = None
     O.oceny(rows)
     assert rows[0]["oceny"]["wycena"] is None
-    assert rows[0]["oceny"]["ogolna"] is None
+    assert rows[0]["oceny"]["fundamental"] is None
 
-def test_ogolna_wymaga_trzech_filarow():
-    rows = []
-    for k in range(10):
-        rows.append({"sector": "Technology", "m": {
-            "gm": 0.2 + k / 100, "om": 0.1 + k / 100, "nm": 0.05 + k / 100,
-            "roe": 0.1 + k / 100, "roa": 0.05 + k / 100, "roce": 0.1 + k / 100, "roic": 0.1 + k / 100,
-            "de": 0.5, "qr": 1 + k / 10, "net_cash": k * 1e6, "mcap": 1e9,
-            "fcf_margin": 0.05 + k / 100, "akcje_3l": -k / 100,
-        }})
-    for key in ("gm", "om", "nm", "roe", "roa", "roce", "roic"):
-        rows[0]["m"][key] = None
+
+def test_cyclical_company_is_not_scored_by_peg_h():
+    rows = _fundamental_rows(12)
+    for row in rows:
+        row["m"]["cykliczna"] = 80
+        row["m"]["cykl_spadki"] = 2
     O.oceny(rows)
-    assert rows[0]["oceny"]["ogolna"] is None  # tylko 2/4 filary
+    assert rows[-1]["pct"]["peg_h"] is None
+    assert rows[-1]["pct"]["pe_norm_score"] is None
+
