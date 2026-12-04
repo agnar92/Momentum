@@ -27,6 +27,8 @@ def test_six_business_quality_pillars_are_reported_without_score():
     sales_growth = next(m for m in demand["metrics"] if m["code"] == "sales_ps_cagr3")
     acquisition = next(m for m in demand["metrics"] if m["code"] == "acquisition_spend_ratio_3y")
     assert sales_growth["value"] is not None
+    assert sales_growth["unit"] == "%"
+    assert sales_growth["series_unit"] == "USD/akcję"
     assert sales_growth["series"][-1]["value"] == round(150 / 11, 6)
     assert acquisition["value"] is not None
     assert acquisition["value"] > 0
