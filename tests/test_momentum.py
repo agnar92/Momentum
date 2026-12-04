@@ -15,6 +15,10 @@ def test_momentum_12_1_i_sila_wzgledem_sp500():
     raw = M.surowe(ceny)
     assert set(raw) == {f"T{i}" for i in range(6)}
     assert raw["T0"]["ret_12_1"] > 0
+    assert raw["T0"]["data_od"] == dates[-57]
+    assert raw["T0"]["data_do"] == dates[-5]
+    assert raw["T0"]["data_6m_od"] == dates[-27]
+    assert raw["T0"]["data_6m_do"] == dates[-1]
     assert raw["T0"]["rs_12_1"] < raw["T5"]["rs_12_1"]
     assert raw["T0"]["rs_6m"] < raw["T5"]["rs_6m"]
 
