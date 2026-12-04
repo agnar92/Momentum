@@ -72,24 +72,21 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
     assert.strictEqual(W.percentyl(lst, -1, "pe"), null);
     assert.strictEqual(W.percentyl(lst, -0.5, "de"), null); // ujemny D/E nie jest nagradzany
     assert.strictEqual(W.percentyl([1, 2], 1, "gm"), null);
-    const pct = {
-        rev_1y: 1, rev_cagr3: 1, gm: 0.2, om: 0.4, nm: 0.8,
-        roe: 0.5, roa: 0.7, de: 0.3, qr: 0.9, fcf_margin: 0.5,
-        pe: 0.2, peg: 0.4,
+    const niepelne = {
+        rev_ps_cagr3: 0.8, eps_growth_consistency: 0.6,
+        gross_profit_assets: 0.7, fcf_roic_5y: 0.6, eps_positive: 1,
+        fcf_margin_5y: 0.7, fcf_positive_rate5: 0.8,
+        de: 0.7, net_cash_mc: 0.6, ocf_dlug: 0.5, interest_coverage: 0.8,
+        oper_margin_5y: 0.7, akcje_3l: 0.6,
+        pe_norm_score: 0.5, peg_h: 0.6, fcf_yield: 0.7, dcf_pot: 0.8
     };
-    const o = W.ocenyZ(pct);
-    assert.strictEqual(o.wzrost, null);
-    assert.strictEqual(pct.marze, 0.4);
-    assert.strictEqual(pct.zwrot, 0.6);
-    assert.strictEqual(pct.bilans, 0.6);
-    assert.strictEqual(pct.przeplywy, 0.5);
-    assert.strictEqual(o.ogolna, null);
-    assert.notStrictEqual(o.sila, o.ogolna);
-    const komplet = { rev_1y:.8,rev_cagr3:.7,rev_cagr5:.6,ni_1y:.7,ni_5y:.6,eps_next5:.5,rev_lata_10:.7,zysk_lata:.7,przysp:.6,
-        gm:.8,om:.7,nm:.6,roe:.8,roa:.7,roce:.6,roic:.7,de:.8,qr:.7,net_cash_mc:.6,fcf_margin:.7,akcje_3l:.6,
-        pe:.3,peg:.4,ps:.4,pfcf:.3,fcf_yield:.6,dcf_pot:.7 };
+    const brakGrowth = W.ocenyZ(niepelne);
+    assert.strictEqual(brakGrowth.wzrost, null); // oba główne CAGR są wymagane
+    assert.strictEqual(brakGrowth.ogolna, null);
+
+    const komplet = { ...niepelne, eps_norm_cagr3: 0.75, sales_ps_accel: 0.55 };
     const pelna = W.ocenyZ(komplet);
-    assert.strictEqual(pelna.ogolna, Math.round((pelna.wzrost*.4+pelna.sila*.35+pelna.wycena*.25)*10)/10);
+    assert.ok(Math.abs(pelna.ogolna - (0.40 * pelna.sila + 0.30 * pelna.wzrost + 0.20 * pelna.wycena) / 0.90) < 0.00001);
     const bezWyceny = W.ocenyZ({ ...komplet, pe:null,peg:null,ps:null,pfcf:null,fcf_yield:null,dcf_pot:null });
     assert.strictEqual(bezWyceny.ogolna, null);
 });
