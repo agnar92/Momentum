@@ -33,7 +33,7 @@
         return `<div class="gm-section-title"><div><h3>${esc(title)}</h3><p class="mut male">${esc(help)}</p></div></div>`;
     }
 
-    function render(k) {
+    function render(k, customData = false) {
         const el = document.getElementById("krok");
         if (!el || !k) return;
 
@@ -43,9 +43,11 @@
         const o = k.oceny || {};
         const mom = k.momentum || {};
         const mp = mom.percentyle || {};
-        const gScore = k.garp_score;
+        const gScore = [o.wzrost, o.sila, o.wycena].every(ok)
+            ? 0.40 * o.wzrost + 0.35 * o.sila + 0.25 * o.wycena
+            : k.garp_score;
         const mScore = mom.score;
-        const total = k.combined_score;
+        const total = ok(gScore) && ok(mScore) ? 0.70 * gScore + 0.30 * mScore : null;
         const dcf = k.dcf_param || {};
 
         const wzrost = [
@@ -180,7 +182,7 @@
         const verdictView = `
           <div class="gm-intro">
             <div><span class="mut male">ETAP 3 / 3</span><h3>Werdykt — co wynika z połączenia GARP i Momentum?</h3><p class="mut">Werdykt porządkuje sygnały i ryzyka. Nie jest automatycznym poleceniem kupna ani sprzedaży.</p></div>
-            <div class="gm-score-big"><span>WYNIK KOŃCOWY · GARP 70 % + MOMENTUM 30 %</span><b>${score(total)}</b><small>${k.combined_rank ? "Miejsce #" + k.combined_rank + " w całym uniwersum" : "Brak miejsca w rankingu"}</small></div>
+            <div class="gm-score-big"><span>WYNIK KOŃCOWY · GARP 70 % + MOMENTUM 30 %</span><b>${score(total)}</b><small>${customData ? "Wynik przeliczony z Twoimi danymi; miejsce w rankingu listy nie jest aktualizowane" : k.combined_rank ? "Miejsce #" + k.combined_rank + " w całym uniwersum" : "Brak miejsca w rankingu"}</small></div>
           </div>
           <div class="gm-verdict"><b>${esc(headline)}</b><p>${esc(explanation)}</p></div>
           <div class="gm-score-grid">
