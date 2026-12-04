@@ -98,7 +98,65 @@
         });
         if (u) u.addEventListener("click", () => { WL = {}; const wsz = czytajWl(); delete wsz[K.t]; zapiszWl(wsz); zastosuj(); odswiez(); });
     }
-    function odswiez() { top(); liczby(); metryki(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
+    function odswiez() { top(); liczby(); metryki(); forensic(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
+
+    // --- Forensic Quality: widoczne kontrole jakości danych finansowych, bez wpływu na scoring ---
+    function forensicValue(code, value) {
+        if (!W.ok(value)) return "–";
+        if (code === "cash_conversion") return W.fmtNum(value, 2) + "×";
+        if (code === "gross_margin_trend") return W.fmtNum(value * 100, 2) + " pp/rok";
+        if (code === "inventory_vs_sales") return W.fmtNum(value * 100, 1) + " pp";
+        return W.fmtPct(value, 1, true);
+    }
+    function forensic() {
+        const el = $("forensic");
+        if (!el) return;
+        if (GPW) { el.hidden = true; return; }
+        el.hidden = false;
+        const report = M && M.wiarygodnosc;
+        if (!report) {
+            el.innerHTML = `<h2>Wiarygodność wyników · Forensic Quality</h2>
+              <div class="fq-note">Brak raportu diagnostycznego w zapisanych danych tej spółki. Uruchom ponownie generowanie danych, aby obliczyć kontrole dla aktualnego zbioru.</div>`;
+            return;
+        }
+        const status = {
+            needs_review: ["Wymaga sprawdzenia", "fq-high", "Wykryto co najmniej jeden silny sygnał. Nie oznacza to manipulacji — wymaga sprawdzenia raportu i not objaśniających."],
+            monitor: ["Do obserwacji", "fq-warning", "Wykryto sygnały ostrzegawcze, które warto wyjaśnić w kontekście modelu biznesowego."],
+            insufficient_data: ["Za mało danych", "fq-muted", "Nie udało się wykonać wystarczającej liczby kontroli. Brak danych nie jest pozytywnym wynikiem."],
+            no_material_red_flags: ["Brak istotnych sygnałów", "fq-ok", "Dostępne kontrole nie przekroczyły progów ostrzegawczych. To nie jest potwierdzenie, że firma jest wolna od ryzyka."]
+        }[report.status] || ["Status nieznany", "fq-muted", "Nie można zinterpretować statusu raportu."];
+        const coverage = Math.max(0, Math.min(100, 100 * (Number(report.coverage) || 0)));
+        const checks = Array.isArray(report.checks) ? report.checks : [];
+        const cards = checks.map((x) => {
+            const severity = x.severity === "high" ? "fq-high" : x.severity === "warning" ? "fq-warning" : "fq-ok";
+            const label = x.severity === "high" ? "Wysoki sygnał" : x.severity === "warning" ? "Ostrzeżenie" : "Bez przekroczenia progu";
+            return `<article class="fq-check ${severity}">
+              <div class="fq-check-head"><b>${esc(x.label)}</b><span>${label}</span></div>
+              <div class="fq-value">${esc(forensicValue(x.code, x.value))}</div>
+              <p>${esc(x.explanation || "")}</p>
+            </article>`;
+        }).join("");
+        const missing = (report.missing || []).map((x) => `<li>${esc(x.label || x.code)}</li>`).join("");
+        const na = (report.not_applicable || []).map((x) => `<li><b>${esc(x.label || x.code)}:</b> ${esc(x.reason || "Nie dotyczy")}</li>`).join("");
+        el.innerHTML = `<div class="fq-top">
+            <div><h2>Wiarygodność wyników · Forensic Quality</h2>
+              <div class="pod">Kontrola jakości zysków i ryzyk rachunkowości. To osobna warstwa diagnostyczna — nie zmienia oceny jakości biznesu ani wyceny.</div></div>
+            <span class="fq-status ${status[1]}">${status[0]}</span>
+          </div>
+          <div class="fq-coverage">
+            <div><b>Pokrycie danych</b><strong>${W.fmtPct(coverage / 100, 0)}</strong></div>
+            <div class="fq-track" role="progressbar" aria-label="Pokrycie kontroli" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(coverage)}"><i style="width:${coverage}%"></i></div>
+            <div class="fq-meta"><span>Policzono: ${Number(report.available ?? report.checked ?? checks.length)} / ${Number(report.applicable ?? report.expected ?? 8)} kontroli mających zastosowanie</span><span>${Number(report.expected ?? 8)} łącznie</span></div>
+          </div>
+          <div class="fq-summary ${status[1]}">${status[2]}</div>
+          <div class="fq-grid">${cards || '<p class="mut">Nie udało się policzyć żadnej kontroli.</p>'}</div>
+          <div class="fq-foot">
+            ${missing ? `<details><summary>Brakujące dane (${(report.missing || []).length})</summary><ul>${missing}</ul></details>` : ""}
+            ${na ? `<details><summary>Kontrole nieadekwatne (${(report.not_applicable || []).length})</summary><ul>${na}</ul></details>` : ""}
+          </div>
+          <p class="fq-disclaimer">${esc(report.disclaimer || "Sygnały są heurystykami do ręcznej weryfikacji, a nie dowodem manipulacji.")} Progi mogą różnić się między branżami; sprawdź raport 10-K/20-F i noty do sprawozdań.</p>`;
+    }
+
     const strategieOk = () => { /* kryteria strategii liczone w danych (bez własnych wpisów) */ };
 
     let LISTA = null;
@@ -1053,6 +1111,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         domyslne(); top();
         if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0);
         else krok(0);
-        liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
+        liczby(); metryki(); forensic(); strategie(); zyskZd(); lynch(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
 })();
