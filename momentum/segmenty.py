@@ -28,7 +28,7 @@ SEGMENT_AXIS_HINTS = (
     "businessline", "operatingsegment", "reportablesegment", "regionaxis",
 )
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
-_CACHE_DAYS = 90
+_CACHE_DAYS = 7
 _REQUEST_LOCK = threading.Lock()
 _LAST_REQUEST = 0.0
 
@@ -256,47 +256,67 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
             accessions = recent.get("accessionNumber", [])
             dates = recent.get("filingDate", [])
             primary_docs = recent.get("primaryDocument", [])
-            filings = []
-            for form, accession, filed, primary in zip(forms, accessions, dates, primary_docs):
-                if form in ANNUAL_FORMS:
-                    filings.append((filed, form, accession, primary))
-            filings.sort(reverse=True)
+            report_dates = recent.get("reportDate", [""] * len(forms))
+            latest_by_period = {}
+            for form, accession, filed, primary, report_date in zip(forms, accessions, dates, primary_docs, report_dates):
+                if form not in ANNUAL_FORMS:
+                    continue
+                period_key = report_date or filed[:4]
+                candidate = (filed, form, accession, primary, report_date)
+                if period_key not in latest_by_period or filed > latest_by_period[period_key][0]:
+                    latest_by_period[period_key] = candidate
+            filings = sorted(latest_by_period.values(), reverse=True)
             selected = filings[:max(1, int(years))]
             result["coverage"]["reports_found"] = len(selected)
             cik_dir = str(int(cik))
-            for filed, form, accession, primary in selected:
-                accession_dir = accession.replace("-", "")
-                base = f"https://www.sec.gov/Archives/edgar/data/{cik_dir}/{accession_dir}"
-                index_response = _sec_get(f"{base}/index.json", headers)
-                if index_response is None:
-                    result["reports"].append({
-                        "accession": accession, "filed": filed, "form": form,
-                        "status": "index_unavailable",
-                    })
-                    continue
-                try:
-                    document = _instance_document(index_response.json(), primary)
-                except (ValueError, TypeError):
-                    document = None
-                if not document:
-                    result["reports"].append({
-                        "accession": accession, "filed": filed, "form": form,
-                        "status": "instance_not_identified",
-                    })
-                    continue
-                instance_url = f"{base}/{document}"
-                instance_response = _sec_get(instance_url, headers)
-                if instance_response is None:
-                    result["reports"].append({
-                        "accession": accession, "filed": filed, "form": form,
-                        "document": document, "status": "instance_unavailable",
-                    })
-                    continue
-                parsed = parse_instance(
-                    instance_response.content, filing_url=instance_url,
-                    accession=accession, form=form, filed=filed,
-                )
-                parsed["document"] = document
+            report_cache_dir = os.path.join(cache_dir, "segmenty", ticker) if cache_dir else None
+            if report_cache_dir:
+                os.makedirs(report_cache_dir, exist_ok=True)
+            for filed, form, accession, primary, report_date in selected:
+                report_cache = os.path.join(report_cache_dir, accession + ".json") if report_cache_dir else None
+                parsed = None
+                if report_cache and os.path.exists(report_cache):
+                    try:
+                        with open(report_cache, encoding="utf-8") as handle:
+                            parsed = json.load(handle)
+                    except (OSError, ValueError):
+                        parsed = None
+                if parsed is None:
+                    accession_dir = accession.replace("-", "")
+                    base = f"https://www.sec.gov/Archives/edgar/data/{cik_dir}/{accession_dir}"
+                    index_response = _sec_get(f"{base}/index.json", headers)
+                    if index_response is None:
+                        result["reports"].append({
+                            "accession": accession, "filed": filed, "form": form,
+                            "status": "index_unavailable",
+                        })
+                        continue
+                    try:
+                        document = _instance_document(index_response.json(), primary)
+                    except (ValueError, TypeError):
+                        document = None
+                    if not document:
+                        result["reports"].append({
+                            "accession": accession, "filed": filed, "form": form,
+                            "status": "instance_not_identified",
+                        })
+                        continue
+                    instance_url = f"{base}/{document}"
+                    instance_response = _sec_get(instance_url, headers)
+                    if instance_response is None:
+                        result["reports"].append({
+                            "accession": accession, "filed": filed, "form": form,
+                            "document": document, "status": "instance_unavailable",
+                        })
+                        continue
+                    parsed = parse_instance(
+                        instance_response.content, filing_url=instance_url,
+                        accession=accession, form=form, filed=filed,
+                    )
+                    parsed["document"] = document
+                    if report_cache and parsed.get("status") in {"available", "no_segment_data"}:
+                        with open(report_cache, "w", encoding="utf-8") as handle:
+                            json.dump(parsed, handle, ensure_ascii=False, separators=(",", ":"))
                 result["reports"].append(parsed)
                 if parsed.get("status") == "available":
                     result["coverage"]["reports_parsed"] += 1
