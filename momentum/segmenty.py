@@ -355,3 +355,116 @@ def pobierz_wiele(tickers, mapa, cache_dir=None, headers=None, years=3, log=prin
             if len(out) % 25 == 0:
                 log(f"SEC segmenty: {len(out)}/{len(eligible)}")
     return out
+
+
+def _annual_fact_index(facts):
+    """Wybierz jednoznaczny fakt roczny na koniec okresu i metrykę."""
+    grouped = {}
+    for fact in facts:
+        start, end = fact.get("start"), fact.get("end")
+        if not start or not end:
+            continue
+        try:
+            days = (dt.date.fromisoformat(end) - dt.date.fromisoformat(start)).days
+        except ValueError:
+            continue
+        if not 330 <= days <= 400:
+            continue
+        unit = fact.get("unit")
+        if not unit or "/" in unit:
+            continue
+        key = (fact["metric"], end, unit)
+        grouped.setdefault(key, []).append(fact)
+
+    chosen, ambiguous = {}, []
+    for key, candidates in grouped.items():
+        latest_filed = max((x.get("filed") or "") for x in candidates)
+        candidates = [x for x in candidates if (x.get("filed") or "") == latest_filed]
+        values = {x.get("value_source", str(x.get("value"))) for x in candidates}
+        if len(values) != 1:
+            ambiguous.append({"metric": key[0], "end": key[1], "unit": key[2],
+                              "reason": "conflicting_facts", "concepts": sorted({x.get("concept", "") for x in candidates})})
+            continue
+        # Identyczne wartości z różnych tagów nie tworzą podwójnego przychodu.
+        chosen[key] = sorted(candidates, key=lambda x: (x.get("concept") or "", x.get("accession") or ""))[0]
+    return chosen, ambiguous
+
+
+def podsumowanie(report, consolidated_history=None):
+    """Przygotuj bezpieczne serie segmentów do JSON i wykresów.
+
+    Liczy marżę tylko dla przychodów i wyniku operacyjnego o tej samej walucie
+    i okresie. Udział w przychodach pokazuje wyłącznie przy zgodnym okresie
+    i USD w historii skonsolidowanej. Nie estymuje wzrostu organicznego.
+    """
+    report = report or {}
+    status = report.get("status", "unavailable")
+    result = {
+        "version": 1,
+        "status": status,
+        "ticker": report.get("ticker"),
+        "coverage": report.get("coverage") or {},
+        "fetched_at": report.get("fetched_at"),
+        "reports": [
+            {k: item.get(k) for k in ("accession", "filed", "form", "document", "status")}
+            for item in report.get("reports", [])
+        ],
+        "segments": [],
+        "limitations": [
+            "Wykres obejmuje wyłącznie roczne fakty XBRL z jednoznacznym pojedynczym wymiarem segmentowym.",
+            "Marża operacyjna jest liczona tylko z przychodów i wyniku operacyjnego w tej samej walucie i za ten sam okres.",
+            "Udział w przychodach jest pokazywany tylko przy zgodności daty końca roku i USD z historią skonsolidowaną.",
+            "Dane segmentowe nie rozdzielają automatycznie wzrostu organicznego, wpływu FX ani przejęć.",
+        ],
+    }
+    if status != "available":
+        result["reason"] = report.get("reason")
+        return result
+
+    consolidated = {}
+    for row in (consolidated_history or {}).get("y", []):
+        if len(row) > 1 and row[0] and row[1] is not None:
+            consolidated[str(row[0])] = float(row[1])
+
+    for segment in report.get("segments", []):
+        facts, ambiguous = _annual_fact_index(segment.get("facts", []))
+        by_end = {}
+        for (metric, end, unit), fact in facts.items():
+            by_end.setdefault(end, {})[(metric, unit)] = fact
+        series = []
+        for end in sorted(by_end):
+            values = by_end[end]
+            revenues = [(unit, fact) for (metric, unit), fact in values.items() if metric == "revenue"]
+            operating = [(unit, fact) for (metric, unit), fact in values.items() if metric == "operating_income"]
+            if len(revenues) != 1:
+                continue
+            unit, revenue_fact = revenues[0]
+            op_fact = next((fact for op_unit, fact in operating if op_unit == unit), None)
+            revenue = float(revenue_fact["value"])
+            op_income = float(op_fact["value"]) if op_fact else None
+            if revenue <= 0:
+                continue
+            total_revenue = consolidated.get(end) if unit == "USD" else None
+            source_facts = [revenue_fact] + ([op_fact] if op_fact else [])
+            series.append({
+                "date": end,
+                "year": end[:4],
+                "unit": unit,
+                "revenue": revenue,
+                "operating_income": op_income,
+                "operating_margin": op_income / revenue if op_income is not None else None,
+                "revenue_share": revenue / total_revenue if total_revenue and total_revenue > 0 else None,
+                "sources": sorted({fact.get("filing_url") for fact in source_facts if fact.get("filing_url")}),
+                "concepts": sorted({fact.get("concept") for fact in source_facts if fact.get("concept")}),
+            })
+        result["segments"].append({
+            "axis": segment.get("axis"),
+            "member": segment.get("member"),
+            "series": series,
+            "ambiguous": ambiguous,
+            "years_available": len(series),
+        })
+
+    result["segments"].sort(key=lambda x: (x.get("axis") or "", x.get("member") or ""))
+    result["status"] = "available" if any(x["series"] for x in result["segments"]) else "insufficient_comparable_data"
+    return result
