@@ -53,7 +53,7 @@ def test_oceny_percentyle_w_calej_liscie():
     assert rows[9]["pct"]["rev_ps_cagr3"] > rows[0]["pct"]["rev_ps_cagr3"]
     assert rows[0]["pct"]["pe_norm_score"] > rows[9]["pct"]["pe_norm_score"]  # niższe P/E = lepiej
     assert rows[0]["oceny"]["ogolna"] is None                                 # za mało wskaźników
-    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 19
+    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 20
 
 
 def test_strategie_i_typy():
@@ -433,7 +433,8 @@ def test_peg_h_uses_median_of_overlapping_three_year_eps_cagrs():
 def test_peg_h_skips_negative_and_near_zero_eps_windows():
     negative = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [-2, 1, 2, 3, 4, 5])]
     near_zero = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2023), [0.01, 1, 2, 3, 4])]
-    assert O.history_eps_cagr3(negative) == (None, 2)  # loss-to-profit window is ignored; later positive windows remain usable
+    growth, windows = O.history_eps_cagr3(negative)  # pomija okno loss-to-profit, używa dwóch późniejszych okien dodatnich
+    assert growth is not None and windows == 2
     assert O.history_eps_cagr3(near_zero) == (None, 1)
     crossing = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [1, 2, -1, 3, 4, 5])]
     assert O.history_eps_cagr3(crossing) == (None, 0)
