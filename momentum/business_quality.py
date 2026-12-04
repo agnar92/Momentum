@@ -61,8 +61,8 @@ def ocena(m, hist):
 
     demand = _pillar("demand", "Popyt i wzrost",
         "Czy sprzedaż rośnie i czy wzrost przypada również na jedną rozwodnioną akcję.",
-        [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży.", series=revenue[-8:]),
-         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="Uwzględnia wpływ zmian liczby akcji.", series=sales_ps[-8:])],
+        [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży."),
+         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="Uwzględnia wpływ zmian liczby akcji.")],
         ["Wzrost przychodów na akcję jest bardziej miarodajny dla akcjonariusza niż sam wzrost całej firmy."] if sales_growth is not None else [],
         ["Wzrost organiczny nie jest oddzielony od przejęć, zmian FX oraz ceny i wolumenu.",
          "Brak ujednoliconych danych o retencji, churn, backlog, wolumenach i udziałach rynkowych."])
