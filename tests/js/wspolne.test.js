@@ -76,7 +76,7 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
         rev_ps_cagr3: 0.8, eps_growth_consistency: 0.6,
         gross_profit_assets: 0.7, fcf_roic_5y: 0.6, eps_positive: 1,
         fcf_margin_5y: 0.7, fcf_positive_rate5: 0.8,
-        de: 0.7, net_cash_mc: 0.6, ocf_dlug: 0.5, interest_coverage: 0.8,
+        de: 0.7, qr: 0.6, net_cash_mc: 0.6, ocf_dlug: 0.5, interest_coverage: 0.8,
         oper_margin_5y: 0.7, akcje_3l: 0.6,
         pe_norm_score: 0.5, peg_h: 0.6, fcf_yield: 0.7, dcf_pot: 0.8
     };
@@ -86,6 +86,8 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
 
     const komplet = { ...niepelne, eps_norm_cagr3: 0.75, sales_ps_accel: 0.55 };
     const pelna = W.ocenyZ(komplet);
+    const bezPlynnosci = { ...komplet }; delete bezPlynnosci.qr;
+    assert.notStrictEqual(W.ocenyZ(bezPlynnosci).quality, pelna.quality);
     assert.ok(Math.abs(pelna.fundamental - (0.40 * pelna.sila + 0.30 * pelna.wzrost + 0.20 * pelna.wycena) / 0.90) < 0.00001);
     assert.strictEqual(pelna.ogolna, Math.round(pelna.fundamental * 10) / 10);
     const bezWyceny = W.ocenyZ({ ...komplet, pe_norm_score:null,peg_h:null,fcf_yield:null,dcf_pot:null });
@@ -201,3 +203,4 @@ test("dokup: pierwszy zakup bez PEG 0–2, gdy fundamenty bardzo dobre (Jakość
     assert.deepStrictEqual(k, { H: 200, I: 200, J: 0, K: 0, L: 0 });     // J — zwykłe fundamenty, PEG 3; K — posiadana, PEG 3 → czeka; L — ⬇
     assert.ok(d.pozycje.find((x) => x.t === "K").powod.includes("dokup przy 0–2"));
 });
+
