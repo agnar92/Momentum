@@ -204,7 +204,7 @@ def _sec_get(url, headers, timeout=60, tries=3):
 def _instance_document(index_data, primary_document):
     """Wybierz instancję, nie schemat, linkbase ani FilingSummary."""
     items = (index_data.get("directory") or {}).get("item") or []
-    names = [item.get("name", "") for item in items if item.get("type") == "file"]
+    names = [item.get("name", "") for item in items if item.get("name")]
     primary = os.path.basename(primary_document or "")
     stem = re.sub(r"\.(htm|html)$", "", primary, flags=re.I)
     excluded = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml", ".xsd")
