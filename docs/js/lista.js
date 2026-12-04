@@ -17,7 +17,8 @@
         const [strat, min] = ($("strategia").value || "|").split("|");
         const f = { q: $("q").value, sektor: $("sektor").value, typ: $("typ").value, wycena: $("wycena").value, strategia: strat, min: +min, obserwowane: $("obs").checked, lista: obs, jakosc: $("jak").checked, duzy: $("duz").checked, dyw: $("dyw").checked, insiderzy: $("ins").checked };
         const przefiltrowane = W.filtruj(D.rows, f);
-        const wynikMin = $("wynik").checked ? przefiltrowane.filter((r) => W.ok(r.combined) && r.combined >= 7) : przefiltrowane;
+        const filtrWynik = $("wynik");
+        const wynikMin = filtrWynik && filtrWynik.checked ? przefiltrowane.filter((r) => W.ok(r.combined) && r.combined >= 7) : przefiltrowane;
         const rows = W.sortuj(wynikMin, st.sort, st.kier);
         $("ile").textContent = `${rows.length} z ${D.rows.length} spółek`;
         $("lista").innerHTML = rows.map((r) => `<tr data-t="${esc(r.t)}">
@@ -35,7 +36,7 @@
     }
     function opcje(id, wartosci) { $(id).insertAdjacentHTML("beforeend", wartosci.map((v) => `<option>${esc(v)}</option>`).join("")); }
     function podlacz() {
-        ["q", "sektor", "typ", "wycena", "strategia", "obs", "jak", "duz", "dyw", "ins", "wynik"].forEach((id) => $(id).addEventListener("input", rysuj));
+        ["q", "sektor", "typ", "wycena", "strategia", "obs", "jak", "duz", "dyw", "ins", "wynik"].forEach((id) => { const el = $(id); if (el) el.addEventListener("input", rysuj); });
         document.querySelectorAll("th[data-k]").forEach((th) => th.addEventListener("click", () => {
             const k = th.dataset.k; st = { sort: k, kier: st.sort === k ? -st.kier : (k === "peg" || k === "nazwa" ? 1 : -1) }; zapisz(KLUCZ, st); rysuj();
         }));
