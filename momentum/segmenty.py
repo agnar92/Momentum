@@ -520,13 +520,14 @@ def podsumowanie(report, consolidated_history=None):
             for item in members:
                 row = next((x for x in item["series"] if x["year"] == year and x["revenue_share"] is not None), None)
                 if row:
-                    shares.append(row["revenue_share"])
-            total = sum(shares)
+                    shares.append((item.get("member"), row["revenue_share"]))
+            total = sum(value for _, value in shares)
             if shares and 0.95 <= total <= 1.05:
+                top_member, top_share = max(shares, key=lambda x: x[1])
                 concentration.append({
                     "axis": axis, "year": year, "segments": len(shares),
-                    "share_total": total, "hhi": sum(x * x for x in shares) * 10000,
-                    "top_segment_share": max(shares),
+                    "share_total": total, "hhi": sum(value * value for _, value in shares) * 10000,
+                    "top_segment": top_member, "top_segment_share": top_share,
                 })
                 break
     result["concentration"] = concentration
