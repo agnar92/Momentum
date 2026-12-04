@@ -98,7 +98,7 @@
         });
         if (u) u.addEventListener("click", () => { WL = {}; const wsz = czytajWl(); delete wsz[K.t]; zapiszWl(wsz); zastosuj(); odswiez(); });
     }
-    function odswiez() { top(); liczby(); metryki(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K); }
+    function odswiez() { top(); liczby(); metryki(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
     const strategieOk = () => { /* kryteria strategii liczone w danych (bez własnych wpisów) */ };
 
     let LISTA = null;
@@ -1052,7 +1052,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (Object.keys(WL).length) zastosuj();
         if (!GPW) fetch("data/sektory.json").then((r) => r.json()).then((d) => { ROZ = d; if (Object.keys(WL).length) { zastosuj(); odswiez(); } }).catch(() => {});
         domyslne(); top();
-        if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K);
+        if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0);
         else krok(0);
         liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
