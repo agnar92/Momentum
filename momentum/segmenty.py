@@ -19,6 +19,7 @@ import requests
 
 
 REVENUE_HINTS = ("revenue", "salesrevenue", "turnover", "salestotal")
+SEGMENT_RESULT_HINTS = ("segmentprofitloss", "segmentprofit", "segmentloss", "reportablesegmentprofitloss")
 OPERATING_HINTS = (
     "operatingincomeloss", "operatingincome", "profitlossfromoperatingactivities",
     "operatingprofitloss", "operatingprofit",
@@ -464,21 +465,28 @@ def podsumowanie(report, consolidated_history=None):
                 continue
             unit, revenue_fact = revenues[0]
             op_fact = next((fact for op_unit, fact in operating if op_unit == unit), None)
+            segment_result_fact = next((fact for (metric, result_unit), fact in values.items()
+                                         if metric == "segment_result" and result_unit == unit), None)
+            profit_fact = op_fact or segment_result_fact
             revenue = float(revenue_fact["value"])
             op_income = float(op_fact["value"]) if op_fact else None
+            segment_result = float(segment_result_fact["value"]) if segment_result_fact else None
             if revenue <= 0:
                 continue
             total_revenue = consolidated.get(end) if unit == "USD" else None
             share = revenue / total_revenue if total_revenue and total_revenue > 0 else None
             if share is not None and not 0 < share <= 1.05:
                 share = None
-            source_facts = [revenue_fact] + ([op_fact] if op_fact else [])
+            source_facts = [revenue_fact] + ([profit_fact] if profit_fact else [])
             series.append({
                 "date": end,
                 "year": end[:4],
                 "unit": unit,
                 "revenue": revenue,
                 "operating_income": op_income,
+                "segment_result": segment_result,
+                "profit_metric": profit_fact["metric"] if profit_fact else None,
+                "profit_margin": float(profit_fact["value"]) / revenue if profit_fact else None,
                 "operating_margin": op_income / revenue if op_income is not None else None,
                 "revenue_share": share,
                 "sources": sorted({fact.get("filing_url") for fact in source_facts if fact.get("filing_url")}),
