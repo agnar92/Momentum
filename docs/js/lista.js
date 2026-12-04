@@ -5,7 +5,7 @@
     const KLUCZ = "momentum_lista_v1", OBS = "momentum_obserwowane";
     const czytaj = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
     const zapisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* tryb prywatny */ } };
-    let D = null, st = czytaj(KLUCZ, { sort: "ogolna", kier: -1 }), obs = czytaj(OBS, []);
+    let D = null, st = czytaj(KLUCZ, { sort: "combined", kier: -1 }), obs = czytaj(OBS, []);
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const slug = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/\s+/g, "-");
     const oc = (x) => `<span class="ocena ${W.klasaOceny(x)}">${W.ok(x) ? W.fmtNum(x, 1) : "–"}</span>`;
@@ -29,7 +29,7 @@
             <td>${r.et ? `<span class="pill p-${slug(r.et)}">${esc(r.et)}</span>` : "–"}</td>
             <td class="n">${stl(r.st["7/7 (niskie ryzyko)"])}</td><td class="n">${stl(r.st["Jakość (7 kryteriów)"])}</td>
             <td class="n ${r.zw && r.zw["1r"] > 0 ? "plus" : "minus"}">${W.fmtPct(r.zw && r.zw["1r"], 0, true)}</td>
-            <td class="n">${W.fmtUsd(r.mc, 0)}</td></tr>`).join("");
+            <td class="n">${oc(r.garp)}</td><td class="n">${oc(r.mom)}</td><td class="n">${oc(r.combined)}${r.combined_rank ? `<small class="mut"> #${r.combined_rank}</small>` : ""}</td><td class="n">${W.fmtUsd(r.mc, 0)}</td></tr>`).join("");
         document.querySelectorAll("th[data-k]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.k === st.sort ? (st.kier > 0 ? " ▲" : " ▼") : ""); });
     }
     function opcje(id, wartosci) { $(id).insertAdjacentHTML("beforeend", wartosci.map((v) => `<option>${esc(v)}</option>`).join("")); }
