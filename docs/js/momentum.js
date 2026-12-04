@@ -80,7 +80,7 @@
         const garpView = `
           <div class="gm-intro">
             <div><span class="mut male">ETAP 1 / 3</span><h3>Fundamenty i wycena — czy to dobry biznes po rozsądnej cenie?</h3>
-              <p class="mut">GARP łączy wzrost, jakość finansową i wycenę. Każdy wskaźnik pokazuje wartość spółki oraz jej percentyl względem całego analizowanego uniwersum.</p></div>
+              <p class="mut">Ocena fundamentalna łączy wzrost, jakość finansową i wycenę. Każdy wskaźnik pokazuje wartość spółki oraz jej percentyl względem całego analizowanego uniwersum.</p></div>
             <div class="gm-score-big"><span>WYNIK FUNDAMENTALNY</span><b>${score(gScore)}</b><small>90 % wyniku końcowego</small></div>
           </div>
           <div class="gm-score-grid">
@@ -147,7 +147,7 @@
         if (ok(gScore) && ok(mScore) && ok(total)) {
             if (gScore < 5) {
                 headline = "Słaba baza fundamentalna";
-                explanation = "Nawet mocny trend cenowy nie powinien maskować słabego wzrostu, jakości lub wyceny. To nie jest kandydat do wysokiego priorytetu w podejściu GARP.";
+                explanation = "Nawet mocny trend cenowy nie powinien maskować słabego wzrostu, jakości lub wyceny. To nie jest kandydat do wysokiego priorytetu w podejściu fundamentalnym.";
             } else if (gScore >= 7 && mScore < 5) {
                 headline = "Dobre fundamenty, brak potwierdzenia rynku";
                 explanation = "Biznes wypada dobrze fundamentalnie, ale kurs nie pokazuje obecnie równie mocnej przewagi. Warto sprawdzić, czy rynek dyskontuje ryzyko, którego nie widać w danych fundamentalnych.";
@@ -180,7 +180,7 @@
             <div><span class="mut male">Najsłabszy element</span><b>${worst ? esc(worst[0]) + " · " + score(worst[1]) : "brak danych"}</b></div>
           </div>
           ${warnings.length ? `<div class="gm-alert"><b>Co wymaga sprawdzenia</b><ul>${warnings.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : '<div class="gm-note">Nie wykryto dodatkowych ostrzeżeń w zapisanych danych. To nie oznacza braku ryzyka.</div>'}
-          <div class="gm-note"><b>Ograniczenie modelu:</b> wynik jest względnym rankingiem, zależy od jakości danych i obecnej konstrukcji GARP. Wagi Quality 40 / Growth 30 / Valuation 20 oraz 90 / 10 fundamenty–Momentum są założeniami roboczymi. Przed traktowaniem rankingu jako przewagi inwestycyjnej trzeba przetestować je historycznie.</div>
+          <div class="gm-note"><b>Ograniczenie modelu:</b> wynik jest względnym rankingiem, zależy od jakości danych i obecnej konstrukcji rankingu fundamentalnego. Wagi Quality 40 / Growth 30 / Valuation 20 oraz 90 / 10 fundamenty–Momentum są założeniami roboczymi. Przed traktowaniem rankingu jako przewagi inwestycyjnej trzeba przetestować je historycznie.</div>
         `;
 
         const views = [garpView, momView, verdictView];
