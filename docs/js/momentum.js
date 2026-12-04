@@ -21,7 +21,8 @@
         </div>`;
     }
     function scoreCard(label, value, weight, description) {
-        return `<div class="gm-score-card"><span class="mut male">${esc(label)} · ${weight}</span><b>${score(value)}</b><span class="mut male">${esc(description)}</span></div>`;
+        const width = ok(value) ? Math.max(0, Math.min(100, value * 10)) : 0;
+        return `<div class="gm-score-card"><span class="mut male">${esc(label)} · ${weight}</span><b>${score(value)}</b><span class="gm-score-track" role="img" aria-label="${esc(label)}: ${score(value)}"><i style="width:${width}%"></i></span><span class="mut male">${esc(description)}</span></div>`;
     }
     function pillar(title, p, rows) {
         return `<div class="gm-pillar">
