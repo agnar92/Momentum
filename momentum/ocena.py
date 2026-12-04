@@ -454,10 +454,13 @@ def metryki(ex, fv, dzis=None, splity=()):
     m["rev_ps_cagr3"] = cagr_serie(sales_per_share, 3)
     m["eps_norm_cagr3"] = cagr_serie(eps_series, 3)
 
-    peg_growth, eps_consistency, eps_observations = history_eps_growth(eps_series)
+    eps_consistency_growth, eps_consistency, eps_observations = history_eps_growth(eps_series)
+    peg_growth, peg_windows = history_eps_cagr3(eps_series)
     m["eps_growth_observations"] = eps_observations
+    m["peg_h_windows"] = peg_windows
     m["eps_growth_consistency"] = eps_consistency
-    m["eps_growth_median5"] = peg_growth
+    m["eps_growth_median5"] = eps_consistency_growth
+    m["eps_growth_cagr3_median"] = peg_growth
 
     sales_growth = [b[1] / a[1] - 1 for a, b in zip(sales_per_share[-6:-1], sales_per_share[-5:])
                     if a[1] is not None and a[1] > 0 and b[1] is not None]
@@ -480,7 +483,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         m["interest_coverage"] = min(50.0, max(0.0, m["op_ttm"]) / interest_ttm) if interest_ttm > 0 else (50.0 if m["op_ttm"] > 0 else 0.0)
     pe_basis = m.get("pe_norm") if m.get("pe_norm") is not None and m["pe_norm"] > 0 else m.get("pe")
     m["pe_norm_score"] = pe_basis if pe_basis is not None and pe_basis > 0 else None
-    m["peg_h"] = pe_basis / (100 * m["eps_growth_median5"]) if pe_basis and pe_basis > 0 and m.get("eps_growth_median5") and m["eps_growth_median5"] > 0 else None
+    m["peg_h"] = pe_basis / (100 * peg_growth) if pe_basis and pe_basis > 0 and peg_growth and peg_growth > 0 else None
     # ostatnie 12 mies. (punkt „12 m” na wykresach): przychody, zysk operacyjny, skup, dywidendy, liczba akcji
     sk12, dv12 = ost12("skup"), ost12("dyw") if "dyw" in q else None
     if dv12 is None and yr.get("dyw") and rt and abs((F.D(list(yr["dyw"])[-1]) - F.D(rt[-1][0])).days) <= 200:
@@ -585,6 +588,35 @@ def history_eps_growth(series, max_years=5, min_observations=3):
     return median, sum(value > 0 for value in changes) / len(changes), len(changes)
 
 
+def history_eps_cagr3(series, min_windows=2):
+    """Mediana nakładających się 3-letnich CAGR EPS; pomija straty i wartości bliskie zeru.
+
+    Próg blisko zera to 5% mediany dodatniego EPS z szeregu. Zmiana znaku i odbicie
+    ze straty nie jest CAGR i nie może sztucznie zaniżać PEG-H.
+    """
+    positive = [value for _, value in series if value is not None and math.isfinite(value) and value > 0]
+    if not positive:
+        return None, 0
+    typical = sorted(positive)[len(positive) // 2]
+    floor = max(1e-8, typical * 0.05)
+    growth = []
+    for i in range(len(series) - 3):
+        window = series[i:i + 4]
+        (date0, eps0), (date3, eps3) = window[0], window[-1]
+        days = (F.D(date3) - F.D(date0)).days
+        if not 990 <= days <= 1290:
+            continue
+        if any(value is None or not math.isfinite(value) or value <= floor for _, value in window):
+            continue
+        growth.append((eps3 / eps0) ** (365.25 / days) - 1)
+    if len(growth) < min_windows:
+        return None, len(growth)
+    growth.sort()
+    n = len(growth)
+    median = growth[n // 2] if n % 2 else (growth[n // 2 - 1] + growth[n // 2]) / 2
+    return median, len(growth)
+
+
 # --- oceny względem sektora --------------------------------------------------------------------------------------
 # Model fundamentalny: Quality 40 %, Growth 30 %, Valuation 20 %.
 # Wszystkie percentyle liczymy względem całego uniwersum. Braki danych nie są imputowane.
@@ -597,7 +629,7 @@ GROWTH_WAGI = {
 QUALITY_GRUPY = {
     "rentownosc": (("gross_profit_assets", "fcf_roic_5y", "eps_positive"), 0.35, 2),
     "gotowka": (("fcf_margin_5y", "fcf_positive_rate5"), 0.25, 1),
-    "bezpieczenstwo": (("de", "net_cash_mc", "ocf_dlug", "interest_coverage"), 0.20, 2),
+    "bezpieczenstwo": (("de", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"), 0.20, 2),
     "akcjonariusze": (("oper_margin_5y", "akcje_3l"), 0.20, 1),
 }
 VALUATION_GRUPY = {
@@ -607,7 +639,7 @@ VALUATION_GRUPY = {
 SILA_SUROWE = [
     ("gross_profit_assets", 1), ("fcf_roic_5y", 1), ("eps_positive", 1),
     ("fcf_margin_5y", 1), ("fcf_positive_rate5", 1),
-    ("de", -1), ("net_cash_mc", 1), ("ocf_dlug", 1), ("interest_coverage", 1),
+    ("de", -1), ("qr", 1), ("net_cash_mc", 1), ("ocf_dlug", 1), ("interest_coverage", 1),
     ("oper_margin_5y", 1), ("akcje_3l", -1),
 ]
 GRUPY = {
@@ -1115,7 +1147,7 @@ _NP = "niepotwierdzony"
 TEST_LYNCH = {
     ("Szybko rosnąca", "Faza szybkiej ekspansji trwa"): _NP,
     ("Szybko rosnąca", "Sprzedaż nie hamuje 2 kwartały z rzędu"): _NP,
-    ("Szybko rosnąca", "P/E nie jest absurdalnie wysokie względem wzrostu (PEG-H < 2)"): _NP,
+    ("Szybko rosnąca", "P/E nie jest absurdalnie wysokie względem historycznego wzrostu (PEG-H < 2)"): _NP,
     ("Szybko rosnąca", "Zapasy nie rosną szybciej niż sprzedaż"): _NP,
     ("Stabilnie rosnąca", "P/E nie odbiegło wysoko od normalnego (≤ 1,3 × mediana z 5 lat)"): _NP,
     ("Stabilnie rosnąca", "Wzrost przychodów nie hamuje (ostatni rok ≥ średnia 5 lat − 5 pp)"): _NP,
@@ -1294,3 +1326,4 @@ def etykieta(pot, peg=None):
     if pot is not None:
         return next(t for p, t in ETYKIETY if pot >= p)
     return None
+
