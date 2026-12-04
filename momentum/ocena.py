@@ -461,8 +461,10 @@ GRUPY = {
     "sila": [("marze", 1), ("zwrot", 1), ("bilans", 1), ("przeplywy", 1)],
     "wycena": [("pe", -1), ("peg", -1), ("ps", -1), ("pfcf", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
 }
-# Ocena ogólna = zrównoważona jakość finansowa: cztery filary po 25 %. Wzrost i wycena pozostają osobno.
-OGOLNA = GRUPY["sila"]
+# Ocena ogólna łączy potencjał wzrostu, jakość i cenę. Każda część musi mieć wystarczające dane.
+WAGI_OGOLNEJ = {"wzrost": 0.40, "sila": 0.35, "wycena": 0.25}
+MIN_GRUPY = {"wzrost": 4, "sila": 3, "wycena": 3}
+OGOLNA = [("wzrost", 0.40), ("sila", 0.35), ("wycena", 0.25)]
 
 
 def percentyle(rows, pole, kier, grupa=None):
@@ -527,7 +529,7 @@ def cykliczna(m):
 
 
 def oceny(rows):
-    """Percentyle wskaźników oraz oceny 0–10. Siła/ogólna = cztery zrównoważone filary jakości finansowej."""
+    """Percentyle 0–1; wyniki 0–10 liczone wyłącznie z dostępnych danych, bez neutralnego punktowania braków."""
     for r in rows:
         m = r["m"]
         m["net_cash_mc"] = m["net_cash"] / m["mcap"] if m.get("net_cash") is not None and m.get("mcap") else None
@@ -547,26 +549,24 @@ def oceny(rows):
             else:
                 r["pct"][nazwa] = None
         if cykliczna(r["m"]):
-            r["pct"]["peg"] = None  # cykliczne: PEG pomijamy w ocenie wyceny
+            r["pct"]["peg"] = None
     wszystkie = sum(len(p) for p in surowe_grupy.values())
     for r in rows:
         n = sum(1 for pola in surowe_grupy.values() for p, _ in pola if r["pct"].get(p) is not None)
         o = {}
         for g, pola in GRUPY.items():
             v = [r["pct"][p] for p, _ in pola if r["pct"].get(p) is not None]
-            minimum = 3 if g == "sila" else 2
-            # Brak filaru = neutralne 50 pkt, ale ocena powstaje dopiero przy pokryciu co najmniej 3 z 4 filarów.
-            o[g] = round(10 * (sum(v) + BRAK * (len(pola) - len(v))) / len(pola), 1) if len(v) >= minimum else None
-        o["ogolna"] = o["sila"]
+            minimum = MIN_GRUPY[g]
+            o[g] = round(10 * sum(v) / len(v), 1) if len(v) >= minimum else None
+        o["ogolna"] = round(sum(o[g] * w for g, w in WAGI_OGOLNEJ.items()), 1) if all(o[g] is not None for g in WAGI_OGOLNEJ) else None
+        r["pct"]["ogolna"] = o["ogolna"] / 10 if o["ogolna"] is not None else None
         r["oceny"] = o
-        # Kompletność nadal mierzy wszystkie surowe wskaźniki, nie cztery zagregowane filary.
-        slabe = [g for g, pola in surowe_grupy.items() if sum(1 for p, _ in pola if r["pct"].get(p) is not None) < 0.6 * len(pola)]
+        slabe = [g for g, pola in surowe_grupy.items() if sum(1 for p, _ in pola if r["pct"].get(p) is not None) < MIN_GRUPY[g]]
         r["kompletnosc"] = dict(liczone=n, wszystkie=wszystkie, niepelne=n < 0.75 * wszystkie or bool(slabe), kategorie=slabe,
-                                ogolna_liczone=sum(r["pct"].get(p) is not None for p, _ in OGOLNA), ogolna_wszystkie=len(OGOLNA))
+                                ogolna_liczone=sum(o[g] is not None for g in WAGI_OGOLNEJ), ogolna_wszystkie=len(WAGI_OGOLNEJ))
     med = mediany(rows)
     for r in rows:
         r["med500"] = med
-    # stopa bazowa: jaki odsetek spółek z listy miał w ostatnich 5 latach wzrost zysku ≥ prognozie danej spółki
     hist5 = sorted((1 + r["m"]["ni_5y"]) ** 0.2 - 1 for r in rows if r["m"].get("ni_5y") is not None and r["m"]["ni_5y"] > -1)
     for r in rows:
         g = r["m"].get("eps_next5")

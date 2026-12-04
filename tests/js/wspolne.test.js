@@ -56,9 +56,9 @@ test("TTM z kwartałów", () => {
     assert.deepStrictEqual(W.ttmSeria(q, 1), [["q4", 10], ["q5", null]]);
 });
 
-test("skład oceny = średnia percentyli / 10 (jak Python), miejsce w rankingu", () => {
+test("skład oceny bez neutralnego punktowania braków", () => {
     const s = W.skladOceny({ rev_1y: 0.9, rev_cagr3: 0.7, ni_1y: null }, "wzrost");
-    assert.strictEqual(s.ocena, Math.round(10 * (0.9 + 0.7 + 7 * 0.5) / 9 * 10) / 10);   // 7 brakujących po 50 pkt
+    assert.strictEqual(s.ocena, null);
     assert.strictEqual(s.liczone, 2);
     assert.strictEqual(s.el.find((x) => x.pole === "rev_1y").pkt, 90);
     const rows = [{ t: "A", o: 5 }, { t: "B", o: 9 }, { t: "C", o: null }];
@@ -78,15 +78,20 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
         pe: 0.2, peg: 0.4,
     };
     const o = W.ocenyZ(pct);
-    assert.strictEqual(o.wzrost, Math.round(10 * (2 + 0.5 * 7) / 9 * 10) / 10);
-    assert.strictEqual(pct.marze, 0.4); // mediana z 3 marż
-    assert.strictEqual(pct.zwrot, 0.6); // mediana z 2 dostępnych wskaźników
+    assert.strictEqual(o.wzrost, null);
+    assert.strictEqual(pct.marze, 0.4);
+    assert.strictEqual(pct.zwrot, 0.6);
     assert.strictEqual(pct.bilans, 0.6);
     assert.strictEqual(pct.przeplywy, 0.5);
-    assert.strictEqual(o.ogolna, 5.3);
-    assert.strictEqual(o.sila, o.ogolna);
-    const tylkoDwaFilary = W.ocenyZ({ gm: 0.5, om: 0.5, roe: 0.5, roa: 0.5, pe: 0.3, peg: 0.4 });
-    assert.strictEqual(tylkoDwaFilary.ogolna, null);
+    assert.strictEqual(o.ogolna, null);
+    assert.notStrictEqual(o.sila, o.ogolna);
+    const komplet = { rev_1y:.8,rev_cagr3:.7,rev_cagr5:.6,ni_1y:.7,ni_5y:.6,eps_next5:.5,rev_lata_10:.7,zysk_lata:.7,przysp:.6,
+        gm:.8,om:.7,nm:.6,roe:.8,roa:.7,roce:.6,roic:.7,de:.8,qr:.7,net_cash_mc:.6,fcf_margin:.7,akcje_3l:.6,
+        pe:.3,peg:.4,ps:.4,pfcf:.3,fcf_yield:.6,dcf_pot:.7 };
+    const pelna = W.ocenyZ(komplet);
+    assert.strictEqual(pelna.ogolna, Math.round((pelna.wzrost*.4+pelna.sila*.35+pelna.wycena*.25)*10)/10);
+    const bezWyceny = W.ocenyZ({ ...komplet, pe:null,peg:null,ps:null,pfcf:null,fcf_yield:null,dcf_pot:null });
+    assert.strictEqual(bezWyceny.ogolna, null);
 });
 
 test("znacznik Jakość 7/7 i filtr", () => {
