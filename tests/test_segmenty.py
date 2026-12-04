@@ -240,6 +240,7 @@ def test_custom_segment_result_is_not_mislabeled_as_operating_income():
 def test_custom_segment_profit_tag_is_classified_separately():
     assert segmenty._classify("SegmentProfitLoss") == "segment_result"
     assert segmenty._classify("OperatingIncomeLoss") == "operating_income"
+    assert segmenty._classify("NetSales") == "revenue"
 
 
 def test_summary_rejects_non_currency_units_for_revenue():
