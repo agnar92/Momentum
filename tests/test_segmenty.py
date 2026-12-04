@@ -253,3 +253,25 @@ def test_summary_rejects_non_currency_units_for_revenue():
     result = segmenty.podsumowanie(raw)
     assert result["status"] == "insufficient_comparable_data"
     assert result["segments"][0]["series"] == []
+
+
+def test_summary_never_calculates_cagr_across_currency_change():
+    raw = {
+        "status": "available", "reports": [],
+        "segments": [{
+            "axis": "OperatingSegmentsAxis", "member": "Global",
+            "facts": [
+                {"metric": "revenue", "value": 100.0, "value_source": "100", "unit": "USD",
+                 "start": "2023-01-01", "end": "2023-12-31", "filed": "2024-02-01",
+                 "concept": "RevenueFromContractWithCustomerExcludingAssessedTax"},
+                {"metric": "revenue", "value": 120.0, "value_source": "120", "unit": "EUR",
+                 "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                 "concept": "RevenueFromContractWithCustomerExcludingAssessedTax"},
+            ],
+        }],
+    }
+    result = segmenty.podsumowanie(raw)
+    segment = result["segments"][0]
+    assert len(segment["series"]) == 1
+    assert segment["series"][0]["unit"] == "EUR"
+    assert segment["revenue_cagr"] is None
