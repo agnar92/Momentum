@@ -875,9 +875,9 @@ def ostrzezenia(m, typ=None, rank=None):
 
 
 # dobra cena wg typu spółki (Peter Lynch w ujęciu autora filmu o 6 typach)
-CENA_TYPU = {"Duży zwycięzca (10+ lat)": (2.0, "PEG 1–2 to cena godziwa, poniżej 1 okazja, powyżej 2 drogo (zasada użytkownika; nie testowana — brak historii prognoz)"),
-             "Stabilnie rosnąca": (1.5, "PEG ≤ 1,5 to rozsądna cena (autor); u nas najlepszy typ (mediana 5 lat 83 %); progu PEG z prognozą analityków nie mogliśmy sprawdzić"),
-             "Szybko rosnąca": (1.6, "PEG-H ≤ 1,6, okazja poniżej 1 (autor); progu PEG z prognozą analityków nie mogliśmy sprawdzić — kluczowe, czy wzrost się utrzyma"),
+CENA_TYPU = {"Duży zwycięzca (10+ lat)": (2.0, "PEG-H 1–2 to cena godziwa, poniżej 1 okazja, powyżej 2 drogo (zasada użytkownika; nie testowana — brak historii prognoz)"),
+             "Stabilnie rosnąca": (1.5, "PEG-H ≤ 1,5 jako orientacyjny próg; w tym modelu używamy mediany historycznej, nie prognozy analityków"),
+             "Szybko rosnąca": (1.6, "PEG-H ≤ 1,6 jako orientacyjny próg; kluczowe jest, czy historyczne tempo wzrostu EPS jest trwałe"),
              "Wolno rosnąca": (None, "autor: P/E w okolicach kilkunastu; u nas wolno rosnące z P/E ≤ 18 wypadały gorzej (43 % vs 65 % w 5 lat)"),
              "Cykliczna": (None, "autor: niskie P/E to pułapka; u nas nie było gorzej (79 % = 79 %), ale prognozy wzrostu są mało wiarygodne"),
              "Wychodząca z kłopotów": (None, "ważne: czy przetrwa (gotówka, dług) i czy plan naprawy działa"),
@@ -939,8 +939,8 @@ def lynch(m, typ, zd=None):
     if typ == "Szybko rosnąca":
         lista += [("Faza szybkiej ekspansji trwa", (faza(m) or ("–", ""))[0], (faza(m) or (None,))[0] == "Szybka ekspansja" if faza(m) else None),
                   ("Sprzedaż nie hamuje 2 kwartały z rzędu", " → ".join(pct(x) for x in q3) if q3 else "–", None if len(q3) < 3 else not hamuje),
-                  ("P/E nie jest absurdalnie wysokie względem wzrostu (PEG < 2)", f"PEG {m['peg']:.2f}".replace(".", ",") if m.get("peg") else "–",
-                   None if m.get("peg") is None else m["peg"] < 2),
+                  ("P/E nie jest absurdalnie wysokie względem historycznego wzrostu (PEG-H < 2)", f"PEG-H {m['peg_h']:.2f}".replace(".", ",") if m.get("peg_h") else "–",
+                   None if m.get("peg_h") is None else m["peg_h"] < 2),
                   ("Zapasy nie rosną szybciej niż sprzedaż", zap_txt, zap_ok)]
     elif typ == "Stabilnie rosnąca":
         lista += [("P/E nie odbiegło wysoko od normalnego (≤ 1,3 × mediana z 5 lat)", f"P/E {pe:.1f} vs mediana {pm:.1f}".replace(".", ",") if pe and pm else "–",
