@@ -32,6 +32,18 @@
     function sectionTitle(title, help) {
         return `<div class="gm-section-title"><div><h3>${esc(title)}</h3><p class="mut male">${esc(help)}</p></div></div>`;
     }
+    function historiaWykres(title, rows, col, kind, note) {
+        const pts = (rows || []).map((r) => ({ year: String(r[0] || "").slice(0, 4), value: r[col] })).filter((p) => ok(p.value));
+        if (pts.length < 3) return `<div class="gm-chart-card"><b>${esc(title)}</b><p class="mut male">Za mało danych rocznych (minimum 3 obserwacje).</p></div>`;
+        const W = 560, H = 190, L = 54, R = 12, T = 12, B = 28;
+        let vals = pts.map((p) => p.value), min = Math.min(0, ...vals), max = Math.max(...vals); if (min === max) { min -= 1; max += 1; }
+        const pad = (max - min) * .10; min -= pad; max += pad;
+        const x = (i) => L + (i / (pts.length - 1)) * (W - L - R), y = (v) => T + ((max - v) / (max - min)) * (H - T - B);
+        const line = pts.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
+        const grid = [0,1,2,3].map((i) => { const v = max - (max-min)*i/3, yy=y(v); return `<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" class="gm-gridline"/><text x="${L-7}" y="${yy+3}" text-anchor="end" class="gm-axis">${esc(kind === "money" ? (Math.abs(v) >= 1e9 ? (v/1e9).toFixed(1)+"B" : (v/1e6).toFixed(0)+"M") : v.toFixed(1))}</text>`; }).join("");
+        const labels = pts.map((p,i) => `<text x="${x(i)}" y="${H-8}" text-anchor="middle" class="gm-axis">${esc(p.year)}</text>`).join(""), value = pts[pts.length-1].value;
+        return `<div class="gm-chart-card"><div class="gm-chart-head"><b>${esc(title)}</b><span>${esc(note)}</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}">${grid}<polyline points="${line}" class="gm-line"/>${pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.value)}" r="3.5" class="gm-dot"><title>${esc(p.year)}: ${esc(p.value.toFixed(2))}</title></circle>`).join("")}${labels}</svg><div class="gm-chart-foot">Ostatnia wartość: <b>${esc(kind === "money" ? value.toLocaleString("pl-PL",{maximumFractionDigits:0}) : value.toFixed(2))}</b></div></div>`;
+    }
 
     function render(k, customData = false) {
         const el = document.getElementById("krok");
@@ -43,79 +55,50 @@
         const o = k.oceny || {};
         const mom = k.momentum || {};
         const mp = mom.percentyle || {};
-        const gScore = [o.wzrost, o.sila, o.wycena].every(ok)
-            ? 0.40 * o.wzrost + 0.35 * o.sila + 0.25 * o.wycena
-            : k.garp_score;
+        const qualityScore = ok(o.quality) ? o.quality : o.sila;
+        const gScore = [o.wzrost, qualityScore, o.wycena].every(ok)
+            ? (0.30 * o.wzrost + 0.40 * qualityScore + 0.20 * o.wycena) / 0.90
+            : (ok(o.fundamental) ? o.fundamental : (k.fundamental_score ?? k.garp_score));
         const mScore = mom.score;
-        const total = ok(gScore) && ok(mScore) ? 0.70 * gScore + 0.30 * mScore : null;
+        const total = ok(gScore) && ok(mScore) ? 0.90 * gScore + 0.10 * mScore : null;
         const dcf = k.dcf_param || {};
 
         const wzrost = [
-            ["Przychody — ostatnie 12 mies. r/r", pct(m.rev_1y), p.rev_1y, "tempo bieżące"],
-            ["Przychody — CAGR 3 lata", pct(m.rev_cagr3), p.rev_cagr3, "średnie tempo roczne"],
-            ["Przychody — CAGR 5 lat", pct(m.rev_cagr5), p.rev_cagr5, "średnie tempo roczne"],
-            ["Zysk netto — ostatnie 12 mies. r/r", pct(m.ni_1y), p.ni_1y, "zmiana r/r"],
-            ["Zysk netto — zmiana przez 5 lat", pct(m.ni_5y), p.ni_5y, "zmiana łączna, nie roczna"],
-            ["Prognoza wzrostu EPS — 5 lat", pct(m.eps_next5), p.eps_next5, "prognoza analityków"],
-            ["Lata ze wzrostem przychodów > 10 %", count5(m.rev_lata_10), p.rev_lata_10, "liczba lat z ostatnich pięciu"],
-            ["Lata ze wzrostem zysku netto", count5(m.zysk_lata), p.zysk_lata, "liczba lat z ostatnich pięciu"],
-            ["Przyspieszenie wzrostu przychodów", ok(m.przysp) ? num(m.przysp * 100, 1) + " pp/rok" : "–", p.przysp, "nachylenie pięciu rocznych dynamik"]
+            ["Sprzedaż na akcję — CAGR 3 lata", pct(m.rev_ps_cagr3), p.rev_ps_cagr3, "35 % w Growth"],
+            ["Znormalizowany EPS — CAGR 3 lata", pct(m.eps_norm_cagr3), p.eps_norm_cagr3, "35 % w Growth · źródło: " + (m.eps_norm_source || "–")],
+            ["Konsekwencja wzrostu EPS", pct(m.eps_growth_consistency), p.eps_growth_consistency, (m.eps_growth_observations || 0) + " obserwacji · waga 20 %"],
+            ["Przyspieszenie sprzedaży na akcję", pct(m.sales_ps_accel, 2, true), p.sales_ps_accel, "nachylenie rocznych dynamik · waga 10 %"]
         ].map((x) => metricRow(...x));
+        const qf = (k.kompletnosc && k.kompletnosc.filary) || {};
+        const rentownosc = pillar("Rentowność", qf.rentownosc, [metricRow("Zysk brutto / aktywa", pct(m.gross_profit_assets), p.gross_profit_assets), metricRow("FCF ROIC — średnia 5 lat", pct(m.fcf_roic_5y), p.fcf_roic_5y), metricRow("Dodatni znormalizowany EPS", ok(m.eps_positive) ? (m.eps_positive > 0 ? "Tak" : "Nie") : "–", p.eps_positive)]);
+        const gotowka = pillar("Gotówka", qf.gotowka, [metricRow("Marża FCF — średnia 5 lat", pct(m.fcf_margin_5y), p.fcf_margin_5y), metricRow("Lata z dodatnim FCF", ok(m.fcf_positive_years5) ? count5(m.fcf_positive_years5) : "–", p.fcf_positive_rate5)]);
+        const bezpieczenstwo = pillar("Bezpieczeństwo", qf.bezpieczenstwo, [metricRow("Dług / kapitał własny", multiple(m.de), p.de, "mniej = lepiej"), metricRow("Gotówka netto / kapitalizacja", pct(m.net_cash_mc), p.net_cash_mc), metricRow("Przepływy operacyjne / dług", multiple(m.ocf_dlug), p.ocf_dlug), metricRow("Pokrycie odsetek", multiple(m.interest_coverage), p.interest_coverage)]);
+        const akcjonariusze = pillar("Efektywność i akcjonariusze", qf.akcjonariusze, [metricRow("Marża operacyjna — średnia 5 lat", pct(m.oper_margin_5y), p.oper_margin_5y), metricRow("Zmiana liczby akcji — 3 lata", pct(m.akcje_3l, 1, true), p.akcje_3l, "spadek = skup; wzrost = rozwodnienie")]);
+        const diagnostics = [["P/E raportowane", multiple(m.pe), p.pe], ["PEG analityków", multiple(m.peg), p.peg], ["P/S", multiple(m.ps), p.ps], ["P/FCF", multiple(m.pfcf), p.pfcf]].map((x) => metricRow(...x));
+        const wycena = [["P/E na znormalizowanym zysku", multiple(m.pe_norm_score), p.pe_norm_score, "mniej = taniej"], ["PEG-H — mediana historycznego EPS", multiple(m.peg_h), p.peg_h, (m.eps_growth_observations || 0) + " lat wzrostu · bez prognoz analityków"], ["FCF Yield", pct(m.fcf_yield), p.fcf_yield, "FCF / kapitalizacja"], ["Potencjał DCF — scenariusz bazowy", pct(m.dcf_pot, 1, true), p.dcf_pot, "sprawdź też scenariusz pesymistyczny"]].map((x) => metricRow(...x));
 
-        const marze = pillar("Marże", p.marze, [
-            metricRow("Marża brutto", pct(m.gm), p.gm),
-            metricRow("Marża operacyjna", pct(m.om), p.om),
-            metricRow("Marża netto", pct(m.nm), p.nm)
-        ]);
-        const zwrot = pillar("Zwrot na kapitale", p.zwrot, [
-            metricRow("ROE", pct(m.roe), p.roe),
-            metricRow("ROA", pct(m.roa), p.roa),
-            metricRow("ROCE", pct(m.roce), p.roce),
-            metricRow("ROIC", pct(m.roic), p.roic)
-        ]);
-        const bilans = pillar("Bilans", p.bilans, [
-            metricRow("Dług / kapitał", multiple(m.de), p.de, "mniej = lepiej; ujemne D/E pomijane"),
-            metricRow("Quick ratio", num(m.qr, 2), p.qr, "więcej = zwykle lepiej"),
-            metricRow("Gotówka netto / kapitalizacja", pct(m.net_cash_mc), p.net_cash_mc)
-        ]);
-        const cash = pillar("Przepływy i liczba akcji", p.przeplywy, [
-            metricRow("Marża FCF", pct(m.fcf_margin), p.fcf_margin),
-            metricRow("Zmiana liczby akcji przez 3 lata", pct(m.akcje_3l), p.akcje_3l, "spadek liczby akcji podnosi ocenę")
-        ]);
-        const diagnostics = [
-            ["Capex / przychody", pct(m.capex_przych), p.capex_przych],
-            ["Wzrost kapitału własnego — CAGR 3 lata", pct(m.kapital_3l), p.kapital_3l]
-        ].map((x) => metricRow(...x));
-
-        const wycena = [
-            ["P/E", multiple(m.pe), p.pe, "niżej = taniej"],
-            ["PEG", multiple(m.peg), p.peg, "niżej = taniej; dla cyklicznych pomijany"],
-            ["P/S", multiple(m.ps), p.ps, "niżej = taniej"],
-            ["P/FCF", multiple(m.pfcf), p.pfcf, "niżej = taniej"],
-            ["Stopa FCF", pct(m.fcf_yield), p.fcf_yield, "wyżej = atrakcyjniej"],
-            ["Potencjał DCF", pct(m.dcf_pot, 1, true), p.dcf_pot, "wynik zależy od założeń modelu"]
-        ].map((x) => metricRow(...x));
-
-        const garpView = `
+        const garpView = `        const garpView = `
           <div class="gm-intro">
-            <div><span class="mut male">ETAP 1 / 3</span><h3>GARP — czy biznes rośnie, jest dobry i ma rozsądną cenę?</h3>
+            <div><span class="mut male">ETAP 1 / 3</span><h3>Fundamenty i wycena — czy to dobry biznes po rozsądnej cenie?</h3>
               <p class="mut">GARP łączy wzrost, jakość finansową i wycenę. Każdy wskaźnik pokazuje wartość spółki oraz jej percentyl względem całego analizowanego uniwersum.</p></div>
-            <div class="gm-score-big"><span>GARP SCORE</span><b>${score(gScore)}</b><small>70 % wyniku końcowego</small></div>
+            <div class="gm-score-big"><span>WYNIK FUNDAMENTALNY</span><b>${score(gScore)}</b><small>90 % wyniku końcowego</small></div>
           </div>
           <div class="gm-score-grid">
-            ${scoreCard("Wzrost", o.wzrost, "40 %", "9 wskaźników, minimum 4 dostępne")}
-            ${scoreCard("Siła finansowa", o.sila, "35 %", "4 filary, minimum 3 dostępne")}
-            ${scoreCard("Wycena", o.wycena, "25 %", "6 wskaźników, minimum 3 dostępne")}
+            ${scoreCard("Quality", qualityScore, "40 %", "rentowność, gotówka, bezpieczeństwo i efektywność")}
+            ${scoreCard("Growth", o.wzrost, "30 %", "sprzedaż i znormalizowany EPS na akcję")}
+            ${scoreCard("Valuation", o.wycena, "20 %", "PEG-H, P/E, FCF Yield i DCF")}
           </div>
-          ${sectionTitle("1. Wzrost · 40 % GARP", "Każdy z dziewięciu wskaźników ma taką samą wagę w ocenie wzrostu.")}
+          ${sectionTitle("Growth · 30 %", "Sprzedaż na akcję, znormalizowany EPS i powtarzalność wzrostu — bez prognoz analityków.")}
           <div class="gm-metrics">${wzrost.join("")}</div>
-          ${sectionTitle("2. Siła finansowa · 35 % GARP", "Cztery filary są ważone po równo. W każdym filarze wynik jest medianą percentyli dostępnych wskaźników.")}
-          <div class="gm-pillars">${marze}${zwrot}${bilans}${cash}</div>
-          <div class="gm-note"><b>Ważne:</b> Capex / przychody i wzrost kapitału własnego są pokazywane w analizie, ale obecnie <b>nie wchodzą do wyniku siły finansowej</b>.</div>
-          ${sectionTitle("3. Wycena · 25 % GARP", "Niższe mnożniki są lepsze; wyższa stopa FCF i wyższy potencjał DCF są lepsze.")}
+          ${sectionTitle("Quality · 40 %", "Cztery podfilary: rentowność 35 %, gotówka 25 %, bezpieczeństwo 20 % i efektywność / akcjonariusze 20 %.")}
+          <div class="gm-pillars">${rentownosc}${gotowka}${bezpieczenstwo}${akcjonariusze}</div>
+          <div class="gm-note">Do wyniku Quality potrzebne są co najmniej 3 z 4 podfilary. Brak danych nie jest punktowany neutralnie.</div>
+          ${sectionTitle("Historia biznesu", "Roczne dane z raportów: sprzedaż na akcję, znormalizowany EPS i wolne przepływy pieniężne.")}
+          <div class="gm-chart-grid">${historiaWykres("Sprzedaż na akcję", k.hist && k.hist.y, 11, "value", "roczna wartość na akcję")}${historiaWykres("Znormalizowany EPS", k.hist && k.hist.y, 10, "value", "po korekcie operacyjnej")}${historiaWykres("Free Cash Flow", k.hist && k.hist.y, 3, "money", "CFO − CAPEX")}</div>
+          ${sectionTitle("Valuation · 20 %", "P/E i PEG-H mierzą cenę względem zysku; FCF Yield i DCF — względem gotówki i wartości.")}
           <div class="gm-metrics">${wycena.join("")}</div>
-          <div class="gm-note"><b>Ograniczenia obecnej formuły GARP:</b> część wskaźników jest silnie powiązana. Przychody 1Y, CAGR 3Y/5Y i lata z szybkim wzrostem częściowo mierzą to samo. P/E jest powiązane z PEG, a P/FCF jest odwrotnością stopy FCF. Prognoza EPS wpływa na wzrost, PEG i założenia DCF. Dlatego obecny GARP traktujemy jako wersję roboczą do uporządkowania i walidacji, nie jako ostateczny model.</div>
-          <details class="gm-details"><summary>Dodatkowe dane, które nie wpływają na GARP</summary><div class="gm-metrics">${diagnostics.join("")}</div></details>
+          <div class="gm-note">PEG-H wykorzystuje medianę historycznych zmian EPS z maksymalnie pięciu lat. Prognozowany PEG, P/S i P/FCF pozostają wskaźnikami diagnostycznymi. P/FCF nie jest dodatkowo punktowany, ponieważ jest odwrotnością FCF Yield.</div>
+          <details class="gm-details"><summary>Dodatkowe wskaźniki wyceny (nie wchodzą bezpośrednio do wyniku)</summary><div class="gm-metrics">${diagnostics.join("")}</div></details>
         `;
 
         const momentumRows = [
@@ -127,7 +110,7 @@
           <div class="gm-intro">
             <div><span class="mut male">ETAP 2 / 3</span><h3>Momentum — czy rynek potwierdza jakość i wycenę?</h3>
               <p class="mut">Momentum jest oceniane na tle całego analizowanego uniwersum. Wynik nie może zastąpić słabych fundamentów.</p></div>
-            <div class="gm-score-big"><span>MOMENTUM SCORE</span><b>${score(mScore)}</b><small>30 % wyniku końcowego</small></div>
+            <div class="gm-score-big"><span>MOMENTUM SCORE</span><b>${score(mScore)}</b><small>10 % wyniku końcowego</small></div>
           </div>
           <div class="gm-score-grid">
             ${scoreCard("Zwrot 12–1", mp.ret_12_1, "40 %", "52 tygodnie do czterech tygodni temu")}
@@ -146,7 +129,7 @@
         `;
 
         const parts = [
-            ["Wzrost", o.wzrost], ["Siła finansowa", o.sila], ["Wycena", o.wycena], ["Momentum", mScore]
+            ["Quality", qualityScore], ["Growth", o.wzrost], ["Valuation", o.wycena], ["Momentum", mScore]
         ].filter((x) => ok(x[1]));
         const best = parts.slice().sort((a, b) => b[1] - a[1])[0];
         const worst = parts.slice().sort((a, b) => a[1] - b[1])[0];
@@ -157,7 +140,7 @@
         if (cyc) warnings.push("Spółka ma cechy cykliczne. PEG nie jest używany w ocenie wyceny; analizuj zysk w całym cyklu, nie tylko ostatni rok.");
         (k.ostrzezenia || []).slice(0, 5).forEach((x) => warnings.push(x));
         let headline = "Brak pełnego wyniku";
-        let explanation = "Brakuje wymaganych danych GARP lub Momentum. Nie traktujemy braków jako neutralnej oceny.";
+        let explanation = "Brakuje wymaganych danych fundamentalnych lub Momentum. Nie traktujemy braków jako neutralnej oceny.";
         if (ok(gScore) && ok(mScore) && ok(total)) {
             if (gScore < 5) {
                 headline = "Słaba baza fundamentalna";
@@ -181,29 +164,29 @@
         }
         const verdictView = `
           <div class="gm-intro">
-            <div><span class="mut male">ETAP 3 / 3</span><h3>Werdykt — co wynika z połączenia GARP i Momentum?</h3><p class="mut">Werdykt porządkuje sygnały i ryzyka. Nie jest automatycznym poleceniem kupna ani sprzedaży.</p></div>
-            <div class="gm-score-big"><span>WYNIK KOŃCOWY · GARP 70 % + MOMENTUM 30 %</span><b>${score(total)}</b><small>${customData ? "Wynik przeliczony z Twoimi danymi; miejsce w rankingu listy nie jest aktualizowane" : k.combined_rank ? "Miejsce #" + k.combined_rank + " w całym uniwersum" : "Brak miejsca w rankingu"}</small></div>
+            <div><span class="mut male">ETAP 3 / 3</span><h3>Werdykt — czy fundamenty uzasadniają dalszą analizę?</h3><p class="mut">Werdykt porządkuje sygnały i ryzyka. Nie jest automatycznym poleceniem kupna ani sprzedaży.</p></div>
+            <div class="gm-score-big"><span>WYNIK KOŃCOWY · FUNDAMENTY 90 % + MOMENTUM 10 %</span><b>${score(total)}</b><small>${customData ? "Wynik przeliczony z Twoimi danymi; miejsce w rankingu listy nie jest aktualizowane" : k.combined_rank ? "Miejsce #" + k.combined_rank + " w całym uniwersum" : "Brak miejsca w rankingu"}</small></div>
           </div>
           <div class="gm-verdict"><b>${esc(headline)}</b><p>${esc(explanation)}</p></div>
           <div class="gm-score-grid">
-            ${scoreCard("GARP", gScore, "70 %", "wzrost · siła finansowa · wycena")}
-            ${scoreCard("Momentum", mScore, "30 %", "zwrot i siła relatywna")}
+            ${scoreCard("Fundamenty", gScore, "90 %", "Quality 40 % · Growth 30 % · Valuation 20 %")}
+            ${scoreCard("Momentum", mScore, "10 %", "pomocnicze potwierdzenie rynku")}
           </div>
           <div class="gm-two">
             <div><span class="mut male">Najmocniejszy element</span><b>${best ? esc(best[0]) + " · " + score(best[1]) : "brak danych"}</b></div>
             <div><span class="mut male">Najsłabszy element</span><b>${worst ? esc(worst[0]) + " · " + score(worst[1]) : "brak danych"}</b></div>
           </div>
           ${warnings.length ? `<div class="gm-alert"><b>Co wymaga sprawdzenia</b><ul>${warnings.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : '<div class="gm-note">Nie wykryto dodatkowych ostrzeżeń w zapisanych danych. To nie oznacza braku ryzyka.</div>'}
-          <div class="gm-note"><b>Ograniczenie modelu:</b> wynik jest względnym rankingiem, zależy od jakości danych i obecnej konstrukcji GARP. Wagi 40/35/25 oraz 70/30 są założeniami roboczymi. Przed traktowaniem rankingu jako przewagi inwestycyjnej trzeba przetestować je historycznie.</div>
+          <div class="gm-note"><b>Ograniczenie modelu:</b> wynik jest względnym rankingiem, zależy od jakości danych i obecnej konstrukcji GARP. Wagi Quality 40 / Growth 30 / Valuation 20 oraz 90 / 10 fundamenty–Momentum są założeniami roboczymi. Przed traktowaniem rankingu jako przewagi inwestycyjnej trzeba przetestować je historycznie.</div>
         `;
 
         const views = [garpView, momView, verdictView];
-        const labels = ["GARP", "Momentum", "Werdykt"];
+        const labels = ["Fundamenty", "Rynek", "Werdykt"];
         function draw() {
             el.innerHTML = `
               <div class="gm-top">
-                <div><h2>GARP + Momentum · analiza krok po kroku</h2><p class="pod">Najpierw oceniamy biznes i cenę, potem sprawdzamy, czy rynek potwierdza tę tezę.</p></div>
-                <div class="gm-total"><span>WYNIK GARP + MOMENTUM</span><b>${score(total)}</b></div>
+                <div><h2>Analiza fundamentalna · krok po kroku</h2><p class="pod">Najpierw biznes i wycena. Momentum jest tylko potwierdzeniem zachowania rynku.</p></div>
+                <div class="gm-total"><span>WYNIK FUNDAMENTALNY + RYNEK</span><b>${score(total)}</b></div>
               </div>
               <div class="kr-kroki gm-nav">${labels.map((n, i) => `<button data-gm-step="${i}" class="${i === active ? "akt" : ""}"><span>${i + 1}</span>${n}</button>`).join("")}</div>
               <div class="gm-content">${views[active]}</div>

@@ -462,3 +462,19 @@ button.maly { font-size: 11px; padding: 2px 8px; }
   .gm-metric-main span, .gm-metric-main b { font-size:12px; }
   .gm-intro h3 { font-size:17px; }
 }
+
+/* Annual financial charts for the fundamental analysis panel */
+.gm-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:14px 0 18px; }
+.gm-chart-card { min-width:0; padding:12px; border:1px solid var(--linia); border-radius:11px; background:var(--tlo2); }
+.gm-chart-card:last-child:nth-child(odd) { grid-column:span 2; }
+.gm-chart-head { display:flex; flex-direction:column; gap:3px; margin-bottom:8px; }
+.gm-chart-head b { font-size:13px; }
+.gm-chart-head span { color:var(--tekst2); font-size:11px; }
+.gm-chart-card svg { display:block; width:100%; height:auto; overflow:visible; color:var(--niebieski); }
+.gm-gridline { stroke:var(--linia); stroke-width:1; stroke-dasharray:3 4; }
+.gm-axis { fill:var(--tekst2); font-size:10px; }
+.gm-line { fill:none; stroke:currentColor; stroke-width:2.8; stroke-linejoin:round; stroke-linecap:round; }
+.gm-dot { fill:var(--tlo); stroke:currentColor; stroke-width:2; }
+.gm-chart-foot { display:flex; justify-content:space-between; margin-top:5px; font-size:11px; color:var(--tekst2); }
+.gm-chart-foot b { color:var(--tekst); }
+@media(max-width:700px) { .gm-chart-grid { grid-template-columns:1fr; } .gm-chart-card:last-child:nth-child(odd) { grid-column:auto; } }
