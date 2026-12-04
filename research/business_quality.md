@@ -132,3 +132,12 @@ Karta spółki generuje osobny raport `m.business_quality` z sześcioma filarami
 - Brak automatycznej oceny jakości przejęć i zwrotu z reinwestycji.
 - Marża brutto w obecnym modelu jest podsumowaniem dostępnej historii; nie udajemy rocznego szeregu tam, gdzie nie jest zapisany.
 - Odporność operacyjna w recesji wymaga osobnego szeregu przychodów i marż; historyczna stopa zwrotu z akcji nie jest jej zamiennikiem.
+
+
+### Dane o przejęciach i wzroście na akcję
+
+- Historia roczna zawiera teraz wydatki gotówkowe na przejęcia (SEC `PaymentsToAcquireBusinesses*`) oraz marżę brutto dla poszczególnych lat.
+- Panel pokazuje nakłady na przejęcia jako odsetek przychodów (średnia z ostatnich 3 dostępnych lat). To kontekst dla wzrostu, nie estymacja przychodów przejętych firm.
+- Wskaźnik przychodów na rozwodnioną akcję jest liczony bezpośrednio jako przychody / średnia rozwodniona liczba akcji z danego roku. Nie korzystamy z nieistniejącego pola w historii.
+- Nadal nie odejmujemy nakładów na przejęcia od przychodów ani nie nazywamy reszty wzrostem organicznym. Do tego potrzebne są ujawnienia o przychodach przejętych podmiotów, zbyciach i wpływie FX w raportach zarządu (MD&A) lub danych segmentowych.
+- Wydatki na przejęcia są przepływem gotówki i mogą być ujemne/zmienne; brak tagu SEC oznacza brak danych, a nie automatycznie zero.
