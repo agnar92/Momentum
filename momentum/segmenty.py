@@ -318,7 +318,7 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
                         with open(report_cache, "w", encoding="utf-8") as handle:
                             json.dump(parsed, handle, ensure_ascii=False, separators=(",", ":"))
                 result["reports"].append(parsed)
-                if parsed.get("status") == "available":
+                if parsed.get("status") in {"available", "no_segment_data"}:
                     result["coverage"]["reports_parsed"] += 1
             by_segment = {}
             for report in result["reports"]:
@@ -338,7 +338,7 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
             result["segments"] = sorted(
                 by_segment.values(), key=lambda item: (item["axis"] or "", item["member"] or "")
             )
-            result["status"] = "available" if result["segments"] else "no_segment_data"
+            result["status"] = ("available" if result["segments"] else\n                                "no_segment_data" if result["coverage"]["reports_parsed"] else "unavailable")
         except (KeyError, TypeError, ValueError) as error:
             result["reason"] = f"invalid_sec_response: {error}"
 
