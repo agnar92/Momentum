@@ -323,7 +323,8 @@
             const revenueEl = $("seg-revenue-" + i);
             if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit, 150);
             const marginEl = $("seg-margin-" + i);
-            const marginRows = series.filter((x) => W.ok(x.profit_margin) && x.profit_metric === profitMetric);
+            const latestProfit = series.slice().reverse().find((x) => W.ok(x.profit_margin));
+            const marginRows = series.filter((x) => W.ok(x.profit_margin) && x.profit_metric === (latestProfit ? latestProfit.profit_metric : null));
             if (marginEl && window.WY && marginRows.length) WY.linia(marginEl, marginRows.map((x) => x.year), marginRows.map((x) => x.profit_margin * 100), (v) => W.fmtNum(v, 1) + "%", 130);
             const shareEl = $("seg-share-" + i);
             const shareRows = series.filter((x) => W.ok(x.revenue_share));
