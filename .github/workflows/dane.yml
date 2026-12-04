@@ -37,10 +37,10 @@ jobs:
       - name: Pobierz i przelicz dane
         env:
           SEC_UA: ${{ secrets.SEC_UA }}
-        run: python -u spolki.py --cache .cache/dane
+        run: python -u spolki.py --cache .cache/dane/us
       - name: Dane GPW (WIG20 + mWIG40 + sWIG80)
         continue-on-error: true
-        run: python -u gpw.py --cache .cache/dane
+        run: python -u gpw.py --cache .cache/dane/gpw
       - name: Commit data
         run: |
           if [ -z "$(git status --porcelain docs/data)" ]; then
