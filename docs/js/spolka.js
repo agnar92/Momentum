@@ -371,7 +371,6 @@
         const el = $("lynch"), L = K.lynch, typ = K.typy && K.typy[0] && K.typy[0][0];
         if (!typ || !LYNCH[typ]) { el.hidden = true; return; }
         // wszystkie sygnały Lyncha liczą się tak samo (użytkownik: „jeżeli Lynch mówi, że działa, to działa”)
-        const ikona = (s) => (s === true ? '<b style="color:var(--zielony)">✓</b>' : s === false ? '<b style="color:var(--czerwony)">⚠</b>' : '<span class="mut">–</span>');
         const wsk = L && W.ok(L.wskaznik) ? L.wskaznik : null;
         const ocWsk = wsk === null ? "" : wsk >= 2 ? "bardzo dobrze" : wsk >= 1.5 ? "przyzwoicie" : wsk >= 1 ? "słabo" : "drogo";
         const lista = (L && L.lista) || [];
