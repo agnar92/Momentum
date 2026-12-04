@@ -53,11 +53,24 @@ def _pillar(code, title, summary, metrics, evidence, unknowns):
 
 
 def ocena(m, hist):
-    """Sześć filarów z historii rocznej: [data, revenue, NI, FCF, SBC, op income,
-    buybacks, dividends, shares, diluted shares, normalized EPS, sales/share]."""
+    """Sześć filarów z historii rocznej zapisanej przez momentum.ocena.metryki.
+
+Indeksy: 0 data, 1 revenue, 2 NI, 3 FCF, 4 SBC, 5 operating income,
+6 buybacks, 7 dividends, 8 shares, 9 diluted shares, 10 acquisition cash spend,
+11 gross margin ratio. Przychody na akcję liczymy z revenue / diluted shares.
+"""
     rows = [r for r in ((hist or {}).get("y") or []) if isinstance(r, list) and len(r) >= 6]
     revenue = [(r[0], _num(r[1])) for r in rows]
-    sales_ps = [(r[0], _num(r[11]) if len(r) > 11 else None) for r in rows]
+    sales_ps = [
+        (r[0], r[1] / shares if _num(r[1]) is not None and _num(shares) is not None and shares > 0 else None)
+        for r in rows
+        for shares in [r[9] if len(r) > 9 and _num(r[9]) is not None and r[9] > 0 else (r[8] if len(r) > 8 else None)]
+    ]
+    acquisition_ratio = [
+        (r[0], r[10] / r[1] if len(r) > 10 and _num(r[10]) is not None and _num(r[1]) is not None and r[1] > 0 else None)
+        for r in rows
+    ]
+    gross_margin_series = [(r[0], _num(r[11]) if len(r) > 11 else None) for r in rows]
     fcf_margin = [(r[0], r[3] / r[1] if _num(r[3]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
     op_margin = [(r[0], r[5] / r[1] if _num(r[5]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
     sbc_margin = [(r[0], r[4] / r[1] if len(r) > 4 and _num(r[4]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
@@ -69,14 +82,15 @@ def ocena(m, hist):
     demand = _pillar("demand", "Popyt i wzrost",
         "Czy sprzedaż rośnie i czy wzrost przypada również na jedną rozwodnioną akcję.",
         [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży."),
-         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="Uwzględnia wpływ zmian liczby akcji.")],
+         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, "USD/akcję", note="Liczone jako przychody / średnia rozwodniona liczba akcji.", series=sales_ps[-8:]),
+         _metric("acquisition_spend_ratio_3y", "Nakłady na przejęcia / przychody · średnia 3 lata", _avg([v for _, v in acquisition_ratio[-3:]]), note="Przepływ gotówki na przejęcia względem sprzedaży; nie jest to kwota przychodów przejętych firm.", series=acquisition_ratio[-8:])],
         ["Wzrost przychodów na akcję jest bardziej miarodajny dla akcjonariusza niż sam wzrost całej firmy."] if sales_growth is not None else [],
         ["Wzrost organiczny nie jest oddzielony od przejęć, zmian FX oraz ceny i wolumenu.",
          "Brak ujednoliconych danych o retencji, churn, backlog, wolumenach i udziałach rynkowych."])
 
     economics = _pillar("economics", "Ekonomia biznesu",
         "Czy firma zachowuje coraz większą część sprzedaży jako zysk brutto i operacyjny.",
-        [_metric("gross_margin_5y", "Średnia marża brutto · 5 lat", gm, note="Średnia z dostępnych lat."),
+        [_metric("gross_margin_5y", "Średnia marża brutto · 5 lat", gm, note="Średnia z dostępnych lat.", series=gross_margin_series[-8:]),
          _metric("gross_margin_trend5", "Trend marży brutto", gm_trend, "pp/rok", note="Nachylenie trendu; wartość dodatnia oznacza poprawę."),
          _metric("oper_margin_5y", "Średnia marża operacyjna · 5 lat", op5, note="Średnia z dostępnych obserwacji rocznych.", series=op_margin[-8:])],
         ["Rosnąca lub stabilna marża przy wzroście skali może wskazywać na korzystną ekonomikę produktu."],
