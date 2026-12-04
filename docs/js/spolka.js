@@ -275,6 +275,7 @@
             const cagrPeriod = s.cagr_period ? s.cagr_period.from + "–" + s.cagr_period.to : "";
             const cagrText = W.ok(s.revenue_cagr) ? W.fmtPct(s.revenue_cagr, 1, true) : "–";
             const shareChange = W.ok(s.share_change_pp) ? (s.share_change_pp > 0 ? "+" : "") + W.fmtNum(s.share_change_pp, 1) + " pp" : "–";
+            const sharePeriod = s.share_change_period ? s.share_change_period.from + "–" + s.share_change_period.to : "";
             const sources = [...new Set(series.flatMap((x) => x.sources || []))];
             const concepts = [...new Set(series.flatMap((x) => x.concepts || []))];
             const unit = last.unit || "";
@@ -291,7 +292,7 @@
                     <div><small>CAGR segmentu</small><b>${cagrText}</b><small>${esc(cagrPeriod || "za mało lat")}</small></div>
                     <div><small>${profitLabel}</small><b>${profitRow ? W.fmtPct(profitRow.profit_margin, 1) : "–"}</b><small>${profitRow ? esc(profitRow.year) : ""}</small></div>
                     <div><small>Udział w sprzedaży</small><b>${W.ok(last.revenue_share) ? W.fmtPct(last.revenue_share, 1) : "–"}</b></div>
-                    <div><small>Zmiana udziału</small><b class="${s.share_change_pp === null || s.share_change_pp === undefined ? "" : s.share_change_pp >= 0 ? "plus" : "minus"}">${shareChange}</b></div>
+                    <div><small>Zmiana udziału</small><b class="${s.share_change_pp === null || s.share_change_pp === undefined ? "" : s.share_change_pp >= 0 ? "plus" : "minus"}">${shareChange}</b><small>${esc(sharePeriod)}</small></div>
                 </div>
                 <div class="seg-charts"><div><b>Przychody segmentu</b><div id="${revenueId}" class="seg-chart"></div></div>
                     ${hasMargin ? `<div><b>Marża operacyjna</b><div id="${marginId}" class="seg-chart"></div></div>` : ""}
