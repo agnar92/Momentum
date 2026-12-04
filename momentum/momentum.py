@@ -16,7 +16,7 @@ def _returns(series, start_date, end_date):
 
 
 def surowe(ceny, benchmark="SPY"):
-    """Liczy 12-1 (pomija ostatnie 4 tygodnie), 12-1 vs SPY i 6M vs SPY."""
+    """Liczy zwrot 12–1 (52 tygodnie kończące się 4 tygodnie temu), RS 12–1 i RS 6M vs SPY."""
     ref = ceny.get(benchmark)
     if not ref or len(ref[0]) < 57 or len(ref[1]) < 57:
         return {}
@@ -29,20 +29,22 @@ def surowe(ceny, benchmark="SPY"):
         common = [d for d in dates if d in set(ref_dates)]
         if len(common) < 57:
             continue
-        end = common[-1]
-        start_12_1 = common[-57]
-        start_6m = common[-27]
-        own_12_1 = _returns(series, start_12_1, end)
-        spy_12_1 = _returns(ref, start_12_1, end)
-        own_6m = _returns(series, start_6m, end)
-        spy_6m = _returns(ref, start_6m, end)
+        # 12–1: 52 tygodnie kończące się 4 tygodnie temu; pomijamy ostatnie 4 tygodnie.
+        start_12_1, end_12_1 = common[-57], common[-5]
+        start_6m, end_6m = common[-27], common[-1]
+        own_12_1 = _returns(series, start_12_1, end_12_1)
+        spy_12_1 = _returns(ref, start_12_1, end_12_1)
+        own_6m = _returns(series, start_6m, end_6m)
+        spy_6m = _returns(ref, start_6m, end_6m)
         if all(_ok(x) for x in (own_12_1, spy_12_1, own_6m, spy_6m)):
             out[ticker] = {
                 "ret_12_1": own_12_1,
                 "rs_12_1": own_12_1 - spy_12_1,
                 "rs_6m": own_6m - spy_6m,
                 "data_od": start_12_1,
-                "data_do": end,
+                "data_do": end_12_1,
+                "data_6m_od": start_6m,
+                "data_6m_do": end_6m,
             }
     return out
 
