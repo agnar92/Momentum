@@ -376,9 +376,10 @@ def _fundamental_rows(n=30):
         rows.append({"sector": "Technology", "m": {
             "rev_ps_cagr3": 0.05 + k * 0.01, "eps_norm_cagr3": 0.04 + k * 0.012,
             "eps_growth_consistency": 0.30 + k * 0.02, "sales_ps_accel": -0.02 + k * 0.002,
-            "gross_profit_assets": 0.10 + k * 0.01, "fcf_roic_5y": 0.05 + k * 0.01, "eps_positive": 1.0,
-            "fcf_margin_5y": 0.04 + k * 0.005, "fcf_positive_rate5": 0.40 + k * 0.02,
-            "de": 1.2 - k * 0.03, "qr": 0.5 + k * 0.04, "net_cash": (k - 10) * 1e7, "mcap": 1e9,
+            "gross_profit_assets": 0.10 + k * 0.01, "fcf_roic_5y": 0.05 + k * 0.01,
+            "gross_margin_5y": 0.25 + k * 0.005, "gross_margin_trend5": -0.02 + k * 0.002, "eps_positive": 1.0,
+            "fcf_margin_5y": 0.04 + k * 0.005, "fcf_positive_rate5": 0.40 + k * 0.02, "fcf_conversion_5y": 0.5 + k * 0.02,
+            "de": 1.2 - k * 0.03, "debt_assets": 0.8 - k * 0.01, "qr": 0.5 + k * 0.04, "net_cash": (k - 10) * 1e7, "mcap": 1e9,
             "ocf_dlug": 0.2 + k * 0.05, "interest_coverage": 1 + k,
             "oper_margin_5y": 0.05 + k * 0.008, "akcje_3l": 0.12 - k * 0.01,
             "pe": 35 - k * 0.5, "pe_norm_score": 35 - k * 0.5, "peg_h": 2.5 - k * 0.05,
@@ -399,6 +400,7 @@ def test_new_score_quality_growth_valuation_weights():
     assert r["kompletnosc"]["ogolna_liczone"] == 3
     assert r["pct"]["peg_h"] is not None
     assert r["pct"]["qr"] is not None
+    assert r["pct"]["debt_assets"] > rows[0]["pct"]["debt_assets"]
 
 
 def test_analyst_forecasts_and_pfcf_do_not_change_score():
@@ -438,6 +440,11 @@ def test_peg_h_skips_negative_and_near_zero_eps_windows():
     assert O.history_eps_cagr3(near_zero) == (None, 1)
     crossing = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [1, 2, -1, 3, 4, 5])]
     assert O.history_eps_cagr3(crossing) == (None, 0)
+
+
+def test_fcf_conversion_uses_median_and_ignores_near_zero_or_missing_earnings():
+    assert O.history_fcf_conversion([(10, 10), (12, 12), (1, 0.01), (15, 15), (16, 16)]) == 1.0
+    assert O.history_fcf_conversion([(10, 10), (None, 12), (15, -2), (20, 20)]) is None
 
 
 def test_fundamental_score_requires_all_three_pillars():
