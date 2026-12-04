@@ -26,7 +26,7 @@ SEC `companyfacts` agreguje fakty standardowych taksonomii odnoszące się do ca
 
 - Uwzględniamy wyłącznie konteksty z dokładnie jednym wymiarem segmentowym. Fakty z wieloma wymiarami są na tym etapie pomijane, aby nie mieszać np. geografii i produktu.
 - Oś jest rozpoznawana heurystycznie po nazwie. Parser może nie rozpoznać nietypowej własnej taksonomii emitenta.
-- Do serii rocznej trafiają fakty okresowe o długości 330–400 dni. Nie mieszamy danych kwartalnych i rocznych.
+- Do serii rocznej trafiają fakty okresowe o długości 330–400 dni i jednostce będącej kodem waluty (np. USD, EUR). Nie mieszamy danych kwartalnych, danych na akcję ani jednostek `pure` z przychodami.
 - Dla tej samej metryki, daty końca i jednostki wybierany jest fakt z najnowszego raportu. Jeżeli w tym samym raporcie pozostają sprzeczne wartości, okres jest pomijany i oznaczany jako niejednoznaczny.
 - Marża jest liczona tylko wtedy, gdy przychody i wynik segmentu mają ten sam okres i jednostkę. Standardowy operating income i custom segment result są rozróżniane, a nie mieszane.
 - Udział segmentu w przychodach jest pokazywany tylko wtedy, gdy waluta to USD i data końca okresu dokładnie odpowiada dacie w historii skonsolidowanej.
