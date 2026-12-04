@@ -478,3 +478,24 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 .gm-chart-foot { display:flex; justify-content:space-between; margin-top:5px; font-size:11px; color:var(--tekst2); }
 .gm-chart-foot b { color:var(--tekst); }
 @media(max-width:700px) { .gm-chart-grid { grid-template-columns:1fr; } .gm-chart-card:last-child:nth-child(odd) { grid-column:auto; } }
+
+
+/* Quality pillar score bars: visual comparison of profitability, cash, safety and shareholder efficiency */
+.gm-quality-bars { margin: 12px 0 18px; }
+.gm-quality-bars .gm-chart-head { margin-bottom: 10px; }
+.gm-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px minmax(110px, 1.15fr);
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.gm-bar-row > span:first-child { color: var(--tekst); }
+.gm-bar-row small { color: var(--mut); margin-left: 5px; }
+.gm-bar-row > b { text-align: right; font-variant-numeric: tabular-nums; }
+.gm-bar-row .pas { width: 100%; }
+@media (max-width: 600px) {
+  .gm-bar-row { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px 9px; }
+  .gm-bar-row .pas { grid-column: 1 / -1; }
+}
