@@ -204,7 +204,7 @@ def test_lynch_fazy_i_sygnaly():
     assert O.faza(m)[0] == "Szybka ekspansja"
     lis = O.lynch(m, "Szybko rosnąca")["lista"]
     stany = {k: s for k, _, s, _ in lis}
-    assert stany["Sprzedaż nie hamuje 2 kwartały z rzędu"] is False and stany["P/E nie jest absurdalnie wysokie względem wzrostu (PEG-H < 2)"] is False
+    assert stany["Sprzedaż nie hamuje 2 kwartały z rzędu"] is False and stany["P/E nie jest absurdalnie wysokie względem historycznego wzrostu (PEG-H < 2)"] is False
     assert stany["Zapasy nie rosną szybciej niż sprzedaż"] is False and stany["Dług nie rośnie 5 kwartałów z rzędu"] is False
     assert O.faza(dict(rev_1y=0.05, rev_cagr3=0.15, rev_cagr5=0.25))[0] == "Dojrzewanie"
     s = dict(pe=30.0, pe_med5=20.0, rev_1y=0.08, rev_cagr5=0.10)
@@ -378,7 +378,7 @@ def _fundamental_rows(n=30):
             "eps_growth_consistency": 0.30 + k * 0.02, "sales_ps_accel": -0.02 + k * 0.002,
             "gross_profit_assets": 0.10 + k * 0.01, "fcf_roic_5y": 0.05 + k * 0.01, "eps_positive": 1.0,
             "fcf_margin_5y": 0.04 + k * 0.005, "fcf_positive_rate5": 0.40 + k * 0.02,
-            "de": 1.2 - k * 0.03, "net_cash": (k - 10) * 1e7, "mcap": 1e9,
+            "de": 1.2 - k * 0.03, "qr": 0.5 + k * 0.04, "net_cash": (k - 10) * 1e7, "mcap": 1e9,
             "ocf_dlug": 0.2 + k * 0.05, "interest_coverage": 1 + k,
             "oper_margin_5y": 0.05 + k * 0.008, "akcje_3l": 0.12 - k * 0.01,
             "pe": 35 - k * 0.5, "pe_norm_score": 35 - k * 0.5, "peg_h": 2.5 - k * 0.05,
@@ -398,6 +398,7 @@ def test_new_score_quality_growth_valuation_weights():
     assert o["ogolna"] == round(o["fundamental"], 1)
     assert r["kompletnosc"]["ogolna_liczone"] == 3
     assert r["pct"]["peg_h"] is not None
+    assert r["pct"]["qr"] is not None
 
 
 def test_analyst_forecasts_and_pfcf_do_not_change_score():
@@ -420,6 +421,24 @@ def test_history_eps_growth_uses_median_and_caps_outlier():
     assert O.history_eps_growth(series[:3])[2] == 2
 
 
+def test_peg_h_uses_median_of_overlapping_three_year_eps_cagrs():
+    series = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2026), [10, 12, 14, 17, 20, 24, 29, 35])]
+    growth, windows = O.history_eps_cagr3(series)
+    expected = sorted((series[i + 3][1] / series[i][1]) ** (365.25 / (O.F.D(series[i + 3][0]) - O.F.D(series[i][0])).days) - 1
+                      for i in range(len(series) - 3))
+    assert windows == 5
+    assert growth == (expected[2])
+
+
+def test_peg_h_skips_negative_and_near_zero_eps_windows():
+    negative = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [-2, 1, 2, 3, 4, 5])]
+    near_zero = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2023), [0.01, 1, 2, 3, 4])]
+    assert O.history_eps_cagr3(negative) == (None, 2)  # loss-to-profit window is ignored; later positive windows remain usable
+    assert O.history_eps_cagr3(near_zero) == (None, 1)
+    crossing = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [1, 2, -1, 3, 4, 5])]
+    assert O.history_eps_cagr3(crossing) == (None, 0)
+
+
 def test_fundamental_score_requires_all_three_pillars():
     rows = _fundamental_rows(12)
     for row in rows:
@@ -438,3 +457,4 @@ def test_cyclical_company_is_not_scored_by_peg_h():
     O.oceny(rows)
     assert rows[-1]["pct"]["peg_h"] is None
     assert rows[-1]["pct"]["pe_norm_score"] is None
+
