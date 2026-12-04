@@ -139,7 +139,7 @@ def ocena(m, hist):
         [_metric("annual_observations", "Lata historii przychodów", years, "lat"),
          _metric("negative_fcf_years5", "Lata z ujemnym FCF · ostatnie 5 lat", negative_fcf, "lata"),
          _metric("revenue_declines5", "Spadki przychodów r/r · ostatnie 5 lat", rev_drops, "lata")],
-        ["Długa historia raportowania ułatwia ocenę zachowania firmy w różnych warunkach."] if years >= 5 else [],
+        ["Długa historia raportowania ułatwia ocenę zachowania firmy w różnych warunkach."] if years is not None and years >= 5 else [],
         ["Nie mierzymy jeszcze odporności operacyjnej w recesji na podstawie przychodów i marż.",
          "Pięć lat danych nie wystarcza do potwierdzenia trwałości przewagi na 10 lat."])
 
