@@ -62,11 +62,11 @@ def test_parser_reports_invalid_xml_without_raising():
 def test_instance_document_prefers_extracted_inline_xbrl_instance():
     index = {
         "directory": {"item": [
-            {"name": "sample.htm", "type": "file"},
-            {"name": "sample_htm.xml", "type": "file"},
-            {"name": "sample.xsd", "type": "file"},
-            {"name": "sample_cal.xml", "type": "file"},
-            {"name": "FilingSummary.xml", "type": "file"},
+            {"name": "sample.htm", "type": "text/html"},
+            {"name": "sample_htm.xml", "type": "text/xml"},
+            {"name": "sample.xsd", "type": "application/xml"},
+            {"name": "sample_cal.xml", "type": "text/xml"},
+            {"name": "FilingSummary.xml", "type": "text/xml"},
         ]}
     }
     assert segmenty._instance_document(index, "sample.htm") == "sample_htm.xml"
@@ -142,8 +142,8 @@ def test_sec_fetch_pipeline_selects_instance_and_keeps_source(monkeypatch):
             }}})
         if url.endswith("/index.json"):
             return Response({"directory": {"item": [
-                {"name": "sample_htm.xml", "type": "file"},
-                {"name": "sample_cal.xml", "type": "file"},
+                {"name": "sample_htm.xml", "type": "text/xml"},
+                {"name": "sample_cal.xml", "type": "text/xml"},
             ]}})
         if url.endswith("/sample_htm.xml"):
             return Response(content=xml)
