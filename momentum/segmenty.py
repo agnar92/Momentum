@@ -1,22 +1,36 @@
-"""Konserwatywny parser wymiarowych faktów XBRL z instancji pojedynczego filing.
+"""Dane segmentowe z wymiarowych faktów XBRL w raportach SEC.
 
-SEC companyfacts agreguje fakty bez wymiarów i nie wystarcza do analizy segmentów.
-Ten moduł przyjmuje surową instancję XBRL XML (nie HTML 10-K), zachowuje
-kontekst, wymiar, okres i pochodzenie. Nie zgaduje mapowania niejednoznacznych
-osi ani nie sumuje segmentów.
+Company Facts agreguje standardowe fakty dla całej jednostki i pomija wymiary.
+Ten moduł pobiera oryginalną instancję XBRL z SEC Archives, zachowuje pełny
+kontekst faktu i pochodzenie. Nie zgaduje mapowania ani nie sumuje faktów.
 """
 from __future__ import annotations
 
+import datetime as dt
+import json
 import math
+import os
+import re
+import threading
+import time
 import xml.etree.ElementTree as ET
 
+import requests
 
-REVENUE_HINTS = ("revenue", "salesrevenue", "turnover")
-OPERATING_HINTS = ("operatingincomeloss", "profitlossfromoperatingactivities")
+
+REVENUE_HINTS = ("revenue", "salesrevenue", "turnover", "salestotal")
+OPERATING_HINTS = (
+    "operatingincomeloss", "profitlossfromoperatingactivities",
+    "operatingprofitloss", "operatingprofit",
+)
 SEGMENT_AXIS_HINTS = (
     "segment", "productorservice", "geographical", "geographic",
     "businessline", "operatingsegment", "reportablesegment", "regionaxis",
 )
+ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
+_CACHE_DAYS = 90
+_REQUEST_LOCK = threading.Lock()
+_LAST_REQUEST = 0.0
 
 
 def _local(name):
@@ -42,9 +56,10 @@ def _dimensions(context):
         axis = node.attrib.get("dimension")
         if not axis:
             continue
-        member = _local(node.text.strip()) if kind == "explicitMember" and node.text else None
-        if kind == "typedMember":
-            member = "".join((child.text or "") for child in node.iter() if child is not node).strip() or None
+        if kind == "explicitMember":
+            member = _local(node.text.strip()) if node.text else None
+        else:
+            member = "".join(node.itertext()).strip() or None
         axis_local = _local(axis)
         if any(hint in axis_local.lower() for hint in SEGMENT_AXIS_HINTS):
             found.append({"axis": axis_local, "member": member, "kind": kind})
@@ -52,11 +67,11 @@ def _dimensions(context):
 
 
 def _classify(concept):
-    name = concept.lower()
+    name = re.sub(r"[^a-z0-9]", "", concept.lower())
     if any(hint in name for hint in OPERATING_HINTS):
         return "operating_income"
     if any(hint in name for hint in REVENUE_HINTS) and not any(
-        bad in name for bad in ("cost", "expense", "deferred", "contractasset")
+        bad in name for bad in ("cost", "expense", "deferred", "contractasset", "return")
     ):
         return "revenue"
     return None
@@ -65,9 +80,8 @@ def _classify(concept):
 def parse_instance(xml_content, filing_url="", accession="", form="", filed=""):
     """Parsuje fakty segmentowe z XML instancji XBRL.
 
-    Zwraca wyłącznie fakty z dokładnie jednym rozpoznanym wymiarem segmentowym
-    i bez dodatkowych wymiarów. Takie ograniczenie ogranicza ryzyko mieszania
-    osi produktu, geografii, klasy akcji i innych przekrojów.
+    Zwraca fakty z dokładnie jednym wymiarem segmentowym i bez dodatkowych
+    wymiarów. Wartość źródłowa jest zachowana jako tekst, bez utraty precyzji.
     """
     try:
         root = ET.fromstring(xml_content)
@@ -93,8 +107,10 @@ def parse_instance(xml_content, filing_url="", accession="", form="", filed=""):
     units = {}
     for node in root.iter():
         if _local(node.tag) == "unit" and node.attrib.get("id"):
-            measures = [_local(child.text.strip()) for child in node.iter()
-                        if _local(child.tag) == "measure" and child.text]
+            measures = [
+                _local(child.text.strip()) for child in node.iter()
+                if _local(child.tag) == "measure" and child.text
+            ]
             if measures:
                 units[node.attrib["id"]] = "/".join(measures)
 
@@ -109,8 +125,9 @@ def parse_instance(xml_content, filing_url="", accession="", form="", filed=""):
         kind = _classify(_local(node.tag))
         if not kind or context["end"] is None:
             continue
+        raw_value = (node.text or "").strip()
         try:
-            value = float((node.text or "").strip())
+            value = float(raw_value)
         except (TypeError, ValueError):
             continue
         if not math.isfinite(value):
@@ -120,6 +137,7 @@ def parse_instance(xml_content, filing_url="", accession="", form="", filed=""):
             "metric": kind,
             "concept": _local(node.tag),
             "value": value,
+            "value_source": raw_value,
             "unit": units.get(unit_ref),
             "unit_ref": unit_ref,
             "start": context["start"],
@@ -130,8 +148,6 @@ def parse_instance(xml_content, filing_url="", accession="", form="", filed=""):
             "context_ref": context_ref,
         })
 
-    # Grupowanie wyłącznie po jawnej osi i członku; zachowujemy fakty i źródła,
-    # ponieważ różne tagi lub konteksty nie powinny być automatycznie sumowane.
     groups = {}
     for fact in facts:
         key = (fact["axis"], fact["member"])
@@ -156,3 +172,186 @@ def parse_instance(xml_content, filing_url="", accession="", form="", filed=""):
             "Dane wymagają kontroli z tabelą segmentową i notami w oryginalnym 10-K/20-F.",
         ],
     }
+
+
+def _sec_get(url, headers, timeout=60, tries=3):
+    """Wspólny limit żądań SEC; retry tylko dla błędów przejściowych."""
+    global _LAST_REQUEST
+    for attempt in range(tries):
+        with _REQUEST_LOCK:
+            wait = 0.12 - (time.monotonic() - _LAST_REQUEST)
+            if wait > 0:
+                time.sleep(wait)
+            _LAST_REQUEST = time.monotonic()
+        try:
+            response = requests.get(url, headers=headers, timeout=timeout)
+            if response.status_code == 404:
+                return None
+            if response.status_code == 403:
+                return None
+            if response.status_code == 429 or response.status_code >= 500:
+                time.sleep(min(2 ** attempt, 8))
+                continue
+            response.raise_for_status()
+            return response
+        except requests.RequestException:
+            if attempt + 1 == tries:
+                return None
+            time.sleep(min(2 ** attempt, 8))
+    return None
+
+
+def _instance_document(index_data, primary_document):
+    """Wybierz instancję, nie schemat, linkbase ani FilingSummary."""
+    items = (index_data.get("directory") or {}).get("item") or []
+    names = [item.get("name", "") for item in items if item.get("type") == "file"]
+    primary = os.path.basename(primary_document or "")
+    stem = re.sub(r"\.(htm|html)$", "", primary, flags=re.I)
+    excluded = ("_cal.xml", "_def.xml", "_lab.xml", "_pre.xml", ".xsd")
+    candidates = [
+        name for name in names
+        if name.lower().endswith(".xml")
+        and name.lower() != "filingsummary.xml"
+        and not name.lower().endswith(excluded)
+    ]
+    preferred = [
+        name for name in candidates
+        if name.lower() in {f"{stem}_htm.xml".lower(), f"{stem}.xml".lower()}
+    ]
+    if len(preferred) == 1:
+        return preferred[0]
+    if len(candidates) == 1:
+        return candidates[0]
+    return None
+
+
+def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=False):
+    """Pobierz ostatnie roczne instancje XBRL dla spółki.
+
+    Cache jest ważny 90 dni. W przypadku braku jednoznacznego pliku instancji
+    lub błędu SEC zwracany jest jawny status zamiast zgadywania źródła.
+    """
+    headers = headers or {"User-Agent": "Fundamenta research bot admin@example.com"}
+    cache_path = os.path.join(cache_dir, f"{ticker}.segmenty.json") if cache_dir else None
+    if cache_path and not force and os.path.exists(cache_path):
+        try:
+            if time.time() - os.path.getmtime(cache_path) < _CACHE_DAYS * 86400:
+                with open(cache_path, encoding="utf-8") as handle:
+                    return json.load(handle)
+        except (OSError, ValueError):
+            pass
+
+    result = {
+        "version": 1, "status": "unavailable", "ticker": ticker, "cik": int(cik),
+        "reports": [], "segments": [], "coverage": {"reports_found": 0, "reports_parsed": 0},
+    }
+    submissions_url = f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json"
+    response = _sec_get(submissions_url, headers)
+    if response is None:
+        result["reason"] = "submissions_unavailable"
+    else:
+        try:
+            recent = response.json().get("filings", {}).get("recent", {})
+            forms = recent.get("form", [])
+            accessions = recent.get("accessionNumber", [])
+            dates = recent.get("filingDate", [])
+            primary_docs = recent.get("primaryDocument", [])
+            filings = []
+            for form, accession, filed, primary in zip(forms, accessions, dates, primary_docs):
+                if form in ANNUAL_FORMS:
+                    filings.append((filed, form, accession, primary))
+            filings.sort(reverse=True)
+            selected = filings[:max(1, int(years))]
+            result["coverage"]["reports_found"] = len(selected)
+            cik_dir = str(int(cik))
+            for filed, form, accession, primary in selected:
+                accession_dir = accession.replace("-", "")
+                base = f"https://www.sec.gov/Archives/edgar/data/{cik_dir}/{accession_dir}"
+                index_response = _sec_get(f"{base}/index.json", headers)
+                if index_response is None:
+                    result["reports"].append({
+                        "accession": accession, "filed": filed, "form": form,
+                        "status": "index_unavailable",
+                    })
+                    continue
+                try:
+                    document = _instance_document(index_response.json(), primary)
+                except (ValueError, TypeError):
+                    document = None
+                if not document:
+                    result["reports"].append({
+                        "accession": accession, "filed": filed, "form": form,
+                        "status": "instance_not_identified",
+                    })
+                    continue
+                instance_url = f"{base}/{document}"
+                instance_response = _sec_get(instance_url, headers)
+                if instance_response is None:
+                    result["reports"].append({
+                        "accession": accession, "filed": filed, "form": form,
+                        "document": document, "status": "instance_unavailable",
+                    })
+                    continue
+                parsed = parse_instance(
+                    instance_response.content, filing_url=instance_url,
+                    accession=accession, form=form, filed=filed,
+                )
+                parsed["document"] = document
+                result["reports"].append(parsed)
+                if parsed.get("status") == "available":
+                    result["coverage"]["reports_parsed"] += 1
+            by_segment = {}
+            for report in result["reports"]:
+                if report.get("status") != "available":
+                    continue
+                for segment in report.get("segments", []):
+                    key = (segment.get("axis"), segment.get("member"))
+                    target = by_segment.setdefault(key, {
+                        "axis": key[0], "member": key[1], "facts": [],
+                    })
+                    for fact in segment.get("facts", []):
+                        target["facts"].append({**fact, "accession": report["source"]["accession"],
+                                                "filing_url": report["source"]["url"],
+                                                "filed": report["source"]["filed"]})
+            for segment in by_segment.values():
+                segment["facts"].sort(key=lambda fact: (fact.get("end") or "", fact["metric"]))
+            result["segments"] = sorted(
+                by_segment.values(), key=lambda item: (item["axis"] or "", item["member"] or "")
+            )
+            result["status"] = "available" if result["segments"] else "no_segment_data"
+        except (KeyError, TypeError, ValueError) as error:
+            result["reason"] = f"invalid_sec_response: {error}"
+
+    result["fetched_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    if cache_path:
+        os.makedirs(cache_dir, exist_ok=True)
+        temp_path = cache_path + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, separators=(",", ":"))
+        os.replace(temp_path, cache_path)
+    return result
+
+
+def pobierz_wiele(tickers, mapa, cache_dir=None, headers=None, years=3, log=print, workers=3):
+    """Pobieranie segmentów z ograniczoną równoległością i cache 90-dniowym."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    eligible = [(ticker, mapa[ticker]) for ticker in tickers if ticker in mapa]
+    out = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(int(workers), 4))) as pool:
+        futures = {
+            pool.submit(pobierz_spolke, ticker, cik, cache_dir, headers, years): ticker
+            for ticker, cik in eligible
+        }
+        for future in as_completed(futures):
+            ticker = futures[future]
+            try:
+                out[ticker] = future.result()
+            except Exception as error:  # pojedyncza spółka nie może przerwać całego generatora
+                out[ticker] = {
+                    "version": 1, "status": "error", "ticker": ticker,
+                    "reason": str(error), "reports": [], "segments": [],
+                }
+            if len(out) % 25 == 0:
+                log(f"SEC segmenty: {len(out)}/{len(eligible)}")
+    return out
