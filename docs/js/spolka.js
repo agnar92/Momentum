@@ -274,6 +274,7 @@
             const cagrText = W.ok(s.revenue_cagr) ? W.fmtPct(s.revenue_cagr, 1, true) : "–";
             const shareChange = W.ok(s.share_change_pp) ? (s.share_change_pp > 0 ? "+" : "") + W.fmtNum(s.share_change_pp, 1) + " pp" : "–";
             const sources = [...new Set(series.flatMap((x) => x.sources || []))];
+            const concepts = [...new Set(series.flatMap((x) => x.concepts || []))];
             const unit = last.unit || "";
             const money = (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit;
             const sourceLinks = sources.slice(-3).map((url) => {
@@ -295,6 +296,7 @@
                     ${hasShare ? `<div><b>Udział w przychodach grupy</b><div id="${shareId}" class="seg-chart"></div></div>` : ""}
                 </div>
                 <div class="seg-source">${sourceLinks || "Brak linku do źródłowego filing."}</div>
+                ${concepts.length ? `<details class="seg-tags"><summary>Tagi XBRL użyte w serii</summary><ul>${concepts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
                 ${s.ambiguous && s.ambiguous.length ? `<details class="seg-warning"><summary>Pominięte niejednoznaczne fakty (${s.ambiguous.length})</summary><p>Różne wartości dla tej samej metryki i okresu — nie zostały automatycznie rozstrzygnięte.</p></details>` : ""}
             </article>`;
         }).join("");
