@@ -154,3 +154,57 @@ def test_sec_fetch_pipeline_selects_instance_and_keeps_source(monkeypatch):
     assert result["coverage"]["reports_parsed"] == 1
     assert result["segments"][0]["member"] == "Cloud"
     assert result["segments"][0]["facts"][0]["filing_url"].endswith("/sample_htm.xml")
+
+
+def test_summary_calculates_segment_cagr_and_hhi_only_for_complete_revenue_mix():
+    facts = []
+    for metric, rows in {
+        "revenue": [("2023-01-01", "2023-12-31", 300), ("2024-01-01", "2024-12-31", 360)],
+        "operating_income": [("2023-01-01", "2023-12-31", 60), ("2024-01-01", "2024-12-31", 90)],
+    }.items():
+        for start, end, value in rows:
+            facts.append({
+                "metric": metric, "value": float(value), "value_source": str(value), "unit": "USD",
+                "start": start, "end": end, "filed": end[:4] + "-02-01",
+                "concept": "RevenueFromContractWithCustomerExcludingAssessedTax" if metric == "revenue" else "OperatingIncomeLoss",
+                "filing_url": "https://www.sec.gov/example",
+            })
+    hardware = []
+    for start, end, value in [("2023-01-01", "2023-12-31", 200), ("2024-01-01", "2024-12-31", 140)]:
+        hardware.append({
+            "metric": "revenue", "value": float(value), "value_source": str(value), "unit": "USD",
+            "start": start, "end": end, "filed": end[:4] + "-02-01",
+            "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "filing_url": "https://www.sec.gov/example",
+        })
+    raw = {
+        "status": "available", "reports": [],
+        "segments": [
+            {"axis": "OperatingSegmentsAxis", "member": "Cloud", "facts": facts},
+            {"axis": "OperatingSegmentsAxis", "member": "Hardware", "facts": hardware},
+        ],
+    }
+    result = segmenty.podsumowanie(raw, {"y": [["2023-12-31", 500.0], ["2024-12-31", 500.0]]})
+    cloud = next(x for x in result["segments"] if x["member"] == "Cloud")
+    assert round(cloud["revenue_cagr"], 4) == 0.2
+    assert cloud["share_change_pp"] == 12.0
+    assert result["concentration"][0]["year"] == "2024"
+    assert round(result["concentration"][0]["hhi"]) == 5968
+    assert result["concentration"][0]["segments"] == 2
+
+
+def test_summary_does_not_calculate_concentration_when_segments_do_not_cover_total():
+    raw = {
+        "status": "available", "reports": [],
+        "segments": [{
+            "axis": "OperatingSegmentsAxis", "member": "Cloud",
+            "facts": [{
+                "metric": "revenue", "value": 100.0, "value_source": "100", "unit": "USD",
+                "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "filing_url": "https://www.sec.gov/example",
+            }],
+        }],
+    }
+    result = segmenty.podsumowanie(raw, {"y": [["2024-12-31", 500.0]]})
+    assert result["concentration"] == []
