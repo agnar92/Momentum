@@ -12,11 +12,11 @@ def _num(value):
     return value if isinstance(value, (int, float)) and math.isfinite(value) else None
 
 
-def _metric(code, label, value, unit="%", note="", limitation="", series=None):
+def _metric(code, label, value, unit="%", note="", limitation="", series=None, series_unit=None):
     return {
         "code": code, "label": label,
         "value": round(value, 6) if _num(value) is not None else None,
-        "unit": unit, "note": note, "limitation": limitation,
+        "unit": unit, "series_unit": series_unit or unit, "note": note, "limitation": limitation,
         "series": [{"date": d, "value": round(v, 6)} for d, v in (series or []) if _num(v) is not None],
     }
 
@@ -82,7 +82,7 @@ Indeksy: 0 data, 1 revenue, 2 NI, 3 FCF, 4 SBC, 5 operating income,
     demand = _pillar("demand", "Popyt i wzrost",
         "Czy sprzedaż rośnie i czy wzrost przypada również na jedną rozwodnioną akcję.",
         [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży."),
-         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, "USD/akcję", note="Liczone jako przychody / średnia rozwodniona liczba akcji.", series=sales_ps[-8:]),
+         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="CAGR liczone z przychodów / średniej rozwodnionej liczby akcji.", series=sales_ps[-8:], series_unit="USD/akcję"),
          _metric("acquisition_spend_ratio_3y", "Nakłady na przejęcia / przychody · średnia 3 lata", _avg([v for _, v in acquisition_ratio[-3:]]), note="Przepływ gotówki na przejęcia względem sprzedaży; nie jest to kwota przychodów przejętych firm.", series=acquisition_ratio[-8:])],
         ["Wzrost przychodów na akcję jest bardziej miarodajny dla akcjonariusza niż sam wzrost całej firmy."] if sales_growth is not None else [],
         ["Wzrost organiczny nie jest oddzielony od przejęć, zmian FX oraz ceny i wolumenu.",
