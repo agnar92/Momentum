@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 import requests
 
 
-REVENUE_HINTS = ("revenue", "salesrevenue", "turnover", "salestotal")
+REVENUE_HINTS = ("revenue", "salesrevenue", "netsales", "turnover", "salestotal")
 SEGMENT_RESULT_HINTS = ("segmentprofitloss", "segmentprofit", "segmentloss", "reportablesegmentprofitloss")
 OPERATING_HINTS = (
     "operatingincomeloss", "operatingincome", "profitlossfromoperatingactivities",
@@ -30,7 +30,7 @@ SEGMENT_AXIS_HINTS = (
 )
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
 _CACHE_DAYS = 7
-PARSER_VERSION = 3
+PARSER_VERSION = 4
 _REQUEST_LOCK = threading.Lock()
 _LAST_REQUEST = 0.0
 
