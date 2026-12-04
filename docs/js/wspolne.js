@@ -357,8 +357,8 @@
     // Ocena ogólna: wzrost 40 %, jakość 35 %, wycena 25 %. Każda część musi mieć pokrycie.
     // Scoring USA: fundamenty 90 % (Quality 40 / Growth 30 / Valuation 20), Momentum 10 %.
     // Ścieżka GPW pozostaje zgodna ze starszym scoringiem opartym na BiznesRadar.
-    const WAGI_OGOLNEJ = { wzrost: 0.30, sila: 0.40, wycena: 0.20 };
-    const OGOLNA = [["sila", 0.40], ["wzrost", 0.30], ["wycena", 0.20]];
+    const WAGI_OGOLNEJ = { wzrost: 0.40, sila: 0.35, wycena: 0.25 };
+    const OGOLNA = [["wzrost", 0.40], ["sila", 0.35], ["wycena", 0.25]];
     const GROWTH_WAGI = { rev_ps_cagr3: 0.35, eps_norm_cagr3: 0.35, eps_growth_consistency: 0.20, sales_ps_accel: 0.10 };
     const QUALITY_GROUPS = {
         rentownosc: { fields: ["gross_profit_assets", "fcf_roic_5y", "eps_positive"], weight: 0.35, min: 2 },
