@@ -603,3 +603,6 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 .seg-concentration span { font-weight:700; }
 .seg-concentration small { color:var(--tekst2); }
 @media (max-width:420px) { .seg-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; } .seg-stats > div { padding:6px 5px; } .seg-stats b { font-size:12px; } .seg-latest b { font-size:15px; } }
+
+.seg-tags { margin-top:6px; color:var(--tekst2); font-size:11px; }
+.seg-tags ul { margin:5px 0 0 16px; padding:0; overflow-wrap:anywhere; }
