@@ -86,8 +86,9 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
 
     const komplet = { ...niepelne, eps_norm_cagr3: 0.75, sales_ps_accel: 0.55 };
     const pelna = W.ocenyZ(komplet);
-    assert.ok(Math.abs(pelna.ogolna - (0.40 * pelna.sila + 0.30 * pelna.wzrost + 0.20 * pelna.wycena) / 0.90) < 0.00001);
-    const bezWyceny = W.ocenyZ({ ...komplet, pe:null,peg:null,ps:null,pfcf:null,fcf_yield:null,dcf_pot:null });
+    assert.ok(Math.abs(pelna.fundamental - (0.40 * pelna.sila + 0.30 * pelna.wzrost + 0.20 * pelna.wycena) / 0.90) < 0.00001);
+    assert.strictEqual(pelna.ogolna, Math.round(pelna.fundamental * 10) / 10);
+    const bezWyceny = W.ocenyZ({ ...komplet, pe_norm_score:null,peg_h:null,fcf_yield:null,dcf_pot:null });
     assert.strictEqual(bezWyceny.ogolna, null);
 });
 
