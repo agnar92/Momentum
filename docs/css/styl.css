@@ -501,4 +501,3 @@ button.maly { font-size: 11px; padding: 2px 8px; }
   .gm-bar-row { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px 9px; }
   .gm-bar-row .pas { grid-column: 1 / -1; }
 }
-
