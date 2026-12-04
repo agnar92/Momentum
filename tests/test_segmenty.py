@@ -209,3 +209,25 @@ def test_summary_does_not_calculate_concentration_when_segments_do_not_cover_tot
     }
     result = segmenty.podsumowanie(raw, {"y": [["2024-12-31", 500.0]]})
     assert result["concentration"] == []
+
+
+def test_custom_segment_result_is_not_mislabeled_as_operating_income():
+    raw = {
+        "status": "available", "reports": [],
+        "segments": [{
+            "axis": "OperatingSegmentsAxis", "member": "Services",
+            "facts": [
+                {"metric": "revenue", "value": 100.0, "value_source": "100", "unit": "USD",
+                 "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                 "concept": "RevenueFromContractWithCustomerExcludingAssessedTax"},
+                {"metric": "segment_result", "value": 20.0, "value_source": "20", "unit": "USD",
+                 "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                 "concept": "SegmentProfitLoss"},
+            ],
+        }],
+    }
+    result = segmenty.podsumowanie(raw)
+    row = result["segments"][0]["series"][0]
+    assert row["profit_metric"] == "segment_result"
+    assert row["profit_margin"] == 0.2
+    assert row["operating_margin"] is None
