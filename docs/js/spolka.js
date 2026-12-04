@@ -98,7 +98,7 @@
         });
         if (u) u.addEventListener("click", () => { WL = {}; const wsz = czytajWl(); delete wsz[K.t]; zapiszWl(wsz); zastosuj(); odswiez(); });
     }
-    function odswiez() { top(); liczby(); metryki(); strategieOk(); }
+    function odswiez() { top(); liczby(); metryki(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K); }
     const strategieOk = () => { /* kryteria strategii liczone w danych (bez własnych wpisów) */ };
 
     let LISTA = null;
@@ -199,7 +199,7 @@
             if (/ROE wyższe/.test(n)) return (n.match(/niż (.*)$/) || ["", ""])[1] + " " + W.fmtPct(v, 0) + " → dziś " + W.fmtPct(M.roe_sec, 0);
             return W.fmtPct(v, 1);
         };
-        $("strategie").innerHTML = `<h2>Strategie</h2><div class="pod">Kryteria z naszego badania (research/) oraz z filmów autora: ile z nich spółka dziś spełnia.</div><div class="kol3">` +
+        $("strategie").innerHTML = `<h2>Dodatkowe checklisty (opcjonalne)</h2><div class="pod">Kryteria pomocnicze z badań i filmów. Nie wchodzą do GARP ani Momentum i nie zmieniają wyniku końcowego — traktuj je jako dodatkowe sita, nie osobny ranking.</div><div class="kol3">` +
             Object.entries(K.strategie).map(([n, kr]) => {
                 const ile = kr.filter((x) => x[2]).length;
                 return `<div class="kol" style="border:1px solid var(--linia);border-radius:10px;padding:10px"><div style="display:flex;justify-content:space-between"><b>${esc(n)}</b>
@@ -1044,8 +1044,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
     szukaj();
     fetch(`data/${GPW ? "gpw/" : ""}spolki/${encodeURIComponent(t)}.json`, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((k) => {
         K = k; M = k.m;
-        if (!GPW && window.MomentumPanel) window.MomentumPanel.render(k);
-        else if (document.getElementById("momentum")) document.getElementById("momentum").hidden = true;
         // jak ocena.typy_cykl: spółka cykliczna (≥ 2 lata spadku przychodów i zysku w 10 latach) ma typ „Cykliczna” na pierwszym miejscu, nawet gdy teraz szybko rośnie
         if (cykliczna() && K.typy && K.typy[0] && K.typy[0][0] !== "Cykliczna") K.typy = [...K.typy.filter((x) => x[0] === "Cykliczna"), ...K.typy.filter((x) => x[0] !== "Cykliczna")];
         document.title = `${k.n} (${k.t}) · Fundamenta`;
@@ -1053,6 +1051,9 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         WL = (czytajWl()[k.t] || {}).w || {};
         if (Object.keys(WL).length) zastosuj();
         if (!GPW) fetch("data/sektory.json").then((r) => r.json()).then((d) => { ROZ = d; if (Object.keys(WL).length) { zastosuj(); odswiez(); } }).catch(() => {});
-        domyslne(); top(); krok(0); liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
+        domyslne(); top();
+        if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K);
+        else krok(0);
+        liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
 })();
