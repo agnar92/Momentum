@@ -53,7 +53,7 @@ def test_oceny_percentyle_w_calej_liscie():
     assert rows[9]["pct"]["rev_ps_cagr3"] > rows[0]["pct"]["rev_ps_cagr3"]
     assert rows[0]["pct"]["pe_norm_score"] > rows[9]["pct"]["pe_norm_score"]  # niższe P/E = lepiej
     assert rows[0]["oceny"]["ogolna"] is None                                 # za mało wskaźników
-    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 20
+    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 24
 
 
 def test_strategie_i_typy():
