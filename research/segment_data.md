@@ -1,44 +1,46 @@
-# Dane segmentowe z XBRL — projekt parsera
+# Dane segmentowe z XBRL
 
-## Dlaczego osobny parser
+## Cel
 
-SEC `companyfacts` agreguje fakty ze standardowych taksonomii, które odnoszą się do całej jednostki raportującej. Nie zachowuje wymiarów segmentowych i nie obejmuje własnych taksonomii emitenta. Nie można więc wiarygodnie odtworzyć podziału segmentów z obecnego wyciągu `companyfacts`.
+Dodać do karty spółki niezależną analizę tego, które raportowane segmenty generują przychody i zysk operacyjny. Dane segmentowe nie wpływają na ranking ani na wycenę.
 
-Źródło: [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces). SEC opisuje, że Company Facts zawiera fakty standardowych taksonomii odnoszące się do całej jednostki, a emitenci mogą definiować własne rozszerzenia.
+SEC `companyfacts` agreguje fakty standardowych taksonomii odnoszące się do całej jednostki raportującej i nie zachowuje wymiarów segmentowych. Dlatego nie można odtworzyć podziału segmentów z obecnego wyciągu `companyfacts`. Źródło: [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces).
 
-## Pierwszy krok: parser instancji
+## Przepływ danych
 
-`momentum/segmenty.py` przyjmuje surową instancję XBRL XML konkretnego raportu i zachowuje:
-- koncept / tag XBRL,
-- wartość i jednostkę,
-- okres,
-- oś i członka wymiaru,
-- identyfikator kontekstu,
-- accession, formularz, datę złożenia i URL źródła.
+1. `spolki.py` pobiera CIK i przekazuje listę spółek do `segmenty.pobierz_wiele`.
+2. Dla każdej spółki pobierane są submissions SEC i ostatnie trzy roczne raporty 10-K, 20-F lub 40-F. Raporty są deduplikowane po dacie okresu sprawozdawczego, aby poprawki 10-K/A nie zajmowały miejsca osobnego roku.
+3. Dla accession pobierany jest `index.json`. Wybierana jest jednoznaczna instancja XBRL XML (preferowane `<primary>_htm.xml` lub `<primary>.xml`), a nie schema, linkbase ani `FilingSummary.xml`.
+4. Parser zachowuje fakty, okres, jednostkę, wymiar, tag, kontekst i URL raportu.
+5. Fakty z poszczególnych raportów są łączone według osi i członka segmentu. Nie są sumowane.
+6. `podsumowanie` tworzy roczne serie i przekazuje je do JSON karty spółki. Frontend pokazuje wykresy przychodów, marży operacyjnej i udziału w przychodach, gdy dane pozwalają na bezpieczne porównanie.
 
-Na tym etapie parser rozpoznaje fakty przychodowe i wynik operacyjny oraz osie, których nazwa wskazuje na segment, produkt/usługę, geografię lub linię biznesową.
+## Cache i ograniczanie obciążenia SEC
 
-### Zasada ostrożności
+- Zbiorczy wynik spółki jest odświeżany co 7 dni.
+- Instancje poszczególnych accession są cache'owane osobno, ponieważ złożony raport historyczny jest niezmienny. Nowy raport lub amendment ma nowy accession i zostanie pobrany.
+- Wspólny ogranicznik żądań utrzymuje odstęp między zapytaniami SEC, a równoległość jest ograniczona do maksymalnie czterech workerów.
+- Błędy pobrania pojedynczego raportu nie przerywają generowania pozostałych spółek; status i przyczyna są zapisywane jawnie.
 
-Parser przyjmuje tylko konteksty z dokładnie jednym rozpoznanym wymiarem segmentowym i bez dodatkowych wymiarów. Nie sumuje faktów, nie wybiera arbitralnie między standardowymi i własnymi tagami emitenta i nie tworzy metryk, jeśli nie ma jednoznacznego faktu. Dzięki temu wynik jest niepełny, ale nie udaje większej pewności niż pozwalają dane.
+## Reguły bezpieczeństwa interpretacji
 
-## Czego jeszcze nie robi
+- Uwzględniamy wyłącznie konteksty z dokładnie jednym wymiarem segmentowym. Fakty z wieloma wymiarami są na tym etapie pomijane, aby nie mieszać np. geografii i produktu.
+- Oś jest rozpoznawana heurystycznie po nazwie. Parser może nie rozpoznać nietypowej własnej taksonomii emitenta.
+- Do serii rocznej trafiają fakty okresowe o długości 330–400 dni. Nie mieszamy danych kwartalnych i rocznych.
+- Dla tej samej metryki, daty końca i jednostki wybierany jest fakt z najnowszego raportu. Jeżeli w tym samym raporcie pozostają sprzeczne wartości, okres jest pomijany i oznaczany jako niejednoznaczny.
+- Marża operacyjna jest liczona tylko wtedy, gdy przychody i wynik operacyjny mają ten sam okres i jednostkę.
+- Udział segmentu w przychodach jest pokazywany tylko wtedy, gdy waluta to USD i data końca okresu dokładnie odpowiada dacie w historii skonsolidowanej.
+- Brak udziału, marży lub wzrostu nie jest interpretowany jako zero.
 
-- Nie pobiera automatycznie raportów 10-K/20-F ani instancji z SEC Archives.
-- Nie mapuje wszystkich własnych tagów emitentów na przychody i zysk operacyjny.
-- Nie rozstrzyga konfliktów między tagami i kontekstami ani nie uzgadnia sumy segmentów z konsolidowanym sprawozdaniem.
-- Nie wylicza jeszcze CAGR, marż segmentowych, udziału segmentu ani koncentracji.
-- Nie rozdziela wzrostu organicznego od przejęć, zmian kursów walut, cen i wolumenów.
+## Ograniczenia
 
-## Następny etap integracji
-
-1. Z submissions pobrać ostatnie 3–5 raportów rocznych 10-K/20-F.
-2. Dla każdego accession odczytać `index.json` w SEC Archives i wybrać właściwą instancję `EX-101.INS` / XBRL XML, a nie HTML raportu ani `FilingSummary.xml`.
-3. Zapisać cache per CIK + accession oraz pełną proweniencję.
-4. Uruchomić parser i walidować segmenty: zgodność sumy przychodów segmentów z przychodami skonsolidowanymi, okres, waluta, kompletność i zmiany nazw segmentów.
-5. Dopiero po walidacji pokazywać wykresy udziału segmentu, CAGR i marży operacyjnej. Niezgodności i brakujące lata muszą być jawne.
-6. Ręczne / automatyczne mapowanie custom tags wymaga osobnego poziomu pewności i linku do odpowiedniej tabeli w raporcie.
+- Parser obsługuje wyekstrahowane instancje XBRL XML. Nie parsuje bezpośrednio Inline XBRL osadzonego w HTML; jeśli SEC nie udostępni jednoznacznej instancji XML, raport otrzyma status `instance_not_identified`.
+- Mapowanie tagów przychodów i wyniku operacyjnego jest heurystyczne. Custom tags mogą wymagać rozszerzenia słownika lub ręcznej walidacji.
+- Nie wykonujemy jeszcze automatycznego uzgodnienia sumy segmentów z przychodami skonsolidowanymi. Segmenty geograficzne i produktowe mogą być alternatywnymi przekrojami, więc ich sumowanie może prowadzić do podwójnego liczenia.
+- Nie wyliczamy HHI, koncentracji klienta ani CAGR segmentów. Obecne wykresy pokazują obserwacje roczne i zmianę r/r tylko dla kolejnych lat.
+- Nie mapujemy automatycznie zmian nazw segmentów między latami. Zmiana struktury raportowania może przerwać serię.
+- Dane segmentowe nie rozdzielają wzrostu organicznego od przejęć, zbyć, zmian kursów walut, ceny i wolumenu.
 
 ## Interpretacja inwestycyjna
 
-Dane segmentowe są dowodem na to, gdzie powstaje sprzedaż i zysk, ale nie dowodzą same w sobie wzrostu organicznego ani jakości produktu. Wnioski o wzroście organicznym wymagają dodatkowych ujawnień o przejętych działalnościach, zbyciach i wpływie FX, a w miarę możliwości także ceny i wolumenu. Nie wolno odejmować wydatków gotówkowych na przejęcia od wzrostu przychodów i nazywać wyniku wzrostem organicznym.
+Dane segmentowe pomagają odpowiedzieć, gdzie powstaje sprzedaż i zysk oraz czy wzrost koncentruje się w określonej części działalności. Nie dowodzą same w sobie jakości produktu ani wzrostu organicznego. Wnioski o wzroście organicznym wymagają dodatkowych ujawnień w MD&A i notach: przychodów przejętych działalności, zbyć, wpływu FX, a w miarę możliwości także ceny i wolumenu. Wydatków gotówkowych na przejęcia nie wolno odejmować od wzrostu przychodów i nazywać wyniku wzrostem organicznym.
