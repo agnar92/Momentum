@@ -190,6 +190,7 @@ def test_summary_calculates_segment_cagr_and_hhi_only_for_complete_revenue_mix()
     assert cloud["share_change_pp"] == 12.0
     assert result["concentration"][0]["year"] == "2024"
     assert round(result["concentration"][0]["hhi"]) == 5968
+    assert result["concentration"][0]["top_segment"] == "Cloud"
     assert result["concentration"][0]["segments"] == 2
 
 
