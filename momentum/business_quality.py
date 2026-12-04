@@ -11,11 +11,11 @@ def _num(value):
     return value if isinstance(value, (int, float)) and math.isfinite(value) else None
 
 
-def _metric(code, label, value, unit="%", note="", limitation=""):
+def _metric(code, label, value, unit="%", note="", limitation="", series=None):
     return {
         "code": code, "label": label,
         "value": round(value, 6) if _num(value) is not None else None,
-        "unit": unit, "note": note, "limitation": limitation,
+        "unit": unit, "note": note, "limitation": limitation,\n        "series": [{"date": d, "value": round(v, 6)} for d, v in (series or []) if _num(v) is not None],
     }
 
 
@@ -61,8 +61,8 @@ def ocena(m, hist):
 
     demand = _pillar("demand", "Popyt i wzrost",
         "Czy sprzedaż rośnie i czy wzrost przypada również na jedną rozwodnioną akcję.",
-        [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży."),
-         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="Uwzględnia wpływ zmian liczby akcji.")],
+        [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży.", series=revenue[-8:]),
+         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="Uwzględnia wpływ zmian liczby akcji.", series=sales_ps[-8:])],
         ["Wzrost przychodów na akcję jest bardziej miarodajny dla akcjonariusza niż sam wzrost całej firmy."] if sales_growth is not None else [],
         ["Wzrost organiczny nie jest oddzielony od przejęć, zmian FX oraz ceny i wolumenu.",
          "Brak ujednoliconych danych o retencji, churn, backlog, wolumenach i udziałach rynkowych."])
@@ -71,13 +71,13 @@ def ocena(m, hist):
         "Czy firma zachowuje coraz większą część sprzedaży jako zysk brutto i operacyjny.",
         [_metric("gross_margin_5y", "Średnia marża brutto · 5 lat", gm, note="Średnia z dostępnych lat."),
          _metric("gross_margin_trend5", "Trend marży brutto", gm_trend, "pp/rok", note="Nachylenie trendu; wartość dodatnia oznacza poprawę."),
-         _metric("oper_margin_5y", "Średnia marża operacyjna · 5 lat", op5, note="Średnia z dostępnych obserwacji rocznych.")],
+         _metric("oper_margin_5y", "Średnia marża operacyjna · 5 lat", op5, note="Średnia z dostępnych obserwacji rocznych.", series=op_margin[-8:])],
         ["Rosnąca lub stabilna marża przy wzroście skali może wskazywać na korzystną ekonomikę produktu."],
         ["Marża brutto może być niedostępna lub nieporównywalna przy zmianach klasyfikacji kosztów."])
 
     cash = _pillar("cash", "Gotówka i jakość zysków",
         "Czy zysk księgowy przekłada się na gotówkę i czy firma regularnie generuje FCF.",
-        [_metric("fcf_margin_5y", "Średnia marża FCF · 5 lat", _num(m.get("fcf_margin_5y")), note="FCF = CFO − nakłady inwestycyjne."),
+        [_metric("fcf_margin_5y", "Średnia marża FCF · 5 lat", _num(m.get("fcf_margin_5y")), note="FCF = CFO − nakłady inwestycyjne.", series=fcf_margin[-8:]),
          _metric("fcf_conversion_5y", "FCF / zysk netto · mediana 5 lat", conv, "×", note="Lata z dodatnim, istotnym zyskiem."),
          _metric("fcf_positive_years5", "Lata z dodatnim FCF · ostatnie 5 lat", positive_years, "lata", note="Wymagane co najmniej 3 obserwacje.")],
         ["Powtarzalny dodatni FCF zwiększa elastyczność finansową i możliwości alokacji kapitału."] if positive_years is not None and positive_years >= 3 else [],
