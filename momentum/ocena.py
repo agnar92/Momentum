@@ -348,7 +348,8 @@ def metryki(ex, fv, dzis=None, splity=()):
             if F.D(d) > F.D(d0) and ratio > 0:
                 v0 *= ratio
         return v0
-    # lata obrotowe: [koniec, przychody, zysk netto, FCF, SBC, zysk operacyjny, skup akcji, dywidendy, liczba akcji] — wykresy fazy na karcie
+    # Lata obrotowe: przychody, zysk, FCF, SBC, zysk operacyjny, skup, dywidendy,
+    # akcje, rozwodnione akcje, wydatki na przejęcia i marża brutto (indeksy 0–11).
     for e in list(yr.get("rev", {}))[-12:]:
         ocf, cx = yr.get("ocf", {}).get(e), yr.get("capex", {}).get(e, 0.0)
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
