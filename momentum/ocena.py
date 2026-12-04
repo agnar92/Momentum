@@ -400,14 +400,15 @@ def metryki(ex, fv, dzis=None, splity=()):
                 op_margins.append((e, operating / revenue))
 
         equity_y = bliska_mapa(ch.get("eq"), e)
-        previous_year = F.wartosc_lata_temu(list(ch["eq"].items()), e, 1) if ch.get("eq") else None
+        previous_point = min([(d, v) for d, v in ch.get("eq", {}).items() if 300 <= (F.D(e) - F.D(d)).days <= 430], key=lambda x: abs((F.D(e) - F.D(x[0])).days - 365), default=None)
+        previous_year = previous_point[1] if previous_point else None
         cash_y = bliska_mapa(ch.get("cash"), e) or 0.0
         short_investments = bliska_mapa(ch.get("sti"), e) or 0.0
         debt_y = F.dlug(ex.get("debt", {}), e) if ex.get("debt") else 0.0
         invested_y = equity_y + debt_y - cash_y - short_investments if equity_y is not None else None
         invested_prev = None
         if previous_year is not None:
-            previous_date = next((d for d, v in ch["eq"].items() if v == previous_year and abs((F.D(d) - F.D(e)).days) >= 300), None)
+            previous_date = previous_point[0] if previous_point else None
             if previous_date:
                 debt_prev = F.dlug(ex.get("debt", {}), previous_date) if ex.get("debt") else 0.0
                 cash_prev = bliska_mapa(ch.get("cash"), previous_date) or 0.0
@@ -447,23 +448,16 @@ def metryki(ex, fv, dzis=None, splity=()):
     normalized_count = sum(v is not None for _, v in normalized_eps)
     eps_series = normalized_eps if normalized_count >= 4 else raw_eps
     m["eps_norm_source"] = "operacyjny" if eps_series is normalized_eps else "raportowany (brak historii danych operacyjnych)"
+    eps_by_date, sales_ps_by_date = dict(eps_series), dict(sales_per_share)
+    for row in hist["y"]:
+        row.extend([_r(eps_by_date.get(row[0]), 6), _r(sales_ps_by_date.get(row[0]), 6)])
     m["rev_ps_cagr3"] = cagr_serie(sales_per_share, 3)
     m["eps_norm_cagr3"] = cagr_serie(eps_series, 3)
 
-    annual_eps_growth = []
-    for (date0, eps0), (date1, eps1) in zip(eps_series[-6:-1], eps_series[-5:]):
-        days = (F.D(date1) - F.D(date0)).days
-        if 330 <= days <= 430 and eps0 is not None and eps0 > 0 and eps1 is not None:
-            growth = eps1 / eps0 - 1
-            annual_eps_growth.append(max(-0.75, min(1.0, growth)))
-    m["eps_growth_observations"] = len(annual_eps_growth)
-    m["eps_growth_consistency"] = sum(x > 0 for x in annual_eps_growth) / len(annual_eps_growth) if len(annual_eps_growth) >= 3 else None
-    if len(annual_eps_growth) >= 3:
-        sorted_growth = sorted(annual_eps_growth)
-        mid = len(sorted_growth) // 2
-        m["eps_growth_median5"] = sorted_growth[mid] if len(sorted_growth) % 2 else (sorted_growth[mid - 1] + sorted_growth[mid]) / 2
-    else:
-        m["eps_growth_median5"] = None
+    peg_growth, eps_consistency, eps_observations = history_eps_growth(eps_series)
+    m["eps_growth_observations"] = eps_observations
+    m["eps_growth_consistency"] = eps_consistency
+    m["eps_growth_median5"] = peg_growth
 
     sales_growth = [b[1] / a[1] - 1 for a, b in zip(sales_per_share[-6:-1], sales_per_share[-5:])
                     if a[1] is not None and a[1] > 0 and b[1] is not None]
@@ -479,7 +473,7 @@ def metryki(ex, fv, dzis=None, splity=()):
     m["fcf_positive_years5"] = sum(v > 0 for v in fcf_recent) if len(fcf_recent) >= 3 else None
     m["fcf_positive_rate5"] = sum(v > 0 for v in fcf_recent) / len(fcf_recent) if len(fcf_recent) >= 3 else None
 
-    latest_eps = eps_series[-1][1] if eps_series else None
+    latest_eps = m.get("eps_norm") if m.get("eps_norm") is not None else (eps_series[-1][1] if eps_series else None)
     m["eps_positive"] = 1.0 if latest_eps is not None and latest_eps > 0 else (0.0 if latest_eps is not None else None)
     if m.get("op_ttm") is not None:
         interest_ttm = abs(m.get("odsetki_ttm") or 0.0)
@@ -575,6 +569,21 @@ def _pct(x):
     x = _f(x)
     return None if x is None else x / 100
 
+def history_eps_growth(series, max_years=5, min_observations=3):
+    """Mediana rocznych zmian EPS z maks. 5 lat; bez prognoz, z ograniczeniem skrajnych zmian."""
+    changes = []
+    tail = series[-(max_years + 1):]
+    for (date0, eps0), (date1, eps1) in zip(tail[:-1], tail[1:]):
+        days = (F.D(date1) - F.D(date0)).days
+        if 330 <= days <= 430 and eps0 is not None and eps0 > 0 and eps1 is not None:
+            changes.append(max(-0.75, min(1.0, eps1 / eps0 - 1)))
+    if len(changes) < min_observations:
+        return None, None, len(changes)
+    ordered = sorted(changes)
+    n = len(ordered)
+    median = ordered[n // 2] if n % 2 else (ordered[n // 2 - 1] + ordered[n // 2]) / 2
+    return median, sum(value > 0 for value in changes) / len(changes), len(changes)
+
 
 # --- oceny względem sektora --------------------------------------------------------------------------------------
 # Model fundamentalny: Quality 40 %, Growth 30 %, Valuation 20 %.
@@ -639,7 +648,7 @@ def percentyle(rows, pole, kier, grupa=None):
     for r in rows:
         v = r["m"].get(pole)
         lst = od_sek.get(klucz(r), [])
-        if v is None or len(lst) < 5 or (pole in ("pe", "peg", "pfcf", "ps") and v <= 0) or (pole == "de" and v < 0):
+        if v is None or len(lst) < 5 or (pole in ("pe", "peg", "peg_h", "pe_norm_score", "pfcf", "ps") and v <= 0) or (pole == "de" and v < 0):
             out.append(None)
             continue
         mn = sum(x < v for x in lst)

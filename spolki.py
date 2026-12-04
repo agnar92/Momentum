@@ -399,7 +399,7 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None):
         r["typy"] = ocena.typy_cykl(ocena.typy(r["m"], r["sector"]), r["m"])
         r["strategie"] = ocena.strategie(r["m"], r["sector"])
         r["peg"] = ocena.peg_scenariusze(r["m"].get("pe"), r["m"].get("eps_next5"))
-        r["etykieta"] = ocena.etykieta(r["m"].get("dcf_pot"), None if ocena.cykliczna(r["m"]) else r["m"].get("peg"))   # cykliczne: etykieta z DCF
+        r["etykieta"] = ocena.etykieta(r["m"].get("dcf_pot"), None if ocena.cykliczna(r["m"]) else r["m"].get("peg_h"))   # PEG-H, cykliczne: etykieta z DCF
         r["ostrzezenia"] = ocena.ostrzezenia(r["m"], r["typy"][0][0] if r["typy"] else None, r["rank"]) + zdarzenia.ostrzezenia(r["zdarzenia"])
     # etap 93 (Lynch): marża netto w górnej 1/3 stabilnie rosnących
     stab = [r for r in rows if r["typy"] and r["typy"][0][0] == "Stabilnie rosnąca" and r["m"].get("nm") is not None]
@@ -465,14 +465,14 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
     for r in rows:
         st = {k: [sum(1 for _, _, ok in v if ok), len(v)] for k, v in r["strategie"].items()}
         lista.append(dict(t=r["t"], n=r["n"], s=r["sector"], i=r["industry"], rank=r["rank"], c=r["m"].get("price"), mc=r["m"].get("mcap"),
-                          o=r["oceny"], typ=r["typy"][0][0] if r["typy"] else None, peg=r["m"].get("peg"), pe=r["m"].get("pe"),
+                          o=r["oceny"], typ=r["typy"][0][0] if r["typy"] else None, peg=r["m"].get("peg_h"), peg_forecast=r["m"].get("peg"), pe=r["m"].get("pe"),
                           dcf_pot=r["m"].get("dcf_pot"), et=r["etykieta"], st=st, zw=r["zw"], rev_1y=r["m"].get("rev_1y"), rev_cagr5=r["m"].get("rev_cagr5"),
                           roe=r["m"].get("roe"), de=r["m"].get("de"), eps_next5=r["m"].get("eps_next5"), sp=r["m"].get("spadek_2l"), ow=len(r["ostrzezenia"]) or None, dw=r["m"].get("dywidenda_stabilna") or None, ik=r["m"].get("ins_kupujacy") or None, cy=1 if ocena.cykliczna(r["m"]) else None, csz=1 if r["m"].get("cykl_szczyt") else None,
                           zd=sum(1 for z in r["zdarzenia"] or [] if z["poz"] == 2) or None, om=r["m"].get("od_maks_12m"),
                           kp=[r["kompletnosc"]["liczone"], r["kompletnosc"]["wszystkie"], r["kompletnosc"]["niepelne"]],
-                          garp=r.get("garp_score"), mom=r.get("momentum", {}).get("score"), combined=r.get("combined_score"), combined_rank=r.get("combined_rank"),
+                          garp=r.get("fundamental_score", r.get("garp_score")), fundamental=r.get("fundamental_score", r.get("garp_score")), mom=r.get("momentum", {}).get("score"), combined=r.get("combined_score"), combined_rank=r.get("combined_rank"),
                           mom_12_1=r.get("momentum", {}).get("ret_12_1"), mom_rs_12_1=r.get("momentum", {}).get("rs_12_1"), mom_rs_6m=r.get("momentum", {}).get("rs_6m")))
-        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "combined_score", "combined_rank")}
+        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "fundamental_score", "combined_score", "combined_rank")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r["ceny"] else None
         karta["generated_at"] = today.isoformat()
         karta["fv_data"] = r.get("fv_data") or today.isoformat()     # data odczytu wskaźników Finviz (przy zapasie — starsza)
