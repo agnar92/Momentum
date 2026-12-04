@@ -526,7 +526,7 @@ def podsumowanie(report, consolidated_history=None):
                 top_member, top_share = max(shares, key=lambda x: x[1])
                 concentration.append({
                     "axis": axis, "year": year, "segments": len(shares),
-                    "share_total": total, "hhi": sum(value * value for _, value in shares) * 10000,
+                    "share_total": total, "hhi": sum((value / total) ** 2 for _, value in shares) * 10000,
                     "top_segment": top_member, "top_segment_share": top_share,
                 })
                 break
