@@ -24,6 +24,7 @@
         const missing = !ok(m.score);
         const garp = k.garp_score;
         const combined = k.combined_score;
+        const g = k.oceny || {};
         el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
             <div><h2>GARP + Momentum</h2><div class="pod">Najpierw jakość i cena biznesu, potem potwierdzenie ze strony rynku. Każdy wynik pozostaje osobny.</div></div>
             <div class="mut male">Notowania: ${m.data_od || "–"} – ${m.data_do || "–"} · benchmark: S&P 500 (SPY)</div>
@@ -32,6 +33,7 @@
             <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.75">GARP SCORE</div><div class="male">Wzrost 40% · jakość 35% · wycena 25%</div></div><b style="font-size:24px">${score(garp)}</b></div>
             <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.75">MOMENTUM SCORE</div><div class="male">12–1: 40% · RS 12–1: 40% · RS 6M: 20%</div></div><b style="font-size:24px">${score(m.score)}</b></div>
           </div>
+          <div class="kol3" style="margin:10px 0 14px"><div class="wiersz-oceny"><span>Wzrost · 40%</span><b>${score(g.wzrost)}</b></div><div class="wiersz-oceny"><span>Siła finansowa · 35%</span><b>${score(g.sila)}</b></div><div class="wiersz-oceny"><span>Wycena · 25%</span><b>${score(g.wycena)}</b></div></div>
           <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.75">RANKING ŁĄCZONY</div><div class="male">GARP 70% + Momentum 30% · kolejność w całym uniwersum</div></div><b style="font-size:26px">${score(combined)} ${k.combined_rank ? " · #" + k.combined_rank : ""}</b></div>
           ${missing ? '<div class="ostrzezenie">Brak wystarczającej historii notowań lub benchmarku — Momentum Score i ranking łączony nie są wyliczane. Brak danych nie jest traktowany jako wynik neutralny.</div>' : ""}
           <h3 style="margin:16px 0 8px">Jak czytać momentum — krok po kroku</h3>
