@@ -95,3 +95,15 @@ Beneish M-Score można dodać jako jeden z sygnałów po zebraniu i zweryfikowan
 - Lewellen & Resutek (2019), *Why do accruals predict earnings?* — accruals a trwałość zysków i konkurencja.
 
 Wniosek z badań: accruals są informacyjne, ale muszą być interpretowane w kontekście modelu biznesowego. Wysokie inwestycje wzrostowe mogą naturalnie zwiększać część accruals; sam sygnał nie dowodzi manipulacji.
+
+
+### Jak czytać raport Forensic Quality
+
+Moduł pokazuje dwie listy, których nie należy mylić:
+
+- **Kontrole (`checks`)** — wskaźniki, które udało się policzyć, także te bez przekroczenia progu ostrzegawczego. Każdy zawiera wartość, status i objaśnienie.
+- **Sygnały (`signals`)** — wyłącznie kontrole z poziomem `warning` lub `high`, wymagające ręcznego sprawdzenia.
+- **Brakujące (`missing`)** — kontrole, których nie można policzyć z dostępnych danych. Brak nie jest zaliczany jako wynik pozytywny.
+- **Nieadekwatne (`not_applicable`)** — kontrole, które nie mają sensu dla danego modelu biznesowego; przykładowo zapasy poniżej 3% przychodów.
+
+Pokrycie (`coverage`) liczymy jako liczbę dostępnych kontroli podzieloną przez liczbę kontroli mających zastosowanie. Status `no_material_red_flags` wymaga pokrycia co najmniej 75%. To oznacza wyłącznie, że dostępne testy nie przekroczyły przyjętych progów — nie oznacza „spółka jest bezpieczna” ani nie zastępuje analizy raportu. Jeżeli pojawi się choć jeden silny sygnał, status `needs_review` ma pierwszeństwo przed oceną kompletności danych, aby ostrzeżenie nie zostało ukryte.
