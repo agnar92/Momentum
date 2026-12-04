@@ -5,6 +5,7 @@ oznacza obszary, których nie da się potwierdzić samymi danymi liczbowymi.
 """
 from __future__ import annotations
 import math
+from datetime import date
 
 
 def _num(value):
@@ -26,6 +27,12 @@ def _cagr(series, years=3):
         return None
     start, end = values[-years - 1], values[-1]
     if start[1] <= 0 or end[1] <= 0:
+        return None
+    try:
+        days = (date.fromisoformat(end[0]) - date.fromisoformat(start[0])).days
+    except (TypeError, ValueError):
+        return None
+    if not 330 * years <= days <= 430 * years:
         return None
     return (end[1] / start[1]) ** (1 / years) - 1
 
@@ -108,15 +115,31 @@ def ocena(m, hist):
          "Wydatki na skup i dywidendy nie są automatycznie pozytywne."])
 
     years = sum(v is not None for _, v in revenue) if rows else None
-    fcf_values = [v for _, v in fcf[-5:] if v is not None]
-    negative_fcf = sum(v < 0 for v in fcf_values)
-    rev_drops = sum(1 for (_, a), (_, b) in zip(revenue[-5:-1], revenue[-4:])
-                    if a is not None and b is not None and b < a)
+    if rows:
+        try:
+            cutoff = (date.fromisoformat(rows[-1][0]).replace(year=date.fromisoformat(rows[-1][0]).year - 5)).isoformat()
+            recent_rows = [r for r in rows if r[0] >= cutoff]
+        except (TypeError, ValueError):
+            recent_rows = rows[-5:]
+    else:
+        recent_rows = []
+    fcf_values = [_num(r[3]) for r in recent_rows if len(r) > 3 and _num(r[3]) is not None]
+    negative_fcf = sum(v < 0 for v in fcf_values) if len(fcf_values) >= 3 else None
+    adjacent = list(zip(recent_rows, recent_rows[1:]))
+    comparable_pairs = []
+    for a, b in adjacent:
+        try:
+            gap = (date.fromisoformat(b[0]) - date.fromisoformat(a[0])).days
+        except (TypeError, ValueError):
+            continue
+        if 330 <= gap <= 430 and _num(a[1]) is not None and _num(b[1]) is not None:
+            comparable_pairs.append((a[1], b[1]))
+    rev_drops = sum(b < a for a, b in comparable_pairs) if len(comparable_pairs) >= 2 else None
     durability = _pillar("durability", "Trwałość i odporność",
         "Długość historii, powtarzalność gotówki i stabilność sprzedaży.",
         [_metric("annual_observations", "Lata historii przychodów", years, "lat"),
-         _metric("negative_fcf_years5", "Lata z ujemnym FCF · ostatnie 5 lat", negative_fcf if len(fcf_values) >= 3 else None, "lata"),
-         _metric("revenue_declines5", "Spadki przychodów r/r · ostatnie 5 lat", rev_drops if len(revenue) >= 4 else None, "lata")],
+         _metric("negative_fcf_years5", "Lata z ujemnym FCF · ostatnie 5 lat", negative_fcf, "lata"),
+         _metric("revenue_declines5", "Spadki przychodów r/r · ostatnie 5 lat", rev_drops, "lata")],
         ["Długa historia raportowania ułatwia ocenę zachowania firmy w różnych warunkach."] if years >= 5 else [],
         ["Nie mierzymy jeszcze odporności operacyjnej w recesji na podstawie przychodów i marż.",
          "Pięć lat danych nie wystarcza do potwierdzenia trwałości przewagi na 10 lat."])
