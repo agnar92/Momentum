@@ -105,7 +105,7 @@ def br_tabela(h, pola):
 def pobierz_br(t, slug, cache=None):
     """Roczne sprawozdania z biznesradar.pl (rachunek zysków, przepływy, bilans) — dłuższa historia niż yfinance (od 2007)."""
     p = os.path.join(cache, f"{t}.br.json") if cache else None
-    if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400:
+    if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
         if d.get("_v", 1) >= 2:                  # v2: koszty sprzedaży i zarządu, koszt wytworzenia (reguły Buffetta, etap 118)
             return d
