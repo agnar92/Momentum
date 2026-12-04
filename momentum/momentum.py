@@ -1,4 +1,4 @@
-"""Czyste obliczenia momentum cenowego i rankingu GARP + Momentum."""
+"""Czyste obliczenia pomocniczego momentum i łącznego rankingu fundamentalnego."""
 from __future__ import annotations
 
 import math
@@ -69,14 +69,16 @@ def ocen(rows, ceny, benchmark="SPY"):
         components = [p[k] for k in keys]
         momentum = (0.4 * p["ret_12_1"] + 0.4 * p["rs_12_1"] + 0.2 * p["rs_6m"]) * 10 if all(x is not None for x in components) else None
         o = r.get("oceny") or {}
-        growth, quality, value = o.get("wzrost"), o.get("sila"), o.get("wycena")
-        fundamental = ((0.30 * growth + 0.40 * quality + 0.20 * value) / 0.90
-                       if all(_ok(x) for x in (growth, quality, value)) else None)
+        fundamental = o.get("fundamental")
+        if not _ok(fundamental):
+            growth, quality, value = o.get("wzrost"), o.get("sila"), o.get("wycena")
+            fundamental = ((0.30 * growth + 0.40 * quality + 0.20 * value) / 0.90
+                           if all(_ok(x) for x in (growth, quality, value)) else None)
         combined = 0.90 * fundamental + 0.10 * momentum if _ok(fundamental) and _ok(momentum) else None
         r["momentum"] = {**m, "percentyle": p, "score": round(momentum, 2) if momentum is not None else None}
-        r["fundamental_score"] = round(fundamental, 2) if fundamental is not None else None
-        r["garp_score"] = round(fundamental, 2) if fundamental is not None else None  # alias zgodności dla istniejących widoków
-        r["combined_score"] = round(combined, 2) if combined is not None else None
+        r["fundamental_score"] = round(fundamental, 6) if fundamental is not None else None
+        r["garp_score"] = r["fundamental_score"]  # alias zgodności dla istniejących widoków
+        r["combined_score"] = round(combined, 6) if combined is not None else None
     ranked = sorted((r for r in rows if r.get("combined_score") is not None),
                     key=lambda r: r["combined_score"], reverse=True)
     for i, r in enumerate(ranked, 1):
