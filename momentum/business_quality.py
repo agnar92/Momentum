@@ -1,0 +1,129 @@
+"""Warstwa analizy jakości biznesu oparta wyłącznie na obserwowalnych danych SEC.
+
+Nie tworzy punktacji. Oddziela wskaźniki historyczne od interpretacji i jawnie
+oznacza obszary, których nie da się potwierdzić samymi danymi liczbowymi.
+"""
+from __future__ import annotations
+import math
+
+
+def _num(value):
+    return value if isinstance(value, (int, float)) and math.isfinite(value) else None
+
+
+def _metric(code, label, value, unit="%", note="", limitation=""):
+    return {
+        "code": code, "label": label,
+        "value": round(value, 6) if _num(value) is not None else None,
+        "unit": unit, "note": note, "limitation": limitation,
+    }
+
+
+def _cagr(series, years=3):
+    values = [(d, _num(v)) for d, v in series if _num(v) is not None]
+    if len(values) < years + 1:
+        return None
+    start, end = values[-years - 1], values[-1]
+    if start[1] <= 0 or end[1] <= 0:
+        return None
+    return (end[1] / start[1]) ** (1 / years) - 1
+
+
+def _avg(values, minimum=3):
+    values = [v for v in values if _num(v) is not None]
+    return sum(values) / len(values) if len(values) >= minimum else None
+
+
+def _pillar(code, title, summary, metrics, evidence, unknowns):
+    available = sum(m["value"] is not None for m in metrics)
+    return {
+        "id": code, "title": title, "summary": summary, "metrics": metrics,
+        "evidence": evidence, "unknowns": unknowns, "available": available,
+        "expected": len(metrics),
+        "coverage": round(available / len(metrics), 3) if metrics else 0,
+    }
+
+
+def ocena(m, hist):
+    """Sześć filarów z historii rocznej: [data, revenue, NI, FCF, SBC, op income,
+    buybacks, dividends, shares, diluted shares, normalized EPS, sales/share]."""
+    rows = [r for r in ((hist or {}).get("y") or []) if isinstance(r, list) and len(r) >= 6]
+    revenue = [(r[0], _num(r[1])) for r in rows]
+    sales_ps = [(r[0], _num(r[11]) if len(r) > 11 else None) for r in rows]
+    fcf = [(r[0], _num(r[3])) for r in rows]
+    fcf_margin = [(r[0], r[3] / r[1] if _num(r[3]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
+    op_margin = [(r[0], r[5] / r[1] if _num(r[5]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
+    sbc_margin = [(r[0], r[4] / r[1] if len(r) > 4 and _num(r[4]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
+    rev_growth, sales_growth = _cagr(revenue), _cagr(sales_ps)
+    gm, gm_trend = _num(m.get("gross_margin_5y")), _num(m.get("gross_margin_trend5"))
+    op5, fcfroic = _num(m.get("oper_margin_5y")), _num(m.get("fcf_roic_5y"))
+    conv, positive_years = _num(m.get("fcf_conversion_5y")), _num(m.get("fcf_positive_years5"))
+
+    demand = _pillar("demand", "Popyt i wzrost",
+        "Czy sprzedaż rośnie i czy wzrost przypada również na jedną rozwodnioną akcję.",
+        [_metric("revenue_cagr3", "Przychody · CAGR 3 lata", rev_growth, note="Tempo wzrostu całkowitej sprzedaży."),
+         _metric("sales_ps_cagr3", "Przychody na rozwodnioną akcję · CAGR 3 lata", sales_growth, note="Uwzględnia wpływ zmian liczby akcji.")],
+        ["Wzrost przychodów na akcję jest bardziej miarodajny dla akcjonariusza niż sam wzrost całej firmy."] if sales_growth is not None else [],
+        ["Wzrost organiczny nie jest oddzielony od przejęć, zmian FX oraz ceny i wolumenu.",
+         "Brak ujednoliconych danych o retencji, churn, backlog, wolumenach i udziałach rynkowych."])
+
+    economics = _pillar("economics", "Ekonomia biznesu",
+        "Czy firma zachowuje coraz większą część sprzedaży jako zysk brutto i operacyjny.",
+        [_metric("gross_margin_5y", "Średnia marża brutto · 5 lat", gm, note="Średnia z dostępnych lat."),
+         _metric("gross_margin_trend5", "Trend marży brutto", gm_trend, "pp/rok", note="Nachylenie trendu; wartość dodatnia oznacza poprawę."),
+         _metric("oper_margin_5y", "Średnia marża operacyjna · 5 lat", op5, note="Średnia z dostępnych obserwacji rocznych.")],
+        ["Rosnąca lub stabilna marża przy wzroście skali może wskazywać na korzystną ekonomikę produktu."],
+        ["Marża brutto może być niedostępna lub nieporównywalna przy zmianach klasyfikacji kosztów."])
+
+    cash = _pillar("cash", "Gotówka i jakość zysków",
+        "Czy zysk księgowy przekłada się na gotówkę i czy firma regularnie generuje FCF.",
+        [_metric("fcf_margin_5y", "Średnia marża FCF · 5 lat", _num(m.get("fcf_margin_5y")), note="FCF = CFO − nakłady inwestycyjne."),
+         _metric("fcf_conversion_5y", "FCF / zysk netto · mediana 5 lat", conv, "×", note="Lata z dodatnim, istotnym zyskiem."),
+         _metric("fcf_positive_years5", "Lata z dodatnim FCF · ostatnie 5 lat", positive_years, "lata", note="Wymagane co najmniej 3 obserwacje.")],
+        ["Powtarzalny dodatni FCF zwiększa elastyczność finansową i możliwości alokacji kapitału."] if positive_years is not None and positive_years >= 3 else [],
+        ["FCF może być zmienny przez cykl inwestycyjny i kapitał obrotowy; pojedynczy rok nie przesądza o jakości."])
+
+    moat = _pillar("moat", "Przewaga konkurencyjna",
+        "Wskaźniki mogą wskazać trwałe efekty ekonomiczne, ale same nie dowodzą istnienia moat.",
+        [_metric("fcf_roic_5y", "FCF / kapitał zaangażowany · średnia 5 lat", fcfroic, note="Przybliżenie zwrotu gotówkowego z kapitału."),
+         _metric("gross_margin_trend5_moat", "Trend marży brutto", gm_trend, "pp/rok", note="Poszlaka, nie bezpośredni pomiar moat.")],
+        ["Wysoki i trwały zwrot z kapitału może być zgodny z istnieniem przewagi."] if fcfroic is not None and fcfroic > 0.15 else [],
+        ["Brak danych o kosztach zmiany dostawcy, efektach sieciowych, sile marki, patentach i udziałach rynkowych.",
+         "Wysokie marże i ROIC nie dowodzą same w sobie trwałej przewagi."])
+
+    share_counts = [(r[0], _num(r[9]) if len(r) > 9 else (_num(r[8]) if len(r) > 8 else None)) for r in rows]
+    share_cagr = _cagr(share_counts)
+    sbc5 = _avg([v for _, v in sbc_margin[-5:]])
+    buybacks = [(r[0], _num(r[6]) if len(r) > 6 else None) for r in rows]
+    dividends = [(r[0], _num(r[7]) if len(r) > 7 else None) for r in rows]
+    management = _pillar("management", "Zarządzanie i alokacja kapitału",
+        "Rozwodnienie, wynagrodzenia akcjami oraz zwroty gotówki dla akcjonariuszy.",
+        [_metric("diluted_shares_cagr3", "Zmiana liczby rozwodnionych akcji · CAGR 3 lata", share_cagr, note="Dodatnia wartość oznacza rozwodnienie."),
+         _metric("sbc_margin_5y", "SBC / przychody · średnia 5 lat", sbc5, note="SBC jest kosztem ekonomicznym dla akcjonariuszy."),
+         _metric("buybacks_latest", "Skup akcji · ostatni rok", buybacks[-1][1] if buybacks else None, "USD", note="Nie ocenia ceny skupu."),
+         _metric("dividends_latest", "Dywidendy · ostatni rok", dividends[-1][1] if dividends else None, "USD")],
+        ["Pokazujemy rozwodnienie i wypłaty, aby odróżnić wzrost firmy od wzrostu wartości na akcję."],
+        ["Nie oceniamy automatycznie jakości przejęć, zwrotu z reinwestycji ani ceny skupu.",
+         "Wydatki na skup i dywidendy nie są automatycznie pozytywne."])
+
+    years = sum(v is not None for _, v in revenue)
+    fcf_values = [v for _, v in fcf[-5:] if v is not None]
+    negative_fcf = sum(v < 0 for v in fcf_values)
+    rev_drops = sum(1 for (_, a), (_, b) in zip(revenue[-5:-1], revenue[-4:])
+                    if a is not None and b is not None and b < a)
+    durability = _pillar("durability", "Trwałość i odporność",
+        "Długość historii, powtarzalność gotówki i stabilność sprzedaży.",
+        [_metric("annual_observations", "Lata historii przychodów", years, "lat"),
+         _metric("negative_fcf_years5", "Lata z ujemnym FCF · ostatnie 5 lat", negative_fcf if len(fcf_values) >= 3 else None, "lata"),
+         _metric("revenue_declines5", "Spadki przychodów r/r · ostatnie 5 lat", rev_drops if len(revenue) >= 4 else None, "lata")],
+        ["Długa historia raportowania ułatwia ocenę zachowania firmy w różnych warunkach."] if years >= 5 else [],
+        ["Nie mierzymy jeszcze odporności operacyjnej w recesji na podstawie przychodów i marż.",
+         "Pięć lat danych nie wystarcza do potwierdzenia trwałości przewagi na 10 lat."])
+
+    pillars = [demand, economics, cash, moat, management, durability]
+    available, expected = sum(p["available"] for p in pillars), sum(p["expected"] for p in pillars)
+    return {"version": 1, "status": "partial" if available < expected else "data_available",
+            "available": available, "expected": expected,
+            "coverage": round(available / expected, 3) if expected else 0,
+            "pillars": pillars,
+            "disclaimer": "Panel dowodów i luk w danych, nie scoring ani rekomendacja. Część wniosków wymaga lektury 10-K/20-F i porównania z konkurencją."}
