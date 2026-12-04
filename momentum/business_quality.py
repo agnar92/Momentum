@@ -15,7 +15,8 @@ def _metric(code, label, value, unit="%", note="", limitation="", series=None):
     return {
         "code": code, "label": label,
         "value": round(value, 6) if _num(value) is not None else None,
-        "unit": unit, "note": note, "limitation": limitation,\n        "series": [{"date": d, "value": round(v, 6)} for d, v in (series or []) if _num(v) is not None],
+        "unit": unit, "note": note, "limitation": limitation,
+        "series": [{"date": d, "value": round(v, 6)} for d, v in (series or []) if _num(v) is not None],
     }
 
 
