@@ -308,9 +308,11 @@
             const revenueEl = $("seg-revenue-" + i);
             if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => "$" + W.fmtUsd(v), 150);
             const marginEl = $("seg-margin-" + i);
-            if (marginEl && window.WY) WY.linia(marginEl, labels, series.map((x) => W.ok(x.operating_margin) ? x.operating_margin * 100 : null), (v) => W.fmtNum(v, 1) + "%", 130);
+            const marginRows = series.filter((x) => W.ok(x.operating_margin));
+            if (marginEl && window.WY && marginRows.length) WY.linia(marginEl, marginRows.map((x) => x.year), marginRows.map((x) => x.operating_margin * 100), (v) => W.fmtNum(v, 1) + "%", 130);
             const shareEl = $("seg-share-" + i);
-            if (shareEl && window.WY) WY.linia(shareEl, labels, series.map((x) => W.ok(x.revenue_share) ? x.revenue_share * 100 : null), (v) => W.fmtNum(v, 1) + "%", 130);
+            const shareRows = series.filter((x) => W.ok(x.revenue_share));
+            if (shareEl && window.WY && shareRows.length) WY.linia(shareEl, shareRows.map((x) => x.year), shareRows.map((x) => x.revenue_share * 100), (v) => W.fmtNum(v, 1) + "%", 130);
         });
     }
 
