@@ -343,7 +343,7 @@
     }
     // miejsce w rankingu (1 = najlepsza) wg funkcji klucza wśród wierszy z wartością
     // kierunek wskaźnika (jak GRUPY w ocena.py): 1 = więcej lepiej, -1 = mniej lepiej
-    const KIER = { de: -1, pe: -1, peg: -1, peg_h: -1, pe_norm_score: -1, ps: -1, pfcf: -1, akcje_3l: -1, capex_przych: -1, kapital_3l: -1 };
+    const KIER = { de: -1, debt_assets: -1, pe: -1, peg: -1, peg_h: -1, pe_norm_score: -1, ps: -1, pfcf: -1, akcje_3l: -1, capex_przych: -1, kapital_3l: -1 };
     const DODATNIE = ["pe", "peg", "peg_h", "pe_norm_score", "pfcf", "ps"];
     // percentyl wartości v wśród wartości wszystkich spółek (etap 77) (jak ocena.percentyle): (mniejsze + ½ równych) / n, odwrócony dla „mniej lepiej”
     function percentyl(lst, v, pole) {
@@ -358,9 +358,9 @@
     const OGOLNA = [["wzrost", 0.40], ["sila", 0.35], ["wycena", 0.25]];
     const GROWTH_WAGI = { rev_ps_cagr3: 0.35, eps_norm_cagr3: 0.35, eps_growth_consistency: 0.20, sales_ps_accel: 0.10 };
     const QUALITY_GROUPS = {
-        rentownosc: { fields: ["gross_profit_assets", "fcf_roic_5y", "eps_positive"], weight: 0.35, min: 2 },
-        gotowka: { fields: ["fcf_margin_5y", "fcf_positive_rate5"], weight: 0.25, min: 1 },
-        bezpieczenstwo: { fields: ["de", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"], weight: 0.20, min: 2 },
+        rentownosc: { fields: ["gross_profit_assets", "fcf_roic_5y", "gross_margin_5y", "gross_margin_trend5", "eps_positive"], weight: 0.35, min: 2 },
+        gotowka: { fields: ["fcf_margin_5y", "fcf_positive_rate5", "fcf_conversion_5y"], weight: 0.25, min: 1 },
+        bezpieczenstwo: { fields: ["de", "debt_assets", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"], weight: 0.20, min: 2 },
         akcjonariusze: { fields: ["oper_margin_5y", "akcje_3l"], weight: 0.20, min: 1 }
     };
     const VALUATION_GROUPS = {
@@ -408,9 +408,10 @@
     const POLA_WLASNE = [
         ["rev_ps_cagr3","Sprzedaż na akcję — CAGR 3 lata","%"],["eps_norm_cagr3","Znormalizowany EPS — CAGR 3 lata","%"],
         ["eps_growth_consistency","Odsetek lat ze wzrostem EPS","%"],["sales_ps_accel","Przyspieszenie sprzedaży na akcję","%"],
-        ["gross_profit_assets","Zysk brutto / aktywa","%"],["fcf_roic_5y","FCF ROIC — średnia 5 lat","%"],["eps_positive","Dodatni znormalizowany EPS",""],
-        ["fcf_margin_5y","Marża FCF — średnia 5 lat","%"],["fcf_positive_rate5","Udział lat z dodatnim FCF","%"],
-        ["de","Dług / kapitał własny",""],["qr","Quick ratio — płynność",""],["net_cash_mc","Gotówka netto / kapitalizacja","%"],["ocf_dlug","Przepływy operacyjne / dług",""],
+        ["gross_profit_assets","Zysk brutto / aktywa","%"],["fcf_roic_5y","FCF ROIC — średnia 5 lat","%"],["gross_margin_5y","Marża brutto — średnia 5 lat","%"],
+        ["gross_margin_trend5","Trend marży brutto","%"],["eps_positive","Dodatni znormalizowany EPS",""],
+        ["fcf_margin_5y","Marża FCF — średnia 5 lat","%"],["fcf_positive_rate5","Udział lat z dodatnim FCF","%"],["fcf_conversion_5y","Konwersja zysku netto w FCF","%"],
+        ["de","Dług / kapitał własny",""],["debt_assets","Dług / aktywa","%"],["qr","Quick ratio — płynność",""],["net_cash_mc","Gotówka netto / kapitalizacja","%"],["ocf_dlug","Przepływy operacyjne / dług",""],
         ["interest_coverage","Pokrycie odsetek",""],["oper_margin_5y","Marża operacyjna — średnia 5 lat","%"],
         ["akcje_3l","Zmiana liczby akcji — 3 lata","%"],["pe_norm_score","P/E na znormalizowanym zysku",""],
         ["peg_h","PEG-H z historii EPS",""],["fcf_yield","FCF Yield","%"],["dcf_pot","Potencjał DCF","%"]

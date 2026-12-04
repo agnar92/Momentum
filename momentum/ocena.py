@@ -376,6 +376,7 @@ def metryki(ex, fv, dzis=None, splity=()):
 
     raw_eps, normalized_eps, sales_per_share = [], [], []
     fcf_margins, fcf_roics, op_margins, gross_profit_assets = [], [], [], []
+    gross_margins, debt_asset_ratios = [], []
     for row in hist["y"]:
         e, revenue, net_income, fcf, _, operating = row[:6]
         diluted_shares = row[9] if len(row) > 9 and row[9] and row[9] > 0 else row[8]
@@ -393,19 +394,25 @@ def metryki(ex, fv, dzis=None, splity=()):
             raw_eps.append((e, None))
             normalized_eps.append((e, None))
 
+        gross_profit = yr.get("gp", {}).get(e)
         if revenue is not None and revenue > 0:
             if fcf is not None:
                 fcf_margins.append((e, fcf / revenue))
             if operating is not None:
                 op_margins.append((e, operating / revenue))
+            if gross_profit is not None:
+                gross_margins.append((e, gross_profit / revenue))
 
         equity_y = bliska_mapa(ch.get("eq"), e)
         previous_point = min([(d, v) for d, v in ch.get("eq", {}).items() if 300 <= (F.D(e) - F.D(d)).days <= 430], key=lambda x: abs((F.D(e) - F.D(x[0])).days - 365), default=None)
         previous_year = previous_point[1] if previous_point else None
         cash_y = bliska_mapa(ch.get("cash"), e) or 0.0
         short_investments = bliska_mapa(ch.get("sti"), e) or 0.0
-        debt_y = F.dlug(ex.get("debt", {}), e) if ex.get("debt") else 0.0
-        invested_y = equity_y + debt_y - cash_y - short_investments if equity_y is not None else None
+        debt_y = F.dlug(ex.get("debt", {}), e) if ex.get("debt") else None
+        assets_y = bliska_mapa(ch.get("assets"), e)
+        if debt_y is not None and assets_y is not None and assets_y > 0:
+            debt_asset_ratios.append((e, debt_y / assets_y))
+        invested_y = equity_y + (debt_y or 0.0) - cash_y - short_investments if equity_y is not None else None
         invested_prev = None
         if previous_year is not None:
             previous_date = previous_point[0] if previous_point else None
@@ -418,8 +425,6 @@ def metryki(ex, fv, dzis=None, splity=()):
         if fcf is not None and invested_capital is not None and invested_capital > 0:
             fcf_roics.append((e, fcf / invested_capital))
 
-        gross_profit = yr.get("gp", {}).get(e)
-        assets_y = bliska_mapa(ch.get("assets"), e)
         if gross_profit is not None and assets_y is not None and assets_y > 0:
             gross_profit_assets.append((e, gross_profit / assets_y))
 
@@ -471,6 +476,10 @@ def metryki(ex, fv, dzis=None, splity=()):
     m["fcf_margin_5y"] = average_recent(fcf_margins)
     m["fcf_roic_5y"] = average_recent(fcf_roics)
     m["oper_margin_5y"] = average_recent(op_margins)
+    m["gross_margin_5y"] = average_recent(gross_margins)
+    m["gross_margin_trend5"] = slope([v for _, v in gross_margins[-5:]])
+    m["debt_assets"] = debt_asset_ratios[-1][1] if debt_asset_ratios else None
+    m["fcf_conversion_5y"] = history_fcf_conversion([(row[3], row[2]) for row in hist["y"][-5:]])
     m["gross_profit_assets"] = average_recent(gross_profit_assets)
     fcf_recent = [v for _, v in [(row[0], row[3]) for row in hist["y"][-5:]] if v is not None]
     m["fcf_positive_years5"] = sum(v > 0 for v in fcf_recent) if len(fcf_recent) >= 3 else None
@@ -617,6 +626,22 @@ def history_eps_cagr3(series, min_windows=2):
     return median, len(growth)
 
 
+def history_fcf_conversion(series, minimum=3):
+    """Mediana FCF / zysk netto z maks. 5 ostatnich lat; pomija brakujące i bliskie zeru zyski."""
+    valid = [(fcf, ni) for fcf, ni in (series or [])[-5:]
+             if fcf is not None and ni is not None and math.isfinite(fcf) and math.isfinite(ni) and ni > 0]
+    if len(valid) < minimum:
+        return None
+    incomes = sorted(ni for _, ni in valid)
+    n = len(incomes)
+    median_income = incomes[n // 2] if n % 2 else (incomes[n // 2 - 1] + incomes[n // 2]) / 2
+    values = sorted(fcf / ni for fcf, ni in valid if ni >= 0.05 * median_income)
+    if len(values) < minimum:
+        return None
+    n = len(values)
+    return values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2
+
+
 # --- oceny względem sektora --------------------------------------------------------------------------------------
 # Model fundamentalny: Quality 40 %, Growth 30 %, Valuation 20 %.
 # Wszystkie percentyle liczymy względem całego uniwersum. Braki danych nie są imputowane.
@@ -627,9 +652,9 @@ GROWTH_WAGI = {
     "sales_ps_accel": 0.10,
 }
 QUALITY_GRUPY = {
-    "rentownosc": (("gross_profit_assets", "fcf_roic_5y", "eps_positive"), 0.35, 2),
-    "gotowka": (("fcf_margin_5y", "fcf_positive_rate5"), 0.25, 1),
-    "bezpieczenstwo": (("de", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"), 0.20, 2),
+    "rentownosc": (("gross_profit_assets", "fcf_roic_5y", "gross_margin_5y", "gross_margin_trend5", "eps_positive"), 0.35, 2),
+    "gotowka": (("fcf_margin_5y", "fcf_positive_rate5", "fcf_conversion_5y"), 0.25, 1),
+    "bezpieczenstwo": (("de", "debt_assets", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"), 0.20, 2),
     "akcjonariusze": (("oper_margin_5y", "akcje_3l"), 0.20, 1),
 }
 VALUATION_GRUPY = {
@@ -637,9 +662,9 @@ VALUATION_GRUPY = {
     "gotowka": (("fcf_yield", "dcf_pot"), 0.50, 1),
 }
 SILA_SUROWE = [
-    ("gross_profit_assets", 1), ("fcf_roic_5y", 1), ("eps_positive", 1),
-    ("fcf_margin_5y", 1), ("fcf_positive_rate5", 1),
-    ("de", -1), ("qr", 1), ("net_cash_mc", 1), ("ocf_dlug", 1), ("interest_coverage", 1),
+    ("gross_profit_assets", 1), ("fcf_roic_5y", 1), ("gross_margin_5y", 1), ("gross_margin_trend5", 1), ("eps_positive", 1),
+    ("fcf_margin_5y", 1), ("fcf_positive_rate5", 1), ("fcf_conversion_5y", 1),
+    ("de", -1), ("debt_assets", -1), ("qr", 1), ("net_cash_mc", 1), ("ocf_dlug", 1), ("interest_coverage", 1),
     ("oper_margin_5y", 1), ("akcje_3l", -1),
 ]
 GRUPY = {
