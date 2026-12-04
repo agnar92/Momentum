@@ -56,8 +56,9 @@ def ocen(rows, ceny, benchmark="SPY"):
         m = raw.get(r["t"], {})
         p = {}
         for key in keys:
-            # percentyle są liczone na wspólnym uniwersum wszystkich kandydatów.
-                valid = sorted(v for v in vals if _ok(v))
+            # Percentyle są liczone na wspólnym uniwersum wszystkich kandydatów.
+            vals = [raw.get(x["t"], {}).get(key) for x in rows]
+            valid = sorted(v for v in vals if _ok(v))
             v = m.get(key)
             if _ok(v) and len(valid) >= 5:
                 p[key] = (sum(x < v for x in valid) + 0.5 * sum(x == v for x in valid)) / len(valid)
