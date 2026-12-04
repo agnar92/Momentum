@@ -427,6 +427,8 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 .gm-score-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 18px; }
 .gm-score-card { display:flex; flex-direction:column; gap:3px; min-width:0; padding:10px 12px; border:1px solid var(--linia); border-radius:10px; background:var(--tlo2); }
 .gm-score-card b { font-size:19px; }
+.gm-score-track { display:block; height:7px; overflow:hidden; margin:4px 0; border-radius:99px; background:var(--linia); }
+.gm-score-track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--niebieski),#34d399); }
 .gm-section-title { display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin:16px 0 7px; }
 .gm-section-title h3 { margin:0; font-size:16px; }
 .gm-section-title p { margin:2px 0 0; }
@@ -499,3 +501,4 @@ button.maly { font-size: 11px; padding: 2px 8px; }
   .gm-bar-row { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px 9px; }
   .gm-bar-row .pas { grid-column: 1 / -1; }
 }
+
