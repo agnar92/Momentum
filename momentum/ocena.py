@@ -1,5 +1,5 @@
-"""Ocena spółki: wskaźniki wzrostu / siły finansowej / wyceny, oceny 0-10 względem sektora, typ spółki (kategorie Lyncha),
-dopasowanie do strategii z badania oraz wycena PEG i DCF (te same wzory co docs/js/wspolne.js). Czyste funkcje, bez sieci."""
+"""Ocena fundamentalna spółki: Quality, Growth i Valuation; percentyle względem całego uniwersum.
+Momentum jest liczone osobno jako pomocnicze potwierdzenie. Funkcje czyste, bez sieci."""
 import datetime as dt
 import math
 from . import fundamenty as F
@@ -615,9 +615,6 @@ GRUPY = {
     "sila": [(p, 1) for p in SILA_SUROWE],
     "wycena": [("pe_norm_score", -1), ("peg_h", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
 }
-WAGI_OGOLNEJ = {"wzrost": 0.30, "sila": 0.40, "wycena": 0.20}
-MIN_GRUPY = {"wzrost": 2, "sila": 3, "wycena": 2}
-OGOLNA = [("sila", 0.40), ("wzrost", 0.30), ("wycena", 0.20)]
 POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["pe", "peg", "peg_h", "pe_norm", "pfcf", "ps", "div", "roic"]
 
 def _mediana_wartosci(values):
@@ -629,7 +626,7 @@ def _mediana_wartosci(values):
 
 def _wynik_wazony(pct, weights, minimum=1, wymagane=()):
     available = [(p, w) for p, w in weights.items() if pct.get(p) is not None]
-    if len(available) < minimum or (wymagane and not any(p in dict(available) for p in wymagane)):
+    if len(available) < minimum or (wymagane and not all(p in dict(available) for p in wymagane)):
         return None
     total_weight = sum(w for _, w in available)
     return 10 * sum(pct[p] * w for p, w in available) / total_weight if total_weight else None
@@ -658,7 +655,6 @@ def percentyle(rows, pole, kier, grupa=None):
     return out
 
 
-BRAK = 0.5                       # punkty (percentyl) za wskaźnik bez danych
 POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["pe", "fpe", "peg", "peg_h", "pe_norm", "ps", "pfcf", "pb", "div", "roic"]
 
 
@@ -740,11 +736,12 @@ def oceny(rows):
         fundamental = ((0.40 * quality + 0.30 * growth + 0.20 * valuation) / 0.90
                        if all(value is not None for value in (quality, growth, valuation)) else None)
         scores = {
-            "wzrost": round(growth, 1) if growth is not None else None,
-            "sila": round(quality, 1) if quality is not None else None,
-            "quality": round(quality, 1) if quality is not None else None,
-            "wycena": round(valuation, 1) if valuation is not None else None,
-            "fundamental": round(fundamental, 2) if fundamental is not None else None,
+            # Zachowujemy precyzję obliczeń do dalszego łączenia wyników; UI formatuje do 1 miejsca.
+            "wzrost": round(growth, 4) if growth is not None else None,
+            "sila": round(quality, 4) if quality is not None else None,
+            "quality": round(quality, 4) if quality is not None else None,
+            "wycena": round(valuation, 4) if valuation is not None else None,
+            "fundamental": round(fundamental, 6) if fundamental is not None else None,
             "ogolna": round(fundamental, 1) if fundamental is not None else None,
         }
         r["oceny"] = scores
