@@ -107,7 +107,7 @@ def ocena(m, hist):
         ["Nie oceniamy automatycznie jakości przejęć, zwrotu z reinwestycji ani ceny skupu.",
          "Wydatki na skup i dywidendy nie są automatycznie pozytywne."])
 
-    years = sum(v is not None for _, v in revenue)
+    years = sum(v is not None for _, v in revenue) if rows else None
     fcf_values = [v for _, v in fcf[-5:] if v is not None]
     negative_fcf = sum(v < 0 for v in fcf_values)
     rev_drops = sum(1 for (_, a), (_, b) in zip(revenue[-5:-1], revenue[-4:])
