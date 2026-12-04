@@ -62,9 +62,9 @@ def test_parser_reports_invalid_xml_without_raising():
 def test_instance_document_prefers_extracted_inline_xbrl_instance():
     index = {
         "directory": {"item": [
-            {"name": "sample.htm", "type": "text/html"},
-            {"name": "sample_htm.xml", "type": "text/xml"},
-            {"name": "sample.xsd", "type": "application/xml"},
+            {"name": "sample.htm", "type": "text.gif"},
+            {"name": "sample_htm.xml", "type": "text.gif"},
+            {"name": "sample.xsd", "type": "text.gif"},
             {"name": "sample_cal.xml", "type": "text/xml"},
             {"name": "FilingSummary.xml", "type": "text/xml"},
         ]}
