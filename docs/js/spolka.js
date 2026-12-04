@@ -269,6 +269,9 @@
             const shareId = "seg-share-" + i;
             const hasMargin = series.some((x) => W.ok(x.operating_margin));
             const hasShare = series.some((x) => W.ok(x.revenue_share));
+            const cagrPeriod = s.cagr_period ? s.cagr_period.from + "–" + s.cagr_period.to : "";
+            const cagrText = W.ok(s.revenue_cagr) ? W.fmtPct(s.revenue_cagr, 1, true) : "–";
+            const shareChange = W.ok(s.share_change_pp) ? (s.share_change_pp > 0 ? "+" : "") + W.fmtNum(s.share_change_pp, 1) + " pp" : "–";
             const sources = [...new Set(series.flatMap((x) => x.sources || []))];
             const unit = last.unit || "";
             const money = (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit;
@@ -281,8 +284,10 @@
                     <div class="seg-latest"><b>${money(last.revenue)}</b><small>przychody · ${esc(last.year)}</small></div></div>
                 <div class="seg-stats">
                     <div><small>Zmiana r/r</small><b class="${yoy === null ? "" : yoy >= 0 ? "plus" : "minus"}">${yoy === null ? "–" : W.fmtPct(yoy, 1, true)}</b></div>
+                    <div><small>CAGR segmentu</small><b>${cagrText}</b><small>${esc(cagrPeriod || "za mało lat")}</small></div>
                     <div><small>Marża operacyjna</small><b>${W.ok(last.operating_margin) ? W.fmtPct(last.operating_margin, 1) : "–"}</b></div>
                     <div><small>Udział w sprzedaży</small><b>${W.ok(last.revenue_share) ? W.fmtPct(last.revenue_share, 1) : "–"}</b></div>
+                    <div><small>Zmiana udziału</small><b class="${s.share_change_pp === null || s.share_change_pp === undefined ? "" : s.share_change_pp >= 0 ? "plus" : "minus"}">${shareChange}</b></div>
                 </div>
                 <div class="seg-charts"><div><b>Przychody segmentu</b><div id="${revenueId}" class="seg-chart"></div></div>
                     ${hasMargin ? `<div><b>Marża operacyjna</b><div id="${marginId}" class="seg-chart"></div></div>` : ""}
