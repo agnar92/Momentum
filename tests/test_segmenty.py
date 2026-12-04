@@ -137,8 +137,9 @@ def test_sec_fetch_pipeline_selects_instance_and_keeps_source(monkeypatch):
     def fake_get(url, headers, timeout=60, tries=3):
         if "/submissions/" in url:
             return Response({"filings": {"recent": {
-                "form": ["10-K"], "accessionNumber": ["0000000001-25-000001"],
-                "filingDate": ["2025-02-01"], "primaryDocument": ["sample.htm"],
+                "form": ["10-K", "10-K/A"], "accessionNumber": ["0000000001-25-000001", "0000000001-25-000002"],
+                "filingDate": ["2025-02-01", "2025-03-01"], "primaryDocument": ["sample.htm", "sample_amend.htm"],
+                "reportDate": ["2024-12-31", "2024-12-31"],
             }}})
         if url.endswith("/index.json"):
             return Response({"directory": {"item": [
@@ -151,7 +152,9 @@ def test_sec_fetch_pipeline_selects_instance_and_keeps_source(monkeypatch):
     monkeypatch.setattr(segmenty, "_sec_get", fake_get)
     result = segmenty.pobierz_spolke("TEST", 1, headers={"User-Agent": "test"}, years=1)
     assert result["status"] == "available"
+    assert result["coverage"]["reports_found"] == 1
     assert result["coverage"]["reports_parsed"] == 1
+    assert result["reports"][0]["source"]["accession"] == "0000000001-25-000002"
     assert result["segments"][0]["member"] == "Cloud"
     assert result["segments"][0]["facts"][0]["filing_url"].endswith("/sample_htm.xml")
 
