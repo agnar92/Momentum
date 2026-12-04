@@ -10,7 +10,7 @@ czy ich cena jest rozsądna (PEG i DCF). Obejmuje wszystkie spółki mid-cap i w
   wzrost długoterminowy do edycji; scenariusze; co zakłada dzisiejsza cena), sprawozdania kwartalne / 12 mies. / roczne (przychody, zysk, FCF, gotówka i dług).
 - **Metoda** (`metoda.html`): wszystkie wzory i progi.
 
-Dane: Finviz (wskaźniki bieżące, prognozy EPS), SEC EDGAR (historia raportów), Yahoo Finance (ceny). Informacyjnie, nie rekomendacja.
+Dane: Finviz (wskaźniki bieżące, prognozy EPS), SEC EDGAR (historia raportów), Yahoo Finance (ceny). Warstwa wiarygodności wyników: `momentum/wiarygodnosc.py`; założenia docelowej strategii: `research/business_quality.md`. Informacyjnie, nie rekomendacja.
 
 ## Uruchomienie
 
