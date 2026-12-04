@@ -1,0 +1,97 @@
+# Strategia: najpierw jakość biznesu, potem cena
+
+## Cel inwestycyjny
+
+Budujemy uniwersum najlepszych przedsiębiorstw, a nie listę najtańszych akcji. Spółka musi najpierw przejść ocenę jakości biznesu i wiarygodności wyników. Dopiero wtedy liczymy PEG, DCF i potencjał ceny.
+
+- **Kupuj / kandydat do zakupu:** wyjątkowy biznes + cena uczciwa lub z dyskontem do konserwatywnej wartości.
+- **Obserwuj:** wyjątkowy biznes, ale cena jest zbyt wysoka. Nie obniżamy wymagań jakościowych tylko dlatego, że kurs spadł.
+- **Odrzuć / wstrzymaj:** słaby model biznesowy, pogarszająca się ekonomika produktu albo istotne niewyjaśnione ryzyka raportowania.
+- **Brak danych:** nie utożsamiamy braku danych z dobrym wynikiem.
+
+## Etap A — jakość przedsiębiorstwa (bez ceny akcji)
+
+### 1. Dowód popytu na produkt/usługę
+- wzrost przychodów na rozwodnioną akcję i wzrost organiczny, jeśli możliwy do wyodrębnienia;
+- wzrost przychodów szybszy niż rynek / branża, a nie tylko korzystanie z koniunktury;
+- powtarzalność wzrostu w kilku latach i kwartałach;
+- stabilna lub rosnąca marża brutto jako przybliżenie siły cenowej i atrakcyjności produktu;
+- utrzymanie / poprawa marży operacyjnej i FCF przy wzroście skali;
+- koncentracja klientów, churn, retencja, backlog, ARR, wolumeny i ceny — zależnie od modelu, z raportów i danych segmentowych.
+
+Wzrost sprzedaży i marż jest mocnym dowodem, ale nie wystarcza samodzielnie: może wynikać z przejęć, cen, miksu, cyklu, jednorazowych kontraktów lub zmian księgowych. Wzrost organiczny, wolumeny, retencja i marża brutto pomagają ustalić źródło.
+
+### 2. Ekonomia i przewaga konkurencyjna
+- marża brutto i jej trend 5-letni;
+- ROIC/FCF ROIC, zwrot na kapitale i ich trwałość;
+- konwersja zysku na gotówkę i FCF na akcję;
+- wzrost bez nadmiernego wzrostu kapitału obrotowego;
+- niska potrzeba ciągłego finansowania i rozsądne rozwodnienie;
+- trwałość przewagi: koszty zmiany dostawcy, efekty sieciowe, marka, skala, patenty, dystrybucja, koszty jednostkowe lub przewaga danych.
+
+Nie przypisujemy automatycznie „moatu” na podstawie wysokiej marży. Szukamy dowodów, że marża i zwroty utrzymują się w czasie oraz na tle konkurencji.
+
+### 3. Jakość zarządzania i alokacja kapitału
+- przejęcia: cena, zwrot na kapitale, goodwill i późniejsze odpisy;
+- SBC, rozwodnienie, skup akcji i dywidendy;
+- zadłużenie, leasing, zobowiązania emerytalne i płynność;
+- transakcje z podmiotami powiązanymi, zmiany audytora, korekty raportów i słabości kontroli wewnętrznej;
+- zgodność deklaracji zarządu z późniejszymi wynikami.
+
+### 4. Forensic Quality — wiarygodność sprawozdań
+Sygnały ostrzegawcze obejmują:
+- zysk netto bez konwersji na CFO/FCF;
+- dodatnie accruals i szybki wzrost należności / zapasów względem sprzedaży;
+- kapitalizowanie kosztów i nietypowe zmiany polityki rachunkowości;
+- zysk GAAP wyraźnie wyższy od znormalizowanego;
+- duże SBC, emisje akcji i rozwodnienie;
+- rosnący goodwill i przejęcia, które nie poprawiają ekonomiki;
+- opóźnione raporty, korekty, zmiany audytora, transakcje powiązane.
+
+Beneish M-Score można dodać jako jeden z sygnałów po zebraniu i zweryfikowaniu kompletu historycznych danych. Nie traktujemy go jako werdyktu. Progi i wyjątki branżowe muszą być jawne.
+
+## Etap B — wycena wyłącznie firm, które przeszły etap A
+
+- PEG-H na znormalizowanym, rozwodnionym EPS; nie używać PEG mechanicznie dla cyklicznych i firm po zmianie modelu.
+- DCF na konserwatywnym FCF po SBC, z uwzględnieniem długu, leasingu i scenariuszy bear/base/bull.
+- Porównanie z własną historią wyceny i podobnymi spółkami jako kontrola, nie zamiennik wyceny.
+- Wymagany margines bezpieczeństwa; wycena uczciwa to górna granica ceny zakupu, nie sygnał do gonienia kursu.
+- Zbyt drogie firmy trafiają na listę obserwacyjną z ceną docelową / poziomem alertu.
+
+## Logika decyzji
+
+| Jakość biznesu | Wycena | Decyzja |
+|---|---|---|
+| Wyjątkowa | Niedowartościowana | Kandydat do zakupu |
+| Wyjątkowa | Uczciwa | Kandydat do zakupu / etapowanie |
+| Wyjątkowa | Droga | Obserwuj, czekaj na cenę |
+| Średnia / słaba | Tania | Nie kupuj tylko z powodu taniości |
+| Niepotwierdzona | Dowolna | Wstrzymaj, zbierz dane |
+
+## Zasady metodologiczne
+
+1. Nie zmieniamy wag na podstawie intuicji. Każda zmiana wymaga hipotezy, testu historycznego i analizy false positives.
+2. Nie punktujemy braków danych jako neutralnych lub pozytywnych. Pokazujemy pokrycie i obniżamy pewność werdyktu.
+3. Sygnały forensic nie są automatycznym oskarżeniem o oszustwo. Wymagają sprawdzenia not do 10-K/20-F.
+4. Porównujemy spółki z branżą, ale wymagamy również wzrostu ponad rynek, gdy teza dotyczy zdobywania udziałów.
+5. Oddzielamy ocenę produktu / biznesu, wiarygodność księgową, jakość zarządzania, wycenę i momentum.
+6. Wynik ma być wyjaśnialny: każdy werdykt wskazuje metrykę, wartość, trend, benchmark, źródło i ograniczenie danych.
+
+## Plan wdrożenia
+
+1. Dodać i testować forensic metrics z istniejących danych SEC.
+2. Rozszerzyć XBRL o należności, aktywa kontraktowe, zobowiązania kontraktowe, zapasy, kapitalizowane koszty i goodwill w ujęciu historycznym.
+3. Zbudować warstwę danych o produktach / segmentach: wzrost organiczny, wolumen vs cena, koncentracja klientów, retencja, backlog/ARR — zależnie od branży.
+4. Dodać kartę Business Quality i Forensic Quality z wykresami 5–10 lat oraz linkami do źródeł.
+5. Zmienić ranking na dwa etapy: kwalifikacja jakości → wycena kwalifikowanych spółek. Wycena nie może poprawiać oceny jakości.
+6. Przeprowadzić audyt na znanych przypadkach wysokiej jakości i znanych pułapkach księgowych, potem test out-of-sample.
+
+## Literatura i badania
+
+- Howard Schilit, *Financial Shenanigans* — typowe techniki upiększania wyników.
+- Thornton O'Glove, *Quality of Earnings* — krytyczne czytanie sprawozdań.
+- Messod Beneish, *The Detection of Earnings Manipulation* oraz Beneish, Lee, Nichols (2013), *Earnings Manipulation and Expected Returns*.
+- Dechow, Ge, Schrand (2010), *Understanding Earnings Quality* — przegląd miar jakości zysków.
+- Lewellen & Resutek (2019), *Why do accruals predict earnings?* — accruals a trwałość zysków i konkurencja.
+
+Wniosek z badań: accruals są informacyjne, ale muszą być interpretowane w kontekście modelu biznesowego. Wysokie inwestycje wzrostowe mogą naturalnie zwiększać część accruals; sam sygnał nie dowodzi manipulacji.
