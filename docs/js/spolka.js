@@ -238,6 +238,82 @@
         }));
     }
 
+    function segmentyPanel() {
+        const el = $("segmenty");
+        if (!el) return;
+        if (GPW) { el.hidden = true; return; }
+        el.hidden = false;
+        const report = K && K.segmenty;
+        const status = report && report.status;
+        const coverage = report && report.coverage || {};
+        const reports = report && report.reports || [];
+        if (!report || !Array.isArray(report.segments)) {
+            el.innerHTML = '<h2>Segmenty biznesu</h2><p class="seg-note">Brak danych segmentowych. Wygeneruj ponownie dane spółek.</p>';
+            return;
+        }
+        const statusText = {
+            unavailable: "Nie udało się pobrać raportów segmentowych z SEC.",
+            no_segment_data: "W pobranych raportach nie znaleziono rozpoznawalnych faktów segmentowych.",
+            insufficient_comparable_data: "Znaleziono dane, ale nie ma wystarczającej liczby porównywalnych rocznych obserwacji.",
+            error: "Wystąpił błąd podczas pobierania lub analizy danych segmentowych."
+        };
+        const segments = report.segments.filter((s) => Array.isArray(s.series) && s.series.length);
+        const cards = segments.map((s, i) => {
+            const series = s.series.slice().sort((a, b) => a.date.localeCompare(b.date));
+            const last = series[series.length - 1];
+            const prev = series.length > 1 ? series[series.length - 2] : null;
+            const adjacent = prev && Number(last.year) - Number(prev.year) === 1;
+            const yoy = adjacent && prev.revenue > 0 ? (last.revenue / prev.revenue - 1) : null;
+            const revenueId = "seg-revenue-" + i;
+            const marginId = "seg-margin-" + i;
+            const shareId = "seg-share-" + i;
+            const hasMargin = series.some((x) => W.ok(x.operating_margin));
+            const hasShare = series.some((x) => W.ok(x.revenue_share));
+            const sources = [...new Set(series.flatMap((x) => x.sources || []))];
+            const unit = last.unit || "";
+            const money = (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit;
+            const sourceLinks = sources.slice(-3).map((url) => {
+                const safe = esc(url);
+                return '<a href="' + safe + '" target="_blank" rel="noopener">SEC filing ↗</a>';
+            }).join(" · ");
+            return `<article class="seg-card">
+                <div class="seg-head"><div><h3>${esc(s.member || "Segment")}</h3><span class="seg-axis">${esc(s.axis || "")}</span></div>
+                    <div class="seg-latest"><b>${money(last.revenue)}</b><small>przychody · ${esc(last.year)}</small></div></div>
+                <div class="seg-stats">
+                    <div><small>Zmiana r/r</small><b class="${yoy === null ? "" : yoy >= 0 ? "plus" : "minus"}">${yoy === null ? "–" : W.fmtPct(yoy, 1, true)}</b></div>
+                    <div><small>Marża operacyjna</small><b>${W.ok(last.operating_margin) ? W.fmtPct(last.operating_margin, 1) : "–"}</b></div>
+                    <div><small>Udział w sprzedaży</small><b>${W.ok(last.revenue_share) ? W.fmtPct(last.revenue_share, 1) : "–"}</b></div>
+                </div>
+                <div class="seg-charts"><div><b>Przychody segmentu</b><div id="${revenueId}" class="seg-chart"></div></div>
+                    ${hasMargin ? `<div><b>Marża operacyjna</b><div id="${marginId}" class="seg-chart"></div></div>` : ""}
+                    ${hasShare ? `<div><b>Udział w przychodach grupy</b><div id="${shareId}" class="seg-chart"></div></div>` : ""}
+                </div>
+                <div class="seg-source">${sourceLinks || "Brak linku do źródłowego filing."}</div>
+                ${s.ambiguous && s.ambiguous.length ? `<details class="seg-warning"><summary>Pominięte niejednoznaczne fakty (${s.ambiguous.length})</summary><p>Różne wartości dla tej samej metryki i okresu — nie zostały automatycznie rozstrzygnięte.</p></details>` : ""}
+            </article>`;
+        }).join("");
+        const reportStatus = status === "available" && cards
+            ? `<span class="seg-status">${segments.length} segmentów z danymi porównywalnymi</span>`
+            : `<p class="seg-note">${esc(statusText[status] || "Dane segmentowe są niedostępne.")}</p>`;
+        el.innerHTML = `<div class="seg-top"><div><h2>Segmenty biznesu</h2>
+            <p class="pod">Przychody i rentowność raportowanych segmentów. To dane z raportów SEC, nie dodatkowy scoring jakości.</p></div>
+            ${reportStatus}</div>
+            <div class="seg-coverage">Raporty roczne: ${Number(coverage.reports_parsed || 0)} / ${Number(coverage.reports_found || reports.length || 0)} odczytane</div>
+            ${cards ? '<div class="seg-grid">' + cards + '</div>' : ""}
+            <div class="seg-disclaimer">Udział w sprzedaży jest wyliczany wyłącznie przy zgodności okresu i waluty USD z historią skonsolidowaną. Brak wartości nie oznacza zera. Zmiany segmentów, przejęcia, zbycia i FX mogą zaburzać porównania. Dane segmentowe same w sobie nie dowodzą wzrostu organicznego.</div>
+            ${reports.length ? `<details class="seg-reports"><summary>Status raportów źródłowych</summary><ul>${reports.map((r) => `<li>${esc(r.form || "")} · ${esc(r.filed || "")} · ${esc(r.status || "ok")} ${r.accession ? "(" + esc(r.accession) + ")" : ""}</li>`).join("")}</ul></details>` : ""}`;
+        segments.forEach((s, i) => {
+            const series = s.series.slice().sort((a, b) => a.date.localeCompare(b.date));
+            const labels = series.map((x) => x.year);
+            const revenueEl = $("seg-revenue-" + i);
+            if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => "$" + W.fmtUsd(v), 150);
+            const marginEl = $("seg-margin-" + i);
+            if (marginEl && window.WY) WY.linia(marginEl, labels, series.map((x) => W.ok(x.operating_margin) ? x.operating_margin * 100 : null), (v) => W.fmtNum(v, 1) + "%", 130);
+            const shareEl = $("seg-share-" + i);
+            if (shareEl && window.WY) WY.linia(shareEl, labels, series.map((x) => W.ok(x.revenue_share) ? x.revenue_share * 100 : null), (v) => W.fmtNum(v, 1) + "%", 130);
+        });
+    }
+
     const strategieOk = () => { /* kryteria strategii liczone w danych (bez własnych wpisów) */ };
 
     let LISTA = null;
@@ -1192,6 +1268,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         domyslne(); top();
         if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0);
         else krok(0);
-        liczby(); metryki(); forensic(); strategie(); zyskZd(); lynch(); przyciskWiecej();
+        liczby(); metryki(); forensic(); businessQuality(); segmentyPanel(); strategie(); zyskZd(); lynch(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
 })();
