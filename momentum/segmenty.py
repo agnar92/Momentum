@@ -29,6 +29,7 @@ SEGMENT_AXIS_HINTS = (
 )
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
 _CACHE_DAYS = 7
+PARSER_VERSION = 2
 _REQUEST_LOCK = threading.Lock()
 _LAST_REQUEST = 0.0
 
@@ -237,12 +238,14 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
         try:
             if time.time() - os.path.getmtime(cache_path) < _CACHE_DAYS * 86400:
                 with open(cache_path, encoding="utf-8") as handle:
-                    return json.load(handle)
+                    cached = json.load(handle)
+                if cached.get("parser_version") == PARSER_VERSION:
+                    return cached
         except (OSError, ValueError):
             pass
 
     result = {
-        "version": 1, "status": "unavailable", "ticker": ticker, "cik": int(cik),
+        "version": 1, "parser_version": PARSER_VERSION, "status": "unavailable", "ticker": ticker, "cik": int(cik),
         "reports": [], "segments": [], "coverage": {"reports_found": 0, "reports_parsed": 0},
     }
     submissions_url = f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json"
@@ -273,7 +276,7 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
             if report_cache_dir:
                 os.makedirs(report_cache_dir, exist_ok=True)
             for filed, form, accession, primary, report_date in selected:
-                report_cache = os.path.join(report_cache_dir, accession + ".json") if report_cache_dir else None
+                report_cache = os.path.join(report_cache_dir, accession + f".v{PARSER_VERSION}.json") if report_cache_dir else None
                 parsed = None
                 if report_cache and os.path.exists(report_cache):
                     try:
