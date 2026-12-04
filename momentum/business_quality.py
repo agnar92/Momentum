@@ -58,7 +58,6 @@ def ocena(m, hist):
     rows = [r for r in ((hist or {}).get("y") or []) if isinstance(r, list) and len(r) >= 6]
     revenue = [(r[0], _num(r[1])) for r in rows]
     sales_ps = [(r[0], _num(r[11]) if len(r) > 11 else None) for r in rows]
-    fcf = [(r[0], _num(r[3])) for r in rows]
     fcf_margin = [(r[0], r[3] / r[1] if _num(r[3]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
     op_margin = [(r[0], r[5] / r[1] if _num(r[5]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
     sbc_margin = [(r[0], r[4] / r[1] if len(r) > 4 and _num(r[4]) is not None and _num(r[1]) not in (None, 0) else None) for r in rows]
