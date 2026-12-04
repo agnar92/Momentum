@@ -398,7 +398,7 @@ def _annual_fact_index(facts):
         if not 330 <= days <= 400:
             continue
         unit = fact.get("unit")
-        if not unit or "/" in unit:
+        if not unit or not re.fullmatch(r"[A-Z]{3}", unit):
             continue
         key = (fact["metric"], end, unit)
         grouped.setdefault(key, []).append(fact)
