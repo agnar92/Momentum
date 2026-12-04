@@ -231,3 +231,8 @@ def test_custom_segment_result_is_not_mislabeled_as_operating_income():
     assert row["profit_metric"] == "segment_result"
     assert row["profit_margin"] == 0.2
     assert row["operating_margin"] is None
+
+
+def test_custom_segment_profit_tag_is_classified_separately():
+    assert segmenty._classify("SegmentProfitLoss") == "segment_result"
+    assert segmenty._classify("OperatingIncomeLoss") == "operating_income"
