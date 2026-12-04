@@ -45,13 +45,15 @@ def _dcf_reczny():
     return (pv + 50 - 20) / 10
 
 
-def test_oceny_percentyle_w_sektorze():
-    rows = [dict(sector="T", m=dict(rev_1y=0.1 * i, pe=10.0 + i, mcap=1e9)) for i in range(10)]
+def test_oceny_percentyle_w_calej_liscie():
+    rows = [dict(sector="T" if i < 5 else "Other", m=dict(
+        rev_ps_cagr3=0.02 * i, eps_norm_cagr3=0.01 * i, pe_norm_score=10.0 + i, mcap=1e9
+    )) for i in range(10)]
     O.oceny(rows)
-    assert rows[9]["pct"]["rev_1y"] > rows[0]["pct"]["rev_1y"]
-    assert rows[0]["pct"]["pe"] > rows[9]["pct"]["pe"]          # niższe P/E = lepiej
-    assert rows[0]["oceny"]["ogolna"] is None                     # za mało wskaźników
-    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 29
+    assert rows[9]["pct"]["rev_ps_cagr3"] > rows[0]["pct"]["rev_ps_cagr3"]
+    assert rows[0]["pct"]["pe_norm_score"] > rows[9]["pct"]["pe_norm_score"]  # niższe P/E = lepiej
+    assert rows[0]["oceny"]["ogolna"] is None                                 # za mało wskaźników
+    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 19
 
 
 def test_strategie_i_typy():
@@ -392,7 +394,7 @@ def test_new_score_quality_growth_valuation_weights():
     r = rows[-1]
     o = r["oceny"]
     expected = (0.40 * o["sila"] + 0.30 * o["wzrost"] + 0.20 * o["wycena"]) / 0.90
-    assert abs(o["fundamental"] - expected) < 0.02
+    assert abs(o["fundamental"] - expected) < 0.001
     assert o["ogolna"] == round(o["fundamental"], 1)
     assert r["kompletnosc"]["ogolna_liczone"] == 3
     assert r["pct"]["peg_h"] is not None
