@@ -98,7 +98,7 @@
         });
         if (u) u.addEventListener("click", () => { WL = {}; const wsz = czytajWl(); delete wsz[K.t]; zapiszWl(wsz); zastosuj(); odswiez(); });
     }
-    function odswiez() { top(); liczby(); metryki(); forensic(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
+    function odswiez() { top(); liczby(); metryki(); forensic(); businessQuality(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
 
     // --- Forensic Quality: widoczne kontrole jakości danych finansowych, bez wpływu na scoring ---
     function forensicValue(code, value) {
@@ -155,6 +155,64 @@
             ${na ? `<details><summary>Kontrole nieadekwatne (${(report.not_applicable || []).length})</summary><ul>${na}</ul></details>` : ""}
           </div>
           <p class="fq-disclaimer">${esc(report.disclaimer || "Sygnały są heurystykami do ręcznej weryfikacji, a nie dowodem manipulacji.")} Progi mogą różnić się między branżami; sprawdź raport 10-K/20-F i noty do sprawozdań.</p>`;
+    }
+
+    // --- Business Quality: sześć filarów dowodów, bez punktacji i bez wyceny ---
+    function businessQualityValue(metric) {
+        const v = metric.value;
+        if (!W.ok(v)) return "Brak danych";
+        if (metric.unit === "%") return W.fmtPct(v, 1);
+        if (metric.unit === "pp/rok") return W.fmtNum(v * 100, 2) + " pp/rok";
+        if (metric.unit === "×") return W.fmtNum(v, 2) + "×";
+        if (metric.unit === "USD") return W.fmtUsd(v, 0) + " USD";
+        if (metric.unit === "lata") return W.fmtNum(v, 0) + " lat";
+        return W.fmtNum(v, 2) + (metric.unit ? " " + metric.unit : "");
+    }
+    function businessQuality() {
+        const el = $("business-quality");
+        if (!el) return;
+        if (GPW) { el.hidden = true; return; }
+        el.hidden = false;
+        const report = M && M.business_quality;
+        if (!report || !Array.isArray(report.pillars)) {
+            el.innerHTML = '<h2>Jakość biznesu · Business Quality</h2><p class="bq-note">Brak raportu Business Quality w zapisanych danych. Uruchom ponownie generowanie danych spółek.</p>';
+            return;
+        }
+        const cards = report.pillars.map((p, i) => {
+            const metrics = (p.metrics || []).map((metric, j) => {
+                const chartId = "bq-chart-" + p.id + "-" + j;
+                const hasChart = Array.isArray(metric.series) && metric.series.length >= 2;
+                return `<div class="bq-metric">
+                    <div class="bq-metric-label">${esc(metric.label)}</div>
+                    <strong>${esc(businessQualityValue(metric))}</strong>
+                    ${metric.note ? `<p>${esc(metric.note)}</p>` : ""}
+                    ${hasChart ? `<div class="bq-chart" id="${chartId}" data-code="${esc(metric.code)}"></div>` : ""}
+                </div>`;
+            }).join("");
+            const evidence = (p.evidence || []).map((x) => `<li>${esc(x)}</li>`).join("");
+            const unknowns = (p.unknowns || []).map((x) => `<li>${esc(x)}</li>`).join("");
+            return `<article class="bq-pillar">
+                <div class="bq-pillar-head"><span class="bq-number">${i + 1}</span><div><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p></div>
+                <span class="bq-coverage">${Number(p.available || 0)}/${Number(p.expected || 0)} danych</span></div>
+                <div class="bq-metrics">${metrics}</div>
+                ${evidence ? `<div class="bq-evidence"><b>Co wspierają dane</b><ul>${evidence}</ul></div>` : ""}
+                ${unknowns ? `<details class="bq-unknown"><summary>Czego jeszcze nie wiemy (${(p.unknowns || []).length})</summary><ul>${unknowns}</ul></details>` : ""}
+            </article>`;
+        }).join("");
+        el.innerHTML = `<div class="bq-top"><div><h2>Jakość biznesu · Business Quality</h2>
+            <p class="pod">Sześć filarów analizy. Dane historyczne oddzielamy od interpretacji i luk — na tym etapie nie ma punktacji ani wpływu na ranking.</p></div>
+            <span class="bq-status">${Number(report.available || 0)}/${Number(report.expected || 0)} wskaźników dostępnych</span></div>
+            <div class="bq-grid">${cards}</div>
+            <p class="bq-disclaimer">${esc(report.disclaimer || "")}</p>`;
+        report.pillars.forEach((p) => (p.metrics || []).forEach((metric, j) => {
+            if (!Array.isArray(metric.series) || metric.series.length < 2) return;
+            const chart = $("bq-chart-" + p.id + "-" + j);
+            if (!chart || !window.WY) return;
+            const s = metric.series;
+            const values = s.map((x) => metric.unit === "%" || metric.unit === "pp/rok" ? x.value * 100 : x.value);
+            WY.linia(chart, s.map((x) => x.date.slice(0, 4)), values,
+                (v) => metric.unit === "%" || metric.unit === "pp/rok" ? W.fmtNum(v, 1) + "%" : W.fmtNum(v, 2), 150);
+        }));
     }
 
     const strategieOk = () => { /* kryteria strategii liczone w danych (bez własnych wpisów) */ };
