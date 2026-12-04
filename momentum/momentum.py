@@ -47,13 +47,6 @@ def surowe(ceny, benchmark="SPY"):
     return out
 
 
-def _percentyle(values):
-    valid = sorted(v for v in values if _ok(v))
-    if len(valid) < 5:
-        return {}
-    return {i: (sum(x < v for x in valid) + 0.5 * sum(x == v for x in valid)) / len(valid)
-            for i, v in enumerate(values) if _ok(v)}
-
 
 def ocen(rows, ceny, benchmark="SPY"):
     """Dodaje osobne wyniki GARP, Momentum i łączony; brak danych nie dostaje punktów neutralnych."""
