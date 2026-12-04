@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, momentum as momentum_score, ocena, zdarzenia
+from momentum import business_quality, fundamenty, momentum as momentum_score, ocena, zdarzenia
 
 OUT = os.path.join("docs", "data")
 URL = "https://finviz.com/screener/stocks"
@@ -423,6 +423,8 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None):
             r["m"]["marza_przed_med"] = g[len(g) // 2]
     for r in rows:
         r["lynch"] = ocena.lynch(r["m"], r["typy"][0][0] if r["typy"] else None, r.get("zdarzenia"))
+    # Business Quality: porównanie z branżą, a przy małej próbie z sektorem.
+    business_quality.dodaj_benchmarki(rows, minimum=5)
     return rows
 
 
