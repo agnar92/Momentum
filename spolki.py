@@ -41,12 +41,15 @@ def finviz(filters="cap_midover", log=print, get=None, pause=0.7):
         off = 1
         for _ in range(200):
             r = None
-            for proba, czekaj in enumerate((0, 60, 180, 420)):      # Finviz bywa chwilowo niedostępny (403 / 429 po wielu zapytaniach) — czekamy i ponawiamy
+            for proba, czekaj in enumerate((0, 60, 180, 420)):      # 429 / 503 mogą być chwilowe; 403 zwykle oznacza blokadę dostępu z runnera
                 if czekaj:
                     log(f"Finviz odmówił ({r.status_code}), ponawiam za {czekaj} s (próba {proba + 1})")
                     time.sleep(czekaj)
                 r = get(URL, params={"v": v, "f": filters, "r": off}, headers=HEADERS, timeout=30)
-                if r.status_code not in (403, 429, 503):
+                if r.status_code == 403:
+                    log("Finviz zwrócił 403 — nie ponawiam blokowanego żądania, przechodzę do danych zapasowych.")
+                    break
+                if r.status_code not in (429, 503):
                     break
             r.raise_for_status()
             rows, t = ssr_rows(r.text)
@@ -124,7 +127,7 @@ def insiderzy(cache=None, log=print, kwartaly=4, dzis=None):
     out = {}
     for url, kw in pliki:
         p = os.path.join(cache, f"form345_{kw}.zip") if cache else None
-        if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400:
+        if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400:
             dane = open(p, "rb").read()
         else:
             try:
@@ -179,7 +182,7 @@ def yf_info(tickers, cache=None, log=print, watki=8):
                     return
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.yi.json") if cache else None
-            d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400 else None
+            d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
             if d is None:
                 try:
                     i = yf.Ticker(t.replace(".", "-")).info or {}
@@ -230,7 +233,7 @@ def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
                     return
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.json") if cache else None
-            ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400 else None
+            ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
             if ex is None or ex.get("v", 1) < 9 and ex.get("rev"):    # stary format cache (bez waluty / akcji rozwodnionych / SBC, leasingu, skupu akcji, dywidend, SG&A i zobowiązań) -> pobierz ponownie
                 d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{mapa[t]:010d}.json")
                 ex = fundamenty.wyciag(d["facts"]) if d and "facts" in d else {"waluta": None}

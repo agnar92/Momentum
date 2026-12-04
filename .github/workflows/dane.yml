@@ -23,6 +23,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Cache danych źródłowych
+        uses: actions/cache@v4
+        with:
+          path: .cache/dane
+          key: ${{ runner.os }}-dane-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-dane-
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -30,10 +37,10 @@ jobs:
       - name: Pobierz i przelicz dane
         env:
           SEC_UA: ${{ secrets.SEC_UA }}
-        run: python spolki.py
+        run: python -u spolki.py --cache .cache/dane/us
       - name: Dane GPW (WIG20 + mWIG40 + sWIG80)
         continue-on-error: true
-        run: python gpw.py
+        run: python -u gpw.py --cache .cache/dane/gpw
       - name: Commit data
         run: |
           if [ -z "$(git status --porcelain docs/data)" ]; then

@@ -269,8 +269,8 @@ def test_gpw_biznesradar_tabela_i_dywidendy():
     assert abs(m["pe"] - 10e6 / 170_000) < 1e-6                 # P/E z kapitalizacji ÷ zysk 12 mies., gdy yfinance nie podaje
 
 
-def test_finviz_ponawia_po_odmowie(monkeypatch):
-    """Finviz 403 / 429: czekamy i ponawiamy zamiast kończyć cały przebieg błędem."""
+def test_finviz_ponawia_po_rate_limit(monkeypatch):
+    """Finviz 429 może być chwilowy, więc czekamy i ponawiamy."""
     import spolki
     monkeypatch.setattr(spolki.time, "sleep", lambda s: None)
     strona = '<script type="application/json" data-ssr-props="x">{"data": {"rows": [{"text": {"ticker": "AAA"}, "numbers": {"marketCap": 1}}], "totalCount": 1}}</script>'
@@ -282,7 +282,7 @@ def test_finviz_ponawia_po_odmowie(monkeypatch):
         def raise_for_status(self):
             if self.status_code != 200:
                 raise RuntimeError(self.status_code)
-    kody = iter([403, 429, 200] + [200] * 10)
+    kody = iter([429, 200] + [200] * 10)
     params = []
     def get(*args, **kwargs):
         params.append(kwargs["params"])
