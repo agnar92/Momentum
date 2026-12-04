@@ -376,16 +376,14 @@
         const ocWsk = wsk === null ? "" : wsk >= 2 ? "bardzo dobrze" : wsk >= 1.5 ? "przyzwoicie" : wsk >= 1 ? "słabo" : "drogo";
         const lista = (L && L.lista) || [];
         const ost = lista.filter((x) => x[2] === false).length;
-        el.innerHTML = `<h2>Peter Lynch: typ, faza i kiedy sprzedać</h2><div class="pod">Metoda z książki „One Up on Wall Street” (P. Lynch, 1989). Typ: <b>${esc(typ)}</b>${L && L.faza ? ` · faza: <b>${esc(L.faza[0])}</b> <span class="mut">(${esc(L.faza[1])})</span>` : ""}.</div>
-          <div class="siatka2"><div class="male">
-            <p style="margin:0 0 8px"><b>Czym jest:</b> ${esc(LYNCH[typ][0])}</p>
-            <p style="margin:0 0 8px"><b>Kiedy sprzedać (Lynch):</b> ${esc(LYNCH[typ][1])}</p>
-            <p style="margin:0" class="mut">Wskaźnik Lyncha z dywidendą = (wzrost zysku % + stopa dywidendy %) ÷ P/E: poniżej 1 słabo, 1,5 przyzwoicie, 2 i więcej bardzo dobrze.
-              ${wsk !== null ? ` Tutaj: <b>${W.fmtNum(wsk)}</b> — ${ocWsk}.` : ""}</p></div>
-          <div><div class="mut male" style="margin-bottom:4px">Lista kontrolna z danych${ost ? ` — <b style="color:var(--czerwony)">sygnały ostrzegawcze: ${ost}</b>` : ""}</div>
-            ${lista.length ? `<div class="jz">${lista.map(([co, w, s]) => `<div class="ly-w"><span>${ikona(s)}</span><span>${esc(co)}</span><span class="mut ly-wart">${esc(w)}</span></div>`).join("")}</div>`
-              : '<p class="mut male">Brak danych do listy kontrolnej (dane odświeżą się przy najbliższej aktualizacji).</p>'}
-            <p class="mut male" style="margin-top:6px">✓ w porządku · ⚠ sygnał ostrzegawczy wg Lyncha · – brak danych lub do oceny samemu.</p></div></div>${lynchListy(L)}`;
+        const alerty = lista.filter((x) => x[2] === false).slice(0, 3);
+        const status = ost ? `<b style="color:var(--czerwony)">${ost} sygnały ostrzegawcze</b>` : '<b style="color:var(--zielony)">brak sygnałów ostrzegawczych</b>';
+        const alertHtml = alerty.length ? alerty.map(([co, w]) => `<div class="ly-w"><span style="color:var(--czerwony)">⚠</span><span>${esc(co)}</span><span class="mut ly-wart">${esc(w)}</span></div>`).join("") : '<p class="mut male">Brak wykrytych ostrzeżeń w dostępnych danych.</p>';
+        el.innerHTML = `<h2>Peter Lynch</h2>
+          <div class="pod"><b>${esc(typ)}</b>${L && L.faza ? ` · ${esc(L.faza[0])}` : ""} · ${status}</div>
+          <div class="jz">${alertHtml}</div>
+          ${wsk !== null ? `<p class="mut male" style="margin:8px 0 0">Wskaźnik Lyncha: <b>${W.fmtNum(wsk)}</b> · ${ocWsk}.</p>` : ""}
+          <details class="ly-szczegoly"><summary>Pełna analiza Lyncha: liczby i listy kontrolne</summary>${lynchListy(L)}</details>`;
         podlaczOcenyLynch();
     }
     // --- Lynch: listy z książki (rozdz. 8, 9, 13, 15); punkty „oceń sam” zaznacza użytkownik (localStorage `fundamenta_lynch`) ---

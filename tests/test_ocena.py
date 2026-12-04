@@ -89,13 +89,11 @@ def test_kwartaly_52_tygodniowe_z_16_tygodniowym_q4():
     assert q["2026-08-30"] == 140 and F.ttm(q) == [("2026-08-30", 440)]
 
 
-def test_brak_danych_neutralnie_i_mediany():
+def test_brakujace_dane_nie_dostaja_neutralnych_punktow_i_mediany():
     rows = [dict(sector="T", m=dict(rev_1y=0.1 * i, rev_cagr3=0.05 * i, ni_1y=0.02 * i, pe=10.0 + i, mcap=1e9)) for i in range(10)]
-    rows[9]["m"]["rev_cagr3"] = None          # najlepsza spółka bez jednego wskaźnika
+    rows[9]["m"]["rev_cagr3"] = None
     O.oceny(rows)
-    o = rows[9]["oceny"]["wzrost"]
-    pr = rows[9]["pct"]["rev_1y"] + rows[9]["pct"]["ni_1y"]
-    assert abs(o - round(10 * (pr + 7 * O.BRAK) / 9, 1)) < 1e-9     # brakujące wskaźniki liczone jako 50 pkt
+    assert rows[9]["oceny"]["wzrost"] is None
     assert rows[0]["med500"]["pe"] == 14.5
 
 
@@ -370,33 +368,37 @@ def test_typy_cykl_na_pierwszym_miejscu():
     assert O.typy_cykl(ty, {"cykliczna": 90, "cykl_spadki": 1})[0][0] == "Szybko rosnąca"
 
 
-def test_ogolna_zrownowazona_na_czterech_filarach():
-    """Ogólna = 4 filary po 25 %; mediany ograniczają wielokrotne liczenie skorelowanych marż/zwrotów."""
+def test_ocena_ogolna_laczy_wzrost_jakosc_i_wycene():
     rows = []
     for k in range(30):
-        m = {
-            "gm": 0.25 + k / 100, "om": 0.10 + k / 100, "nm": 0.05 + k / 200,
-            "roe": 0.10 + k / 100, "roa": 0.05 + k / 200, "roce": 0.10 + k / 100, "roic": 0.08 + k / 100,
-            "de": 0.80 - k / 100, "qr": 1 + k / 10, "net_cash": (k - 15) * 1e7, "mcap": 1e9,
-            "fcf_margin": 0.05 + k / 100, "akcje_3l": 0.10 - k / 100, "fcf_ttm": 1e7, "rev_ttm": 1e8,
-            "capex_przych": 1 - k / 40, "kapital_3l": 0.3 + k / 100, "pe": 10 + k, "rev_1y": 0.5 - k / 100,
-        }
+        m = {"gm": .25+k/100, "om": .10+k/100, "nm": .05+k/200, "roe": .10+k/100, "roa": .05+k/200,
+             "roce": .10+k/100, "roic": .08+k/100, "de": .80-k/100, "qr": 1+k/10, "net_cash": (k-15)*1e7,
+             "mcap": 1e9, "fcf_margin": .05+k/100, "akcje_3l": .10-k/100, "fcf_ttm": 1e7, "rev_ttm": 1e8,
+             "pe": 10+k, "peg": .5+k/20, "ps": 2+k/10, "pfcf": 10+k, "fcf_yield": .1-k/100, "dcf_pot": .5-k/100,
+             "rev_1y": .5-k/100, "rev_cagr3": .4-k/100, "rev_cagr5": .3-k/100, "ni_1y": .4-k/100,
+             "ni_5y": 1-k/10, "eps_next5": .2-k/100, "rev_lata_10": 5-k/10, "zysk_lata": 5-k/10, "przysp": .1-k/100}
         rows.append({"m": m, "sector": "Technology"})
-    rows[0]["m"]["de"] = -0.5  # ujemny D/E oznacza zwykle ujemny kapitał własny, nie „najlepszy bilans”
+    rows[0]["m"]["de"] = -.5
     O.oceny(rows)
-    og = [r["oceny"]["ogolna"] for r in rows]
-    assert og == sorted(og) and og[-1] > og[0]
-    assert all(r["oceny"]["ogolna"] == r["oceny"]["sila"] for r in rows)
     assert rows[0]["pct"]["de"] is None
-    assert rows[0]["kompletnosc"]["ogolna_liczone"] == 4
-
-    przed = og[:]
-    for k, r in enumerate(rows):
-        r["m"]["capex_przych"] = 10 - k
-        r["m"]["kapital_3l"] = 10 - k
+    assert all(r["oceny"]["ogolna"] == round(.40*r["oceny"]["wzrost"] + .35*r["oceny"]["sila"] + .25*r["oceny"]["wycena"], 1) for r in rows)
+    before = rows[0]["oceny"]["ogolna"]
+    rows[0]["m"].update(pe=1000, peg=20, ps=100, pfcf=500, fcf_yield=-.1, dcf_pot=-.8)
     O.oceny(rows)
-    assert [r["oceny"]["ogolna"] for r in rows] == przed  # capex i wzrost kapitału są widoczne, ale nie obniżają automatycznie jakości
+    assert rows[0]["oceny"]["ogolna"] < before
 
+
+def test_ocena_ogolna_nie_powstaje_przy_braku_wyceny():
+    rows = []
+    for k in range(12):
+        m = {"gm":.2+k/100,"om":.1+k/100,"nm":.05+k/100,"roe":.1+k/100,"roa":.05+k/100,"roce":.1+k/100,"roic":.1+k/100,
+             "de":.5,"qr":1+k/10,"net_cash":k*1e6,"mcap":1e9,"fcf_margin":.05+k/100,"akcje_3l":-k/100,
+             "rev_1y":.2+k/100,"rev_cagr3":.2+k/100,"rev_cagr5":.2+k/100,"ni_1y":.2+k/100,"ni_5y":.2+k/100,
+             "eps_next5":.2+k/100,"rev_lata_10":4,"zysk_lata":4,"przysp":.1}
+        rows.append({"sector":"Technology","m":m})
+    O.oceny(rows)
+    assert rows[0]["oceny"]["wycena"] is None
+    assert rows[0]["oceny"]["ogolna"] is None
 
 def test_ogolna_wymaga_trzech_filarow():
     rows = []

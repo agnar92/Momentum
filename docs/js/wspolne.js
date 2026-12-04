@@ -336,13 +336,11 @@
     const MIN_OGOLNEJ = { marze: 2, zwrot: 2, bilans: 2, przeplywy: 1 };
     // Składowe są medianami percentyli, żeby nie liczyć kilka razy niemal tego samego zjawiska.
     const mediana = (a) => { const x = a.slice().sort((u, v) => u - v), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
-    const BRAK = 0.5;
+    const MIN_GRUPY = { wzrost: 4, sila: 3, wycena: 3 };
     function skladOceny(pct, grupa, grupy) {
         const el = (grupy || GRUPY)[grupa].map(([p, n]) => ({ pole: p, nazwa: n, pkt: ok(pct[p]) ? Math.round(100 * pct[p]) : null }));
         const z = el.filter((x) => x.pkt !== null);
-        const suma = z.reduce((a, x) => a + pct[x.pole], 0) + BRAK * (el.length - z.length);
-        const min = el.length === 4 && el.some((x) => x.pole === "marze") ? 3 : 2;
-        const ocena = z.length >= min ? Math.round(10 * suma / el.length * 10) / 10 : null;
+        const ocena = z.length >= (MIN_GRUPY[grupa] || 1) ? Math.round(10 * z.reduce((a, x) => a + pct[x.pole], 0) / z.length * 10) / 10 : null;
         return { el, ocena, liczone: z.length };
     }
     // miejsce w rankingu (1 = najlepsza) wg funkcji klucza wśród wierszy z wartością
@@ -356,9 +354,9 @@
         const p = (mn + 0.5 * rw) / lst.length;
         return (KIER[pole] || 1) > 0 ? p : 1 - p;
     }
-    // Ocena ogólna = zrównoważona jakość finansowa; wzrost i wycena pozostają osobno.
-    const OGOLNA = GRUPY.sila;
-    // Po wpisaniu własnych danych przeliczamy te same mediany filarów co w momentum/ocena.py.
+    // Ocena ogólna: wzrost 40 %, jakość 35 %, wycena 25 %. Każda część musi mieć pokrycie.
+    const WAGI_OGOLNEJ = { wzrost: 0.40, sila: 0.35, wycena: 0.25 };
+    const OGOLNA = [["wzrost", 0.40], ["sila", 0.35], ["wycena", 0.25]];
     function ocenyZ(pct, grupy) {
         if (!grupy) {
             Object.entries(SKLAD_OGOLNEJ).forEach(([nazwa, pola]) => {
@@ -368,7 +366,8 @@
         }
         const G = grupy || GRUPY, o = {};
         Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g, G).ocena; });
-        o.ogolna = skladOceny(pct, "ogolna", grupy && grupy.ogolna ? grupy : { ogolna: OGOLNA }).ocena;
+        o.ogolna = Object.values(WAGI_OGOLNEJ).every((_, i) => o[Object.keys(WAGI_OGOLNEJ)[i]] !== null)
+            ? Math.round(Object.entries(WAGI_OGOLNEJ).reduce((s, [g, w]) => s + o[g] * w, 0) * 10) / 10 : null;
         return o;
     }
     // pola, które użytkownik może uzupełnić sam: [pole, nazwa, jednostka] („%” = wpisywane w procentach)
