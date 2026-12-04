@@ -71,12 +71,14 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
     assert.strictEqual(W.percentyl(lst, 5, "pe"), 0.55);
     assert.strictEqual(W.percentyl(lst, -1, "pe"), null);
     assert.strictEqual(W.percentyl(lst, -0.5, "de"), null); // ujemny D/E nie jest nagradzany
+    assert.strictEqual(W.percentyl(lst, 5, "debt_assets"), 0.55); // niższy udział długu = lepiej
+    assert.strictEqual(W.percentyl(lst, null, "debt_assets"), null); // brak danych nie dostaje punktacji
     assert.strictEqual(W.percentyl([1, 2], 1, "gm"), null);
     const niepelne = {
         rev_ps_cagr3: 0.8, eps_growth_consistency: 0.6,
-        gross_profit_assets: 0.7, fcf_roic_5y: 0.6, eps_positive: 1,
-        fcf_margin_5y: 0.7, fcf_positive_rate5: 0.8,
-        de: 0.7, qr: 0.6, net_cash_mc: 0.6, ocf_dlug: 0.5, interest_coverage: 0.8,
+        gross_profit_assets: 0.7, fcf_roic_5y: 0.6, gross_margin_5y: 0.7, gross_margin_trend5: 0.6, eps_positive: 1,
+        fcf_margin_5y: 0.7, fcf_positive_rate5: 0.8, fcf_conversion_5y: 0.8,
+        de: 0.7, debt_assets: 0.6, qr: 0.6, net_cash_mc: 0.6, ocf_dlug: 0.5, interest_coverage: 0.8,
         oper_margin_5y: 0.7, akcje_3l: 0.6,
         pe_norm_score: 0.5, peg_h: 0.6, fcf_yield: 0.7, dcf_pot: 0.8
     };
@@ -86,8 +88,9 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
 
     const komplet = { ...niepelne, eps_norm_cagr3: 0.75, sales_ps_accel: 0.55 };
     const pelna = W.ocenyZ(komplet);
-    const bezPlynnosci = { ...komplet }; delete bezPlynnosci.qr;
-    assert.notStrictEqual(W.ocenyZ(bezPlynnosci).quality, pelna.quality);
+    const bezDanychGotowki = { ...komplet };
+    ["fcf_margin_5y", "fcf_positive_rate5", "fcf_conversion_5y"].forEach((field) => delete bezDanychGotowki[field]);
+    assert.notStrictEqual(W.ocenyZ(bezDanychGotowki).quality, pelna.quality);
     assert.ok(Math.abs(pelna.fundamental - (0.40 * pelna.sila + 0.30 * pelna.wzrost + 0.20 * pelna.wycena) / 0.90) < 0.00001);
     assert.strictEqual(pelna.ogolna, Math.round(pelna.fundamental * 10) / 10);
     const bezWyceny = W.ocenyZ({ ...komplet, pe_norm_score:null,peg_h:null,fcf_yield:null,dcf_pot:null });
