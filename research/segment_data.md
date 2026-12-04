@@ -28,7 +28,7 @@ SEC `companyfacts` agreguje fakty standardowych taksonomii odnoszące się do ca
 - Oś jest rozpoznawana heurystycznie po nazwie. Parser może nie rozpoznać nietypowej własnej taksonomii emitenta.
 - Do serii rocznej trafiają fakty okresowe o długości 330–400 dni. Nie mieszamy danych kwartalnych i rocznych.
 - Dla tej samej metryki, daty końca i jednostki wybierany jest fakt z najnowszego raportu. Jeżeli w tym samym raporcie pozostają sprzeczne wartości, okres jest pomijany i oznaczany jako niejednoznaczny.
-- Marża operacyjna jest liczona tylko wtedy, gdy przychody i wynik operacyjny mają ten sam okres i jednostkę.
+- Marża jest liczona tylko wtedy, gdy przychody i wynik segmentu mają ten sam okres i jednostkę. Standardowy operating income i custom segment result są rozróżniane, a nie mieszane.
 - Udział segmentu w przychodach jest pokazywany tylko wtedy, gdy waluta to USD i data końca okresu dokładnie odpowiada dacie w historii skonsolidowanej.
 - Brak udziału, marży lub wzrostu nie jest interpretowany jako zero.
 
