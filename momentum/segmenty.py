@@ -513,6 +513,10 @@ def podsumowanie(report, consolidated_history=None):
             (share_rows[-1]["revenue_share"] - share_rows[0]["revenue_share"]) * 100
             if len(share_rows) >= 2 else None
         )
+        share_change_period = (
+            {"from": share_rows[0]["year"], "to": share_rows[-1]["year"]}
+            if len(share_rows) >= 2 else None
+        )
         result["segments"].append({
             "axis": segment.get("axis"),
             "member": segment.get("member"),
@@ -520,6 +524,7 @@ def podsumowanie(report, consolidated_history=None):
             "revenue_cagr": cagr,
             "cagr_period": cagr_period,
             "share_change_pp": share_change_pp,
+            "share_change_period": share_change_period,
             "ambiguous": ambiguous,
             "years_available": len(series),
         })
