@@ -301,7 +301,7 @@
             ? `<span class="seg-status">${segments.length} segmentów z danymi porównywalnymi</span>`
             : `<p class="seg-note">${esc(statusText[status] || "Dane segmentowe są niedostępne.")}</p>`;
         const concentration = (report.concentration || []).map((x) =>
-            `<div class="seg-concentration"><b>${esc(x.axis)}</b><span>${esc(x.year)} · HHI ${W.fmtNum(x.hhi, 0)} · największy segment ${W.fmtPct(x.top_segment_share, 1)}</span><small>Udziały segmentów sumują się do ${W.fmtPct(x.share_total, 1)} (${Number(x.segments)} segmentów)</small></div>`
+            `<div class="seg-concentration"><b>${esc(x.axis)}</b><span>${esc(x.year)} · HHI ${W.fmtNum(x.hhi, 0)}</span><small>Największy: ${esc(x.top_segment || "–")} (${W.fmtPct(x.top_segment_share, 1)}) · udziały sumują się do ${W.fmtPct(x.share_total, 1)} (${Number(x.segments)} segmentów)</small></div>`
         ).join("");
         el.innerHTML = `<div class="seg-top"><div><h2>Segmenty biznesu</h2>
             <p class="pod">Przychody i rentowność raportowanych segmentów. To dane z raportów SEC, nie dodatkowy scoring jakości.</p></div>
