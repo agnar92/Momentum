@@ -236,3 +236,20 @@ def test_custom_segment_result_is_not_mislabeled_as_operating_income():
 def test_custom_segment_profit_tag_is_classified_separately():
     assert segmenty._classify("SegmentProfitLoss") == "segment_result"
     assert segmenty._classify("OperatingIncomeLoss") == "operating_income"
+
+
+def test_summary_rejects_non_currency_units_for_revenue():
+    raw = {
+        "status": "available", "reports": [],
+        "segments": [{
+            "axis": "OperatingSegmentsAxis", "member": "Odd",
+            "facts": [{
+                "metric": "revenue", "value": 100.0, "value_source": "100", "unit": "pure",
+                "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            }],
+        }],
+    }
+    result = segmenty.podsumowanie(raw)
+    assert result["status"] == "insufficient_comparable_data"
+    assert result["segments"][0]["series"] == []
