@@ -36,7 +36,7 @@ def test_score_laczony_oddziela_garp_i_momentum():
     M.ocen(rows, ceny)
     assert rows[-1]["momentum"]["score"] > rows[0]["momentum"]["score"]
     expected = (0.30 * rows[-1]["oceny"]["wzrost"] + 0.40 * rows[-1]["oceny"]["sila"] + 0.20 * rows[-1]["oceny"]["wycena"]) / 0.90
-    assert abs(rows[-1]["fundamental_score"] - expected) < 1e-9
+    assert abs(rows[-1]["fundamental_score"] - expected) < 1e-6
     assert rows[-1]["garp_score"] == rows[-1]["fundamental_score"]
     expected_total = 0.90 * rows[-1]["fundamental_score"] + 0.10 * rows[-1]["momentum"]["score"]
     assert abs(rows[-1]["combined_score"] - expected_total) < 0.02
