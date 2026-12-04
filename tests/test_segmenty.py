@@ -4,7 +4,6 @@ from momentum import segmenty
 def test_parser_extracts_segment_revenue_and_operating_income_with_provenance():
     xml = b"""<?xml version="1.0"?>
     <xbrl xmlns="http://www.xbrl.org/2003/instance"
-          xmlns:xbrli="http://www.xbrl.org/2003/instance"
           xmlns:us-gaap="http://fasb.org/us-gaap/2025"
           xmlns:ex="http://example.com/taxonomy"
           xmlns:xbrldi="http://xbrl.org/2006/xbrldi">
@@ -34,6 +33,7 @@ def test_parser_extracts_segment_revenue_and_operating_income_with_provenance():
     assert segment["axis"] == "OperatingSegmentsAxis"
     assert segment["member"] == "Cloud"
     assert {fact["metric"] for fact in segment["facts"]} == {"revenue", "operating_income"}
+    assert all(fact["unit"] == "USD" for fact in segment["facts"])
     assert report["source"]["accession"] == "0000000001-24-000001"
 
 
