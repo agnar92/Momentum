@@ -107,3 +107,28 @@ Moduł pokazuje dwie listy, których nie należy mylić:
 - **Nieadekwatne (`not_applicable`)** — kontrole, które nie mają sensu dla danego modelu biznesowego; przykładowo zapasy poniżej 3% przychodów.
 
 Pokrycie (`coverage`) liczymy jako liczbę dostępnych kontroli podzieloną przez liczbę kontroli mających zastosowanie. Status `no_material_red_flags` wymaga pokrycia co najmniej 75%. To oznacza wyłącznie, że dostępne testy nie przekroczyły przyjętych progów — nie oznacza „spółka jest bezpieczna” ani nie zastępuje analizy raportu. Jeżeli pojawi się choć jeden silny sygnał, status `needs_review` ma pierwszeństwo przed oceną kompletności danych, aby ostrzeżenie nie zostało ukryte.
+
+
+## Business Quality — panel dowodów (implementacja)
+
+Karta spółki generuje osobny raport `m.business_quality` z sześcioma filarami:
+1. **Popyt i wzrost** — CAGR przychodów oraz przychodów na rozwodnioną akcję.
+2. **Ekonomia biznesu** — marża brutto, trend marży brutto i marża operacyjna.
+3. **Gotówka i jakość zysków** — marża FCF, konwersja zysku netto na FCF i powtarzalność dodatniego FCF.
+4. **Przewaga konkurencyjna** — FCF ROIC i trend marży jako poszlaki, nigdy automatyczny dowód moat.
+5. **Zarządzanie i alokacja kapitału** — rozwodnienie, SBC, skup akcji i dywidendy.
+6. **Trwałość i odporność** — długość historii, lata ujemnego FCF i spadki przychodów.
+
+### Zasady interpretacji
+- Raport nie tworzy punktacji i nie wpływa na ranking, Momentum ani wycenę.
+- Wzrost przychodów nie jest nazywany wzrostem organicznym: wpływ przejęć, FX, cen i wolumenu nie jest jeszcze rozdzielony.
+- Wskaźniki marż i FCF pokazują efekty ekonomiczne, ale nie identyfikują same z siebie przyczyn ani przewagi konkurencyjnej.
+- Skup i dywidendy są prezentowane jako fakty, nie jako automatycznie pozytywna alokacja kapitału.
+- Brak danych pozostaje brakiem danych. Każdy filar pokazuje pokrycie, dowody i nierozstrzygnięte pytania.
+- Wykresy historyczne są rysowane tylko dla szeregów, które faktycznie są dostępne w zapisanej historii.
+
+### Ograniczenia obecnej iteracji
+- Brak danych segmentowych, wolumenów, cen, churn/retencji, backlog i udziałów rynkowych.
+- Brak automatycznej oceny jakości przejęć i zwrotu z reinwestycji.
+- Marża brutto w obecnym modelu jest podsumowaniem dostępnej historii; nie udajemy rocznego szeregu tam, gdzie nie jest zapisany.
+- Odporność operacyjna w recesji wymaga osobnego szeregu przychodów i marż; historyczna stopa zwrotu z akcji nie jest jej zamiennikiem.
