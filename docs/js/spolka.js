@@ -267,7 +267,8 @@
             const revenueId = "seg-revenue-" + i;
             const marginId = "seg-margin-" + i;
             const shareId = "seg-share-" + i;
-            const hasMargin = series.some((x) => W.ok(x.operating_margin));
+            const hasMargin = series.some((x) => W.ok(x.profit_margin));
+            const profitLabel = last.profit_metric === "segment_result" ? "Marża raportowanego wyniku" : "Marża operacyjna";
             const hasShare = series.some((x) => W.ok(x.revenue_share));
             const cagrPeriod = s.cagr_period ? s.cagr_period.from + "–" + s.cagr_period.to : "";
             const cagrText = W.ok(s.revenue_cagr) ? W.fmtPct(s.revenue_cagr, 1, true) : "–";
@@ -285,7 +286,7 @@
                 <div class="seg-stats">
                     <div><small>Zmiana r/r</small><b class="${yoy === null ? "" : yoy >= 0 ? "plus" : "minus"}">${yoy === null ? "–" : W.fmtPct(yoy, 1, true)}</b></div>
                     <div><small>CAGR segmentu</small><b>${cagrText}</b><small>${esc(cagrPeriod || "za mało lat")}</small></div>
-                    <div><small>Marża operacyjna</small><b>${W.ok(last.operating_margin) ? W.fmtPct(last.operating_margin, 1) : "–"}</b></div>
+                    <div><small>${profitLabel}</small><b>${W.ok(last.profit_margin) ? W.fmtPct(last.profit_margin, 1) : "–"}</b></div>
                     <div><small>Udział w sprzedaży</small><b>${W.ok(last.revenue_share) ? W.fmtPct(last.revenue_share, 1) : "–"}</b></div>
                     <div><small>Zmiana udziału</small><b class="${s.share_change_pp === null || s.share_change_pp === undefined ? "" : s.share_change_pp >= 0 ? "plus" : "minus"}">${shareChange}</b></div>
                 </div>
@@ -318,8 +319,8 @@
             const revenueEl = $("seg-revenue-" + i);
             if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit, 150);
             const marginEl = $("seg-margin-" + i);
-            const marginRows = series.filter((x) => W.ok(x.operating_margin));
-            if (marginEl && window.WY && marginRows.length) WY.linia(marginEl, marginRows.map((x) => x.year), marginRows.map((x) => x.operating_margin * 100), (v) => W.fmtNum(v, 1) + "%", 130);
+            const marginRows = series.filter((x) => W.ok(x.profit_margin) && x.profit_metric === series[series.length - 1].profit_metric);
+            if (marginEl && window.WY && marginRows.length) WY.linia(marginEl, marginRows.map((x) => x.year), marginRows.map((x) => x.profit_margin * 100), (v) => W.fmtNum(v, 1) + "%", 130);
             const shareEl = $("seg-share-" + i);
             const shareRows = series.filter((x) => W.ok(x.revenue_share));
             if (shareEl && window.WY && shareRows.length) WY.linia(shareEl, shareRows.map((x) => x.year), shareRows.map((x) => x.revenue_share * 100), (v) => W.fmtNum(v, 1) + "%", 130);
