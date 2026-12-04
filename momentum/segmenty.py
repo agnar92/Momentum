@@ -262,7 +262,7 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
             accessions = recent.get("accessionNumber", [])
             dates = recent.get("filingDate", [])
             primary_docs = recent.get("primaryDocument", [])
-            report_dates = recent.get("reportDate", [""] * len(forms))
+            report_dates = recent.get("reportDate") or [""] * len(forms)
             latest_by_period = {}
             for form, accession, filed, primary, report_date in zip(forms, accessions, dates, primary_docs, report_dates):
                 if form not in ANNUAL_FORMS:
