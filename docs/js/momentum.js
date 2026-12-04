@@ -72,10 +72,13 @@
         const qf = (k.kompletnosc && k.kompletnosc.filary) || {};
         const rentownosc = pillar("Rentowność", qf.rentownosc, [metricRow("Zysk brutto / aktywa", pct(m.gross_profit_assets), p.gross_profit_assets), metricRow("FCF ROIC — średnia 5 lat", pct(m.fcf_roic_5y), p.fcf_roic_5y), metricRow("Dodatni znormalizowany EPS", ok(m.eps_positive) ? (m.eps_positive > 0 ? "Tak" : "Nie") : "–", p.eps_positive)]);
         const gotowka = pillar("Gotówka", qf.gotowka, [metricRow("Marża FCF — średnia 5 lat", pct(m.fcf_margin_5y), p.fcf_margin_5y), metricRow("Lata z dodatnim FCF", ok(m.fcf_positive_years5) ? count5(m.fcf_positive_years5) : "–", p.fcf_positive_rate5)]);
-        const bezpieczenstwo = pillar("Bezpieczeństwo", qf.bezpieczenstwo, [metricRow("Dług / kapitał własny", multiple(m.de), p.de, "mniej = lepiej"), metricRow("Gotówka netto / kapitalizacja", pct(m.net_cash_mc), p.net_cash_mc), metricRow("Przepływy operacyjne / dług", multiple(m.ocf_dlug), p.ocf_dlug), metricRow("Pokrycie odsetek", multiple(m.interest_coverage), p.interest_coverage)]);
+        const bezpieczenstwo = pillar("Bezpieczeństwo", qf.bezpieczenstwo, [metricRow("Dług / kapitał własny", multiple(m.de), p.de, "mniej = lepiej"), metricRow("Quick ratio — płynność", multiple(m.qr), p.qr), metricRow("Gotówka netto / kapitalizacja", pct(m.net_cash_mc), p.net_cash_mc), metricRow("Przepływy operacyjne / dług", multiple(m.ocf_dlug), p.ocf_dlug), metricRow("Pokrycie odsetek", multiple(m.interest_coverage), p.interest_coverage)]);
         const akcjonariusze = pillar("Efektywność i akcjonariusze", qf.akcjonariusze, [metricRow("Marża operacyjna — średnia 5 lat", pct(m.oper_margin_5y), p.oper_margin_5y), metricRow("Zmiana liczby akcji — 3 lata", pct(m.akcje_3l, 1, true), p.akcje_3l, "spadek = skup; wzrost = rozwodnienie")]);
         const diagnostics = [["P/E raportowane", multiple(m.pe), p.pe], ["PEG analityków", multiple(m.peg), p.peg], ["P/S", multiple(m.ps), p.ps], ["P/FCF", multiple(m.pfcf), p.pfcf]].map((x) => metricRow(...x));
-        const wycena = [["P/E na znormalizowanym zysku", multiple(m.pe_norm_score), p.pe_norm_score, "mniej = taniej"], ["PEG-H — mediana historycznego EPS", multiple(m.peg_h), p.peg_h, (m.eps_growth_observations || 0) + " lat wzrostu · bez prognoz analityków"], ["FCF Yield", pct(m.fcf_yield), p.fcf_yield, "FCF / kapitalizacja"], ["Potencjał DCF — scenariusz bazowy", pct(m.dcf_pot, 1, true), p.dcf_pot, "sprawdź też scenariusz pesymistyczny"]].map((x) => metricRow(...x));
+        const wycena = [["P/E na znormalizowanym zysku", multiple(m.pe_norm_score), p.pe_norm_score, "mniej = taniej"], ["PEG-H — mediana 3-letnich CAGR EPS", multiple(m.peg_h), p.peg_h, (m.peg_h_windows || 0) + " nakładających się okien · bez prognoz"], ["FCF Yield", pct(m.fcf_yield), p.fcf_yield, "FCF / kapitalizacja"], ["Potencjał DCF — scenariusz bazowy", pct(m.dcf_pot, 1, true), p.dcf_pot, "wartość względem ceny"]].map((x) => metricRow(...x));
+        const dcfCases = ["bear", "base", "bull"].map((key) => ({ key, label: { bear: "Pesymistyczny", base: "Bazowy", bull: "Optymistyczny" }[key], value: k.dcf && k.dcf[key] && k.dcf[key].wartosc }));
+        const dcfScale = Math.max(m.price || 0, ...dcfCases.map((x) => ok(x.value) ? x.value : 0), 1);
+        const dcfChart = `<div class="gm-chart-card"><div class="gm-chart-head"><b>Wartość DCF na akcję</b><span>Cena rynkowa: ${esc(ok(m.price) ? W.fmtCena(m.price) : "brak danych")}</span></div>${dcfCases.map((x) => `<div class="gm-bar-row"><span>${x.label}</span><b>${esc(ok(x.value) ? W.fmtCena(x.value) : "brak danych")}</b><span class="pas"><i style="width:${ok(x.value) ? Math.max(0, Math.min(100, x.value / dcfScale * 100)) : 0}%"></i></span></div>`).join("")}<div class="gm-note">Wycena DCF pokazuje trzy założenia wzrostu i marży. Brak danych nie jest zastępowany wyceną neutralną.</div></div>`;
 
         const garpView = `
           <div class="gm-intro">
@@ -100,7 +103,8 @@
           <div class="gm-chart-grid">${historiaWykres("Sprzedaż na akcję", k.hist && k.hist.y, 11, "value", "roczna wartość na akcję")}${historiaWykres("Znormalizowany EPS", k.hist && k.hist.y, 10, "value", "po korekcie operacyjnej")}${historiaWykres("Free Cash Flow", k.hist && k.hist.y, 3, "money", "CFO − CAPEX")}</div>
           ${sectionTitle("Valuation · 20 %", "P/E i PEG-H mierzą cenę względem zysku; FCF Yield i DCF — względem gotówki i wartości.")}
           <div class="gm-metrics">${wycena.join("")}</div>
-          <div class="gm-note">PEG-H wykorzystuje medianę historycznych zmian EPS z maksymalnie pięciu lat. Prognozowany PEG, P/S i P/FCF pozostają wskaźnikami diagnostycznymi. P/FCF nie jest dodatkowo punktowany, ponieważ jest odwrotnością FCF Yield.</div>
+          ${dcfChart}
+          <div class="gm-note">PEG-H wykorzystuje medianę nakładających się trzyletnich CAGR rozwodnionego EPS. Okna z ujemnym lub bliskim zeru EPS są pomijane, a PEG nie jest punktowany dla spółek cyklicznych. Prognozowany PEG, P/S i P/FCF pozostają wskaźnikami diagnostycznymi. P/FCF nie jest dodatkowo punktowany, ponieważ jest odwrotnością FCF Yield.</div>
           <details class="gm-details"><summary>Dodatkowe wskaźniki wyceny (nie wchodzą bezpośrednio do wyniku)</summary><div class="gm-metrics">${diagnostics.join("")}</div></details>
         `;
 
@@ -208,3 +212,4 @@
 
     root.MomentumPanel = { render };
 })(window);
+
