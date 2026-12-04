@@ -1,4 +1,4 @@
-from momentum import wiarygodnosc
+from momentum import ocena, wiarygodnosc
 
 
 def test_silny_przeplyw_gotowki_i_brak_sygnalow():
@@ -77,3 +77,11 @@ def test_wartosci_niepoprawne_nie_sa_punktowane():
     assert result["available"] == 0
     assert result["status"] == "insufficient_data"
     assert result["signals"] == []
+
+
+def test_metryki_dolaczaja_raport_forensic_przy_braku_danych():
+    metrics, _ = ocena.metryki({}, {})
+    report = metrics["wiarygodnosc"]
+    assert report["status"] == "insufficient_data"
+    assert report["available"] == 0
+    assert len(report["missing"]) == 8
