@@ -3,6 +3,7 @@ Momentum jest liczone osobno jako pomocnicze potwierdzenie. Funkcje czyste, bez 
 import datetime as dt
 import math
 from . import fundamenty as F
+from . import wiarygodnosc as W
 
 SEKTORY_WYKL = {"Financial", "Basic Materials", "Energy", "Utilities", "Real Estate"}   # trudne do przewidzenia — poza listą (spolki.wybierz)
 DCF = dict(r=0.10, tg=0.03, lata=5, wygaszanie=5)
@@ -499,6 +500,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         dv12 = list(yr["dyw"].values())[-1]
     hist["ltm"] = [rt[-1][0] if rt else None, _r(m.get("rev_ttm"), 0), _r(m.get("op_ttm"), 0), _r(abs(sk12) if sk12 is not None else None, 0),
                    _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_na(list(sh)[-1]) if sh else None, 0)]
+    m["wiarygodnosc"] = W.ocena(m)
     return m, hist
 
 
