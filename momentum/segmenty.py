@@ -72,6 +72,8 @@ def _classify(concept):
     name = re.sub(r"[^a-z0-9]", "", concept.lower())
     if any(hint in name for hint in OPERATING_HINTS):
         return "operating_income"
+    if any(hint in name for hint in SEGMENT_RESULT_HINTS):
+        return "segment_result"
     if any(hint in name for hint in REVENUE_HINTS) and not any(
         bad in name for bad in ("cost", "expense", "deferred", "contractasset", "return")
     ):
