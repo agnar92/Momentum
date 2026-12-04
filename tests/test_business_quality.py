@@ -45,3 +45,29 @@ def test_missing_history_is_not_treated_as_positive_evidence():
     assert report["available"] == 0
     assert report["coverage"] == 0
     assert all(p["available"] == 0 for p in report["pillars"])
+
+
+def test_peer_benchmarks_use_industry_then_sector_and_exclude_self():
+    rows = []
+    for index in range(7):
+        industry = "Software" if index < 3 else "Semiconductors"
+        rows.append({
+            "t": f"T{index}",
+            "industry": industry,
+            "sector": "Technology",
+            "m": {"business_quality": {"pillars": [{
+                "metrics": [
+                    {"code": "gross_margin_5y", "unit": "%", "value": index / 10},
+                    {"code": "buybacks_latest", "unit": "USD", "value": 100 + index},
+                ]
+            }]}},
+        })
+
+    business_quality.dodaj_benchmarki(rows, minimum=5)
+    first = rows[0]["m"]["business_quality"]["pillars"][0]["metrics"]
+    gross_margin = next(m for m in first if m["code"] == "gross_margin_5y")
+    buybacks = next(m for m in first if m["code"] == "buybacks_latest")
+    assert gross_margin["benchmark"]["level"] == "sector"
+    assert gross_margin["benchmark"]["n"] == 6
+    assert gross_margin["benchmark"]["value"] == 0.35
+    assert "benchmark" not in buybacks
