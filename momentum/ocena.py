@@ -877,7 +877,7 @@ def ostrzezenia(m, typ=None, rank=None):
 # dobra cena wg typu spółki (Peter Lynch w ujęciu autora filmu o 6 typach)
 CENA_TYPU = {"Duży zwycięzca (10+ lat)": (2.0, "PEG 1–2 to cena godziwa, poniżej 1 okazja, powyżej 2 drogo (zasada użytkownika; nie testowana — brak historii prognoz)"),
              "Stabilnie rosnąca": (1.5, "PEG ≤ 1,5 to rozsądna cena (autor); u nas najlepszy typ (mediana 5 lat 83 %); progu PEG z prognozą analityków nie mogliśmy sprawdzić"),
-             "Szybko rosnąca": (1.6, "PEG ≤ 1,6, okazja poniżej 1 (autor); progu PEG z prognozą analityków nie mogliśmy sprawdzić — kluczowe, czy wzrost się utrzyma"),
+             "Szybko rosnąca": (1.6, "PEG-H ≤ 1,6, okazja poniżej 1 (autor); progu PEG z prognozą analityków nie mogliśmy sprawdzić — kluczowe, czy wzrost się utrzyma"),
              "Wolno rosnąca": (None, "autor: P/E w okolicach kilkunastu; u nas wolno rosnące z P/E ≤ 18 wypadały gorzej (43 % vs 65 % w 5 lat)"),
              "Cykliczna": (None, "autor: niskie P/E to pułapka; u nas nie było gorzej (79 % = 79 %), ale prognozy wzrostu są mało wiarygodne"),
              "Wychodząca z kłopotów": (None, "ważne: czy przetrwa (gotówka, dług) i czy plan naprawy działa"),
@@ -1003,10 +1003,10 @@ def _usd(x):
 def lynch_zakup(m, typ):
     """Rozdz. 15 („The Final Checklist”): co sprawdzić przed zakupem — wspólne dla wszystkich spółek i osobno dla typu.
     [(co, wartość, True / False / None)]; None = brak danych albo ocena własna (opis w nawiasie). Progi liczbowe, których Lynch nie podał, są nasze."""
-    pe, pm, peg = m.get("pe"), m.get("pe_med5"), m.get("peg")
+    pe, pm, peg = m.get("pe"), m.get("pe_med5"), m.get("peg_h")
     inst, ins = m.get("inst_proc"), m.get("ins_kupujacy")
     de, nc = m.get("de"), m.get("net_cash")
-    out = [("P/E nie wyższe niż stopa wzrostu zysku (PEG ≤ 1; do 2 jeszcze rozsądnie)", f"PEG {peg:.2f}".replace(".", ",") if peg else "–", None if peg is None else peg <= 1),
+    out = [("P/E nie wyższe niż historyczne tempo wzrostu zysku (PEG-H ≤ 1; do 2 jeszcze rozsądnie)", f"PEG-H {peg:.2f}".replace(".", ",") if peg else "–", None if peg is None else peg <= 1),
            ("P/E nie wyżej niż zwykle dla tej spółki (mediana 5 lat)", f"P/E {pe:.1f} vs {pm:.1f}".replace(".", ",") if pe and pm else "–", None if not (pe and pm) else pe <= pm),
            ("Mało funduszy w akcjonariacie (< 50 %)", f"{100 * inst:.0f} %" if inst is not None else "–", None if inst is None else inst < 0.5),
            ("Zarząd lub rada kupują akcje (12 mies.)", f"{ins} os., {_usd(m.get('ins_kupno_12m'))}" if ins else ("nikt" if ins == 0 else "–"), None if ins is None else ins > 0),
@@ -1115,7 +1115,7 @@ _NP = "niepotwierdzony"
 TEST_LYNCH = {
     ("Szybko rosnąca", "Faza szybkiej ekspansji trwa"): _NP,
     ("Szybko rosnąca", "Sprzedaż nie hamuje 2 kwartały z rzędu"): _NP,
-    ("Szybko rosnąca", "P/E nie jest absurdalnie wysokie względem wzrostu (PEG < 2)"): _NP,
+    ("Szybko rosnąca", "P/E nie jest absurdalnie wysokie względem wzrostu (PEG-H < 2)"): _NP,
     ("Szybko rosnąca", "Zapasy nie rosną szybciej niż sprzedaż"): _NP,
     ("Stabilnie rosnąca", "P/E nie odbiegło wysoko od normalnego (≤ 1,3 × mediana z 5 lat)"): _NP,
     ("Stabilnie rosnąca", "Wzrost przychodów nie hamuje (ostatni rok ≥ średnia 5 lat − 5 pp)"): _NP,
@@ -1141,8 +1141,8 @@ def strategie(m, sektor):
           ("ROE > 15 %", m.get("roe"), _gt(m.get("roe"), 0.15)),
           ("Dług / kapitał 0–1", m.get("de"), m.get("de") is not None and 0 <= m["de"] < 1),
           ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_ttm"), 0)),
-          ("PEG 0–2" + (" (nie dotyczy cyklicznych)" if cykliczna(m) else ""), m.get("peg"),
-           m.get("peg") is not None and 0 < m["peg"] < 2 and not cykliczna(m))]   # użytkownik: „daj te 7/7 kryteriów PEG do 2”; Lynch: PEG nie dla cyklicznych
+          ("PEG-H 0–2" + (" (nie dotyczy cyklicznych)" if cykliczna(m) else ""), m.get("peg_h"),
+           m.get("peg_h") is not None and 0 < m["peg_h"] < 2 and not cykliczna(m))]   # historyczne tempo EPS; PEG nie jest punktowany u spółek cyklicznych
     jak = [("Przychody 5 lat > 8 %/rok" + zl, m.get("rev_cagr5"), _gt(m.get("rev_cagr5"), 0.08)),
            ("Dług / kapitał 0–1", m.get("de"), m.get("de") is not None and 0 <= m["de"] < 1),
            ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_ttm"), 0)),
