@@ -1,8 +1,9 @@
-"""Dane strony „Fundamenta — jakość vs wycena”: 500 największych spółek USA (Finviz) + raporty SEC + ceny tygodniowe (yfinance)
--> docs/data/lista.json (tabela) i docs/data/spolki/<TICKER>.json (karta spółki).
+"""Dane strony „Fundamenta — jakość vs wycena”: spółki mid-cap i większe z rynku USA (Finviz, kapitalizacja ≥ 2 mld USD)
++ raporty SEC + ceny tygodniowe (yfinance) -> docs/data/lista.json i docs/data/spolki/<TICKER>.json.
 
-Uruchamiany co tydzień przez workflow „Dane spółek” (i ręcznie). Kolejność: sito Finviz cap_largeover (widoki 111 / 121 / 161, wszystkie strony),
-500 największych wg kapitalizacji bez sektorów: finanse, surowce, energia, użyteczność publiczna, nieruchomości; CIK z listy SEC; companyfacts każdej spółki (4 wątki); ceny tygodniowe 5 lat; wskaźniki i oceny (momentum/ocena.py)."""
+Uruchamiany co tydzień przez workflow „Dane spółek” (i ręcznie). Kolejność: sito Finviz cap_midover (widoki 111 / 121 / 161, wszystkie strony),
+spółki o kapitalizacji ≥ 2 mld USD bez sektorów: finanse, surowce, energia, użyteczność publiczna, nieruchomości; CIK z listy SEC;
+companyfacts każdej spółki (4 wątki); ceny tygodniowe 5 lat; wskaźniki i oceny (momentum/ocena.py)."""
 import argparse
 import datetime as dt
 import json
@@ -21,6 +22,7 @@ URL = "https://finviz.com/screener/stocks"
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 UA = {"User-Agent": os.environ.get("SEC_UA") or "Fundamenta research bot admin@example.com"}
 VIEWS = ("111", "121", "161")
+MIN_MCAP_M = 2_000  # Finviz marketCap jest podawany w mln USD; Mid-cap i większe = 2 mld USD+
 
 
 def ssr_rows(page):
@@ -32,12 +34,12 @@ def ssr_rows(page):
     return [r for r in rows if r.get("ticker")], data.get("totalCount")
 
 
-def finviz(filters="cap_largeover", log=print, get=None, pause=0.7):
+def finviz(filters="cap_midover", log=print, get=None, pause=0.7):
     get = get or requests.Session().get
     out, total = {}, None
     for v in VIEWS:
         off = 1
-        for _ in range(80):
+        for _ in range(200):
             r = None
             for proba, czekaj in enumerate((0, 60, 180, 420)):      # Finviz bywa chwilowo niedostępny (403 / 429 po wielu zapytaniach) — czekamy i ponawiamy
                 if czekaj:
@@ -338,9 +340,11 @@ def aktualizuj_ceny(fv, px):
             r["dividendYield"] /= k
 
 
-def wybierz(fv, top=500):
-    """500 największych wg kapitalizacji BEZ sektorów trudnych do przewidzenia (finanse, surowce, energia, użyteczność publiczna, nieruchomości)."""
-    return sorted((r for r in fv.values() if r.get("marketCap") and r.get("sector") not in ocena.SEKTORY_WYKL), key=lambda r: -r["marketCap"])[:top]
+def wybierz(fv, top=None):
+    """Wszystkie spółki mid-cap i większe (≥ 2 mld USD), bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
+    rows = sorted((r for r in fv.values() if r.get("marketCap") and r["marketCap"] >= MIN_MCAP_M
+                   and r.get("sector") not in ocena.SEKTORY_WYKL), key=lambda r: -r["marketCap"])
+    return rows if top is None else rows[:top]
 
 
 def notowana_5_lat(c, dzis=None):
@@ -350,15 +354,13 @@ def notowana_5_lat(c, dzis=None):
     return dt.date.fromisoformat(c[0][0]) <= (dzis or dt.date.today()) - dt.timedelta(days=round(4.9 * 365.25))
 
 
-def buduj(fv, ex, px, top=500, kandydaci=None, log=print, zd=None, dod=None):
-    """500 największych wg kapitalizacji (bez wykluczonych sektorów) spośród spółek notowanych co najmniej 5 lat (użytkownik: „top 500 po kapitalizacji,
-    które są minimum 5 lat na rynku”); `kandydaci` = tickery z pobranymi danymi (domyślnie top wg kapitalizacji). Brak kursów (błąd yfinance) -> wiek
-    ze sprawozdań: przychody sprzed 5 lat w SEC."""
+def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None):
+    """Buduje bazę wszystkich spółek mid-cap+ notowanych co najmniej 5 lat; `top` jest opcjonalnym limitem do testów."""
     kand = set(kandydaci) if kandydaci is not None else {r["ticker"] for r in wybierz(fv, top)}
-    lista = [r for r in wybierz(fv, len(fv)) if r["ticker"] in kand]
+    lista = [r for r in wybierz(fv) if r["ticker"] in kand]
     rows, pominiete = [], []
     for r in lista:
-        if len(rows) >= top:
+        if top is not None and len(rows) >= top:
             break
         t = r["ticker"]
         m, hist = ocena.metryki(ex.get(t) or {}, r, splity=(px.get(t) or (None, None, []))[2] if px.get(t) and len(px[t]) > 2 else [])
@@ -478,7 +480,7 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--top", type=int, default=500)
+    ap.add_argument("--top", type=int, default=None, help="opcjonalny limit liczby spółek (domyślnie wszystkie mid-cap i większe)")
     ap.add_argument("--cache", default=None, help="katalog podręczny wyciągów SEC (lokalnie, przyspiesza ponowne uruchomienia)")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
@@ -494,7 +496,8 @@ def main(argv=None):
         if len(fv) < 400:
             print("Za mało spółek w zapasie — nic nie zapisuję.")
             return 1
-    top = [r["ticker"] for r in wybierz(fv, a.top + 200)]       # zapas: część spółek odpada (krócej niż 5 lat na rynku)
+    kandydaci = wybierz(fv, a.top + 200 if a.top is not None else None)  # zapas na spółki odpadające przez historię krótszą niż 5 lat
+    top = [r["ticker"] for r in kandydaci]
     if a.cache:
         os.makedirs(a.cache, exist_ok=True)
     mapa = cik_mapa()

@@ -120,40 +120,42 @@
         return !!(s && s[0] === s[1] && s[1] > 0);
     }
     // --- portfel: budowanie pozycji wg reguły użytkownika ---------------------------------------------------------------
-    // na spółkę najwyżej 10 % konta (cel); pierwszy zakup = 20 % celu — od razu, gdy fundamenty są bardzo dobre (✔ Jakość 7/7 albo Siła finansowa ≥ 7;
+    // na spółkę najwyżej 10 % konta (cel); pierwszy zakup = 20 % celu — od razu, gdy fundamenty są bardzo dobre (✔ Jakość 7/7 albo Ocena ogólna ≥ 7;
     // użytkownik: „nie wymagaj PEG 0–2 do pierwszego zakupu, jeżeli fundamenty są bardzo dobre, PEG to dodatek, nie wymóg”), inaczej przy PEG 0–2;
     // każdy kolejny = 10 % celu — najwyżej raz w miesiącu, tylko gdy PEG 0–2 i kurs zmienił się o co najmniej ±7 % od ostatniego zakupu. Bez zakupu przy ⬇.
     // Punkty 0–10 (tanio, ocena, wielkość) ustalają kolejność, gdy budżet miesiąca nie wystarcza na wszystko.
-    const DOKUP = { limit: 0.10, pierwszy: 0.20, kolejny: 0.10, ruch: 0.07, pegMax: 2, n: 500 };
-    function punkty(r) {
+    const DOKUP = { limit: 0.10, pierwszy: 0.20, kolejny: 0.10, ruch: 0.07, pegMax: 2 };
+    function punkty(r, liczbaSpolek) {
         if (!r || !ok(r.peg) || r.peg <= 0 || r.peg >= DOKUP.pegMax) return null;
+        const n = ok(liczbaSpolek) && liczbaSpolek > 0 ? liczbaSpolek : null;
         const tanio = (DOKUP.pegMax - r.peg) / DOKUP.pegMax;
         const ocena = r.o && ok(r.o.ogolna) ? Math.min(1, Math.max(0, r.o.ogolna / 10)) : 0.5;
-        const wielkosc = ok(r.rank) ? Math.max(0, 1 - (r.rank - 1) / DOKUP.n) : 0.5;
+        const wielkosc = ok(r.rank) && n ? Math.max(0, 1 - (r.rank - 1) / n) : 0.5;
         return { tanio, ocena, wielkosc, punkty: 10 * (tanio + ocena + wielkosc) / 3 };
     }
-    // bardzo dobre fundamenty (pierwszy zakup bez warunku PEG): ✔ Jakość 7/7 albo Siła finansowa ≥ 7 (etap 95: jedyna potwierdzona przewaga)
-    const bardzoDobre = (r) => !!r && (jakosc77(r) || (!!r.o && ok(r.o.sila) && r.o.sila >= 7));
+    // bardzo dobre fundamenty (pierwszy zakup bez warunku PEG): ✔ Jakość 7/7 albo Ocena ogólna ≥ 7.
+    const bardzoDobre = (r) => !!r && (jakosc77(r) || (!!r.o && ok(r.o.ogolna) && r.o.ogolna >= 7));
     function dokup(pozycje, wiersze, opcje) {
         const o = { konto: null, budzet: null, kurs: 1, dzis: new Date().toISOString().slice(0, 10), ...(opcje || {}) };
         const kurs = ok(o.kurs) && o.kurs > 0 ? o.kurs : 1;            // waluta konta za 1 USD (IKE: PLN); konto, cel i kwoty w walucie konta, ceny akcji w USD
+        const liczbaSpolek = Object.keys(wiersze || {}).length;
         const wsz = pozycje.map((p) => ({ ...p, r: wiersze[p.t] || null }));
         wsz.forEach((x) => { x.cena = x.r && ok(x.r.c) ? x.r.c : null; x.wartosc = x.cena !== null ? x.cena * kurs * (x.akcje || 0) : 0; });
         const suma = wsz.reduce((a, x) => a + x.wartosc, 0), konto = ok(o.konto) && o.konto > 0 ? o.konto : suma, cel = DOKUP.limit * konto;
         wsz.forEach((x) => {
-            x.waga = konto > 0 ? x.wartosc / konto : 0; x.kwota = 0; x.plan = 0; x.powod = ""; x.uwagi = []; x.czynniki = punkty(x.r); x.mn = x.czynniki ? x.czynniki.punkty : 0;
+            x.waga = konto > 0 ? x.wartosc / konto : 0; x.kwota = 0; x.plan = 0; x.powod = ""; x.uwagi = []; x.czynniki = punkty(x.r, liczbaSpolek); x.mn = x.czynniki ? x.czynniki.punkty : 0;
             x.zysk = x.koszt && x.cena ? x.cena / x.koszt - 1 : null; x.cel = cel;
             const r = x.r, ref = x.ost && ok(x.ost.c) ? x.ost.c : x.koszt;
             x.ruch = ref && x.cena ? x.cena / ref - 1 : null;
             if (r && r.ow) x.uwagi.push(`❗ ostrzeżenia: ${r.ow} — sprawdź kartę`);
-            if (!r || x.cena === null) { x.powod = "brak danych (spółka spoza listy 500)"; return; }
+            if (!r || x.cena === null) { x.powod = "brak danych (spółka spoza aktualnego uniwersum mid-cap+)"; return; }
             if (r.sp) { x.powod = "⬇ fundamenty słabną 2 lata z rzędu — nie dokupuj"; return; }
             const pierwszy = !(x.akcje > 0), bezPeg = pierwszy && bardzoDobre(r);
             if (!x.czynniki && !bezPeg) {
-                x.powod = `drogo (PEG ${ok(r.peg) ? fmtNum(r.peg) : "brak"}, ${pierwszy ? "pierwszy zakup przy 0–2 albo przy bardzo dobrych fundamentach (Jakość 7/7 lub Siła ≥ 7)" : "dokup przy 0–2"}) — czekam`; return;
+                x.powod = `drogo (PEG ${ok(r.peg) ? fmtNum(r.peg) : "brak"}, ${pierwszy ? "pierwszy zakup przy 0–2 albo przy bardzo dobrych fundamentach (Jakość 7/7 lub Ocena ogólna ≥ 7)" : "dokup przy 0–2"}) — czekam`; return;
             }
             if (!x.czynniki) {   // pierwszy zakup bez warunku PEG — kolejność przy budżecie: ocena i wielkość, „tanio” = 0
-                const ocena = r.o && ok(r.o.ogolna) ? Math.min(1, Math.max(0, r.o.ogolna / 10)) : 0.5, wielkosc = ok(r.rank) ? Math.max(0, 1 - (r.rank - 1) / DOKUP.n) : 0.5;
+                const ocena = r.o && ok(r.o.ogolna) ? Math.min(1, Math.max(0, r.o.ogolna / 10)) : 0.5, wielkosc = ok(r.rank) ? Math.max(0, 1 - (r.rank - 1) / liczbaSpolek) : 0.5;
                 x.czynniki = { tanio: 0, ocena, wielkosc, punkty: 10 * (ocena + wielkosc) / 3 }; x.mn = x.czynniki.punkty;
                 x.uwagi.push(`bardzo dobre fundamenty — pierwszy zakup bez warunku PEG (PEG ${ok(r.peg) && r.peg > 0 ? fmtNum(r.peg) : "brak"})`);
             }
@@ -321,24 +323,26 @@
         return out;
     }
 
-    // składniki ocen (jak GRUPY w momentum/ocena.py): [pole, nazwa]
+    // składniki ocen: wzrost / wycena na surowych wskaźnikach; siła finansowa na czterech filarach
     const GRUPY = {
         wzrost: [["rev_1y", "Przychody 1 rok"], ["rev_cagr3", "Przychody 3 lata (rocznie)"], ["rev_cagr5", "Przychody 5 lat (rocznie)"], ["ni_1y", "Zysk netto 1 rok"],
             ["ni_5y", "Zysk netto 5 lat"], ["eps_next5", "Prognoza EPS 5 lat"], ["rev_lata_10", "Lata z przychodami > 10 %"], ["zysk_lata", "Lata ze wzrostem zysku"], ["przysp", "Tempo przychodów (przyspiesza)"]],
-        sila: [["gm", "Marża brutto"], ["om", "Marża operacyjna"], ["nm", "Marża netto"], ["roe", "ROE"], ["roa", "ROA"], ["roce", "ROCE"], ["fcf_margin", "Marża FCF"],
-            ["de", "Dług / kapitał (mniej = lepiej)"], ["qr", "Quick ratio"], ["net_cash_mc", "Gotówka netto / kapitalizacja"],
-            ["akcje_3l", "Zmiana liczby akcji 3 lata (mniej = lepiej)"], ["capex_przych", "Capex / przychody (mniej = lepiej)"],
-            ["kapital_3l", "Wzrost kapitału własnego 3 lata (mniej = lepiej)"], ["roic", "ROIC"]],
+        sila: [["marze", "Marże"], ["zwrot", "Zwrot na kapitale"], ["bilans", "Bilans"], ["przeplywy", "Przepływy i akcje"]],
         wycena: [["pe", "P/E (mniej = lepiej)"], ["peg", "PEG (mniej = lepiej)"], ["ps", "P/S (mniej = lepiej)"], ["pfcf", "P/FCF (mniej = lepiej)"],
             ["fcf_yield", "Stopa FCF"], ["dcf_pot", "Potencjał DCF"]],
     };
-    // skład oceny grupy: punkty 0-100 każdego wskaźnika (percentyl wśród 500 spółek); brak danych = neutralne 50 pkt; ocena = średnia / 10
+    // Surowe wskaźniki w czterech filarach oceny ogólnej. Wagi: 25 % na każdy filar.
+    const SKLAD_OGOLNEJ = { marze: ["gm", "om", "nm"], zwrot: ["roe", "roa", "roce", "roic"], bilans: ["de", "qr", "net_cash_mc"], przeplywy: ["fcf_margin", "akcje_3l"] };
+    const MIN_OGOLNEJ = { marze: 2, zwrot: 2, bilans: 2, przeplywy: 1 };
+    // Składowe są medianami percentyli, żeby nie liczyć kilka razy niemal tego samego zjawiska.
+    const mediana = (a) => { const x = a.slice().sort((u, v) => u - v), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
     const BRAK = 0.5;
     function skladOceny(pct, grupa, grupy) {
         const el = (grupy || GRUPY)[grupa].map(([p, n]) => ({ pole: p, nazwa: n, pkt: ok(pct[p]) ? Math.round(100 * pct[p]) : null }));
         const z = el.filter((x) => x.pkt !== null);
         const suma = z.reduce((a, x) => a + pct[x.pole], 0) + BRAK * (el.length - z.length);
-        const ocena = z.length >= 2 ? Math.round(10 * suma / el.length * 10) / 10 : null;
+        const min = el.length === 4 && el.some((x) => x.pole === "marze") ? 3 : 2;
+        const ocena = z.length >= min ? Math.round(10 * suma / el.length * 10) / 10 : null;
         return { el, ocena, liczone: z.length };
     }
     // miejsce w rankingu (1 = najlepsza) wg funkcji klucza wśród wierszy z wartością
@@ -347,17 +351,23 @@
     const DODATNIE = ["pe", "peg", "pfcf", "ps"];
     // percentyl wartości v wśród wartości wszystkich spółek (etap 77) (jak ocena.percentyle): (mniejsze + ½ równych) / n, odwrócony dla „mniej lepiej”
     function percentyl(lst, v, pole) {
-        if (!ok(v) || !lst || lst.length < 5 || (DODATNIE.includes(pole) && v <= 0)) return null;
+        if (!ok(v) || !lst || lst.length < 5 || (DODATNIE.includes(pole) && v <= 0) || (pole === "de" && v < 0)) return null;
         const mn = lst.filter((x) => x < v).length, rw = lst.filter((x) => x === v).length;
         const p = (mn + 0.5 * rw) / lst.length;
         return (KIER[pole] || 1) > 0 ? p : 1 - p;
     }
-    // Ocena ogólna opiera się na sile finansowej; wzrost i wycena są pokazywane osobno.
+    // Ocena ogólna = zrównoważona jakość finansowa; wzrost i wycena pozostają osobno.
     const OGOLNA = GRUPY.sila;
-    // oceny z percentyli (jak ocena.oceny): grupy + ogólna = jakość; grupy = składniki z karty (GPW: K.grupy z własną listą „ogolna”)
+    // Po wpisaniu własnych danych przeliczamy te same mediany filarów co w momentum/ocena.py.
     function ocenyZ(pct, grupy) {
-        const o = {};
-        Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g).ocena; });
+        if (!grupy) {
+            Object.entries(SKLAD_OGOLNEJ).forEach(([nazwa, pola]) => {
+                const v = pola.map((p) => pct[p]).filter(ok);
+                pct[nazwa] = v.length >= MIN_OGOLNEJ[nazwa] ? mediana(v) : null;
+            });
+        }
+        const G = grupy || GRUPY, o = {};
+        Object.keys(GRUPY).forEach((g) => { o[g] = skladOceny(pct, g, G).ocena; });
         o.ogolna = skladOceny(pct, "ogolna", grupy && grupy.ogolna ? grupy : { ogolna: OGOLNA }).ocena;
         return o;
     }

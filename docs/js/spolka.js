@@ -1,4 +1,4 @@
-// Karta spółki: podsumowanie, typ spółki, oceny, wskaźniki na tle 500 spółek (mediana 500 spółek jako odniesienie), strategie, wycena PEG i DCF (edytowalna), sprawozdania.
+// Karta spółki: podsumowanie, typ, ocena jakości finansowej, wskaźniki na tle uniwersum mid-cap+, strategie i wycena PEG / DCF.
 "use strict";
 (function () {
     const $ = (id) => document.getElementById(id);
@@ -8,7 +8,7 @@
     // karta spółki GPW (?r=gpw): dane z data/gpw/spolki/, kwoty w zł, porównania na tle spółek GPW (gpw.py)
     const GPW = new URLSearchParams(location.search).get("r") === "gpw";
     if (GPW) W.WALUTA = "zł";
-    const WAL = GPW ? "zł" : "USD", ZB = GPW ? "spółek GPW" : "500 spółek", ZB2 = GPW ? "spółek GPW (WIG20 + mWIG40 + sWIG80)" : "500 największych spółek";
+    const WAL = GPW ? "zł" : "USD", ZB = GPW ? "spółek GPW" : "spółek mid-cap+", ZB2 = GPW ? "spółek GPW (WIG20 + mWIG40 + sWIG80)" : "spółek mid-cap i większych z USA";
     let K = null, M = null;
     const oc = (x) => `<span class="ocena ${W.klasaOceny(x)}">${W.ok(x) ? W.fmtNum(x, 1) : "–"}</span>`;
     const usdOs = (v) => W.fmtUsd(v, 0);
@@ -117,8 +117,8 @@
         const sp = m.spadek_2l ? `<div class="ostrzezenie">⬇ <b>Fundamenty słabną 2 lata z rzędu:</b> ${esc(m.spadek_2l.join(" i "))} ${m.spadek_2l.length > 1 ? "spadają" : "spada"} rok do roku teraz i rok wcześniej — wg Twojej reguły sygnał do sprzedaży (badanie, etap 77: takie spółki w 5 lat średnio −4 pp względem średniej).</div>` : "";
         const ow = (K.ostrzezenia || []).length ? `<div class="ostrzezenie">❗ <b>Ostrzeżenia (realność prognozy, jakość zysku, zdarzenia):</b><ul style="margin:4px 0 0 18px;padding:0">${K.ostrzezenia.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
         $("liczby").innerHTML = ostrz + sp + ow + wlasne() + `
-          <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.7">OCENA OGÓLNA</div><div style="font-size:13px">na tle ${ZB2}</div><div style="font-size:11px;opacity:.7;margin-top:2px">= ocena ogólna oparta na sile finansowej</div></div>${oc(o.ogolna)}</div>
-          ${[["Wzrost", o.wzrost, "wzrost"], ["Siła finansowa", o.sila, "sila"], ["Wycena (im wyżej, tym taniej)", o.wycena, "wycena"]].map(([n, v, k]) => `<div class="wiersz-oceny"><span>${n}${miejsceTxt(k)}</span>${oc(v)}</div>`).join("")}
+          <div class="wynik-glowny"><div><div style="font-size:12px;opacity:.7">OCENA OGÓLNA</div><div style="font-size:13px">na tle ${ZB2}</div><div style="font-size:11px;opacity:.7;margin-top:2px">= 4 filary jakości finansowej, każdy po 25 %</div></div>${oc(o.ogolna)}</div>
+          ${[["Wzrost", o.wzrost, "wzrost"], ["Wycena (im wyżej, tym taniej)", o.wycena, "wycena"]].map(([n, v, k]) => `<div class="wiersz-oceny"><span>${n}${miejsceTxt(k)}</span>${oc(v)}</div>`).join("")}
           <div class="mut male" style="margin:6px 0">${miejsceTxt("ogolna").replace(" · ", "Ocena ogólna: ")} ${GPW ? "" : `· <a href="porownaj.html?t=${encodeURIComponent(K.t)}">porównaj z innymi spółkami →</a>`}</div>
           <div class="liczby" style="margin-top:12px">
             <div><small>Cena</small><b>${W.fmtCena(m.price)}</b></div><div><small>EPS (12 mies.)</small><b>${W.fmtNum(m.eps)}</b></div>
@@ -175,7 +175,7 @@
               ${w("Gotówka − dług", W.fmtUsd(m.net_cash) + " " + WAL + " · " + pr(m.net_cash_mc) + " kapit.", "net_cash_mc", ["net_cash_mc", pr, "kapitalizacji"])}${w("Quick ratio", W.fmtNum(m.qr), "qr", ["qr", nm2])}${w("Liczba akcji, zmiana 3 lata", W.ok(m.akcje_3l) ? pz(m.akcje_3l) + (m.akcje_3l < -0.005 ? " (skup akcji)" : m.akcje_3l > 0.005 ? " (nowe akcje)" : "") : "–", "akcje_3l", ["akcje_3l", pz])}
               ${w("Capex / przychody (inwestycje w majątek)", pr(m.capex_przych), "capex_przych", ["capex_przych", pr])}${w("Wzrost kapitału własnego 3 lata (rocznie)", pz(m.kapital_3l), "kapital_3l", ["kapital_3l", pz])}
               ${w("Zysk dodatni (lata z 5)", W.ok(m.zysk_dodatni_lata) ? m.zysk_dodatni_lata + " z 5" : "–")}${w("Zmienność zysku 5 lat (mniej = stabilniej)", W.ok(m.zmiennosc_zysku) ? W.fmtNum(m.zmiennosc_zysku) : "–")}
-              <div class="wiersz"><span>Ocena siły</span>${oc(K.oceny.sila)}</div>${sklad("sila")}${sklad("ogolna", GPW ? K.grupy : { ogolna: W.OGOLNA })}</div>
+              ${GPW ? `<div class="wiersz"><span>Ocena siły</span>${oc(K.oceny.sila)}</div>` : ""}${sklad("sila")}${GPW ? sklad("ogolna", K.grupy) : ""}</div>
             <div class="kol k-wycena"><div class="naglowek-kol">🏷️ Wycena</div>
               ${w("P/E", W.fmtNum(m.pe), "pe", ["pe", nm2])}${w("Forward P/E", W.fmtNum(m.fpe), null, ["fpe", nm2])}${w("P/S", W.fmtNum(m.ps), "ps", ["ps", nm2])}${w("P/B", W.fmtNum(m.pb), null, ["pb", nm2])}
               ${w(GPW ? "PEG (P/E ÷ wzrost zysku 3 lata)" : "PEG (P/E ÷ prognoza EPS 5 lat)", W.ok(m.peg) ? W.fmtNum(m.peg) : "–", "peg", ["peg", nm2])}${w("P/FCF", W.fmtNum(m.pfcf), "pfcf", ["pfcf", nm2])}
@@ -623,11 +623,8 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
         ? ["PEG 0–2 (nie dotyczy cyklicznych)", false, esc(fmtKryt("PEG 0–2", v)), "7/7"] : [co, ok, esc(fmtKryt(co, v)), "7/7"])) : []; };
     // listy pytań kroków (używane też przez przegląd na górze)
     function lWzrost() {
-        const fz = (K.lynch && K.lynch.faza) || null;
         return kr77("Wzrost").concat([
-            ["Zysk rośnie regularnie", W.ok(M.zysk_lata) ? M.zysk_lata >= 4 : null, W.ok(M.zysk_lata) ? `${M.zysk_lata} z 5 lat` : "–", "Lynch"],
-            ["Wzrost przyspiesza", W.ok(M.przysp) ? M.przysp >= 0 : null, W.ok(M.przysp) ? (M.przysp >= 0 ? "przyspiesza" : "hamuje") : "–"],
-            fz ? ["Szybka ekspansja trwa", fz[0] === "Szybka ekspansja", esc(fz[0]), "Lynch"] : null]).filter(Boolean);
+            ["Zysk rośnie regularnie", W.ok(M.zysk_lata) ? M.zysk_lata >= 4 : null, W.ok(M.zysk_lata) ? `${M.zysk_lata} z 5 lat` : "–", "Lynch"]]);
     }
     function lPrzewaga() {
         const mp = M.marza_przed, mm = M.marza_przed_med;
@@ -803,23 +800,25 @@ dywidendy + skup: ${kw(sf.wyplaty[i])}</title></rect>`).join("");
           ${etk.map((e) => `<text x="${e.x + 6}" y="${e.y + 4}" class="kr-tx kr-tx-b" style="fill:${kol[e.k]}">${W.fmtCena(e.w.ceny[5])}</text>`).join("")}
         </svg>`;
     }
-    // werdykt: co przemawia za, a co przeciw — zebrane z kryteriów 7/7, list Lyncha (bez ocen własnych) oraz ostrzeżeń
+    // werdykt: dodatkowe reguły Lyncha i ostrzeżenia, bez powtarzania checklist z kroków
     function zaPrzeciwListy() {
         const za = [], przeciw = [], byl = new Set();
         const dodaj = (co, ok, zr) => { if (ok === null || ok === undefined || byl.has(co)) return; byl.add(co); (ok ? za : przeciw).push([co, zr]); };
-        (lista77() || []).forEach(([co, , ok]) => dodaj(co, ok, "7/7"));
         const L = K.lynch || {};
-        (L.zakup || []).forEach(([co, w, ok]) => { if (!/oceń sam/.test(w)) dodaj(co, ok, "Lynch"); });
-        (L.lista || []).forEach(([co, , ok]) => dodaj(co, ok, "Lynch: kiedy sprzedać"));
+        // Kryteria 7/7 i wspólna lista „przed zakupem” są już pokazane w odpowiednich krokach.
+        // W werdykcie zostają tylko dodatkowe, niepowtórzone reguły zależne od typu spółki.
+        const pokazaneWKrokach = [/PEG/i, /P.?E/i, /fundamenty nie słabną/i, /wysoka marża netto/i,
+            /dywidenda bez cięć/i, /sprzedaż nie spada 2 lata/i, /zarząd nie rozwadnia/i, /gotówka netto dodatnia/i,
+            /niskie P.?E nie przy zysku na szczycie/i, /fundusze/i, /zmiany w zarządzie/i];
+        (L.lista || []).forEach(([co, , ok]) => { if (!pokazaneWKrokach.some((re) => re.test(co))) dodaj(co, ok, "Lynch: dodatkowa reguła"); });
         (L.unikaj || []).forEach(([co, w, ok]) => { if (!/oceń sam/.test(w) && ok === false) dodaj(co, false, "Lynch: czego unikać"); });
-        if (M.spadek_2l) dodaj("Przychody lub zysk spadają 2 lata z rzędu (⬇)", false, "sygnał sprzedaży");
         (K.ostrzezenia || []).forEach((t) => dodaj(typeof t === "string" ? t : (t.t || t[0] || ""), false, "ostrzeżenie"));
         return { za, przeciw };
     }
     function zaPrzeciw() {
         const { za, przeciw } = zaPrzeciwListy();
         const kol = (l, kl, tyt) => `<div class="pole kr-zp ${kl}"><div class="kr-zp-t">${tyt} <span>${l.length}</span></div>${l.map(([co, zr]) => `<div class="kr-zp-w"><span>${kl === "za" ? "✓" : "✗"}</span><span>${esc(co)} <span class="kr-zr">${esc(zr)}</span></span></div>`).join("") || '<p class="mut male">—</p>'}</div>`;
-        return `<div class="mut male" style="margin:14px 0 4px"><b>Co przemawia za, a co przeciw</b> — wszystkie sprawdzone reguły (7/7, Lynch) i ostrzeżenia z danych</div>
+        return `<div class="mut male" style="margin:14px 0 4px"><b>Co przemawia za, a co przeciw</b> — dodatkowe reguły Lyncha i ostrzeżenia, bez powtarzania checklist z poprzednich kroków</div>
           <div class="siatka2">${kol(za, "za", "Za")}${kol(przeciw, "przeciw", "Przeciw")}</div>`;
     }
     function ocenaWlasna() {
@@ -885,11 +884,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (i === 0) {
             const p = f ? f.pyt : {}, sf = SF;
             const z = sf.zysk.filter(W.ok), zOst = z[z.length - 1], zRos = z.length >= 2 && zOst > z[z.length - 2];
-            const zw = [];
-            if (W.ok(M.div) && M.div > 0) zw.push(`dywidenda ${W.fmtPct(M.div, 1)} rocznie`);
-            if (W.ok(M.skup_netto_mc) && M.skup_netto_mc > 0) zw.push(`skup netto ${W.fmtPct(M.skup_netto_mc, 1)} kapitalizacji`);
-            const mob = SZER < 700, szG = mob ? SZER - 60 : (SZER - 90) / 2, szP = mob ? SZER - 80 : (SZER - 140) / 3;
-            const pod = (n, w, kolor, fmt, odZera = true) => `<div class="kr-pod"><div class="mut male">${n}</div>${mini(sf.et, w, kolor, fmt, 110, szP, odZera)}</div>`;
+            const mob = SZER < 700, szG = mob ? SZER - 60 : (SZER - 90) / 2;
             return `<div class="kr-pyt">
               <div class="pole"><div class="kr-q"><span class="kr-nr">1</span><b>Czy przychody rosną?</b></div>
                 <div class="kr-odp">${tn(p.przychody)} ${W.ok(M.rev_cagr3) ? `${W.fmtPct(M.rev_cagr3, 0, true)} rocznie przez 3 lata, ${W.fmtPct(M.rev_1y, 0, true)} w ostatnim roku` : ""}</div>
@@ -897,9 +892,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
               <div class="pole"><div class="kr-q"><span class="kr-nr">2</span><b>Czy zarabia?</b></div>
                 <div class="kr-odp">${tn(p.zysk)} ${W.ok(zOst) ? `${kw(zOst)} ${WAL} ${sf.zyskNazwa}${z.length >= 2 ? (zRos ? ", rośnie" : ", spada") : ""}` : ""}</div>
                 ${mini(sf.et, sf.zysk, "var(--zielony)", kw, 150, szG)}</div></div>
-              <div class="pole kr-zwrot"><div class="kr-q"><span class="kr-nr">3</span><b>Czy oddaje gotówkę akcjonariuszom?</b></div>
-                <div class="kr-odp">${tn(f ? p.zwrot : null)} ${esc(zw.join(", "))}</div>
-                <div class="kr-pody">${pod("Skup akcji (rocznie)", sf.skup, "var(--fiolet)", kw)}${pod("Liczba akcji (mniej = skup)", sf.akcje, "var(--fiolet)", szt, false)}${pod("Dywidendy wypłacone (rocznie)", sf.dyw, "var(--fiolet)", kw)}</div></div>
               ${f ? `<div class="kr-faza"><div class="kr-faza-t">${esc(K.t)} jest w fazie <b>${f.nr}: ${esc(f.nazwa)}</b></div>
                 ${etapy(f.nr)}<p class="male" style="margin:10px 0 6px">${esc(CYKL[f.nr])}</p>${wykresFaz(sf)}</div>`
                 : '<p class="mut">Za mało danych, żeby określić fazę spółki.</p>'}`;
@@ -915,18 +907,15 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
                 return liniaRr(sf.et, [{ nazwa: "przychody", kolor: "var(--niebieski)", w: sf.rev }, { nazwa: "zysk netto", kolor: "var(--zielony)", w: ni }]); })()}`;
         }
         if (i === 3) {
-            const j = listaJak(), dod = j ? j.filter(([co]) => /ROA|ROCE|3 lata temu/.test(co)) : [];
             return `${pytPrzewaga()}
-              ${dod.length ? `<div class="mut male" style="margin:10px 0 4px">Dodatkowo z listy „Jakość (7 kryteriów)” (nie liczone do 7/7):</div><div class="jz">${dod.map(([co, v, ok]) => `<div class="ly-w"><span>${ok ? '<b class="kr-tak">✓</b>' : '<b class="kr-nie">✗</b>'}</span><span>${esc(co)}</span><span class="ly-wart">${esc(fmtKryt(co, v))}</span></div>`).join("")}</div>` : ""}
               <div class="mut male" style="margin:14px 0 6px">Przewaga w liczbach — na tle mediany ${ZB}: wysoka marża brutto = klienci płacą więcej niż u konkurencji (marka, technologia), wysoki ROIC = każdy zainwestowany dolar dużo zarabia</div>
               ${naTle("Marża brutto", M.gm, (K.med500 || {}).gm, (v) => W.fmtPct(v, 1))}${naTle("Marża operacyjna", M.om, (K.med500 || {}).om, (v) => W.fmtPct(v, 1))}
               ${naTle("Marża netto", M.nm, (K.med500 || {}).nm, (v) => W.fmtPct(v, 1))}${naTle("ROIC", M.roic, (K.med500 || {}).roic, (v) => W.fmtPct(v, 1))}`;
         }
         if (i === 4) {
-            const s = K.oceny && K.oceny.sila;
             return `${pytBezp()}
               <div class="kr-cagr" style="margin-top:10px"><div><small>Gotówka − dług</small><b class="${M.net_cash >= 0 ? "plus" : "minus"}">${W.ok(M.net_cash) ? W.fmtUsd(M.net_cash) + " " + WAL : "–"}</b></div>
-                <div><small>Siła finansowa (0–10)</small><b>${oc(s)}</b></div><div><small>Spadek 2 lata z rzędu (⬇)</small><b class="${M.spadek_2l ? "minus" : ""}">${M.spadek_2l ? "tak" : "nie"}</b></div></div>
+<div><small>Spadek 2 lata z rzędu (⬇)</small><b class="${M.spadek_2l ? "minus" : ""}">${M.spadek_2l ? "tak" : "nie"}</b></div></div>
 `;
         }
         if (i === 6) {
@@ -956,13 +945,12 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         }
         const wiersze = ["Wzrost", "Rentowność", "Bezpieczeństwo", "Wycena"].map((n) => { const [a, b] = zalicz(KR_IDX[n]); return [n, a, b]; });
         const suma = wiersze.reduce((s, x) => s + x[1], 0), wsz = wiersze.reduce((s, x) => s + x[2], 0);
-        const ow = (K.ostrzezenia || []).length, brak = wiersze.flatMap(([n]) => { const l = lista77(); return l ? KR_IDX[n].map((j) => l[j]).filter((k) => k && !k[2]).map((k) => k[0]) : []; });
         const o = K.oceny || {}, h = peHistoria(), poPe = h ? (h.teraz <= h.t1 ? "tanio" : h.teraz >= h.t2 ? "drogo" : "normalnie") : null;
         const ow5 = (n, x, opis) => `<div class="kr-sum-w"><span>${n}</span>${kropki5(x)}<b>${W.ok(x) ? W.fmtNum(x, 1) : "–"}</b>${opis ? `<span class="mut male kr-sum-o">${esc(opis)}</span>` : ""}</div>`;
         return `<div class="siatka2">
           <div class="pole kr-werd"><div class="mut male kr-werd-t">SPÓŁKA</div>
             <div class="kr-sum-w"><span>Faza rozwoju</span><span></span><b>${f ? `${f.nr} z ${W.FAZY.length}` : "–"}</b><span class="mut male kr-sum-o">${f ? esc(f.nazwa) : ""}</span></div>
-            ${ow5("Wzrost", o.wzrost, "ocena 0–10 na tle " + ZB)}${ow5("Siła finansowa", o.sila, "")}${ow5("Wycena", o.wycena, "wysoko = tanio")}${ow5("Ocena ogólna", o.ogolna, "")}
+            ${ow5("Wzrost", o.wzrost, "ocena 0–10 na tle " + ZB)}${ow5("Wycena", o.wycena, "wysoko = tanio")}${ow5("Ocena ogólna", o.ogolna, "4 filary jakości finansowej")}
             <div class="kr-sum-w kr-razem"><span>Kryteria 7/7</span>${wsz ? kropki(suma, wsz) : "<span></span>"}<b>${wsz ? `${suma} z ${wsz}` : "–"}</b></div></div>
           <div class="pole kr-werd"><div class="mut male kr-werd-t">WYCENA</div>
             <div class="kr-sum-w"><span>PEG</span><span>${K.etykieta ? `<span class="pill p-${slug(K.etykieta)}">${esc(K.etykieta)}</span>` : ""}</span><b>${W.ok(M.peg) && M.peg > 0 ? W.fmtNum(M.peg) : "–"}</b></div>
@@ -972,10 +960,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
               <div class="kr-zakres-c mut"><span style="left:33.3%">${W.fmtCena(h.t1 * h.eps)}</span><span style="left:66.7%">${W.fmtCena(h.t2 * h.eps)}</span></div>
               <div class="male">Dziś ${W.fmtCena(M.price)}</div></div>` : ""}
           </div></div>
-          ${brak.length ? `<p class="male">Nie spełnia: ${esc(brak.join("; "))}.</p>` : wsz ? '<p class="male"><b>Spełnia wszystkie kryteria 7/7.</b></p>' : ""}
-          ${M.spadek_2l || ow ? `<p class="male" style="color:var(--czerwony-t)">${M.spadek_2l ? "⬇ Przychody lub zysk spadają 2 lata z rzędu. " : ""}${ow ? `❗ Ostrzeżenia: ${ow} (zob. „Kluczowe liczby”).` : ""}</p>` : ""}
           ${zaPrzeciw()}
-          ${ocenaWlasna()}
           ${notatka()}
           <p class="mut male">Zestawienie faktów z danych i reguł z książek — decyzję podejmujesz sam. Swoją „dwuminutową historię” spółki zapisz w <a href="portfel.html">portfelu</a>.</p>
           <div id="wycena" class="kr-wycena"></div>`;
@@ -1026,7 +1011,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
           <div class="kr-tresc"><h3>${k + 1}. ${KROKI[k]}</h3>${krokTresc(k)}</div>
           <div class="kr-nawig">${k > 0 ? `<button data-kr="${k - 1}">← ${KROKI[k - 1]}</button>` : "<span></span>"}${k < KROKI.length - 1 ? `<button data-kr="${k + 1}" class="dalej">${KROKI[k + 1]} →</button>` : ""}</div>`;
         el.querySelectorAll("button[data-kr]").forEach((b) => b.addEventListener("click", () => { krok(+b.dataset.kr); przewinDo(el); }));
-        if (k === KROKI.length - 1) { wycena(); podlaczOcenyLynch(el); podlaczNotatke(el); }  // panel PEG / DCF (edytowalny) i ocena własna na końcu
+        if (k === KROKI.length - 1) { wycena(); podlaczNotatke(el); }  // panel PEG / DCF (edytowalny) i ocena własna na końcu
     }
 
     function sprawozdania(tryb) {
@@ -1070,5 +1055,5 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (Object.keys(WL).length) zastosuj();
         if (!GPW) fetch("data/sektory.json").then((r) => r.json()).then((d) => { ROZ = d; if (Object.keys(WL).length) { zastosuj(); odswiez(); } }).catch(() => {});
         domyslne(); top(); krok(0); liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
-    }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje 500 największych spółek USA."}`; });
+    }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
 })();

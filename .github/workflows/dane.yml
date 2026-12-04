@@ -1,6 +1,6 @@
 name: Dane spółek
 
-# Co tydzień (sobota 05:23 UTC) i ręcznie: 500 największych spółek USA (Finviz) + raporty SEC + ceny tygodniowe (yfinance)
+# Co tydzień (sobota 05:23 UTC) i ręcznie: wszystkie spółki mid-cap i większe z rynku USA (Finviz cap_midover, ≥ 2 mld USD) + raporty SEC + ceny tygodniowe (yfinance)
 # -> docs/data/lista.json i docs/data/spolki/*.json, potem publikacja strony. Ręcznie: Actions -> "Dane spółek" -> Run workflow.
 on:
   schedule:
