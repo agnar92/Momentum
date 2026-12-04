@@ -37,7 +37,7 @@ SEC `companyfacts` agreguje fakty standardowych taksonomii odnoszące się do ca
 - Parser obsługuje wyekstrahowane instancje XBRL XML. Nie parsuje bezpośrednio Inline XBRL osadzonego w HTML; jeśli SEC nie udostępni jednoznacznej instancji XML, raport otrzyma status `instance_not_identified`.
 - Mapowanie tagów przychodów i wyniku operacyjnego jest heurystyczne. Custom tags mogą wymagać rozszerzenia słownika lub ręcznej walidacji.
 - Nie wykonujemy jeszcze automatycznego uzgodnienia sumy segmentów z przychodami skonsolidowanymi. Segmenty geograficzne i produktowe mogą być alternatywnymi przekrojami, więc ich sumowanie może prowadzić do podwójnego liczenia.
-- Nie wyliczamy HHI, koncentracji klienta ani CAGR segmentów. Obecne wykresy pokazują obserwacje roczne i zmianę r/r tylko dla kolejnych lat.
+- CAGR przychodów segmentu jest liczony tylko przy co najmniej dwóch kolejnych latach i dodatnich wartościach. Zmiana udziału jest pokazywana w punktach procentowych między pierwszą i ostatnią dostępną obserwacją.\n- HHI i udział największego segmentu są liczone tylko wtedy, gdy wszystkie segmenty tej samej osi mają udział w tym samym roku, a ich suma mieści się w przedziale 95–105% przychodów skonsolidowanych. HHI jest normalizowany do sumy udziałów. Nie wyliczamy koncentracji klientów.
 - Nie mapujemy automatycznie zmian nazw segmentów między latami. Zmiana struktury raportowania może przerwać serię.
 - Dane segmentowe nie rozdzielają wzrostu organicznego od przejęć, zbyć, zmian kursów walut, ceny i wolumenu.
 
