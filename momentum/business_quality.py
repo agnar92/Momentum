@@ -52,6 +52,48 @@ def _pillar(code, title, summary, metrics, evidence, unknowns):
     }
 
 
+def dodaj_benchmarki(rows, minimum=5):
+    """Dodaje mediany peer-group do metryk Business Quality; bez imputowania braków.
+
+    Najpierw porównuje z innymi spółkami z tej samej branży (industry), a jeśli
+    jest ich mniej niż minimum, przechodzi na sektor (sector). Spółka nie jest
+    porównywana sama ze sobą.
+    """
+    def metric_map(row):
+        report = (row.get("m") or {}).get("business_quality") or {}
+        return {
+            metric["code"]: metric
+            for pillar in report.get("pillars", [])
+            for metric in pillar.get("metrics", [])
+        }
+
+    maps = [metric_map(row) for row in rows]
+    for index, row in enumerate(rows):
+        own = maps[index]
+        for code, metric in own.items():
+            peers = [
+                (other, other_map[code]["value"])
+                for other_index, (other, other_map) in enumerate(zip(rows, maps))
+                if other_index != index and code in other_map and _num(other_map[code].get("value")) is not None
+            ]
+            industry = row.get("industry")
+            sector = row.get("sector")
+            industry_values = [value for other, value in peers if industry and other.get("industry") == industry]
+            sector_values = [value for other, value in peers if sector and other.get("sector") == sector]
+            if len(industry_values) >= minimum:
+                values, level = industry_values, "industry"
+            elif len(sector_values) >= minimum:
+                values, level = sector_values, "sector"
+            else:
+                metric.pop("benchmark", None)
+                continue
+            ordered = sorted(values)
+            middle = len(ordered) // 2
+            median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+            metric["benchmark"] = {"value": round(median, 6), "n": len(values), "level": level}
+    return rows
+
+
 def ocena(m, hist):
     """Sześć filarów z historii rocznej zapisanej przez momentum.ocena.metryki.
 
