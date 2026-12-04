@@ -168,6 +168,21 @@
         if (metric.unit === "lata") return W.fmtNum(v, 0) + " lat";
         return W.fmtNum(v, 2) + (metric.unit ? " " + metric.unit : "");
     }
+    function businessQualityBenchmark(metric) {
+        const b = metric.benchmark;
+        if (!b || !W.ok(b.value)) return "";
+        const label = b.level === "industry" ? "Mediana branży" : "Mediana sektora";
+        const value = businessQualityValue({ ...metric, value: b.value });
+        let delta = "";
+        if (W.ok(metric.value)) {
+            const d = metric.value - b.value;
+            const sign = d > 0 ? "+" : "";
+            if (metric.unit === "%") delta = " · " + sign + W.fmtNum(d * 100, 1) + " pp";
+            else if (metric.unit === "pp/rok") delta = " · " + sign + W.fmtNum(d * 100, 2) + " pp/rok";
+            else if (metric.unit === "×") delta = " · " + sign + W.fmtNum(d, 2) + "×";
+        }
+        return `<div class="bq-benchmark">${label}: <b>${esc(value)}</b> (n=${Number(b.n)})${delta}</div>`;
+    }
     function businessQuality() {
         const el = $("business-quality");
         if (!el) return;
@@ -186,6 +201,7 @@
                     <div class="bq-metric-label">${esc(metric.label)}</div>
                     <strong>${esc(businessQualityValue(metric))}</strong>
                     ${metric.note ? `<p>${esc(metric.note)}</p>` : ""}
+                    ${businessQualityBenchmark(metric)}
                     ${hasChart ? `<div class="bq-chart" id="${chartId}" data-code="${esc(metric.code)}"></div>` : ""}
                 </div>`;
             }).join("");
