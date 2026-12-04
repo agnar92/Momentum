@@ -300,18 +300,23 @@
         const reportStatus = status === "available" && cards
             ? `<span class="seg-status">${segments.length} segmentów z danymi porównywalnymi</span>`
             : `<p class="seg-note">${esc(statusText[status] || "Dane segmentowe są niedostępne.")}</p>`;
+        const concentration = (report.concentration || []).map((x) =>
+            `<div class="seg-concentration"><b>${esc(x.axis)}</b><span>${esc(x.year)} · HHI ${W.fmtNum(x.hhi, 0)} · największy segment ${W.fmtPct(x.top_segment_share, 1)}</span><small>Udziały segmentów sumują się do ${W.fmtPct(x.share_total, 1)} (${Number(x.segments)} segmentów)</small></div>`
+        ).join("");
         el.innerHTML = `<div class="seg-top"><div><h2>Segmenty biznesu</h2>
             <p class="pod">Przychody i rentowność raportowanych segmentów. To dane z raportów SEC, nie dodatkowy scoring jakości.</p></div>
             ${reportStatus}</div>
             <div class="seg-coverage">Raporty roczne: ${Number(coverage.reports_parsed || 0)} / ${Number(coverage.reports_found || reports.length || 0)} odczytane</div>
+            ${concentration ? '<div class="seg-concentration-wrap"><b>Koncentracja przychodów</b>' + concentration + '</div>' : ""}
             ${cards ? '<div class="seg-grid">' + cards + '</div>' : ""}
             <div class="seg-disclaimer">Udział w sprzedaży jest wyliczany wyłącznie przy zgodności okresu i waluty USD z historią skonsolidowaną. Brak wartości nie oznacza zera. Zmiany segmentów, przejęcia, zbycia i FX mogą zaburzać porównania. Dane segmentowe same w sobie nie dowodzą wzrostu organicznego.</div>
             ${reports.length ? `<details class="seg-reports"><summary>Status raportów źródłowych</summary><ul>${reports.map((r) => `<li>${esc(r.form || "")} · ${esc(r.filed || "")} · ${esc(r.status || "ok")} ${r.accession ? "(" + esc(r.accession) + ")" : ""}</li>`).join("")}</ul></details>` : ""}`;
         segments.forEach((s, i) => {
             const series = s.series.slice().sort((a, b) => a.date.localeCompare(b.date));
             const labels = series.map((x) => x.year);
+            const unit = series[series.length - 1].unit || "";
             const revenueEl = $("seg-revenue-" + i);
-            if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => "$" + W.fmtUsd(v), 150);
+            if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit, 150);
             const marginEl = $("seg-margin-" + i);
             const marginRows = series.filter((x) => W.ok(x.operating_margin));
             if (marginEl && window.WY && marginRows.length) WY.linia(marginEl, marginRows.map((x) => x.year), marginRows.map((x) => x.operating_margin * 100), (v) => W.fmtNum(v, 1) + "%", 130);
