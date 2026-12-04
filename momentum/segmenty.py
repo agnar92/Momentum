@@ -465,6 +465,9 @@ def podsumowanie(report, consolidated_history=None):
             if revenue <= 0:
                 continue
             total_revenue = consolidated.get(end) if unit == "USD" else None
+            share = revenue / total_revenue if total_revenue and total_revenue > 0 else None
+            if share is not None and not 0 < share <= 1.05:
+                share = None
             source_facts = [revenue_fact] + ([op_fact] if op_fact else [])
             series.append({
                 "date": end,
@@ -473,18 +476,58 @@ def podsumowanie(report, consolidated_history=None):
                 "revenue": revenue,
                 "operating_income": op_income,
                 "operating_margin": op_income / revenue if op_income is not None else None,
-                "revenue_share": revenue / total_revenue if total_revenue and total_revenue > 0 else None,
+                "revenue_share": share,
                 "sources": sorted({fact.get("filing_url") for fact in source_facts if fact.get("filing_url")}),
                 "concepts": sorted({fact.get("concept") for fact in source_facts if fact.get("concept")}),
             })
+        cagr = None
+        cagr_period = None
+        if len(series) >= 2 and all(series[i + 1]["year"] == str(int(series[i]["year"]) + 1)
+                                   for i in range(len(series) - 1)):
+            first, last = series[0], series[-1]
+            days = (dt.date.fromisoformat(last["date"]) - dt.date.fromisoformat(first["date"])).days
+            if first["revenue"] > 0 and last["revenue"] > 0 and days > 0:
+                cagr = (last["revenue"] / first["revenue"]) ** (365.25 / days) - 1
+                cagr_period = {"from": first["year"], "to": last["year"], "years": round(days / 365.25, 2)}
+        share_rows = [x for x in series if x["revenue_share"] is not None]
+        share_change_pp = (
+            (share_rows[-1]["revenue_share"] - share_rows[0]["revenue_share"]) * 100
+            if len(share_rows) >= 2 else None
+        )
         result["segments"].append({
             "axis": segment.get("axis"),
             "member": segment.get("member"),
             "series": series,
+            "revenue_cagr": cagr,
+            "cagr_period": cagr_period,
+            "share_change_pp": share_change_pp,
             "ambiguous": ambiguous,
             "years_available": len(series),
         })
 
     result["segments"].sort(key=lambda x: (x.get("axis") or "", x.get("member") or ""))
+    concentration = []
+    axes = sorted({x.get("axis") for x in result["segments"] if x.get("axis")})
+    for axis in axes:
+        members = [x for x in result["segments"] if x.get("axis") == axis]
+        common_years = set.intersection(*[
+            {row["year"] for row in item["series"] if row["revenue_share"] is not None}
+            for item in members
+        ]) if members else set()
+        for year in sorted(common_years, reverse=True):
+            shares = []
+            for item in members:
+                row = next((x for x in item["series"] if x["year"] == year and x["revenue_share"] is not None), None)
+                if row:
+                    shares.append(row["revenue_share"])
+            total = sum(shares)
+            if shares and 0.95 <= total <= 1.05:
+                concentration.append({
+                    "axis": axis, "year": year, "segments": len(shares),
+                    "share_total": total, "hhi": sum(x * x for x in shares) * 10000,
+                    "top_segment_share": max(shares),
+                })
+                break
+    result["concentration"] = concentration
     result["status"] = "available" if any(x["series"] for x in result["segments"]) else "insufficient_comparable_data"
     return result
