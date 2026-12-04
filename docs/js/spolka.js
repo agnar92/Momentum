@@ -1047,7 +1047,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
     szukaj();
     fetch(`data/${GPW ? "gpw/" : ""}spolki/${encodeURIComponent(t)}.json`, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((k) => {
         K = k; M = k.m;
-        if (!GPW && window.MomentumPanel) MomentumPanel.render(k);
+        if (!GPW && window.MomentumPanel) window.MomentumPanel.render(k);
         else if (document.getElementById("momentum")) document.getElementById("momentum").hidden = true;
         // jak ocena.typy_cykl: spółka cykliczna (≥ 2 lata spadku przychodów i zysku w 10 latach) ma typ „Cykliczna” na pierwszym miejscu, nawet gdy teraz szybko rośnie
         if (cykliczna() && K.typy && K.typy[0] && K.typy[0][0] !== "Cykliczna") K.typy = [...K.typy.filter((x) => x[0] === "Cykliczna"), ...K.typy.filter((x) => x[0] !== "Cykliczna")];
