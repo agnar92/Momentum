@@ -360,7 +360,7 @@
     const QUALITY_GROUPS = {
         rentownosc: { fields: ["gross_profit_assets", "fcf_roic_5y", "eps_positive"], weight: 0.35, min: 2 },
         gotowka: { fields: ["fcf_margin_5y", "fcf_positive_rate5"], weight: 0.25, min: 1 },
-        bezpieczenstwo: { fields: ["de", "net_cash_mc", "ocf_dlug", "interest_coverage"], weight: 0.20, min: 2 },
+        bezpieczenstwo: { fields: ["de", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"], weight: 0.20, min: 2 },
         akcjonariusze: { fields: ["oper_margin_5y", "akcje_3l"], weight: 0.20, min: 1 }
     };
     const VALUATION_GROUPS = {
@@ -410,7 +410,7 @@
         ["eps_growth_consistency","Odsetek lat ze wzrostem EPS","%"],["sales_ps_accel","Przyspieszenie sprzedaży na akcję","%"],
         ["gross_profit_assets","Zysk brutto / aktywa","%"],["fcf_roic_5y","FCF ROIC — średnia 5 lat","%"],["eps_positive","Dodatni znormalizowany EPS",""],
         ["fcf_margin_5y","Marża FCF — średnia 5 lat","%"],["fcf_positive_rate5","Udział lat z dodatnim FCF","%"],
-        ["de","Dług / kapitał własny",""],["net_cash_mc","Gotówka netto / kapitalizacja","%"],["ocf_dlug","Przepływy operacyjne / dług",""],
+        ["de","Dług / kapitał własny",""],["qr","Quick ratio — płynność",""],["net_cash_mc","Gotówka netto / kapitalizacja","%"],["ocf_dlug","Przepływy operacyjne / dług",""],
         ["interest_coverage","Pokrycie odsetek",""],["oper_margin_5y","Marża operacyjna — średnia 5 lat","%"],
         ["akcje_3l","Zmiana liczby akcji — 3 lata","%"],["pe_norm_score","P/E na znormalizowanym zysku",""],
         ["peg_h","PEG-H z historii EPS",""],["fcf_yield","FCF Yield","%"],["dcf_pot","Potencjał DCF","%"]
@@ -448,3 +448,4 @@
     if (typeof module !== "undefined" && module.exports) module.exports = W;
     else root.W = W;
 })(typeof window !== "undefined" ? window : this);
+
