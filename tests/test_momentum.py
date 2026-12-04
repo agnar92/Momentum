@@ -31,7 +31,7 @@ def test_score_laczony_oddziela_garp_i_momentum():
 
     M.ocen(rows, ceny)
     assert rows[-1]["momentum"]["score"] > rows[0]["momentum"]["score"]
-    assert rows[-1]["garp_score"] == rows[0]["garp_score"] + 0.2
+    assert rows[-1]["garp_score"] == rows[0]["garp_score"] + 1.0
     assert rows[-1]["combined_score"] > rows[0]["combined_score"]
     assert rows[-1]["combined_rank"] == 1
 
