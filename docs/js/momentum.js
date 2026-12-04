@@ -1,4 +1,4 @@
-/* Analiza GARP + Momentum — trzy etapy: fundamenty, trend, werdykt. */
+/* Analiza fundamentalna + potwierdzenie rynku — trzy etapy: fundamenty, trend, werdykt. */
 "use strict";
 (function (root) {
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
@@ -77,7 +77,7 @@
         const diagnostics = [["P/E raportowane", multiple(m.pe), p.pe], ["PEG analityków", multiple(m.peg), p.peg], ["P/S", multiple(m.ps), p.ps], ["P/FCF", multiple(m.pfcf), p.pfcf]].map((x) => metricRow(...x));
         const wycena = [["P/E na znormalizowanym zysku", multiple(m.pe_norm_score), p.pe_norm_score, "mniej = taniej"], ["PEG-H — mediana historycznego EPS", multiple(m.peg_h), p.peg_h, (m.eps_growth_observations || 0) + " lat wzrostu · bez prognoz analityków"], ["FCF Yield", pct(m.fcf_yield), p.fcf_yield, "FCF / kapitalizacja"], ["Potencjał DCF — scenariusz bazowy", pct(m.dcf_pot, 1, true), p.dcf_pot, "sprawdź też scenariusz pesymistyczny"]].map((x) => metricRow(...x));
 
-        const garpView = `        const garpView = `
+        const garpView = `
           <div class="gm-intro">
             <div><span class="mut male">ETAP 1 / 3</span><h3>Fundamenty i wycena — czy to dobry biznes po rozsądnej cenie?</h3>
               <p class="mut">GARP łączy wzrost, jakość finansową i wycenę. Każdy wskaźnik pokazuje wartość spółki oraz jej percentyl względem całego analizowanego uniwersum.</p></div>
@@ -92,6 +92,9 @@
           <div class="gm-metrics">${wzrost.join("")}</div>
           ${sectionTitle("Quality · 40 %", "Cztery podfilary: rentowność 35 %, gotówka 25 %, bezpieczeństwo 20 % i efektywność / akcjonariusze 20 %.")}
           <div class="gm-pillars">${rentownosc}${gotowka}${bezpieczenstwo}${akcjonariusze}</div>
+          <div class="gm-chart-card gm-quality-bars"><div class="gm-chart-head"><b>Wynik podfilarów Quality</b><span>skala 0–10 · wagi w Quality</span></div>
+            ${[["Rentowność",qf.rentownosc,"35 %"],["Gotówka",qf.gotowka,"25 %"],["Bezpieczeństwo",qf.bezpieczenstwo,"20 %"],["Efektywność / akcjonariusze",qf.akcjonariusze,"20 %"]].map(([label,value,weight])=>`<div class="gm-bar-row"><span>${esc(label)} <small>${weight}</small></span><b>${ok(value)?num(value*10,1):"brak danych"}</b><span class="pas"><i style="width:${ok(value)?Math.max(0,Math.min(100,value*100)):0}%"></i></span></div>`).join("")}
+          </div>
           <div class="gm-note">Do wyniku Quality potrzebne są co najmniej 3 z 4 podfilary. Brak danych nie jest punktowany neutralnie.</div>
           ${sectionTitle("Historia biznesu", "Roczne dane z raportów: sprzedaż na akcję, znormalizowany EPS i wolne przepływy pieniężne.")}
           <div class="gm-chart-grid">${historiaWykres("Sprzedaż na akcję", k.hist && k.hist.y, 11, "value", "roczna wartość na akcję")}${historiaWykres("Znormalizowany EPS", k.hist && k.hist.y, 10, "value", "po korekcie operacyjnej")}${historiaWykres("Free Cash Flow", k.hist && k.hist.y, 3, "money", "CFO − CAPEX")}</div>
@@ -147,7 +150,7 @@
                 explanation = "Nawet mocny trend cenowy nie powinien maskować słabego wzrostu, jakości lub wyceny. To nie jest kandydat do wysokiego priorytetu w podejściu GARP.";
             } else if (gScore >= 7 && mScore < 5) {
                 headline = "Dobre fundamenty, brak potwierdzenia rynku";
-                explanation = "Biznes wypada dobrze w GARP, ale kurs nie pokazuje obecnie równie mocnej przewagi. Warto sprawdzić, czy rynek dyskontuje ryzyko, którego nie widać w danych fundamentalnych.";
+                explanation = "Biznes wypada dobrze fundamentalnie, ale kurs nie pokazuje obecnie równie mocnej przewagi. Warto sprawdzić, czy rynek dyskontuje ryzyko, którego nie widać w danych fundamentalnych.";
             } else if (mScore >= 7 && gScore < 6) {
                 headline = "Mocny trend, słabsze fundamenty";
                 explanation = "Kurs zachowuje się dobrze, ale jakość, wzrost lub wycena nie potwierdzają w pełni tezy. Momentum nie powinno samo wystarczyć do pozytywnej oceny.";
