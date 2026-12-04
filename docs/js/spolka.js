@@ -210,8 +210,14 @@
             if (!chart || !window.WY) return;
             const s = metric.series;
             const values = s.map((x) => metric.unit === "%" || metric.unit === "pp/rok" ? x.value * 100 : x.value);
-            WY.linia(chart, s.map((x) => x.date.slice(0, 4)), values,
-                (v) => metric.unit === "%" || metric.unit === "pp/rok" ? W.fmtNum(v, 1) + "%" : W.fmtNum(v, 2), 150);
+            const format = (v) => {
+                if (metric.unit === "%") return W.fmtNum(v, 1) + "%";
+                if (metric.unit === "pp/rok") return W.fmtNum(v, 2) + " pp/rok";
+                if (metric.unit === "USD/akcję") return W.fmtNum(v, 2) + " USD/akcję";
+                if (metric.unit === "×") return W.fmtNum(v, 2) + "×";
+                return W.fmtNum(v, 2);
+            };
+            WY.linia(chart, s.map((x) => x.date.slice(0, 4)), values, format, 150);
         }));
     }
 
