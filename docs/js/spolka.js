@@ -310,7 +310,7 @@
             <p class="pod">Przychody i rentowność raportowanych segmentów. To dane z raportów SEC, nie dodatkowy scoring jakości.</p></div>
             ${reportStatus}</div>
             <div class="seg-coverage">Raporty roczne: ${Number(coverage.reports_parsed || 0)} / ${Number(coverage.reports_found || reports.length || 0)} odczytane</div>
-            ${concentration ? '<div class="seg-concentration-wrap"><b>Koncentracja przychodów</b>' + concentration + '</div>' : ""}
+            ${concentration ? '<div class="seg-concentration-wrap"><b>Koncentracja przychodów (HHI: 0–10 000)</b>' + concentration + '</div>' : ""}
             ${cards ? '<div class="seg-grid">' + cards + '</div>' : ""}
             <div class="seg-disclaimer">Udział w sprzedaży jest wyliczany wyłącznie przy zgodności okresu i waluty USD z historią skonsolidowaną. Brak wartości nie oznacza zera. Zmiany segmentów, przejęcia, zbycia i FX mogą zaburzać porównania. Dane segmentowe same w sobie nie dowodzą wzrostu organicznego.</div>
             ${reports.length ? `<details class="seg-reports"><summary>Status raportów źródłowych</summary><ul>${reports.map((r) => `<li>${esc(r.form || "")} · ${esc(r.filed || "")} · ${esc(r.status || "ok")} ${r.accession ? "(" + esc(r.accession) + ")" : ""}</li>`).join("")}</ul></details>` : ""}`;
