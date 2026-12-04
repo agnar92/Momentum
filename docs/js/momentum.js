@@ -5,7 +5,6 @@
     const pct = (x) => ok(x) ? (x * 100).toFixed(1).replace(".", ",") + " %" : "–";
     const score = (x) => ok(x) ? x.toFixed(1).replace(".", ",") + " / 10" : "brak danych";
     const bar = (x) => ok(x) ? `<span class="pas"><i style="width:${Math.max(0, Math.min(100, x * 10))}%"></i></span>` : "";
-    const status = (x) => !ok(x) ? "niepoliczono" : x >= 0.7 ? "mocny" : x >= 0.4 ? "umiarkowany" : "słaby";
     function render(k) {
         const el = document.getElementById("momentum");
         if (!el || !k) return;
@@ -19,7 +18,7 @@
         const items = rows.map((r) => `<div class="kol" style="padding:12px">
             <b>${r.title}</b><div style="font-size:21px;font-weight:700;margin:7px 0">${r.value}</div>
             <div class="mut male">Percentyl wśród analizowanych spółek: ${ok(r.rank) ? Math.round(r.rank * 100) + " / 100" : "brak danych"}</div>
-            ${bar(r.rank * 10 || 0)}
+            ${bar(ok(r.rank) ? r.rank * 10 : 0)}
             <p class="mut male" style="margin:8px 0 0">${r.why}</p>
           </div>`).join("");
         const missing = !ok(m.score);
