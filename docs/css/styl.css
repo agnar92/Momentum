@@ -563,3 +563,7 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 .bq-disclaimer,.bq-note{font-size:12px;color:var(--tekst2);line-height:1.5;margin:14px 0 0}
 @media(max-width:700px){.bq-grid{grid-template-columns:1fr}.bq-metrics{grid-template-columns:1fr 1fr}.bq-pillar{padding:11px}.bq-coverage{font-size:11px}}
 @media(max-width:390px){.bq-metrics{grid-template-columns:1fr}}
+
+
+.bq-benchmark{font-size:11px;color:var(--tekst2);margin-top:7px;line-height:1.4;padding-top:6px;border-top:1px solid var(--siatka)}
+.bq-benchmark b{color:var(--tekst)}
