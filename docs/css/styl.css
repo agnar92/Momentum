@@ -537,3 +537,29 @@ button.maly { font-size: 11px; padding: 2px 8px; }
   .fq-check-head { flex-wrap:wrap; }
   .fq-meta { font-size:10px; }
 }
+
+
+/* Business Quality — evidence-first panel */
+.bq-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.bq-top h2{margin-bottom:4px}
+.bq-status,.bq-coverage{font-size:12px;color:var(--tekst2);border:1px solid var(--siatka);border-radius:999px;padding:5px 9px;white-space:nowrap}
+.bq-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
+.bq-pillar{border:1px solid var(--siatka);border-radius:12px;padding:14px;min-width:0}
+.bq-pillar-head{display:flex;align-items:flex-start;gap:10px}
+.bq-number{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:50%;background:var(--siatka);font-weight:700}
+.bq-pillar-head h3{margin:2px 0 4px;font-size:16px}
+.bq-pillar-head p{margin:0;color:var(--tekst2);font-size:13px;line-height:1.45}
+.bq-coverage{margin-left:auto}
+.bq-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+.bq-metric{background:var(--tlo2,var(--siatka));border-radius:9px;padding:10px;min-width:0}
+.bq-metric-label{font-size:12px;color:var(--tekst2);line-height:1.35}
+.bq-metric strong{display:block;font-size:19px;margin-top:5px;overflow-wrap:anywhere}
+.bq-metric p{font-size:11px;color:var(--tekst2);margin:5px 0 0;line-height:1.4}
+.bq-chart{margin-top:7px;min-height:110px}
+.bq-evidence{font-size:12px;margin-top:12px;padding:9px 10px;border-left:3px solid #16a34a;background:var(--tlo2,var(--siatka));border-radius:4px}
+.bq-evidence ul,.bq-unknown ul{margin:5px 0 0 17px;padding:0;line-height:1.5}
+.bq-unknown{font-size:12px;color:var(--tekst2);margin-top:10px}
+.bq-unknown summary{cursor:pointer}
+.bq-disclaimer,.bq-note{font-size:12px;color:var(--tekst2);line-height:1.5;margin:14px 0 0}
+@media(max-width:700px){.bq-grid{grid-template-columns:1fr}.bq-metrics{grid-template-columns:1fr 1fr}.bq-pillar{padding:11px}.bq-coverage{font-size:11px}}
+@media(max-width:390px){.bq-metrics{grid-template-columns:1fr}}
