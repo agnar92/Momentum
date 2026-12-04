@@ -519,7 +519,8 @@ def main(argv=None):
     if zapas:
         aktualizuj_ceny(fv, px)
     zd, wyd = sec_zdarzenia(top, mapa, a.cache)
-    seg = segmenty.pobierz_wiele(top, mapa, a.cache, headers=UA, years=a.segment_years, log=print)
+    segment_tickers = top if a.top is None else top[:a.top]  # testowy --top nie pobiera segmentów dla całego bufora kandydatów
+    seg = segmenty.pobierz_wiele(segment_tickers, mapa, a.cache, headers=UA, years=a.segment_years, log=print)
     print(f"SEC segmenty: {sum(1 for v in seg.values() if v.get('status') == 'available')} dostępnych, {sum(1 for v in seg.values() if v.get('status') == 'no_segment_data')} bez ujawnień, {len(seg)} spółek sprawdzonych.")
     dod = dict(mapa=mapa, wydzielenia=wyd, insiderzy=insiderzy(a.cache), yf=yf_info(top, a.cache), recesja=recesja_2020(top))
     rows = buduj(fv, ex, px, a.top, kandydaci=top, zd=zd, dod=dod, seg=seg)
