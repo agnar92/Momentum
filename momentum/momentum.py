@@ -59,14 +59,12 @@ def ocen(rows, ceny, benchmark="SPY"):
     """Dodaje osobne wyniki GARP, Momentum i łączony; brak danych nie dostaje punktów neutralnych."""
     raw = surowe(ceny, benchmark)
     keys = ("ret_12_1", "rs_12_1", "rs_6m")
-    pct = {key: _percentyle([raw.get(r["t"], {}).get(key) for r in rows]) for key in keys}
     for r in rows:
         m = raw.get(r["t"], {})
         p = {}
         for key in keys:
             # percentyle są liczone na wspólnym uniwersum wszystkich kandydatów.
-            vals = [raw.get(x["t"], {}).get(key) for x in rows]
-            valid = sorted(v for v in vals if _ok(v))
+                valid = sorted(v for v in vals if _ok(v))
             v = m.get(key)
             if _ok(v) and len(valid) >= 5:
                 p[key] = (sum(x < v for x in valid) + 0.5 * sum(x == v for x in valid)) / len(valid)
