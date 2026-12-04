@@ -20,12 +20,12 @@ import requests
 
 REVENUE_HINTS = ("revenue", "salesrevenue", "turnover", "salestotal")
 OPERATING_HINTS = (
-    "operatingincomeloss", "profitlossfromoperatingactivities",
+    "operatingincomeloss", "operatingincome", "profitlossfromoperatingactivities",
     "operatingprofitloss", "operatingprofit",
 )
 SEGMENT_AXIS_HINTS = (
-    "segment", "productorservice", "geographical", "geographic",
-    "businessline", "operatingsegment", "reportablesegment", "regionaxis",
+    "segment", "product", "geographical", "geographic", "businessline",
+    "operatingsegment", "reportablesegment", "regionaxis", "region",
 )
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
 _CACHE_DAYS = 7
