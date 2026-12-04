@@ -57,3 +57,100 @@ def test_parser_reports_invalid_xml_without_raising():
     report = segmenty.parse_instance(b"<not-xml")
     assert report["status"] == "parse_error"
     assert report["segments"] == []
+
+
+def test_instance_document_prefers_extracted_inline_xbrl_instance():
+    index = {
+        "directory": {"item": [
+            {"name": "sample.htm", "type": "file"},
+            {"name": "sample_htm.xml", "type": "file"},
+            {"name": "sample.xsd", "type": "file"},
+            {"name": "sample_cal.xml", "type": "file"},
+            {"name": "FilingSummary.xml", "type": "file"},
+        ]}
+    }
+    assert segmenty._instance_document(index, "sample.htm") == "sample_htm.xml"
+
+
+def test_summary_calculates_segment_margin_and_usd_share_only_with_matching_period():
+    raw = {
+        "status": "available",
+        "ticker": "TEST",
+        "coverage": {"reports_found": 2, "reports_parsed": 2},
+        "reports": [{"accession": "a1", "filed": "2025-02-01", "form": "10-K",
+                     "status": "available", "source": {"url": "https://www.sec.gov/a1"}}],
+        "segments": [{
+            "axis": "OperatingSegmentsAxis", "member": "Cloud",
+            "facts": [
+                {"metric": "revenue", "value": 125.0, "value_source": "125", "unit": "USD",
+                 "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                 "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                 "filing_url": "https://www.sec.gov/a1"},
+                {"metric": "operating_income", "value": 25.0, "value_source": "25", "unit": "USD",
+                 "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                 "concept": "OperatingIncomeLoss", "filing_url": "https://www.sec.gov/a1"},
+            ],
+        }],
+    }
+    result = segmenty.podsumowanie(raw, {"y": [["2024-12-31", 500.0]]})
+    row = result["segments"][0]["series"][0]
+    assert result["status"] == "available"
+    assert row["operating_margin"] == 0.2
+    assert row["revenue_share"] == 0.25
+    assert row["sources"] == ["https://www.sec.gov/a1"]
+
+
+def test_summary_does_not_estimate_share_when_currency_or_period_does_not_match():
+    raw = {
+        "status": "available", "reports": [],
+        "segments": [{
+            "axis": "ProductAxis", "member": "Hardware",
+            "facts": [{
+                "metric": "revenue", "value": 90.0, "value_source": "90", "unit": "EUR",
+                "start": "2024-01-01", "end": "2024-12-31", "filed": "2025-02-01",
+                "concept": "SalesRevenueNet", "filing_url": "https://www.sec.gov/a1",
+            }],
+        }],
+    }
+    result = segmenty.podsumowanie(raw, {"y": [["2024-12-31", 500.0]]})
+    row = result["segments"][0]["series"][0]
+    assert row["revenue_share"] is None
+    assert row["operating_margin"] is None
+
+
+def test_sec_fetch_pipeline_selects_instance_and_keeps_source(monkeypatch):
+    xml = b"""<xbrl xmlns="http://www.xbrl.org/2003/instance"
+      xmlns:us-gaap="http://fasb.org/us-gaap/2025"
+      xmlns:ex="http://example.com/taxonomy"
+      xmlns:xbrldi="http://xbrl.org/2006/xbrldi">
+      <context id="cloud"><entity><identifier scheme="x">1</identifier><segment>
+        <xbrldi:explicitMember dimension="ex:OperatingSegmentsAxis">ex:Cloud</xbrldi:explicitMember>
+      </segment></entity><period><startDate>2024-01-01</startDate><endDate>2024-12-31</endDate></period></context>
+      <unit id="usd"><measure>iso4217:USD</measure></unit>
+      <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="cloud" unitRef="usd">125</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
+    </xbrl>"""
+    class Response:
+        def __init__(self, data=None, content=b""):
+            self._data, self.content = data, content
+        def json(self):
+            return self._data
+    def fake_get(url, headers, timeout=60, tries=3):
+        if "/submissions/" in url:
+            return Response({"filings": {"recent": {
+                "form": ["10-K"], "accessionNumber": ["0000000001-25-000001"],
+                "filingDate": ["2025-02-01"], "primaryDocument": ["sample.htm"],
+            }}})
+        if url.endswith("/index.json"):
+            return Response({"directory": {"item": [
+                {"name": "sample_htm.xml", "type": "file"},
+                {"name": "sample_cal.xml", "type": "file"},
+            ]}})
+        if url.endswith("/sample_htm.xml"):
+            return Response(content=xml)
+        raise AssertionError(url)
+    monkeypatch.setattr(segmenty, "_sec_get", fake_get)
+    result = segmenty.pobierz_spolke("TEST", 1, headers={"User-Agent": "test"}, years=1)
+    assert result["status"] == "available"
+    assert result["coverage"]["reports_parsed"] == 1
+    assert result["segments"][0]["member"] == "Cloud"
+    assert result["segments"][0]["facts"][0]["filing_url"].endswith("/sample_htm.xml")
