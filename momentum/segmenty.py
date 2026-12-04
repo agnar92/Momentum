@@ -232,7 +232,7 @@ def _instance_document(index_data, primary_document):
 def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=False):
     """Pobierz ostatnie roczne instancje XBRL dla spółki.
 
-    Cache jest ważny 90 dni. W przypadku braku jednoznacznego pliku instancji
+    Cache zbiorczy jest ważny 7 dni; pliki źródłowe są cache'owane per accession. W przypadku braku jednoznacznego pliku instancji
     lub błędu SEC zwracany jest jawny status zamiast zgadywania źródła.
     """
     headers = headers or {"User-Agent": "Fundamenta research bot admin@example.com"}
@@ -360,7 +360,7 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
 
 
 def pobierz_wiele(tickers, mapa, cache_dir=None, headers=None, years=3, log=print, workers=3):
-    """Pobieranie segmentów z ograniczoną równoległością i cache 90-dniowym."""
+    """Pobieranie segmentów z ograniczoną równoległością i cache 7-dniowym."""
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
     eligible = [(ticker, mapa[ticker]) for ticker in tickers if ticker in mapa]
@@ -420,9 +420,9 @@ def _annual_fact_index(facts):
 def podsumowanie(report, consolidated_history=None):
     """Przygotuj bezpieczne serie segmentów do JSON i wykresów.
 
-    Liczy marżę tylko dla przychodów i wyniku operacyjnego o tej samej walucie
-    i okresie. Udział w przychodach pokazuje wyłącznie przy zgodnym okresie
-    i USD w historii skonsolidowanej. Nie estymuje wzrostu organicznego.
+    Liczy marżę z operating income albo osobno oznaczonego wyniku segmentu,
+    tylko przy zgodnej walucie i okresie. Udział w przychodach pokazuje wyłącznie
+    przy zgodnym okresie i USD w historii skonsolidowanej. Nie estymuje wzrostu organicznego.
     """
     report = report or {}
     status = report.get("status", "unavailable")
@@ -439,7 +439,7 @@ def podsumowanie(report, consolidated_history=None):
         "segments": [],
         "limitations": [
             "Wykres obejmuje wyłącznie roczne fakty XBRL z jednoznacznym pojedynczym wymiarem segmentowym.",
-            "Marża operacyjna jest liczona tylko z przychodów i wyniku operacyjnego w tej samej walucie i za ten sam okres.",
+            "Marża jest liczona z operating income lub osobno oznaczonego wyniku segmentu, tylko przy zgodnej walucie i okresie.",
             "Udział w przychodach jest pokazywany tylko przy zgodności daty końca roku i USD z historią skonsolidowaną.",
             "Dane segmentowe nie rozdzielają automatycznie wzrostu organicznego, wpływu FX ani przejęć.",
         ],
@@ -494,6 +494,11 @@ def podsumowanie(report, consolidated_history=None):
                 "sources": sorted({fact.get("filing_url") for fact in source_facts if fact.get("filing_url")}),
                 "concepts": sorted({fact.get("concept") for fact in source_facts if fact.get("concept")}),
             })
+        # Nie wolno liczyć CAGR na szeregu, który zmienił walutę raportowania.
+        currencies = {row["unit"] for row in series}
+        if len(currencies) > 1:
+            latest_currency = series[-1]["unit"]
+            series = [row for row in series if row["unit"] == latest_currency]
         cagr = None
         cagr_period = None
         if len(series) >= 2 and all(series[i + 1]["year"] == str(int(series[i]["year"]) + 1)
