@@ -332,8 +332,6 @@
             ["fcf_yield", "Stopa FCF"], ["dcf_pot", "Potencjał DCF"]],
     };
     // Surowe wskaźniki w czterech filarach oceny ogólnej. Wagi: 25 % na każdy filar.
-    const SKLAD_OGOLNEJ = { marze: ["gm", "om", "nm"], zwrot: ["roe", "roa", "roce", "roic"], bilans: ["de", "qr", "net_cash_mc"], przeplywy: ["fcf_margin", "akcje_3l"] };
-    const MIN_OGOLNEJ = { marze: 2, zwrot: 2, bilans: 2, przeplywy: 1 };
     // Składowe są medianami percentyli, żeby nie liczyć kilka razy niemal tego samego zjawiska.
     const mediana = (a) => { const x = a.slice().sort((u, v) => u - v), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
     const MIN_GRUPY = { wzrost: 4, sila: 3, wycena: 3 };
@@ -357,7 +355,6 @@
     // Ocena ogólna: wzrost 40 %, jakość 35 %, wycena 25 %. Każda część musi mieć pokrycie.
     // Scoring USA: fundamenty 90 % (Quality 40 / Growth 30 / Valuation 20), Momentum 10 %.
     // Ścieżka GPW pozostaje zgodna ze starszym scoringiem opartym na BiznesRadar.
-    const WAGI_OGOLNEJ = { wzrost: 0.40, sila: 0.35, wycena: 0.25 };
     const OGOLNA = [["wzrost", 0.40], ["sila", 0.35], ["wycena", 0.25]];
     const GROWTH_WAGI = { rev_ps_cagr3: 0.35, eps_norm_cagr3: 0.35, eps_growth_consistency: 0.20, sales_ps_accel: 0.10 };
     const QUALITY_GROUPS = {
@@ -372,7 +369,7 @@
     };
     function weightedPercentileScore(pct, weights, minimum = 1, required = []) {
         const entries = Object.entries(weights).filter(([field]) => ok(pct[field]));
-        if (entries.length < minimum || (required.length && !required.some((field) => entries.some(([name]) => name === field)))) return null;
+        if (entries.length < minimum || (required.length && !required.every((field) => entries.some(([name]) => name === field)))) return null;
         const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
         return total ? 10 * entries.reduce((sum, [field, weight]) => sum + pct[field] * weight, 0) / total : null;
     }
@@ -401,11 +398,11 @@
         });
         const valuation = weightedPercentileScore(valuationParts, valuationWeights, 2);
         const fundamental = [quality, growth, valuation].every(ok) ? (0.40 * quality + 0.30 * growth + 0.20 * valuation) / 0.90 : null;
-        return { wzrost: ok(growth) ? Math.round(growth * 10) / 10 : null,
-            sila: ok(quality) ? Math.round(quality * 10) / 10 : null,
-            quality: ok(quality) ? Math.round(quality * 10) / 10 : null,
-            wycena: ok(valuation) ? Math.round(valuation * 10) / 10 : null,
-            fundamental: ok(fundamental) ? Math.round(fundamental * 100) / 100 : null,
+        return { wzrost: ok(growth) ? Math.round(growth * 10000) / 10000 : null,
+            sila: ok(quality) ? Math.round(quality * 10000) / 10000 : null,
+            quality: ok(quality) ? Math.round(quality * 10000) / 10000 : null,
+            wycena: ok(valuation) ? Math.round(valuation * 10000) / 10000 : null,
+            fundamental: ok(fundamental) ? Math.round(fundamental * 1000000) / 1000000 : null,
             ogolna: ok(fundamental) ? Math.round(fundamental * 10) / 10 : null };
     }
     const POLA_WLASNE = [
