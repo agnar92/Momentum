@@ -319,21 +319,32 @@ def metryki(ex, fv, dzis=None, splity=()):
             else:
                 break
         m["dlug_rosnie_kw"] = n_
-    yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia") if ex.get(k)}
+    yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
 
     def akcje_na(e):
-        """liczba akcji na koniec roku obrotowego (dei, ± 120 dni), w dzisiejszych akcjach (po splitach)"""
+        """Liczba akcji na koniec roku obrotowego, w dzisiejszych akcjach (po splitach)."""
         z = [(d, v) for d, v in sh.items() if abs((F.D(d) - F.D(e)).days) <= 120] if sh else []
-        if not z and shd:                                  # bez dei (kilka klas akcji, np. GOOGL): średnia rozwodniona liczba akcji z roku obrotowego
+        if not z and shd:
             z = [(d, v) for d, v in shd.items() if abs((F.D(d) - F.D(e)).days) <= 45]
         if not z:
             return None
         d0, v0 = min(z, key=lambda x: abs((F.D(x[0]) - F.D(e)).days))
-        for d, r in splity or ():
-            if F.D(d) > F.D(d0) and r > 0:
-                v0 *= r
+        for d, ratio in splity or ():
+            if F.D(d) > F.D(d0) and ratio > 0:
+                v0 *= ratio
+        return v0
+
+    def akcje_rozwodnione(e):
+        """Średnia rozwodniona liczba akcji za rok obrotowy; zapas: liczba akcji na koniec roku."""
+        z = [(d, v) for d, v in shd.items() if abs((F.D(d) - F.D(e)).days) <= 120] if shd else []
+        if not z:
+            return akcje_na(e)
+        d0, v0 = min(z, key=lambda x: abs((F.D(x[0]) - F.D(e)).days))
+        for d, ratio in splity or ():
+            if F.D(d) > F.D(d0) and ratio > 0:
+                v0 *= ratio
         return v0
     # lata obrotowe: [koniec, przychody, zysk netto, FCF, SBC, zysk operacyjny, skup akcji, dywidendy, liczba akcji] — wykresy fazy na karcie
     for e in list(yr.get("rev", {}))[-12:]:
@@ -341,7 +352,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
         hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
                           _r(yr.get("op", {}).get(e), 0), _r(abs(sk) if sk is not None else (0 if yr.get("skup") else None), 0),
-                          _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0)])
+                          _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0), _r(akcje_rozwodnione(e), 0)])
     # splity spoza 5 lat notowań (np. NVDA 4:1 w 2021): skok liczby akcji ≈ całkowita wielokrotność rok do roku → przelicz wcześniejsze lata
     ak = [r[8] for r in hist["y"]]
     for k in range(len(ak) - 1, 0, -1):
@@ -355,6 +366,127 @@ def metryki(ex, fv, dzis=None, splity=()):
                             hist["y"][j][8] = _r(hist["y"][j][8] * mn, 0)
                     ak = [r[8] for r in hist["y"]]
     m.update(lynch_dane(yr, ch, hist["y"], m))
+
+    # Model fundamentalny Quality + Growth: wszystkie wskaźniki historyczne liczymy z danych rocznych.
+    def bliska_mapa(mapka, e, dni=120):
+        if not mapka:
+            return None
+        z = [(d, v) for d, v in mapka.items() if abs((F.D(d) - F.D(e)).days) <= dni]
+        return min(z, key=lambda x: abs((F.D(x[0]) - F.D(e)).days))[1] if z else None
+
+    raw_eps, normalized_eps, sales_per_share = [], [], []
+    fcf_margins, fcf_roics, op_margins, gross_profit_assets = [], [], [], []
+    for row in hist["y"]:
+        e, revenue, net_income, fcf, _, operating = row[:6]
+        diluted_shares = row[9] if len(row) > 9 and row[9] and row[9] > 0 else row[8]
+        if diluted_shares and diluted_shares > 0:
+            raw_eps.append((e, net_income / diluted_shares if net_income is not None else None))
+            sales_per_share.append((e, revenue / diluted_shares if revenue is not None and revenue > 0 else None))
+            interest = abs(yr.get("odsetki", {}).get(e) or 0.0)
+            pretax = yr.get("przed_pod", {}).get(e)
+            tax = yr.get("podatek", {}).get(e)
+            tax_rate = tax / pretax if tax is not None and pretax and pretax > 0 else 0.21
+            tax_rate = 0.21 if tax_rate < 0.10 else min(0.30, tax_rate)
+            eps_adjusted = ((operating - interest) * (1 - tax_rate) / diluted_shares) if operating is not None else None
+            normalized_eps.append((e, eps_adjusted))
+        else:
+            raw_eps.append((e, None))
+            normalized_eps.append((e, None))
+
+        if revenue is not None and revenue > 0:
+            if fcf is not None:
+                fcf_margins.append((e, fcf / revenue))
+            if operating is not None:
+                op_margins.append((e, operating / revenue))
+
+        equity_y = bliska_mapa(ch.get("eq"), e)
+        previous_year = F.wartosc_lata_temu(list(ch["eq"].items()), e, 1) if ch.get("eq") else None
+        cash_y = bliska_mapa(ch.get("cash"), e) or 0.0
+        short_investments = bliska_mapa(ch.get("sti"), e) or 0.0
+        debt_y = F.dlug(ex.get("debt", {}), e) if ex.get("debt") else 0.0
+        invested_y = equity_y + debt_y - cash_y - short_investments if equity_y is not None else None
+        invested_prev = None
+        if previous_year is not None:
+            previous_date = next((d for d, v in ch["eq"].items() if v == previous_year and abs((F.D(d) - F.D(e)).days) >= 300), None)
+            if previous_date:
+                debt_prev = F.dlug(ex.get("debt", {}), previous_date) if ex.get("debt") else 0.0
+                cash_prev = bliska_mapa(ch.get("cash"), previous_date) or 0.0
+                sti_prev = bliska_mapa(ch.get("sti"), previous_date) or 0.0
+                invested_prev = previous_year + debt_prev - cash_prev - sti_prev
+        invested_capital = (invested_y + invested_prev) / 2 if invested_y is not None and invested_prev is not None and invested_y > 0 and invested_prev > 0 else invested_y
+        if fcf is not None and invested_capital is not None and invested_capital > 0:
+            fcf_roics.append((e, fcf / invested_capital))
+
+        gross_profit = yr.get("gp", {}).get(e)
+        assets_y = bliska_mapa(ch.get("assets"), e)
+        if gross_profit is not None and assets_y is not None and assets_y > 0:
+            gross_profit_assets.append((e, gross_profit / assets_y))
+
+    def cagr_serie(series, years=3):
+        if len(series) < years + 1:
+            return None
+        start_date, start_value = series[-years - 1]
+        end_date, end_value = series[-1]
+        if start_value is None or end_value is None or start_value <= 0 or end_value <= 0:
+            return None
+        days = (F.D(end_date) - F.D(start_date)).days
+        if not 330 * years <= days <= 430 * years:
+            return None
+        return (end_value / start_value) ** (1 / years) - 1
+
+    def slope(values):
+        if len(values) < 3:
+            return None
+        xs = list(range(len(values)))
+        x_mean, y_mean = sum(xs) / len(xs), sum(values) / len(values)
+        den = sum((x - x_mean) ** 2 for x in xs)
+        return sum((x - x_mean) * (y - y_mean) for x, y in zip(xs, values)) / den if den else None
+
+    # Spójna podstawa EPS: znormalizowany EPS używamy tylko, jeśli mamy min. 4 obserwacje;
+    # inaczej cały szereg PEG-H opiera się na rozwodnionym EPS raportowanym (bez mieszania metod).
+    normalized_count = sum(v is not None for _, v in normalized_eps)
+    eps_series = normalized_eps if normalized_count >= 4 else raw_eps
+    m["eps_norm_source"] = "operacyjny" if eps_series is normalized_eps else "raportowany (brak historii danych operacyjnych)"
+    m["rev_ps_cagr3"] = cagr_serie(sales_per_share, 3)
+    m["eps_norm_cagr3"] = cagr_serie(eps_series, 3)
+
+    annual_eps_growth = []
+    for (date0, eps0), (date1, eps1) in zip(eps_series[-6:-1], eps_series[-5:]):
+        days = (F.D(date1) - F.D(date0)).days
+        if 330 <= days <= 430 and eps0 is not None and eps0 > 0 and eps1 is not None:
+            growth = eps1 / eps0 - 1
+            annual_eps_growth.append(max(-0.75, min(1.0, growth)))
+    m["eps_growth_observations"] = len(annual_eps_growth)
+    m["eps_growth_consistency"] = sum(x > 0 for x in annual_eps_growth) / len(annual_eps_growth) if len(annual_eps_growth) >= 3 else None
+    if len(annual_eps_growth) >= 3:
+        sorted_growth = sorted(annual_eps_growth)
+        mid = len(sorted_growth) // 2
+        m["eps_growth_median5"] = sorted_growth[mid] if len(sorted_growth) % 2 else (sorted_growth[mid - 1] + sorted_growth[mid]) / 2
+    else:
+        m["eps_growth_median5"] = None
+
+    sales_growth = [b[1] / a[1] - 1 for a, b in zip(sales_per_share[-6:-1], sales_per_share[-5:])
+                    if a[1] is not None and a[1] > 0 and b[1] is not None]
+    m["sales_ps_accel"] = slope(sales_growth)
+    def average_recent(series, years=5, minimum=3):
+        values = [v for _, v in series[-years:] if v is not None and math.isfinite(v)]
+        return sum(values) / len(values) if len(values) >= minimum else None
+    m["fcf_margin_5y"] = average_recent(fcf_margins)
+    m["fcf_roic_5y"] = average_recent(fcf_roics)
+    m["oper_margin_5y"] = average_recent(op_margins)
+    m["gross_profit_assets"] = average_recent(gross_profit_assets)
+    fcf_recent = [v for _, v in [(row[0], row[3]) for row in hist["y"][-5:]] if v is not None]
+    m["fcf_positive_years5"] = sum(v > 0 for v in fcf_recent) if len(fcf_recent) >= 3 else None
+    m["fcf_positive_rate5"] = sum(v > 0 for v in fcf_recent) / len(fcf_recent) if len(fcf_recent) >= 3 else None
+
+    latest_eps = eps_series[-1][1] if eps_series else None
+    m["eps_positive"] = 1.0 if latest_eps is not None and latest_eps > 0 else (0.0 if latest_eps is not None else None)
+    if m.get("op_ttm") is not None:
+        interest_ttm = abs(m.get("odsetki_ttm") or 0.0)
+        m["interest_coverage"] = min(50.0, max(0.0, m["op_ttm"]) / interest_ttm) if interest_ttm > 0 else (50.0 if m["op_ttm"] > 0 else 0.0)
+    pe_basis = m.get("pe_norm") if m.get("pe_norm") is not None and m["pe_norm"] > 0 else m.get("pe")
+    m["pe_norm_score"] = pe_basis if pe_basis is not None and pe_basis > 0 else None
+    m["peg_h"] = pe_basis / (100 * m["eps_growth_median5"]) if pe_basis and pe_basis > 0 and m.get("eps_growth_median5") and m["eps_growth_median5"] > 0 else None
     # ostatnie 12 mies. (punkt „12 m” na wykresach): przychody, zysk operacyjny, skup, dywidendy, liczba akcji
     sk12, dv12 = ost12("skup"), ost12("dyw") if "dyw" in q else None
     if dv12 is None and yr.get("dyw") and rt and abs((F.D(list(yr["dyw"])[-1]) - F.D(rt[-1][0])).days) <= 200:
@@ -434,7 +566,7 @@ def rozklady(rows):
     for p, _ in surowe:
         for r in rows:
             v = r["m"].get(p)
-            if v is not None and not (p in ("pe", "peg", "pfcf", "ps") and v <= 0) and not (p == "de" and v < 0):
+            if v is not None and not (p in ("pe", "peg", "peg_h", "pe_norm_score", "pfcf", "ps") and v <= 0) and not (p == "de" and v < 0):
                 out.setdefault("wszystkie", {}).setdefault(p, []).append(round(v, 4))
     return {s: {p: sorted(v) for p, v in d.items() if len(v) >= 5} for s, d in out.items()}
 
@@ -445,26 +577,53 @@ def _pct(x):
 
 
 # --- oceny względem sektora --------------------------------------------------------------------------------------
+# Model fundamentalny: Quality 40 %, Growth 30 %, Valuation 20 %.
+# Wszystkie percentyle liczymy względem całego uniwersum. Braki danych nie są imputowane.
+GROWTH_WAGI = {
+    "rev_ps_cagr3": 0.35,
+    "eps_norm_cagr3": 0.35,
+    "eps_growth_consistency": 0.20,
+    "sales_ps_accel": 0.10,
+}
+QUALITY_GRUPY = {
+    "rentownosc": (("gross_profit_assets", "fcf_roic_5y", "eps_positive"), 0.35, 2),
+    "gotowka": (("fcf_margin_5y", "fcf_positive_rate5"), 0.25, 1),
+    "bezpieczenstwo": (("de", "net_cash_mc", "ocf_dlug", "interest_coverage"), 0.20, 2),
+    "akcjonariusze": (("oper_margin_5y", "akcje_3l"), 0.20, 1),
+}
+VALUATION_GRUPY = {
+    "mnozniki": (("pe_norm_score", "peg_h"), 0.50, 1),
+    "gotowka": (("fcf_yield", "dcf_pot"), 0.50, 1),
+}
 SILA_SUROWE = [
-    ("gm", 1), ("om", 1), ("nm", 1), ("roe", 1), ("roa", 1), ("roce", 1), ("fcf_margin", 1),
-    ("de", -1), ("qr", 1), ("net_cash_mc", 1), ("akcje_3l", -1), ("capex_przych", -1), ("kapital_3l", -1), ("roic", 1),
+    ("gross_profit_assets", 1), ("fcf_roic_5y", 1), ("eps_positive", 1),
+    ("fcf_margin_5y", 1), ("fcf_positive_rate5", 1),
+    ("de", -1), ("net_cash_mc", 1), ("ocf_dlug", 1), ("interest_coverage", 1),
+    ("oper_margin_5y", 1), ("akcje_3l", -1),
 ]
-# Każdy filar liczy się raz. Mediana percentyli ogranicza wpływ kilku silnie skorelowanych wskaźników.
-SKLAD_OGOLNEJ = {
-    "marze": (("gm", "om", "nm"), 2),
-    "zwrot": (("roe", "roa", "roce", "roic"), 2),
-    "bilans": (("de", "qr", "net_cash_mc"), 2),
-    "przeplywy": (("fcf_margin", "akcje_3l"), 1),
-}
 GRUPY = {
-    "wzrost": [("rev_1y", 1), ("rev_cagr3", 1), ("rev_cagr5", 1), ("ni_1y", 1), ("ni_5y", 1), ("eps_next5", 1), ("rev_lata_10", 1), ("zysk_lata", 1), ("przysp", 1)],
-    "sila": [("marze", 1), ("zwrot", 1), ("bilans", 1), ("przeplywy", 1)],
-    "wycena": [("pe", -1), ("peg", -1), ("ps", -1), ("pfcf", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
+    "wzrost": [(p, 1) for p in GROWTH_WAGI],
+    "sila": [(p, 1) for p in SILA_SUROWE],
+    "wycena": [("pe_norm_score", -1), ("peg_h", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
 }
-# Ocena ogólna łączy potencjał wzrostu, jakość i cenę. Każda część musi mieć wystarczające dane.
-WAGI_OGOLNEJ = {"wzrost": 0.40, "sila": 0.35, "wycena": 0.25}
-MIN_GRUPY = {"wzrost": 4, "sila": 3, "wycena": 3}
-OGOLNA = [("wzrost", 0.40), ("sila", 0.35), ("wycena", 0.25)]
+WAGI_OGOLNEJ = {"wzrost": 0.30, "sila": 0.40, "wycena": 0.20}
+MIN_GRUPY = {"wzrost": 2, "sila": 3, "wycena": 2}
+OGOLNA = [("sila", 0.40), ("wzrost", 0.30), ("wycena", 0.20)]
+POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["pe", "peg", "peg_h", "pe_norm", "pfcf", "ps", "div", "roic"]
+
+def _mediana_wartosci(values):
+    values = sorted(v for v in values if v is not None)
+    if not values:
+        return None
+    n = len(values)
+    return values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2
+
+def _wynik_wazony(pct, weights, minimum=1, wymagane=()):
+    available = [(p, w) for p, w in weights.items() if pct.get(p) is not None]
+    if len(available) < minimum or (wymagane and not any(p in dict(available) for p in wymagane)):
+        return None
+    total_weight = sum(w for _, w in available)
+    return 10 * sum(pct[p] * w for p, w in available) / total_weight if total_weight else None
 
 
 def percentyle(rows, pole, kier, grupa=None):
@@ -474,7 +633,7 @@ def percentyle(rows, pole, kier, grupa=None):
     od_sek = {}
     for r in rows:
         v = r["m"].get(pole)
-        if v is not None and not (pole in ("pe", "peg", "pfcf", "ps") and v <= 0) and not (pole == "de" and v < 0):
+        if v is not None and not (pole in ("pe", "peg", "peg_h", "pe_norm_score", "pfcf", "ps") and v <= 0) and not (pole == "de" and v < 0):
             od_sek.setdefault(klucz(r), []).append(v)
     out = []
     for r in rows:
@@ -491,14 +650,14 @@ def percentyle(rows, pole, kier, grupa=None):
 
 
 BRAK = 0.5                       # punkty (percentyl) za wskaźnik bez danych
-POLA_MEDIAN = [p for p, _ in GRUPY["wzrost"]] + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["fpe", "pb", "div", "roic"]
+POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["pe", "fpe", "peg", "peg_h", "pe_norm", "ps", "pfcf", "pb", "div", "roic"]
 
 
 def mediany(rows):
     """{pole: mediana wszystkich spółek} — punkt odniesienia przy każdym wskaźniku na karcie (użytkownik: odniesienie do innych akcji, nie do sektorów)."""
     out = {}
     for p in POLA_MEDIAN:
-        v = sorted(r["m"][p] for r in rows if r["m"].get(p) is not None and not (p in ("pe", "fpe", "peg", "pfcf", "ps", "pb") and r["m"][p] <= 0) and not (p == "de" and r["m"][p] < 0))
+        v = sorted(r["m"][p] for r in rows if r["m"].get(p) is not None and not (p in ("pe", "fpe", "peg", "peg_h", "pe_norm", "pe_norm_score", "pfcf", "ps", "pb") and r["m"][p] <= 0) and not (p == "de" and r["m"][p] < 0))
         out[p] = (v[len(v) // 2] if len(v) % 2 else (v[len(v) // 2 - 1] + v[len(v) // 2]) / 2) if len(v) >= 5 else None
     return out
 
@@ -529,41 +688,73 @@ def cykliczna(m):
 
 
 def oceny(rows):
-    """Percentyle 0–1; wyniki 0–10 liczone wyłącznie z dostępnych danych, bez neutralnego punktowania braków."""
+    """Quality 40 % + Growth 30 % + Valuation 20 %, normalizowane do 100 % fundamentów."""
+    all_fields = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for group, (fields, _, _) in VALUATION_GRUPY.items() for p in fields]
     for r in rows:
         m = r["m"]
         m["net_cash_mc"] = m["net_cash"] / m["mcap"] if m.get("net_cash") is not None and m.get("mcap") else None
         m["fcf_yield"] = m["fcf_ttm"] / m["mcap"] if m.get("fcf_ttm") is not None and m.get("mcap") else None
         r["pct"] = {}
-    surowe_grupy = {"wzrost": GRUPY["wzrost"], "sila": SILA_SUROWE, "wycena": GRUPY["wycena"]}
-    for pola in surowe_grupy.values():
-        for pole, kier in pola:
-            for r, p in zip(rows, percentyle(rows, pole, kier)):
-                r["pct"][pole] = p
+
+    directions = {p: 1 for p in GROWTH_WAGI}
+    directions.update({p: direction for p, direction in SILA_SUROWE})
+    directions.update({"pe_norm_score": -1, "peg_h": -1, "fcf_yield": 1, "dcf_pot": 1})
+    for field in dict.fromkeys(all_fields):
+        for r, value in zip(rows, percentyle(rows, field, directions.get(field, 1))):
+            r["pct"][field] = value
+
     for r in rows:
-        for nazwa, (pola, minimum) in SKLAD_OGOLNEJ.items():
-            wartosci = sorted(r["pct"][p] for p in pola if r["pct"].get(p) is not None)
-            if len(wartosci) >= minimum:
-                n = len(wartosci)
-                r["pct"][nazwa] = wartosci[n // 2] if n % 2 else (wartosci[n // 2 - 1] + wartosci[n // 2]) / 2
-            else:
-                r["pct"][nazwa] = None
-        if cykliczna(r["m"]):
-            r["pct"]["peg"] = None
-    wszystkie = sum(len(p) for p in surowe_grupy.values())
-    for r in rows:
-        n = sum(1 for pola in surowe_grupy.values() for p, _ in pola if r["pct"].get(p) is not None)
-        o = {}
-        for g, pola in GRUPY.items():
-            v = [r["pct"][p] for p, _ in pola if r["pct"].get(p) is not None]
-            minimum = MIN_GRUPY[g]
-            o[g] = round(10 * sum(v) / len(v), 1) if len(v) >= minimum else None
-        o["ogolna"] = round(sum(o[g] * w for g, w in WAGI_OGOLNEJ.items()), 1) if all(o[g] is not None for g in WAGI_OGOLNEJ) else None
-        r["pct"]["ogolna"] = o["ogolna"] / 10 if o["ogolna"] is not None else None
-        r["oceny"] = o
-        slabe = [g for g, pola in surowe_grupy.items() if sum(1 for p, _ in pola if r["pct"].get(p) is not None) < MIN_GRUPY[g]]
-        r["kompletnosc"] = dict(liczone=n, wszystkie=wszystkie, niepelne=n < 0.75 * wszystkie or bool(slabe), kategorie=slabe,
-                                ogolna_liczone=sum(o[g] is not None for g in WAGI_OGOLNEJ), ogolna_wszystkie=len(WAGI_OGOLNEJ))
+        pct = r["pct"]
+        is_cyclical = cykliczna(r["m"])
+        if is_cyclical:
+            # W szczycie cyklu niski P/E i szybki EPS historyczny mogą fałszywie wyglądać atrakcyjnie.
+            pct["pe_norm_score"] = None
+            pct["peg_h"] = None
+
+        growth = _wynik_wazony(pct, GROWTH_WAGI, minimum=2, wymagane=("rev_ps_cagr3", "eps_norm_cagr3"))
+        quality_parts = {}
+        quality_weights = {}
+        for name, (fields, weight, minimum) in QUALITY_GRUPY.items():
+            values = [pct.get(field) for field in fields if pct.get(field) is not None]
+            quality_parts[name] = _mediana_wartosci(values) if len(values) >= minimum else None
+            quality_weights[name] = weight
+        quality = _wynik_wazony(quality_parts, quality_weights, minimum=3)
+
+        valuation_parts = {}
+        valuation_weights = {}
+        for name, (fields, weight, minimum) in VALUATION_GRUPY.items():
+            values = [pct.get(field) for field in fields if pct.get(field) is not None]
+            valuation_parts[name] = _mediana_wartosci(values) if len(values) >= minimum else None
+            valuation_weights[name] = weight
+        valuation = _wynik_wazony(valuation_parts, valuation_weights, minimum=2)
+
+        fundamental = ((0.40 * quality + 0.30 * growth + 0.20 * valuation) / 0.90
+                       if all(value is not None for value in (quality, growth, valuation)) else None)
+        scores = {
+            "wzrost": round(growth, 1) if growth is not None else None,
+            "sila": round(quality, 1) if quality is not None else None,
+            "quality": round(quality, 1) if quality is not None else None,
+            "wycena": round(valuation, 1) if valuation is not None else None,
+            "fundamental": round(fundamental, 2) if fundamental is not None else None,
+            "ogolna": round(fundamental, 1) if fundamental is not None else None,
+        }
+        r["oceny"] = scores
+        pct["ogolna"] = fundamental / 10 if fundamental is not None else None
+
+        scored_count = sum(pct.get(field) is not None for field in dict.fromkeys(all_fields))
+        missing_groups = [name for name, value in (("wzrost", growth), ("sila", quality), ("wycena", valuation)) if value is None]
+        r["kompletnosc"] = {
+            "liczone": scored_count,
+            "wszystkie": len(set(all_fields)),
+            "niepelne": scored_count < 0.75 * len(set(all_fields)) or bool(missing_groups),
+            "kategorie": missing_groups,
+            "ogolna_liczone": sum(value is not None for value in (growth, quality, valuation)),
+            "ogolna_wszystkie": 3,
+            "filary": quality_parts,
+            "wycena": valuation_parts,
+            "cykliczna": is_cyclical,
+        }
+
     med = mediany(rows)
     for r in rows:
         r["med500"] = med

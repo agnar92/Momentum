@@ -51,7 +51,7 @@ def surowe(ceny, benchmark="SPY"):
 
 
 def ocen(rows, ceny, benchmark="SPY"):
-    """Dodaje osobne wyniki GARP, Momentum i łączony; brak danych nie dostaje punktów neutralnych."""
+    """Dodaje wynik fundamentalny Quality/Growth/Valuation i 10-procentowe potwierdzenie Momentum."""
     raw = surowe(ceny, benchmark)
     keys = ("ret_12_1", "rs_12_1", "rs_6m")
     for r in rows:
@@ -70,11 +70,12 @@ def ocen(rows, ceny, benchmark="SPY"):
         momentum = (0.4 * p["ret_12_1"] + 0.4 * p["rs_12_1"] + 0.2 * p["rs_6m"]) * 10 if all(x is not None for x in components) else None
         o = r.get("oceny") or {}
         growth, quality, value = o.get("wzrost"), o.get("sila"), o.get("wycena")
-        garp = (0.40 * growth + 0.35 * quality + 0.25 * value
-                if all(_ok(x) for x in (growth, quality, value)) else None)
-        combined = 0.70 * garp + 0.30 * momentum if _ok(garp) and _ok(momentum) else None
+        fundamental = ((0.30 * growth + 0.40 * quality + 0.20 * value) / 0.90
+                       if all(_ok(x) for x in (growth, quality, value)) else None)
+        combined = 0.90 * fundamental + 0.10 * momentum if _ok(fundamental) and _ok(momentum) else None
         r["momentum"] = {**m, "percentyle": p, "score": round(momentum, 2) if momentum is not None else None}
-        r["garp_score"] = round(garp, 2) if garp is not None else None
+        r["fundamental_score"] = round(fundamental, 2) if fundamental is not None else None
+        r["garp_score"] = round(fundamental, 2) if fundamental is not None else None  # alias zgodności dla istniejących widoków
         r["combined_score"] = round(combined, 2) if combined is not None else None
     ranked = sorted((r for r in rows if r.get("combined_score") is not None),
                     key=lambda r: r["combined_score"], reverse=True)
