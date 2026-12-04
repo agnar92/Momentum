@@ -141,3 +141,12 @@ Karta spółki generuje osobny raport `m.business_quality` z sześcioma filarami
 - Wskaźnik przychodów na rozwodnioną akcję jest liczony bezpośrednio jako przychody / średnia rozwodniona liczba akcji z danego roku. Nie korzystamy z nieistniejącego pola w historii.
 - Nadal nie odejmujemy nakładów na przejęcia od przychodów ani nie nazywamy reszty wzrostem organicznym. Do tego potrzebne są ujawnienia o przychodach przejętych podmiotów, zbyciach i wpływie FX w raportach zarządu (MD&A) lub danych segmentowych.
 - Wydatki na przejęcia są przepływem gotówki i mogą być ujemne/zmienne; brak tagu SEC oznacza brak danych, a nie automatycznie zero.
+
+
+### Benchmark branżowy i sektorowy
+
+- Dla porównywalnych wskaźników procentowych i wskaźników konwersji panel pokazuje medianę innych spółek z tej samej branży.
+- Jeśli branża ma mniej niż 5 innych spółek z dostępną daną, używana jest mediana sektora (również wymaga minimum 5 innych spółek).
+- Spółka nie jest wliczana do własnej mediany. Wartość benchmarku pokazuje liczebność próby.
+- Nie porównujemy w ten sposób kwot bezwzględnych (np. wydatków na skup i dywidend), ponieważ wielkość firmy zniekształcałaby taki benchmark.
+- Benchmark pochodzi z bieżącego uniwersum analizowanego w danym przebiegu generatora, a nie z pełnej populacji wszystkich spółek w gospodarce. Różnice modeli biznesowych wewnątrz branży nadal wymagają ostrożności.
