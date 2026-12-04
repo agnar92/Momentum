@@ -567,3 +567,33 @@ button.maly { font-size: 11px; padding: 2px 8px; }
 
 .bq-benchmark{font-size:11px;color:var(--tekst2);margin-top:7px;line-height:1.4;padding-top:6px;border-top:1px solid var(--siatka)}
 .bq-benchmark b{color:var(--tekst)}
+
+
+/* raportowane segmenty działalności */
+.seg-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.seg-top h2 { margin:0 0 2px; }
+.seg-status { display:inline-block; padding:6px 10px; border-radius:8px; background:var(--zielony-tlo); color:var(--zielony-t); font-weight:700; font-size:12px; }
+.seg-note { color:var(--tekst2); background:var(--tlo2); border:1px solid var(--linia); border-radius:9px; padding:10px 12px; margin:10px 0; }
+.seg-coverage { color:var(--tekst2); font-size:12px; margin:4px 0 12px; }
+.seg-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.seg-card { min-width:0; border:1px solid var(--linia); border-radius:12px; padding:12px; background:var(--karta); }
+.seg-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.seg-head h3 { margin:0; font-size:16px; }
+.seg-axis { display:block; color:var(--tekst2); font-size:11px; overflow-wrap:anywhere; }
+.seg-latest { text-align:right; }
+.seg-latest b { display:block; font-size:18px; }
+.seg-latest small,.seg-stats small { display:block; color:var(--tekst2); font-size:11px; }
+.seg-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.seg-stats > div { background:var(--tlo2); border:1px solid var(--linia); border-radius:8px; padding:7px; min-width:0; }
+.seg-stats b { display:block; margin-top:3px; font-size:14px; }
+.seg-charts { display:grid; grid-template-columns:1fr; gap:8px; }
+.seg-charts > div { min-width:0; font-size:12px; }
+.seg-chart { min-width:0; }
+.seg-source { margin-top:8px; color:var(--tekst2); font-size:11px; }
+.seg-source a { margin-right:4px; }
+.seg-disclaimer { margin-top:12px; padding:10px; border-left:3px solid var(--zolty); background:var(--tlo2); color:var(--tekst2); font-size:12px; }
+.seg-reports { margin-top:10px; color:var(--tekst2); font-size:12px; }
+.seg-reports ul { margin:6px 0 0 18px; padding:0; }
+.seg-warning { margin-top:8px; color:var(--zolty); font-size:11px; }
+@media (max-width:760px) { .seg-grid { grid-template-columns:1fr; } }
+@media (max-width:420px) { .seg-stats { gap:5px; } .seg-stats > div { padding:6px 5px; } .seg-stats b { font-size:12px; } .seg-latest b { font-size:15px; } }
