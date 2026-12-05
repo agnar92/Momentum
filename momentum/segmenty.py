@@ -469,7 +469,14 @@ def podsumowanie(report, consolidated_history=None):
         "coverage": report.get("coverage") or {},
         "fetched_at": report.get("fetched_at"),
         "reports": [
-            {k: item.get(k) for k in ("accession", "filed", "form", "document", "status")}
+            {
+                "accession": item.get("accession") or (item.get("source") or {}).get("accession"),
+                "filed": item.get("filed") or (item.get("source") or {}).get("filed"),
+                "form": item.get("form") or (item.get("source") or {}).get("form"),
+                "document": item.get("document"),
+                "status": item.get("status"),
+                "url": (item.get("source") or {}).get("url"),
+            }
             for item in report.get("reports", [])
         ],
         "segments": [],
