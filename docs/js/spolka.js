@@ -295,7 +295,7 @@
                     <div><small>Zmiana udziału</small><b class="${s.share_change_pp === null || s.share_change_pp === undefined ? "" : s.share_change_pp >= 0 ? "plus" : "minus"}">${shareChange}</b><small>${esc(sharePeriod)}</small></div>
                 </div>
                 <div class="seg-charts"><div><b>Przychody segmentu</b><div id="${revenueId}" class="seg-chart"></div></div>
-                    ${hasMargin ? `<div><b>Marża operacyjna</b><div id="${marginId}" class="seg-chart"></div></div>` : ""}
+                    ${hasMargin ? `<div><b>${esc(profitLabel)}</b><div id="${marginId}" class="seg-chart"></div></div>` : ""}
                     ${hasShare ? `<div><b>Udział w przychodach grupy</b><div id="${shareId}" class="seg-chart"></div></div>` : ""}
                 </div>
                 <div class="seg-source">${sourceLinks || "Brak linku do źródłowego filing."}</div>
