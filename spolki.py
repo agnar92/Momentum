@@ -388,6 +388,11 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None, se
         r["m"]["cykl_peg"] = ocena.cykliczna(r["m"]) or None
     ocena.oceny(rows)
     momentum_score.ocen(rows, px)
+    # Jedyny ranking listy: wynik fundamentalny Quality + Growth. Momentum i wycena są niezależne.
+    ranked = sorted((r for r in rows if r.get("fundamental_score") is not None), key=lambda r: r["fundamental_score"], reverse=True)
+    miejsca = {id(r): i for i, r in enumerate(ranked, 1)}
+    for r in rows:
+        r["rank"] = miejsca.get(id(r))
     pes = sorted(r["m"]["pe"] for r in rows if r["m"].get("pe") and r["m"]["pe"] > 0)
     pe67 = pes[int(len(pes) * 2 / 3)] if pes else None
     for r in rows:
@@ -473,9 +478,9 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
                           roe=r["m"].get("roe"), de=r["m"].get("de"), eps_next5=r["m"].get("eps_next5"), sp=r["m"].get("spadek_2l"), ow=len(r["ostrzezenia"]) or None, dw=r["m"].get("dywidenda_stabilna") or None, ik=r["m"].get("ins_kupujacy") or None, cy=1 if ocena.cykliczna(r["m"]) else None, csz=1 if r["m"].get("cykl_szczyt") else None,
                           zd=sum(1 for z in r["zdarzenia"] or [] if z["poz"] == 2) or None, om=r["m"].get("od_maks_12m"),
                           kp=[r["kompletnosc"]["liczone"], r["kompletnosc"]["wszystkie"], r["kompletnosc"]["niepelne"]],
-                          garp=r.get("fundamental_score", r.get("garp_score")), fundamental=r.get("fundamental_score", r.get("garp_score")), mom=r.get("momentum", {}).get("score"), combined=r.get("combined_score"), combined_rank=r.get("combined_rank"),
+                          garp=r.get("fundamental_score", r.get("garp_score")), fundamental=r.get("fundamental_score", r.get("garp_score")), mom=r.get("momentum", {}).get("score"),
                           mom_12_1=r.get("momentum", {}).get("ret_12_1"), mom_rs_12_1=r.get("momentum", {}).get("rs_12_1"), mom_rs_6m=r.get("momentum", {}).get("rs_6m")))
-        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "fundamental_score", "combined_score", "combined_rank", "segmenty")}
+        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "fundamental_score", "segmenty")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r["ceny"] else None
         karta["generated_at"] = today.isoformat()
         karta["fv_data"] = r.get("fv_data") or today.isoformat()     # data odczytu wskaźników Finviz (przy zapasie — starsza)

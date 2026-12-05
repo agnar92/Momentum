@@ -51,9 +51,9 @@ def test_oceny_percentyle_w_calej_liscie():
     )) for i in range(10)]
     O.oceny(rows)
     assert rows[9]["pct"]["rev_ps_cagr3"] > rows[0]["pct"]["rev_ps_cagr3"]
-    assert rows[0]["pct"]["pe_norm_score"] > rows[9]["pct"]["pe_norm_score"]  # niższe P/E = lepiej
+    assert "pe_norm_score" not in rows[0]["pct"]  # wycena nie jest częścią percentyli scoringu
     assert rows[0]["oceny"]["ogolna"] is None                                 # za mało wskaźników
-    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 24
+    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 20
 
 
 def test_strategie_i_typy():
@@ -389,16 +389,16 @@ def _fundamental_rows(n=30):
     return rows
 
 
-def test_new_score_quality_growth_valuation_weights():
+def test_fundamental_score_uses_only_quality_and_growth():
     rows = _fundamental_rows()
     O.oceny(rows)
     r = rows[-1]
     o = r["oceny"]
-    expected = (0.40 * o["sila"] + 0.30 * o["wzrost"] + 0.20 * o["wycena"]) / 0.90
+    expected = (0.40 * o["sila"] + 0.30 * o["wzrost"]) / 0.70
     assert abs(o["fundamental"] - expected) < 0.001
     assert o["ogolna"] == round(o["fundamental"], 1)
-    assert r["kompletnosc"]["ogolna_liczone"] == 3
-    assert r["pct"]["peg_h"] is not None
+    assert r["kompletnosc"]["ogolna_liczone"] == 2
+    assert "peg_h" not in r["pct"]
     assert r["pct"]["qr"] is not None
     assert r["pct"]["debt_assets"] > rows[0]["pct"]["debt_assets"]
 
@@ -447,14 +447,14 @@ def test_fcf_conversion_uses_median_and_ignores_near_zero_or_missing_earnings():
     assert O.history_fcf_conversion([(10, 10), (None, 12), (15, -2), (20, 20)]) is None
 
 
-def test_fundamental_score_requires_all_three_pillars():
+def test_fundamental_score_does_not_require_valuation_data():
     rows = _fundamental_rows(12)
     for row in rows:
         row["m"]["fcf_ttm"] = None
         row["m"]["dcf_pot"] = None
     O.oceny(rows)
     assert rows[0]["oceny"]["wycena"] is None
-    assert rows[0]["oceny"]["fundamental"] is None
+    assert rows[0]["oceny"]["fundamental"] is not None
 
 
 def test_cyclical_company_is_not_scored_by_peg_h():
@@ -463,6 +463,6 @@ def test_cyclical_company_is_not_scored_by_peg_h():
         row["m"]["cykliczna"] = 80
         row["m"]["cykl_spadki"] = 2
     O.oceny(rows)
-    assert rows[-1]["pct"]["peg_h"] is None
-    assert rows[-1]["pct"]["pe_norm_score"] is None
+    assert "peg_h" not in rows[-1]["pct"]
+    assert "pe_norm_score" not in rows[-1]["pct"]
 

@@ -449,7 +449,7 @@
         S.g = d ? d.g : W.ok(M.dcf_g) ? M.dcf_g : (W.ok(M.rev_cagr3) ? Math.max(0, Math.min(0.25, M.rev_cagr3)) : 0.08);
         S.marza = d ? d.marza : W.ok(M.dcf_marza) ? M.dcf_marza : (W.ok(M.fcf_margin) && M.fcf_margin > 0 ? M.fcf_margin : 0.1);
         S.r = p.r; S.tg = p.tg; S.lata = p.lata; S.wyg = p.wygaszanie;
-        S.eps = M.peg_norm_uzyte && W.ok(M.eps_norm) ? M.eps_norm : M.eps; S.geps = W.ok(M.eps_growth_median5) ? M.eps_growth_median5 : (GPW && W.ok(M.ni_cagr3) ? M.ni_cagr3 : 0);
+        S.eps = W.ok(M.eps_norm) && M.eps_norm > 0 ? M.eps_norm : M.eps; S.geps = W.ok(M.eps_growth_cagr3_median) ? M.eps_growth_cagr3_median : (GPW && W.ok(M.ni_cagr3) ? M.ni_cagr3 : 0);
     }
     const parDcf = () => ({ rev: W.ok(M.dcf_rev) ? M.dcf_rev : M.rev_ttm, marza: S.marza, g: S.g, akcje: M.shares, gotowka: M.cash || 0, dlug: W.ok(M.dcf_dlug) ? M.dcf_dlug : (M.debt || 0), r: S.r, tg: S.tg, lata: S.lata, wyg: S.wyg });
     function margines5() {
@@ -460,29 +460,50 @@
     }
     function wycena() {
         const el = $("wycena");
-        el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><h2>Wycena</h2><div class="pod">Najpierw PEG (cena do wzrostu zysku — moment zakupu dobrej spółki), przełącz na DCF (zdyskontowane wolne przepływy). Zmieniaj założenia.</div></div>
-          <div class="zakladki"><button data-tab="peg" class="${S.tab === "peg" ? "akt" : ""}">PEG</button><button data-tab="dcf" class="${S.tab === "dcf" ? "akt" : ""}">DCF</button></div></div><div id="wyc-tresc"></div>`;
-        el.querySelectorAll("button[data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; wycena(); }));
-        if (S.tab === "peg") peg(); else dcfWidok();
+        el.innerHTML = `<h2>Wycena</h2>
+          <div class="pod">Trzy niezależne spojrzenia na cenę. Żadne nie wpływa na wynik fundamentalny ani ranking.</div>
+          <div class="siatka2">
+            <section class="karta" id="wyc-peg" style="margin:0"></section>
+            <section class="karta" id="wyc-dcf" style="margin:0"></section>
+          </div>
+          <section class="karta" id="wyc-pe" style="margin:12px 0 0"></section>`;
+        peg();
+        dcfWidok();
+        const h = peHistoria();
+        if (!h) {
+            $("wyc-pe").innerHTML = `<h3>Historyczne P/E · 5 lat</h3><p class="mut">Brak wystarczających danych do wiarygodnego wykresu historycznego P/E.</p>`;
+        } else {
+            const peStatus = h.teraz <= h.t1 ? ["Atrakcyjniej niż zwykle", "plus"] : h.teraz >= h.t2 ? ["Drożej niż zwykle", "minus"] : ["W pobliżu typowego zakresu", ""];
+            $("wyc-pe").innerHTML = `<h3>Historyczne P/E · 5 lat</h3>
+              <div class="pod">Aktualny mnożnik na tle własnej historii spółki. Mediana jest liczona z dostępnych tygodniowych obserwacji; tygodnie z ujemnym EPS są pomijane.</div>
+              <div class="siatka3">
+                <div><div class="mut male">Aktualne P/E</div><b style="font-size:24px">${W.fmtNum(h.teraz, 1)}×</b></div>
+                <div><div class="mut male">Mediana P/E · 5 lat</div><b style="font-size:24px">${W.fmtNum(h.med, 1)}×</b><div class="mut male">${W.fmtPct(h.teraz / h.med - 1, 0, true)} względem mediany</div></div>
+                <div><div class="mut male">Obserwacje</div><b style="font-size:24px">${h.pe.length}</b><div class="mut male">tygodni z dodatnim EPS</div></div>
+              </div>
+              <p class="mut male">Interpretacja: <b class="${peStatus[1]}">${peStatus[0]}</b> na podstawie tercyli historycznych (nie jest to uniwersalna wycena).</p>
+              <div style="overflow-x:auto">${wykresPe(h)}</div>
+              <p class="mut male">P/E historyczne = skorygowana o splity cena tygodniowa ÷ zysk TTM na akcję. Dla porównywalności używana jest dzisiejsza liczba akcji, więc skup akcji może nieznacznie zaniżać dawne mnożniki. Brakujące i ujemne EPS są pomijane.</p>`;
+        }
     }
     function peg() {
         const pe = W.ok(S.eps) && S.eps > 0 ? M.price / S.eps : null;
         const sc = W.pegScen(pe, S.geps), base = sc && sc.base.peg;
         const poz = W.ok(base) ? Math.min(100, 100 * base / 4) : null;
-        $("wyc-tresc").innerHTML = `<div class="siatka2">
+        $("wyc-peg").innerHTML = `<h3>PEG-H · historyczny wzrost EPS</h3><div class="pod">Domyślnie używamy mediany nakładających się 3-letnich CAGR EPS, bez prognoz analityków.</div><div class="siatka2">
           <div class="wej wej-peg">
             <label>Cena<input type="number" value="${W.ok(M.price) ? M.price.toFixed(2) : ""}" disabled><span class="mut">rynek</span></label>
             <label class="szer">EPS (12 mies.)<input id="w-eps" type="number" step="0.01" value="${W.ok(S.eps) ? S.eps.toFixed(2) : ""}"><span class="mut">${GPW ? "z P/E" : "z P/E Finviz"}: ${W.fmtNum(M.eps)}</span>
               ${W.ok(M.eps_norm) ? `<div class="chipy"><button data-e="${M.eps}">z raportu (GAAP) ${W.fmtNum(M.eps)}</button><button data-e="${M.eps_norm}">znormalizowany ${W.fmtNum(M.eps_norm)}</button></div>` : ""}
               ${M.peg_norm_uzyte ? `<div class="male" style="color:var(--brazowy-t);margin-top:4px">Zysk z raportu różni się o ponad 15 % od zysku z podstawowej działalności — domyślnie liczymy PEG ze znormalizowanego (zob. „Jakość zysku”).</div>` : ""}</label>
-            <label class="szer">Tempo wzrostu EPS do PEG (%)<input id="w-geps" type="number" step="0.5" value="${(100 * S.geps).toFixed(1)}"><span class="mut">domyślnie mediana historyczna; prognoza analityków to tylko wariant porównawczy</span>
+            <label class="szer">Tempo wzrostu EPS do PEG (%)<input id="w-geps" type="number" step="0.5" value="${(100 * S.geps).toFixed(1)}"><span class="mut">domyślnie mediana historycznych, nakładających się 3-letnich CAGR EPS; bez prognoz analityków</span>
               <div class="chipy">${GPW ? `<button data-g="${M.ni_cagr3}">zysk 3 lata ${W.fmtPct(M.ni_cagr3, 0)}</button><button data-g="${M.rev_cagr3}">przychody 3 lata ${W.fmtPct(M.rev_cagr3, 0)}</button><button data-g="${M.rev_1y}">przychody 1 rok ${W.fmtPct(M.rev_1y, 0)}</button>`
-                : `<button data-g="${M.eps_growth_median5}">mediana EPS z historii ${W.fmtPct(M.eps_growth_median5, 0)}</button><button data-g="${M.eps_next5}">prognoza analityków 5 lat ${W.fmtPct(M.eps_next5, 0)}</button><button data-g="${M.rev_cagr5}">przychody 5 lat ${W.fmtPct(M.rev_cagr5, 0)}</button>`}</div>
+                : `<button data-g="${M.eps_growth_cagr3_median}">mediana 3-letnich CAGR EPS ${W.fmtPct(M.eps_growth_cagr3_median, 0)}</button>`}</div>
               ${GPW ? '<div class="male mut" style="margin-top:4px">GPW: brak prognoz analityków — domyślnie wzrost zysku z 3 lat (po jednorazowym skoku zysku zaniża PEG; wpisz realny wzrost).</div>' : ""}</label>
             <label>P/E (wyliczone)<input type="number" value="${W.ok(pe) ? pe.toFixed(2) : ""}" disabled><span class="mut">cena ÷ EPS</span></label>
           </div>
           <div class="karta ciemna" style="margin:0">
-            <div style="display:flex;gap:14px;align-items:center"><div><div class="mut male">PEG</div><div class="peg-duzy">${W.ok(base) ? W.fmtNum(base) : "–"}</div></div>
+            <div style="display:flex;gap:14px;align-items:center"><div><div class="mut male">PEG-H</div><div class="peg-duzy">${W.ok(base) ? W.fmtNum(base) : "–"}</div></div>
               <span class="pill p-${slug(W.etykietaPeg(base) || "")}">${esc(W.etykietaPeg(base) || "–")}</span></div>
             ${(() => { const typ = duz6() ? W.DUZY : K.typy && K.typy[0] && K.typy[0][0], c = typ && W.CENA_TYPU[typ]; if (!c) return "";
                 const ok = c[0] !== null && W.ok(base) && base > 0 ? (base <= c[0] ? ' <b style="color:#5eead4">— spełnia</b>' : ' <b style="color:#fca5a5">— nie spełnia</b>') : "";
@@ -492,7 +513,7 @@
                 return `<div class="male" style="margin-top:6px">PEG Lyncha (wzrost liczony najwyżej 25 % rocznie): <b>${W.fmtNum(p25)}</b> — ${esc(W.etykietaPeg(p25) || "")}. Lynch nie ufał, że wzrost szybszy niż 20–25 % rocznie utrzyma się kilka lat (informacyjnie).</div>`; })() : ""}
             ${sc ? `<div class="scen">${["bear", "base", "bull"].map((k) => `<div class="${k}"><div class="t">${{ bear: "Pesymistycznie", base: "Bazowo", bull: "Optymistycznie" }[k]}</div><b style="font-size:20px">${W.fmtPct(sc[k].g, 1)}</b><div class="mut male">wzrost EPS</div><div>PEG ${W.fmtNum(sc[k].peg)}</div></div>`).join("")}</div>` : ""}
             ${poz !== null ? `<div class="peg-skala"><span class="znak" style="left:${poz}%"></span></div><div class="skala mut"><span>0</span><span>1 · nisko</span><span>2 · uczciwie</span><span>3 · drogo</span><span>4+</span></div>` : ""}
-            <p class="mut male">PEG = P/E ÷ (oczekiwany wzrost EPS w %). Poniżej 1 — tanio względem wzrostu, 1–2 — uczciwie, powyżej 3 — drogo.</p>
+            <p class="mut male">EPS: ${esc(M.eps_norm_source || "raportowany")} · poprawne okna historyczne: ${M.peg_h_windows || 0}. PEG-H = P/E ÷ historyczny wzrost EPS w %. Poniżej 1 — tanio względem wzrostu, 1–2 — orientacyjnie uczciwie, powyżej 3 — drogo; progi są orientacyjne.</p>
           </div></div>`;
         $("w-eps").addEventListener("change", (e) => { S.eps = +e.target.value; peg(); });
         $("w-geps").addEventListener("change", (e) => { S.geps = e.target.value / 100; peg(); });
@@ -505,7 +526,7 @@
         const ig = W.implikowane(p, M.price, "g", -0.3, 0.8), im = W.implikowane(p, M.price, "marza", 0.001, 1);
         const m5 = margines5();
         const chip = (pole, x, n) => W.ok(x) ? `<button data-${pole}="${x}">${n} ${W.fmtPct(x, 1)}</button>` : "";
-        $("wyc-tresc").innerHTML = `<div class="siatka3">
+        $("wyc-dcf").innerHTML = `<div class="siatka3">
           <div class="karta ciemna" style="margin:0"><div class="mut male">Wartość DCF na akcję</div>
             ${W.ok(v) && v > 0 ? `<span class="pill p-${slug(et)}" style="margin:8px 0">${esc(et)}</span>
             <div style="display:flex;justify-content:space-between;align-items:baseline"><div><div class="mut male">Cena</div><b style="font-size:20px">${W.fmtCena(M.price)}</b></div>
@@ -1149,48 +1170,21 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
 `;
         }
         if (i === 6) {
-            const peg = M.peg, pr = M.price, B = [0.5, 1, 2, 3], N = ["Bardzo tania", "Niedowartościowana", "Uczciwie", "Droga", "Bardzo droga"];
-            let poz = null;
-            if (W.ok(peg) && peg > 0) { // pięć równych stref: 0–0,5 / 0,5–1 / 1–2 / 2–3 / 3–4+
-                const g = [0, ...B, 4], k = Math.min(4, g.filter((b) => b <= peg).length - 1);
-                poz = Math.max(2, Math.min(98, 20 * k + 20 * Math.min(1, (peg - g[k]) / (g[k + 1] - g[k]))));
-            }
-            const h = peHistoria(), poPe = h ? (h.teraz <= h.t1 ? ["tanio", "kr-tak"] : h.teraz >= h.t2 ? ["drogo", "kr-nie"] : ["normalnie", ""]) : null;
-            const wsk = [["P/S (cena / sprzedaż)", M.ps, null], ["P/E (cena / zysk)", M.pe, M.fpe], ["P/FCF (cena / wolne przepływy)", M.pfcf, null]];
-            const cyOstr = cykliczna() ? `<div class="ostrzezenie">⚠ <b>Spółka cykliczna — PEG nie dotyczy.</b> Lynch: u cyklicznych niskie P/E przy rekordowych zyskach to często szczyt cyklu, a nie okazja; lepszy moment bywa przy niskich zyskach i wysokim P/E.${cyklSzczyt() ? ` <b>Teraz:</b> zysk ${W.fmtPct(M.ni_1y, 0, true)} r/r, P/E ${W.fmtNum(M.pe, 1)}×${W.ok(M.pe_med5) ? ` (mediana 5 lat ${W.fmtNum(M.pe_med5, 1)}×)` : ""}.` : ""} Ocena wyceny liczona bez PEG, etykieta z DCF.</div>` : "";
-            return `${cyOstr}${zwrotBlok()}${odwrotnyDcf()}${pytania(kr77("Wycena"))}
-              <div class="mut male" style="margin:12px 0 4px">Wskaźniki: ostatnie 12 mies. i prognoza na przyszły rok${GPW ? " (GPW: brak prognoz)" : ""}</div>
-              <div class="kr-wsk"><div></div><div class="mut male">12 mies.</div><div class="mut male">prognoza</div>
-                ${wsk.map(([n, a, b]) => `<div class="kr-wsk-n">${esc(n)}</div><b>${W.ok(a) && a > 0 ? W.fmtNum(a, 1) + "×" : "–"}</b><b>${W.ok(b) && b > 0 ? W.fmtNum(b, 1) + "×" : "–"}</b>`).join("")}</div>
-              ${h ? `<div class="mut male" style="margin:14px 0 4px">Gdzie jest P/E dziś na tle własnych 5 lat? Dziś <b>${W.fmtNum(h.teraz, 1)}×</b> — <b class="${poPe[1]}">${poPe[0]}</b> (mediana 5 lat ${W.fmtNum(h.med, 1)}×, dziś ${W.fmtPct(h.teraz / h.med - 1, 0, true)} względem mediany)</div>${wykresPe(h)}` : ""}
-              <div class="mut male" style="margin:14px 0 0">PEG — cena względem tempa wzrostu zysku</div>
-              ${(() => { const g = GPW ? M.ni_cagr3 : M.eps_next5; if (!(W.ok(peg) && peg > 0 && W.ok(g) && g > W.LIMIT_LYNCH)) return "";
-                const p25 = W.peg25(peg * 100 * g, g);
-                return `<p class="male" style="margin:4px 0 0">Prognoza wzrostu ${W.fmtPct(g, 0)} rocznie — według Lyncha liczymy najwyżej 25 %: <b>PEG Lyncha ${W.fmtNum(p25)}</b> (${esc(W.etykietaPeg(p25) || "")}).</p>`; })()}
-              ${poz !== null ? `<div class="kr-wyc"><div class="kr-wyc-teraz" style="left:${poz}%;transform:translateX(${poz < 15 ? "-8%" : poz > 85 ? "-92%" : "-50%"})">Dziś ${W.fmtCena(pr)}<br>▼</div>
-                <div class="kr-pasek">${N.map((n, j) => `<span class="z${j}">${n}</span>`).join("")}</div>
-                <div class="kr-ceny mut">${B.map((b, j) => `<span style="left:${20 * (j + 1)}%">${W.fmtCena(pr * b / peg)}</span>`).join("")}</div></div>
-                <p class="mut male">Cena, przy której PEG wyniósłby 0,5 / 1 / 2 / 3 (przy dzisiejszym zysku i prognozie wzrostu). PEG ${W.fmtNum(peg)} — <a href="#wycena">szczegóły i zmiana założeń ↓</a></p>`
-                : '<p class="mut">Brak PEG (zysk ≤ 0 albo brak prognozy wzrostu) — zob. <a href="#wycena">DCF ↓</a>.</p>'}`;
+            return `<div class="pole"><b>Wycena jest oddzielona od rankingu fundamentalnego.</b>
+              <p class="mut">PEG-H, DCF i historyczne P/E są pokazane jako trzy osobne karty na końcu analizy spółki. Nie zmieniają oceny Quality + Growth.</p>
+              <a href="#wycena">Przejdź do trzech kart wyceny ↓</a></div>`;
         }
         const wiersze = ["Wzrost", "Rentowność", "Bezpieczeństwo", "Wycena"].map((n) => { const [a, b] = zalicz(KR_IDX[n]); return [n, a, b]; });
         const suma = wiersze.reduce((s, x) => s + x[1], 0), wsz = wiersze.reduce((s, x) => s + x[2], 0);
-        const o = K.oceny || {}, h = peHistoria(), poPe = h ? (h.teraz <= h.t1 ? "tanio" : h.teraz >= h.t2 ? "drogo" : "normalnie") : null;
+        const o = K.oceny || {};
         const ow5 = (n, x, opis) => `<div class="kr-sum-w"><span>${n}</span>${kropki5(x)}<b>${W.ok(x) ? W.fmtNum(x, 1) : "–"}</b>${opis ? `<span class="mut male kr-sum-o">${esc(opis)}</span>` : ""}</div>`;
         return `<div class="siatka2">
           <div class="pole kr-werd"><div class="mut male kr-werd-t">SPÓŁKA</div>
             <div class="kr-sum-w"><span>Faza rozwoju</span><span></span><b>${f ? `${f.nr} z ${W.FAZY.length}` : "–"}</b><span class="mut male kr-sum-o">${f ? esc(f.nazwa) : ""}</span></div>
-            ${ow5("Wzrost", o.wzrost, "ocena 0–10 na tle " + ZB)}${ow5("Wycena", o.wycena, "wysoko = tanio")}${ow5("Ocena ogólna", o.ogolna, "4 filary jakości finansowej")}
-            <div class="kr-sum-w kr-razem"><span>Kryteria 7/7</span>${wsz ? kropki(suma, wsz) : "<span></span>"}<b>${wsz ? `${suma} z ${wsz}` : "–"}</b></div></div>
-          <div class="pole kr-werd"><div class="mut male kr-werd-t">WYCENA</div>
-            <div class="kr-sum-w"><span>PEG</span><span>${K.etykieta ? `<span class="pill p-${slug(K.etykieta)}">${esc(K.etykieta)}</span>` : ""}</span><b>${W.ok(M.peg) && M.peg > 0 ? W.fmtNum(M.peg) : "–"}</b></div>
-            <div class="kr-sum-w"><span>P/E na tle 5 lat</span><span class="mut male">${h ? `mediana ${W.fmtNum(h.med, 1)}×` : ""}</span><b>${h ? `${W.fmtNum(h.teraz, 1)}× · ${poPe}` : "–"}</b></div>
-            ${h ? `<div class="kr-zakres"><div class="kr-zakres-p"><span class="t">tanio</span><span class="n">normalnie</span><span class="d">drogo</span>
-              <i style="left:${Math.max(2, Math.min(98, h.teraz <= h.t1 ? 33.3 * (h.teraz - Math.min(...h.pe)) / (h.t1 - Math.min(...h.pe) || 1) : h.teraz >= h.t2 ? 66.7 + 33.3 * Math.min(1, (h.teraz - h.t2) / ((Math.max(...h.pe) - h.t2) || 1)) : 33.3 + 33.3 * (h.teraz - h.t1) / (h.t2 - h.t1)))}%"></i></div>
-              <div class="kr-zakres-c mut"><span style="left:33.3%">${W.fmtCena(h.t1 * h.eps)}</span><span style="left:66.7%">${W.fmtCena(h.t2 * h.eps)}</span></div>
-              <div class="male">Dziś ${W.fmtCena(M.price)}</div></div>` : ""}
-          </div></div>
-          ${zaPrzeciw()}
+            ${ow5("Growth", o.wzrost, "wzrost sprzedaży i EPS")}${ow5("Quality", o.sila, "jakość biznesu i bilansu")}${ow5("Fundamenty", o.ogolna, "Quality + Growth")}
+            <div class="kr-sum-w kr-razem"><span>Strategia 7/7</span>${wsz ? kropki(suma, wsz) : "<span></span>"}<b>${wsz ? `${suma} z ${wsz}` : "–"}</b></div></div>
+          </div>
+                    ${zaPrzeciw()}
           ${notatka()}
           <p class="mut male">Zestawienie faktów z danych i reguł z książek — decyzję podejmujesz sam. Swoją „dwuminutową historię” spółki zapisz w <a href="portfel.html">portfelu</a>.</p>
           <div id="wycena" class="kr-wycena"></div>`;
