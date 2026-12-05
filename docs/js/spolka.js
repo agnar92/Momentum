@@ -1192,7 +1192,8 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
     document.addEventListener("click", (e) => {
         const a = e.target.closest && e.target.closest('a[href="#wycena"]');
         if (!a || !K) return;
-        e.preventDefault(); krok(KROKI.length - 1);
+        e.preventDefault();
+        szczegoly(true, false);
         przewinDo($("wycena"));
     });
     // „Więcej”: pełny scoring i szczegóły pod oceną krok po kroku (domyślnie zwinięte; stan w localStorage)
@@ -1202,9 +1203,13 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         const tr = $("szczegoly-tresc"), b = $("wiecej");
         tr.hidden = !otworz;
         b.setAttribute("aria-expanded", String(otworz));
-        b.textContent = otworz ? "Zwiń szczegóły ▴" : "Więcej: pełny scoring i szczegóły ▾";
+        b.textContent = otworz ? "Zwiń szczegóły ▴" : "Pełne dane i wycena (opcjonalnie) ▾";
         try { localStorage.setItem(SZ_KLUCZ, otworz ? "1" : "0"); } catch (e) { /* tryb prywatny */ }
-        if (otworz && !szczRys) { szczRys = true; liczby(); metryki(); strategie(); zyskZd(); lynch(); wykresCeny("1r"); sprawozdania(GPW ? "y" : "q"); }
+        if (otworz && !szczRys) {
+            szczRys = true;
+            liczby(); metryki(); strategie(); zyskZd(); lynch(); wykresCeny("1r"); sprawozdania(GPW ? "y" : "q");
+            wycena();
+        }
         if (otworz && przewin) przewinDo($("szczegoly"));
     }
     function przyciskWiecej() {
@@ -1228,6 +1233,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
     function krok() {
         const el = $("krok");
         if (!el || !K || !M) return;
+        SZER = el.clientWidth - 32 || 1000;
         const o = K.oceny || {};
         const pct = (v) => W.ok(v) ? W.fmtPct(v, 1, true) : "–";
         const multiple = (v) => W.ok(v) ? W.fmtNum(v, 2) + "×" : "–";
@@ -1256,13 +1262,15 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
             : "";
         el.innerHTML = `<h2>Szybka ocena spółki</h2>
           <div class="pod">Wynik i najważniejsze powody w jednym miejscu. Ta karta ma wystarczyć do wstępnej oceny w około 2 minuty; szczegóły są opcjonalne.</div>
-          <div class="siatka3" style="margin:12px 0">
-            <div class="pole"><div class="mut male">${GPW ? "Ocena ogólna" : "Fundamenty · ranking"}</div><div style="font-size:30px;font-weight:750">${W.ok(score) ? W.fmtNum(score, 1) : "–"}<span class="mut male"> / 10</span></div></div>
-            <div class="pole"><div class="mut male">${qualityLabel}${GPW ? "" : " · 40%"}</div><div style="font-size:25px;font-weight:700">${W.ok(quality) ? W.fmtNum(quality, 1) : "–"}<span class="mut male"> / 10</span></div></div>
-            <div class="pole"><div class="mut male">Growth · 30%</div><div style="font-size:25px;font-weight:700">${W.ok(o.wzrost) ? W.fmtNum(o.wzrost, 1) : "–"}<span class="mut male"> / 10</span></div></div>
+          <div class="ocena-podsumowanie">
+            <div class="ocena-glowna"><div class="mut male">${GPW ? "Ocena ogólna" : "Wynik fundamentalny"}</div><div class="ocena-wartosc">${W.ok(score) ? W.fmtNum(score, 1) : "–"}<span>/ 10</span></div><div class="ocena-skala"><i style="width:${W.ok(score) ? Math.max(0, Math.min(100, score * 10)) : 0}%"></i></div></div>
+            <div class="ocena-filary">
+              <div class="ocena-filar"><div class="mut male">${qualityLabel}${GPW ? "" : " · 40%"}</div><b>${W.ok(quality) ? W.fmtNum(quality, 1) : "–"}<span>/10</span></b></div>
+              <div class="ocena-filar"><div class="mut male">Growth · 30%</div><b>${W.ok(o.wzrost) ? W.fmtNum(o.wzrost, 1) : "–"}<span>/10</span></b></div>
+            </div>
           </div>
-          <h3>Co stoi za wynikiem?</h3>
-          <div class="siatka3">${metrics.map(([label, value]) => `<div class="pole"><div class="mut male">${label}</div><b style="font-size:18px">${value}</b></div>`).join("")}</div>
+          <h3 class="ocena-sekcja-tytul">Co stoi za wynikiem?</h3>
+          <div class="ocena-metryki">${metrics.map(([label, value]) => `<div class="ocena-metryka"><span class="mut male">${label}</span><b>${value}</b></div>`).join("")}</div>
           <div style="margin-top:14px"><h3>Na co uważać?</h3>
             ${warnings.length ? `<ul>${warnings.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="mut">Brak zapisanych istotnych ostrzeżeń. To nie oznacza braku ryzyka.</p>'}
           </div>
