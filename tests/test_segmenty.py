@@ -130,8 +130,8 @@ def test_sec_fetch_pipeline_selects_instance_and_keeps_source(monkeypatch):
       <us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax contextRef="cloud" unitRef="usd">125</us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax>
     </xbrl>"""
     class Response:
-        def __init__(self, data=None, content=b""):
-            self._data, self.content = data, content
+        def __init__(self, data=None, content=b"", status_code=200):
+            self._data, self.content, self.status_code = data, content, status_code
         def json(self):
             return self._data
     def fake_get(url, headers, timeout=60, tries=3):
@@ -280,3 +280,32 @@ def test_summary_never_calculates_cagr_across_currency_change():
     assert len(segment["series"]) == 1
     assert segment["series"][0]["unit"] == "EUR"
     assert segment["revenue_cagr"] is None
+
+
+def test_sec_index_http_errors_are_reported_with_status_code(monkeypatch):
+    class Response:
+        status_code = 200
+        def json(self):
+            return {"filings": {"recent": {
+                "form": ["10-K"], "accessionNumber": ["0000000001-25-000001"],
+                "filingDate": ["2025-02-01"], "primaryDocument": ["sample.htm"],
+                "reportDate": ["2024-12-31"],
+            }}}
+    class Forbidden:
+        status_code = 403
+    def fake_get(url, headers, timeout=60, tries=3):
+        return Response() if "/submissions/" in url else Forbidden()
+    monkeypatch.setattr(segmenty, "_sec_get", fake_get)
+    result = segmenty.pobierz_spolke("BLOCKED", 1, headers={"User-Agent": "test"}, years=1)
+    assert result["status"] == "unavailable"
+    assert result["reports"][0]["status"] == "index_http_403"
+    assert result["coverage"]["reports_found"] == 1
+    assert result["coverage"]["reports_parsed"] == 0
+
+
+def test_sec_submissions_http_error_is_not_collapsed_to_generic_unavailable(monkeypatch):
+    class Forbidden:
+        status_code = 403
+    monkeypatch.setattr(segmenty, "_sec_get", lambda *args, **kwargs: Forbidden())
+    result = segmenty.pobierz_spolke("BLOCKED", 1, headers={"User-Agent": "test"})
+    assert result["reason"] == "submissions_http_403"

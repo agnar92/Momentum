@@ -30,7 +30,7 @@ SEGMENT_AXIS_HINTS = (
 )
 ANNUAL_FORMS = {"10-K", "10-K/A", "20-F", "20-F/A", "40-F", "40-F/A"}
 _CACHE_DAYS = 7
-PARSER_VERSION = 4
+PARSER_VERSION = 5
 _REQUEST_LOCK = threading.Lock()
 _LAST_REQUEST = 0.0
 
@@ -189,10 +189,8 @@ def _sec_get(url, headers, timeout=60, tries=3):
             _LAST_REQUEST = time.monotonic()
         try:
             response = requests.get(url, headers=headers, timeout=timeout)
-            if response.status_code == 404:
-                return None
-            if response.status_code == 403:
-                return None
+            if response.status_code in {403, 404}:
+                return response
             if response.status_code == 429 or response.status_code >= 500:
                 time.sleep(min(2 ** attempt, 8))
                 continue
@@ -253,8 +251,11 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
     }
     submissions_url = f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json"
     response = _sec_get(submissions_url, headers)
+    if response is not None and response.status_code >= 400:
+        result["reason"] = f"submissions_http_{response.status_code}"
+        response = None
     if response is None:
-        result["reason"] = "submissions_unavailable"
+        result.setdefault("reason", "submissions_unavailable")
     else:
         try:
             recent = response.json().get("filings", {}).get("recent", {})
@@ -291,6 +292,12 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
                     accession_dir = accession.replace("-", "")
                     base = f"https://www.sec.gov/Archives/edgar/data/{cik_dir}/{accession_dir}"
                     index_response = _sec_get(f"{base}/index.json", headers)
+                    if index_response is not None and index_response.status_code >= 400:
+                        result["reports"].append({
+                            "accession": accession, "filed": filed, "form": form,
+                            "status": f"index_http_{index_response.status_code}",
+                        })
+                        continue
                     if index_response is None:
                         result["reports"].append({
                             "accession": accession, "filed": filed, "form": form,
@@ -309,6 +316,12 @@ def pobierz_spolke(ticker, cik, cache_dir=None, headers=None, years=3, force=Fal
                         continue
                     instance_url = f"{base}/{document}"
                     instance_response = _sec_get(instance_url, headers)
+                    if instance_response is not None and instance_response.status_code >= 400:
+                        result["reports"].append({
+                            "accession": accession, "filed": filed, "form": form,
+                            "document": document, "status": f"instance_http_{instance_response.status_code}",
+                        })
+                        continue
                     if instance_response is None:
                         result["reports"].append({
                             "accession": accession, "filed": filed, "form": form,
