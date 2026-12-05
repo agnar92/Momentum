@@ -431,9 +431,9 @@ def _subset_matches_target(values, target, tolerance=0.005):
             if new_total > target * (1 + tolerance):
                 continue
             candidate = chosen + [index]
-            if new_total not in states and (
-                new_total not in additions or len(candidate) > len(additions[new_total])
-            ):
+            best_existing = states.get(new_total, [])
+            best_added = additions.get(new_total, [])
+            if len(candidate) > max(len(best_existing), len(best_added)):
                 additions[new_total] = candidate
         for total, chosen in additions.items():
             if total not in states or len(chosen) > len(states[total]):
@@ -516,9 +516,9 @@ def _revenue_partition(members, year):
             if new_total > 1.05:
                 continue
             candidate = chosen + [index]
-            if new_total not in states and (
-                new_total not in additions or len(candidate) > len(additions[new_total])
-            ):
+            best_existing = states.get(new_total, [])
+            best_added = additions.get(new_total, [])
+            if len(candidate) > max(len(best_existing), len(best_added)):
                 additions[new_total] = candidate
         for total, chosen in additions.items():
             if total not in states or len(chosen) > len(states[total]):
