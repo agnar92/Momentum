@@ -417,86 +417,6 @@ def _annual_fact_index(facts):
     return chosen, ambiguous
 
 
-def _subset_matches_target(values, target, tolerance=0.005):
-    """Czy co najmniej dwa składniki sumują się do wartości nadrzędnej."""
-    if target <= 0 or len(values) < 2:
-        return False
-    states = {0.0: []}
-    for index, value in enumerate(values):
-        if value is None or value <= 0:
-            continue
-        additions = {}
-        for total, chosen in states.items():
-            new_total = round(total + value, 4)
-            if new_total > target * (1 + tolerance):
-                continue
-            candidate = chosen + [index]
-            best_existing = states.get(new_total, [])
-            best_added = additions.get(new_total, [])
-            if len(candidate) > max(len(best_existing), len(best_added)):
-                additions[new_total] = candidate
-        for total, chosen in additions.items():
-            if total not in states or len(chosen) > len(states[total]):
-                states[total] = chosen
-    return any(
-        len(chosen) >= 2 and abs(total - target) / target <= tolerance
-        for total, chosen in states.items()
-    )
-
-
-def _mark_segment_rollups(segments):
-    """Oznacz duplikaty i agregaty nadrzędne, nie usuwając surowych danych."""
-    for index, segment in enumerate(segments):
-        if segment.get("redundant"):
-            continue
-        for previous in segments[:index]:
-            if previous.get("axis") != segment.get("axis"):
-                continue
-            left = {row["year"]: row for row in previous.get("series", [])}
-            right = {row["year"]: row for row in segment.get("series", [])}
-            common = [
-                (left[year], right[year])
-                for year in left.keys() & right.keys()
-                if left[year].get("unit") == right[year].get("unit")
-            ]
-            if len(common) < 2:
-                continue
-            same = all(
-                abs(a["revenue"] - b["revenue"]) / max(abs(a["revenue"]), abs(b["revenue"]), 1)
-                <= 0.001
-                for a, b in common
-            )
-            if same:
-                segment["redundant"] = True
-                segment["redundant_of"] = previous.get("member")
-                break
-
-    for segment in segments:
-        if segment.get("redundant") or len(segment.get("series", [])) < 2:
-            continue
-        sibling_rows = [
-            item for item in segments
-            if item is not segment and item.get("axis") == segment.get("axis")
-            and not item.get("redundant")
-        ]
-        matched_years = 0
-        for row in segment["series"]:
-            siblings = []
-            for sibling in sibling_rows:
-                match = next(
-                    (candidate for candidate in sibling.get("series", [])
-                     if candidate.get("year") == row.get("year")
-                     and candidate.get("unit") == row.get("unit")),
-                    None,
-                )
-                if match:
-                    siblings.append(match["revenue"])
-            if _subset_matches_target(siblings, row["revenue"]):
-                matched_years += 1
-        if matched_years >= 2:
-            segment["rollup"] = True
-
-
 def _revenue_partition(members, year):
     """Wybierz najbardziej szczegółowy zestaw udziałów, który pokrywa całość."""
     candidates = []
@@ -646,7 +566,6 @@ def podsumowanie(report, consolidated_history=None):
         })
 
     result["segments"].sort(key=lambda x: (x.get("axis") or "", x.get("member") or ""))
-    _mark_segment_rollups(result["segments"])
 
     concentration = []
     axes = sorted({x.get("axis") for x in result["segments"] if x.get("axis")})
@@ -670,6 +589,10 @@ def podsumowanie(report, consolidated_history=None):
                 "top_segment_share": top_share,
                 "members": [item.get("member") for item, _ in shares],
             })
+            selected_members = {item.get("member") for item, _ in shares}
+            for item in members:
+                item["revenue_mix_selected"] = item.get("member") in selected_members
+                item["revenue_mix_year"] = year
             break
     result["concentration"] = concentration
     result["status"] = "available" if any(x["series"] for x in result["segments"]) else "insufficient_comparable_data"
