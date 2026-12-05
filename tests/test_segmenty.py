@@ -351,3 +351,29 @@ def test_summary_ignores_empty_members_when_selecting_segment_mix():
     corporate = next(x for x in result["segments"] if x["member"] == "CorporateAndSupportMember")
     assert corporate["series"] == []
     assert corporate["revenue_mix_selected"] is False
+
+
+def test_summary_preserves_nested_sec_filing_provenance():
+    raw = {
+        "status": "available",
+        "reports": [{
+            "status": "available",
+            "document": "sample_htm.xml",
+            "source": {
+                "accession": "0000000001-25-000001",
+                "filed": "2025-02-01",
+                "form": "10-K",
+                "url": "https://www.sec.gov/Archives/example.xml",
+            },
+        }],
+        "segments": [],
+    }
+    result = segmenty.podsumowanie(raw)
+    assert result["reports"][0] == {
+        "accession": "0000000001-25-000001",
+        "filed": "2025-02-01",
+        "form": "10-K",
+        "document": "sample_htm.xml",
+        "status": "available",
+        "url": "https://www.sec.gov/Archives/example.xml",
+    }
