@@ -98,7 +98,7 @@
         });
         if (u) u.addEventListener("click", () => { WL = {}; const wsz = czytajWl(); delete wsz[K.t]; zapiszWl(wsz); zastosuj(); odswiez(); });
     }
-    function odswiez() { top(); liczby(); metryki(); forensic(); businessQuality(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
+    function odswiez() { top(); krok(); liczby(); metryki(); }
 
     // --- Forensic Quality: widoczne kontrole jakości danych finansowych, bez wpływu na scoring ---
     function forensicValue(code, value) {
@@ -1225,17 +1225,49 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
     });
     let krokRozmiar = null;
     window.addEventListener("resize", () => { window.clearTimeout(krokRozmiar); krokRozmiar = window.setTimeout(() => { if (K) krok(); }, 200); });
-    function krok(i) {
-        if (i !== undefined) S.krok = i;
-        const k = S.krok || 0, el = $("krok");
-        SZER = el.clientWidth - 32 || 1000;
-        el.innerHTML = `<h2>Ocena krok po kroku</h2><div class="pod">Przegląd w minutę: kolor kafelka = ile reguł (7/7, Lynch) spółka spełnia — kliknij kafelek, żeby zobaczyć szczegóły. Pozostałe dane i oceny — w <a href="#szczegoly">Szczegółach ↓</a>.</div>
-          ${przeglad()}
-          <div class="kr-kroki">${KROKI.map((n, j) => `<button data-kr="${j}" class="${j === k ? "akt" : ""}"><span>${j + 1}</span>${n}</button>`).join("")}</div>
-          <div class="kr-tresc"><h3>${k + 1}. ${KROKI[k]}</h3>${krokTresc(k)}</div>
-          <div class="kr-nawig">${k > 0 ? `<button data-kr="${k - 1}">← ${KROKI[k - 1]}</button>` : "<span></span>"}${k < KROKI.length - 1 ? `<button data-kr="${k + 1}" class="dalej">${KROKI[k + 1]} →</button>` : ""}</div>`;
-        el.querySelectorAll("button[data-kr]").forEach((b) => b.addEventListener("click", () => { krok(+b.dataset.kr); przewinDo(el); }));
-        if (k === KROKI.length - 1) { wycena(); podlaczNotatke(el); }  // panel PEG / DCF (edytowalny) i ocena własna na końcu
+    function krok() {
+        const el = $("krok");
+        if (!el || !K || !M) return;
+        const o = K.oceny || {};
+        const pct = (v) => W.ok(v) ? W.fmtPct(v, 1, true) : "–";
+        const multiple = (v) => W.ok(v) ? W.fmtNum(v, 2) + "×" : "–";
+        const score = GPW ? o.ogolna : o.fundamental;
+        const quality = GPW ? o.sila : o.quality;
+        const qualityLabel = GPW ? "Siła" : "Quality";
+        const metrics = GPW ? [
+            ["Przychody · CAGR 5Y", pct(M.rev_cagr5)],
+            ["Zysk netto · wzrost 5Y", pct(M.ni_5y)],
+            ["Marża netto", pct(M.nm)],
+            ["ROE", pct(M.roe)],
+            ["Dług / kapitał", multiple(M.de)],
+            ["FCF", W.ok(M.fcf_ttm) ? W.fmtUsd(M.fcf_ttm, 0) : "–"]
+        ] : [
+            ["Sprzedaż na akcję · CAGR 3Y", pct(M.rev_ps_cagr3)],
+            ["Znormalizowany EPS · CAGR 3Y", pct(M.eps_norm_cagr3)],
+            ["Marża FCF · średnia 5Y", pct(M.fcf_margin_5y)],
+            ["FCF ROIC · średnia 5Y", pct(M.fcf_roic_5y)],
+            ["Dług / aktywa", pct(M.debt_assets)],
+            ["Pokrycie odsetek", multiple(M.interest_coverage)]
+        ];
+        const warnings = Array.isArray(K.ostrzezenia) ? K.ostrzezenia.slice(0, 3) : [];
+        const momentum = K.momentum || {};
+        const momentumLine = W.ok(momentum.rs_12_1) || W.ok(momentum.rs_6m)
+            ? `<p class="mut male">Momentum — osobna obserwacja, bez wpływu na ranking: RS 12–1 ${pct(momentum.rs_12_1)} · RS 6M ${pct(momentum.rs_6m)}</p>`
+            : "";
+        el.innerHTML = `<h2>Szybka ocena spółki</h2>
+          <div class="pod">Wynik i najważniejsze powody w jednym miejscu. Ta karta ma wystarczyć do wstępnej oceny w około 2 minuty; szczegóły są opcjonalne.</div>
+          <div class="siatka3" style="margin:12px 0">
+            <div class="pole"><div class="mut male">${GPW ? "Ocena ogólna" : "Fundamenty · ranking"}</div><div style="font-size:30px;font-weight:750">${W.ok(score) ? W.fmtNum(score, 1) : "–"}<span class="mut male"> / 10</span></div></div>
+            <div class="pole"><div class="mut male">${qualityLabel}${GPW ? "" : " · 40%"}</div><div style="font-size:25px;font-weight:700">${W.ok(quality) ? W.fmtNum(quality, 1) : "–"}<span class="mut male"> / 10</span></div></div>
+            <div class="pole"><div class="mut male">Growth · 30%</div><div style="font-size:25px;font-weight:700">${W.ok(o.wzrost) ? W.fmtNum(o.wzrost, 1) : "–"}<span class="mut male"> / 10</span></div></div>
+          </div>
+          <h3>Co stoi za wynikiem?</h3>
+          <div class="siatka3">${metrics.map(([label, value]) => `<div class="pole"><div class="mut male">${label}</div><b style="font-size:18px">${value}</b></div>`).join("")}</div>
+          <div style="margin-top:14px"><h3>Na co uważać?</h3>
+            ${warnings.length ? `<ul>${warnings.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : '<p class="mut">Brak zapisanych istotnych ostrzeżeń. To nie oznacza braku ryzyka.</p>'}
+          </div>
+          ${momentumLine}
+          <p class="mut male" style="margin-top:12px">Wycena PEG-H, DCF i historyczne P/E znajduje się niżej w opcjonalnych szczegółach. Nie zmienia wyniku ani kolejności rankingu.</p>`;
     }
 
     function sprawozdania(tryb) {
@@ -1279,8 +1311,7 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         if (Object.keys(WL).length) zastosuj();
         if (!GPW) fetch("data/sektory.json").then((r) => r.json()).then((d) => { ROZ = d; if (Object.keys(WL).length) { zastosuj(); odswiez(); } }).catch(() => {});
         domyslne(); top();
-        if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0);
-        else krok(0);
-        liczby(); metryki(); forensic(); businessQuality(); segmentyPanel(); strategie(); zyskZd(); lynch(); przyciskWiecej();
+        krok();
+        liczby(); metryki(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
 })();
