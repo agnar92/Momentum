@@ -1231,7 +1231,17 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         const o = K.oceny || {};
         const pct = (v) => W.ok(v) ? W.fmtPct(v, 1, true) : "–";
         const multiple = (v) => W.ok(v) ? W.fmtNum(v, 2) + "×" : "–";
-        const metrics = [
+        const score = GPW ? o.ogolna : o.fundamental;
+        const quality = GPW ? o.sila : o.quality;
+        const qualityLabel = GPW ? "Siła" : "Quality";
+        const metrics = GPW ? [
+            ["Przychody · CAGR 5Y", pct(M.rev_cagr5)],
+            ["Zysk netto · wzrost 5Y", pct(M.ni_5y)],
+            ["Marża netto", pct(M.nm)],
+            ["ROE", pct(M.roe)],
+            ["Dług / kapitał", multiple(M.de)],
+            ["FCF", W.ok(M.fcf_ttm) ? W.fmtUsd(M.fcf_ttm, 0) : "–"]
+        ] : [
             ["Sprzedaż na akcję · CAGR 3Y", pct(M.rev_ps_cagr3)],
             ["Znormalizowany EPS · CAGR 3Y", pct(M.eps_norm_cagr3)],
             ["Marża FCF · średnia 5Y", pct(M.fcf_margin_5y)],
@@ -1247,8 +1257,8 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         el.innerHTML = `<h2>Szybka ocena spółki</h2>
           <div class="pod">Wynik i najważniejsze powody w jednym miejscu. Ta karta ma wystarczyć do wstępnej oceny w około 2 minuty; szczegóły są opcjonalne.</div>
           <div class="siatka3" style="margin:12px 0">
-            <div class="pole"><div class="mut male">Fundamenty · ranking</div><div style="font-size:30px;font-weight:750">${W.ok(o.fundamental) ? W.fmtNum(o.fundamental, 1) : "–"}<span class="mut male"> / 10</span></div></div>
-            <div class="pole"><div class="mut male">Quality · 40%</div><div style="font-size:25px;font-weight:700">${W.ok(o.quality) ? W.fmtNum(o.quality, 1) : "–"}<span class="mut male"> / 10</span></div></div>
+            <div class="pole"><div class="mut male">${GPW ? "Ocena ogólna" : "Fundamenty · ranking"}</div><div style="font-size:30px;font-weight:750">${W.ok(score) ? W.fmtNum(score, 1) : "–"}<span class="mut male"> / 10</span></div></div>
+            <div class="pole"><div class="mut male">${qualityLabel}${GPW ? "" : " · 40%"}</div><div style="font-size:25px;font-weight:700">${W.ok(quality) ? W.fmtNum(quality, 1) : "–"}<span class="mut male"> / 10</span></div></div>
             <div class="pole"><div class="mut male">Growth · 30%</div><div style="font-size:25px;font-weight:700">${W.ok(o.wzrost) ? W.fmtNum(o.wzrost, 1) : "–"}<span class="mut male"> / 10</span></div></div>
           </div>
           <h3>Co stoi za wynikiem?</h3>
