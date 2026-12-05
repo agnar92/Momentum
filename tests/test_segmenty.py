@@ -280,3 +280,100 @@ def test_summary_never_calculates_cagr_across_currency_change():
     assert len(segment["series"]) == 1
     assert segment["series"][0]["unit"] == "EUR"
     assert segment["revenue_cagr"] is None
+
+
+def test_summary_selects_non_overlapping_detailed_product_mix():
+    raw_segments = []
+    members = {
+        "ProductMember": [75, 75, 75],
+        "ServiceMember": [25, 25, 25],
+        "IPhoneMember": [50, 50, 50],
+        "IPadMember": [10, 10, 10],
+        "MacMember": [10, 10, 10],
+        "WearablesMember": [5, 5, 5],
+    }
+    for member, values in members.items():
+        facts = []
+        for year, value in zip((2023, 2024, 2025), values):
+            facts.append({
+                "metric": "revenue", "value": float(value), "value_source": str(value),
+                "unit": "USD", "start": f"{year}-01-01", "end": f"{year}-12-31",
+                "filed": f"{year + 1}-02-01",
+                "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            })
+        raw_segments.append({
+            "axis": "ProductOrServiceAxis", "member": member, "facts": facts,
+        })
+    history = {"y": [[f"{year}-12-31", 100.0] for year in (2023, 2024, 2025)]}
+    result = segmenty.podsumowanie(
+        {"status": "available", "reports": [], "segments": raw_segments}, history,
+    )
+    selected = {
+        item["member"] for item in result["segments"]
+        if item.get("revenue_mix_selected")
+    }
+    assert selected == {
+        "ServiceMember", "IPhoneMember", "IPadMember", "MacMember", "WearablesMember",
+    }
+    assert result["concentration"][0]["year"] == "2025"
+    assert result["concentration"][0]["segments"] == 5
+    assert round(result["concentration"][0]["hhi"]) == 3350
+    assert result["concentration"][0]["share_total"] == 1.0
+
+
+def test_summary_ignores_empty_members_when_selecting_segment_mix():
+    raw_segments = []
+    for member, value in (
+        ("CorporateAndSupportMember", None),
+        ("WalmartUSMember", 68),
+        ("WalmartInternationalMember", 19),
+        ("SamsClubUSMember", 13),
+    ):
+        facts = []
+        if value is not None:
+            for year in (2024, 2025):
+                facts.append({
+                    "metric": "revenue", "value": float(value), "value_source": str(value),
+                    "unit": "USD", "start": f"{year}-01-01", "end": f"{year}-12-31",
+                    "filed": f"{year + 1}-02-01",
+                    "concept": "RevenueFromContractWithCustomerExcludingAssessedTax",
+                })
+        raw_segments.append({"axis": "StatementBusinessSegmentsAxis", "member": member, "facts": facts})
+    history = {"y": [["2024-12-31", 100.0], ["2025-12-31", 100.0]]}
+    result = segmenty.podsumowanie(
+        {"status": "available", "reports": [], "segments": raw_segments}, history,
+    )
+    assert result["concentration"][0]["segments"] == 3
+    assert result["concentration"][0]["year"] == "2025"
+    assert set(result["concentration"][0]["members"]) == {
+        "WalmartUSMember", "WalmartInternationalMember", "SamsClubUSMember",
+    }
+    corporate = next(x for x in result["segments"] if x["member"] == "CorporateAndSupportMember")
+    assert corporate["series"] == []
+    assert corporate["revenue_mix_selected"] is False
+
+
+def test_summary_preserves_nested_sec_filing_provenance():
+    raw = {
+        "status": "available",
+        "reports": [{
+            "status": "available",
+            "document": "sample_htm.xml",
+            "source": {
+                "accession": "0000000001-25-000001",
+                "filed": "2025-02-01",
+                "form": "10-K",
+                "url": "https://www.sec.gov/Archives/example.xml",
+            },
+        }],
+        "segments": [],
+    }
+    result = segmenty.podsumowanie(raw)
+    assert result["reports"][0] == {
+        "accession": "0000000001-25-000001",
+        "filed": "2025-02-01",
+        "form": "10-K",
+        "document": "sample_htm.xml",
+        "status": "available",
+        "url": "https://www.sec.gov/Archives/example.xml",
+    }

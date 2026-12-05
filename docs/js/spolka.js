@@ -257,7 +257,12 @@
             insufficient_comparable_data: "Znaleziono dane, ale nie ma wystarczającej liczby porównywalnych rocznych obserwacji.",
             error: "Wystąpił błąd podczas pobierania lub analizy danych segmentowych."
         };
-        const segments = report.segments.filter((s) => Array.isArray(s.series) && s.series.length);
+        const mixAxes = new Set(report.segments.filter((s) => s.revenue_mix_selected).map((s) => s.axis));
+        const segments = report.segments.filter((s) => Array.isArray(s.series) && s.series.length
+            && (!mixAxes.has(s.axis) || s.revenue_mix_selected));
+        const omittedSegments = report.segments.filter((s) => Array.isArray(s.series) && s.series.length
+            && mixAxes.has(s.axis) && !s.revenue_mix_selected);
+        const noSeriesSegments = report.segments.filter((s) => !Array.isArray(s.series) || !s.series.length);
         const cards = segments.map((s, i) => {
             const series = s.series.slice().sort((a, b) => a.date.localeCompare(b.date));
             const last = series[series.length - 1];
@@ -315,6 +320,8 @@
             <div class="seg-coverage">Raporty roczne: ${Number(coverage.reports_parsed || 0)} / ${Number(coverage.reports_found || reports.length || 0)} odczytane</div>
             ${concentration ? '<div class="seg-concentration-wrap"><b>Koncentracja przychodów (HHI: 0–10 000)</b>' + concentration + '</div>' : ""}
             ${cards ? '<div class="seg-grid">' + cards + '</div>' : ""}
+            ${omittedSegments.length ? `<details class="seg-reports"><summary>Pozostałe pozycje XBRL pominięte w miksie (${omittedSegments.length})</summary><p>Nie wchodzą do zestawu udziałów, którego suma najlepiej pokrywa 95–105% sprzedaży. Mogą być agregatem, podziałem dodatkowym albo mieć niepełne pokrycie. Sama zgodność sumy nie dowodzi pełnej rozłączności, dlatego zachowujemy te pozycje do kontroli.</p><ul>${omittedSegments.map((s) => `<li>${esc(s.axis)} · ${esc(s.member || "Segment")} · ${Number(s.years_available || 0)} lat danych</li>`).join("")}</ul></details>` : ""}
+            ${noSeriesSegments.length ? `<details class="seg-reports"><summary>Człony XBRL bez porównywalnej serii (${noSeriesSegments.length})</summary><p>Raport zawierał wymiar segmentowy, ale nie udało się zbudować rocznej serii przychodów w porównywalnej walucie i okresie. Nie traktuj tego jako segmentu z zerową sprzedażą.</p><ul>${noSeriesSegments.map((s) => `<li>${esc(s.axis)} · ${esc(s.member || "Segment")}</li>`).join("")}</ul></details>` : ""}
             <div class="seg-disclaimer">Udział w sprzedaży jest wyliczany wyłącznie przy zgodności okresu i waluty USD z historią skonsolidowaną. Brak wartości nie oznacza zera. Zmiany segmentów, przejęcia, zbycia i FX mogą zaburzać porównania. Dane segmentowe same w sobie nie dowodzą wzrostu organicznego.</div>
             ${reports.length ? `<details class="seg-reports"><summary>Status raportów źródłowych</summary><ul>${reports.map((r) => `<li>${esc(r.form || "")} · ${esc(r.filed || "")} · ${esc(r.status || "ok")} ${r.accession ? "(" + esc(r.accession) + ")" : ""}</li>`).join("")}</ul></details>` : ""}`;
         segments.forEach((s, i) => {

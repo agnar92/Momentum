@@ -417,6 +417,42 @@ def _annual_fact_index(facts):
     return chosen, ambiguous
 
 
+def _revenue_partition(members, year):
+    """Wybierz najbardziej szczegółowy zestaw udziałów, który pokrywa całość."""
+    candidates = []
+    for item in members:
+        row = next(
+            (entry for entry in item.get("series", [])
+             if entry.get("year") == year and entry.get("revenue_share") is not None),
+            None,
+        )
+        if row and row.get("revenue_share", 0) > 0:
+            candidates.append((item, row["revenue_share"]))
+    states = {0.0: []}
+    for index, (_, share) in enumerate(candidates):
+        additions = {}
+        for total, chosen in states.items():
+            new_total = round(total + share, 4)
+            if new_total > 1.05:
+                continue
+            candidate = chosen + [index]
+            best_existing = states.get(new_total, [])
+            best_added = additions.get(new_total, [])
+            if len(candidate) > max(len(best_existing), len(best_added)):
+                additions[new_total] = candidate
+        for total, chosen in additions.items():
+            if total not in states or len(chosen) > len(states[total]):
+                states[total] = chosen
+    valid = [
+        (total, chosen) for total, chosen in states.items()
+        if 0.95 <= total <= 1.05 and len(chosen) >= 2
+    ]
+    if not valid:
+        return None
+    total, chosen = min(valid, key=lambda item: (abs(item[0] - 1), -len(item[1])))
+    return [(candidates[index][0], candidates[index][1]) for index in chosen], total
+
+
 def podsumowanie(report, consolidated_history=None):
     """Przygotuj bezpieczne serie segmentów do JSON i wykresów.
 
@@ -433,7 +469,14 @@ def podsumowanie(report, consolidated_history=None):
         "coverage": report.get("coverage") or {},
         "fetched_at": report.get("fetched_at"),
         "reports": [
-            {k: item.get(k) for k in ("accession", "filed", "form", "document", "status")}
+            {
+                "accession": item.get("accession") or (item.get("source") or {}).get("accession"),
+                "filed": item.get("filed") or (item.get("source") or {}).get("filed"),
+                "form": item.get("form") or (item.get("source") or {}).get("form"),
+                "document": item.get("document"),
+                "status": item.get("status"),
+                "url": (item.get("source") or {}).get("url"),
+            }
             for item in report.get("reports", [])
         ],
         "segments": [],
@@ -530,29 +573,34 @@ def podsumowanie(report, consolidated_history=None):
         })
 
     result["segments"].sort(key=lambda x: (x.get("axis") or "", x.get("member") or ""))
+
     concentration = []
     axes = sorted({x.get("axis") for x in result["segments"] if x.get("axis")})
     for axis in axes:
         members = [x for x in result["segments"] if x.get("axis") == axis]
-        common_years = set.intersection(*[
-            {row["year"] for row in item["series"] if row["revenue_share"] is not None}
-            for item in members
-        ]) if members else set()
-        for year in sorted(common_years, reverse=True):
-            shares = []
+        years = sorted({
+            row["year"] for item in members for row in item.get("series", [])
+            if row.get("revenue_share") is not None
+        }, reverse=True)
+        for year in years:
+            partition = _revenue_partition(members, year)
+            if not partition:
+                continue
+            shares, total = partition
+            top_member, top_share = max(shares, key=lambda x: x[1])
+            concentration.append({
+                "axis": axis, "year": year, "segments": len(shares),
+                "share_total": total,
+                "hhi": sum((value / total) ** 2 for _, value in shares) * 10000,
+                "top_segment": top_member.get("member"),
+                "top_segment_share": top_share,
+                "members": [item.get("member") for item, _ in shares],
+            })
+            selected_members = {item.get("member") for item, _ in shares}
             for item in members:
-                row = next((x for x in item["series"] if x["year"] == year and x["revenue_share"] is not None), None)
-                if row:
-                    shares.append((item.get("member"), row["revenue_share"]))
-            total = sum(value for _, value in shares)
-            if shares and 0.95 <= total <= 1.05:
-                top_member, top_share = max(shares, key=lambda x: x[1])
-                concentration.append({
-                    "axis": axis, "year": year, "segments": len(shares),
-                    "share_total": total, "hhi": sum((value / total) ** 2 for _, value in shares) * 10000,
-                    "top_segment": top_member, "top_segment_share": top_share,
-                })
-                break
+                item["revenue_mix_selected"] = item.get("member") in selected_members
+                item["revenue_mix_year"] = year
+            break
     result["concentration"] = concentration
     result["status"] = "available" if any(x["series"] for x in result["segments"]) else "insufficient_comparable_data"
     return result
