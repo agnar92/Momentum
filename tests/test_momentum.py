@@ -23,7 +23,7 @@ def test_momentum_12_1_i_sila_wzgledem_sp500():
     assert raw["T0"]["rs_6m"] < raw["T5"]["rs_6m"]
 
 
-def test_score_laczony_oddziela_garp_i_momentum():
+def test_momentum_is_diagnostic_and_does_not_change_fundamental_rank():
     dates = [f"2025-W{i:02d}" for i in range(1, 61)]
     spy = [100 * (1.001 ** i) for i in range(60)]
     ceny = {"SPY": _series(spy, dates)}
@@ -31,17 +31,15 @@ def test_score_laczony_oddziela_garp_i_momentum():
     for i in range(6):
         ticker = f"T{i}"
         ceny[ticker] = _series([100 * ((1.001 + i * 0.0008) ** j) for j in range(60)], dates)
-        rows.append({"t": ticker, "oceny": {"wzrost": 5 + i * 0.5, "sila": 6, "wycena": 7}})
+        rows.append({"t": ticker, "oceny": {"wzrost": 5 + i * 0.5, "sila": 6, "wycena": None, "fundamental": (0.30 * (5 + i * 0.5) + 0.40 * 6) / 0.70}})
 
     M.ocen(rows, ceny)
     assert rows[-1]["momentum"]["score"] > rows[0]["momentum"]["score"]
-    expected = (0.30 * rows[-1]["oceny"]["wzrost"] + 0.40 * rows[-1]["oceny"]["sila"] + 0.20 * rows[-1]["oceny"]["wycena"]) / 0.90
+    expected = rows[-1]["oceny"]["fundamental"]
     assert abs(rows[-1]["fundamental_score"] - expected) < 1e-6
     assert rows[-1]["garp_score"] == rows[-1]["fundamental_score"]
-    expected_total = 0.90 * rows[-1]["fundamental_score"] + 0.10 * rows[-1]["momentum"]["score"]
-    assert abs(rows[-1]["combined_score"] - expected_total) < 0.02
-    assert rows[-1]["combined_score"] > rows[0]["combined_score"]
-    assert rows[-1]["combined_rank"] == 1
+    assert "combined_score" not in rows[-1]
+    assert "combined_rank" not in rows[-1]
 
 
 def test_brak_historii_nie_dostaje_neutralnego_wyniku():
@@ -51,4 +49,4 @@ def test_brak_historii_nie_dostaje_neutralnego_wyniku():
     rows = [{"t": "SHORT", "oceny": {"wzrost": 8, "sila": 8, "wycena": 8}}]
     M.ocen(rows, ceny)
     assert rows[0]["momentum"]["score"] is None
-    assert rows[0]["combined_score"] is None
+    assert "combined_score" not in rows[0]
