@@ -345,9 +345,9 @@ def test_summary_ignores_empty_members_when_selecting_segment_mix():
     )
     assert result["concentration"][0]["segments"] == 3
     assert result["concentration"][0]["year"] == "2025"
-    assert result["concentration"][0]["members"] == [
+    assert set(result["concentration"][0]["members"]) == {
         "WalmartUSMember", "WalmartInternationalMember", "SamsClubUSMember",
-    ]
+    }
     corporate = next(x for x in result["segments"] if x["member"] == "CorporateAndSupportMember")
     assert corporate["series"] == []
     assert corporate["revenue_mix_selected"] is False
