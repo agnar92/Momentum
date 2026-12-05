@@ -575,7 +575,7 @@ def zmiana_akcji(sh, splity=()):
 def rozklady(rows):
     """{"wszystkie": {pole: posortowane wartości}} — do przeliczenia oceny w przeglądarce, gdy użytkownik wpisze brakujące dane."""
     out = {}
-    surowe = list(GRUPY["wzrost"]) + SILA_SUROWE + list(GRUPY["wycena"])
+    surowe = list(GRUPY["wzrost"]) + SILA_SUROWE
     for p, _ in surowe:
         for r in rows:
             v = r["m"].get(p)
@@ -650,7 +650,7 @@ def history_fcf_conversion(series, minimum=3):
 
 
 # --- oceny względem sektora --------------------------------------------------------------------------------------
-# Model fundamentalny: Quality 40 %, Growth 30 %, Valuation 20 %.
+# Model fundamentalny: Quality 40 % + Growth 30 %; wycena nie wpływa na wynik.
 # Wszystkie percentyle liczymy względem całego uniwersum. Braki danych nie są imputowane.
 GROWTH_WAGI = {
     "rev_ps_cagr3": 0.35,
@@ -664,10 +664,6 @@ QUALITY_GRUPY = {
     "bezpieczenstwo": (("de", "debt_assets", "qr", "net_cash_mc", "ocf_dlug", "interest_coverage"), 0.20, 2),
     "akcjonariusze": (("oper_margin_5y", "akcje_3l"), 0.20, 1),
 }
-VALUATION_GRUPY = {
-    "mnozniki": (("pe_norm_score", "peg_h"), 0.50, 1),
-    "gotowka": (("fcf_yield", "dcf_pot"), 0.50, 1),
-}
 SILA_SUROWE = [
     ("gross_profit_assets", 1), ("fcf_roic_5y", 1), ("gross_margin_5y", 1), ("gross_margin_trend5", 1), ("eps_positive", 1),
     ("fcf_margin_5y", 1), ("fcf_positive_rate5", 1), ("fcf_conversion_5y", 1),
@@ -676,10 +672,8 @@ SILA_SUROWE = [
 ]
 GRUPY = {
     "wzrost": [(p, 1) for p in GROWTH_WAGI],
-    "sila": [(p, 1) for p in SILA_SUROWE],
-    "wycena": [("pe_norm_score", -1), ("peg_h", -1), ("fcf_yield", 1), ("dcf_pot", 1)],
-}
-POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["pe", "peg", "peg_h", "pe_norm", "pfcf", "ps", "div", "roic"]
+    "sila": [(p, 1) for p in SILA_SUROWE],}
+POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + ["pe", "peg", "peg_h", "pe_norm", "pfcf", "ps", "div", "roic"]
 
 def _mediana_wartosci(values):
     values = sorted(v for v in values if v is not None)
@@ -719,7 +713,7 @@ def percentyle(rows, pole, kier, grupa=None):
     return out
 
 
-POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for p, _ in GRUPY["wycena"]] + ["pe", "fpe", "peg", "peg_h", "pe_norm", "ps", "pfcf", "pb", "div", "roic"]
+POLA_MEDIAN = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + ["pe", "fpe", "peg", "peg_h", "pe_norm", "ps", "pfcf", "pb", "div", "roic"]
 
 
 def mediany(rows):
@@ -757,8 +751,9 @@ def cykliczna(m):
 
 
 def oceny(rows):
-    """Quality 40 % + Growth 30 % + Valuation 20 %, normalizowane do 100 % fundamentów."""
-    all_fields = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE] + [p for group, (fields, _, _) in VALUATION_GRUPY.items() for p in fields]
+    """Ranking fundamentalny: Quality 40% + Growth 30%, znormalizowane do skali 0–10.
+    Wycena (PEG/DCF/P/E) i momentum są diagnostyką poza rankingiem."""
+    all_fields = list(GROWTH_WAGI) + [p for p, _ in SILA_SUROWE]
     for r in rows:
         m = r["m"]
         m["net_cash_mc"] = m["net_cash"] / m["mcap"] if m.get("net_cash") is not None and m.get("mcap") else None
@@ -767,20 +762,12 @@ def oceny(rows):
 
     directions = {p: 1 for p in GROWTH_WAGI}
     directions.update({p: direction for p, direction in SILA_SUROWE})
-    directions.update({"pe_norm_score": -1, "peg_h": -1, "fcf_yield": 1, "dcf_pot": 1})
     for field in dict.fromkeys(all_fields):
         for r, value in zip(rows, percentyle(rows, field, directions.get(field, 1))):
             r["pct"][field] = value
 
     for r in rows:
         pct = r["pct"]
-        is_cyclical = cykliczna(r["m"])
-        if is_cyclical:
-            # W szczycie cyklu niski P/E i szybki EPS historyczny mogą fałszywie wyglądać atrakcyjnie.
-            pct["pe_norm_score"] = None
-            pct["peg_h"] = None
-
-        growth = _wynik_wazony(pct, GROWTH_WAGI, minimum=2, wymagane=("rev_ps_cagr3", "eps_norm_cagr3"))
         quality_parts = {}
         quality_weights = {}
         for name, (fields, weight, minimum) in QUALITY_GRUPY.items():
@@ -788,23 +775,20 @@ def oceny(rows):
             quality_parts[name] = _mediana_wartosci(values) if len(values) >= minimum else None
             quality_weights[name] = weight
         quality = _wynik_wazony(quality_parts, quality_weights, minimum=3)
+        growth = _wynik_wazony(
+            pct, GROWTH_WAGI, minimum=2,
+            wymagane=("rev_ps_cagr3", "eps_norm_cagr3"),
+        )
 
-        valuation_parts = {}
-        valuation_weights = {}
-        for name, (fields, weight, minimum) in VALUATION_GRUPY.items():
-            values = [pct.get(field) for field in fields if pct.get(field) is not None]
-            valuation_parts[name] = _mediana_wartosci(values) if len(values) >= minimum else None
-            valuation_weights[name] = weight
-        valuation = _wynik_wazony(valuation_parts, valuation_weights, minimum=2)
-
-        fundamental = ((0.40 * quality + 0.30 * growth + 0.20 * valuation) / 0.90
-                       if all(value is not None for value in (quality, growth, valuation)) else None)
+        # Quality 40% + Growth 30%; normalizacja do pełnej skali 0–10.
+        fundamental = ((0.40 * quality + 0.30 * growth) / 0.70
+                       if quality is not None and growth is not None else None)
         scores = {
-            # Zachowujemy precyzję obliczeń do dalszego łączenia wyników; UI formatuje do 1 miejsca.
             "wzrost": round(growth, 4) if growth is not None else None,
             "sila": round(quality, 4) if quality is not None else None,
             "quality": round(quality, 4) if quality is not None else None,
-            "wycena": round(valuation, 4) if valuation is not None else None,
+            # Pole zgodności ze starszymi kartami; wycena nie jest punktowana.
+            "wycena": None,
             "fundamental": round(fundamental, 6) if fundamental is not None else None,
             "ogolna": round(fundamental, 1) if fundamental is not None else None,
         }
@@ -812,17 +796,17 @@ def oceny(rows):
         pct["ogolna"] = fundamental / 10 if fundamental is not None else None
 
         scored_count = sum(pct.get(field) is not None for field in dict.fromkeys(all_fields))
-        missing_groups = [name for name, value in (("wzrost", growth), ("sila", quality), ("wycena", valuation)) if value is None]
+        missing_groups = [name for name, value in (("wzrost", growth), ("sila", quality)) if value is None]
         r["kompletnosc"] = {
             "liczone": scored_count,
             "wszystkie": len(set(all_fields)),
             "niepelne": scored_count < 0.75 * len(set(all_fields)) or bool(missing_groups),
             "kategorie": missing_groups,
-            "ogolna_liczone": sum(value is not None for value in (growth, quality, valuation)),
-            "ogolna_wszystkie": 3,
+            "ogolna_liczone": sum(value is not None for value in (growth, quality)),
+            "ogolna_wszystkie": 2,
             "filary": quality_parts,
-            "wycena": valuation_parts,
-            "cykliczna": is_cyclical,
+            "wycena": None,
+            "cykliczna": cykliczna(r["m"]),
         }
 
     med = mediany(rows)

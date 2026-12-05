@@ -91,10 +91,10 @@ test("percentyl i ocenyZ jak w ocena.py", () => {
     const bezDanychGotowki = { ...komplet };
     ["fcf_margin_5y", "fcf_positive_rate5", "fcf_conversion_5y"].forEach((field) => delete bezDanychGotowki[field]);
     assert.notStrictEqual(W.ocenyZ(bezDanychGotowki).quality, pelna.quality);
-    assert.ok(Math.abs(pelna.fundamental - (0.40 * pelna.sila + 0.30 * pelna.wzrost + 0.20 * pelna.wycena) / 0.90) < 0.00001);
+    assert.ok(Math.abs(pelna.fundamental - (0.40 * pelna.sila + 0.30 * pelna.wzrost) / 0.70) < 0.00001);
     assert.strictEqual(pelna.ogolna, Math.round(pelna.fundamental * 10) / 10);
     const bezWyceny = W.ocenyZ({ ...komplet, pe_norm_score:null,peg_h:null,fcf_yield:null,dcf_pot:null });
-    assert.strictEqual(bezWyceny.ogolna, null);
+    assert.strictEqual(bezWyceny.ogolna, pelna.ogolna);
 });
 
 test("znacznik Jakość 7/7 i filtr", () => {

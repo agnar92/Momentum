@@ -1,4 +1,4 @@
-/* Analiza fundamentalna + potwierdzenie rynku — trzy etapy: fundamenty, trend, werdykt. */
+/* Analiza Quality + Growth oraz niezależna diagnostyka Momentum. */
 "use strict";
 (function (root) {
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
@@ -57,12 +57,8 @@
         const mom = k.momentum || {};
         const mp = mom.percentyle || {};
         const qualityScore = ok(o.quality) ? o.quality : o.sila;
-        const gScore = [o.wzrost, qualityScore, o.wycena].every(ok)
-            ? (0.30 * o.wzrost + 0.40 * qualityScore + 0.20 * o.wycena) / 0.90
-            : (ok(o.fundamental) ? o.fundamental : (k.fundamental_score ?? k.garp_score));
+        const gScore = ok(o.fundamental) ? o.fundamental : (k.fundamental_score ?? k.garp_score ?? o.ogolna);
         const mScore = mom.score;
-        const total = ok(gScore) && ok(mScore) ? 0.90 * gScore + 0.10 * mScore : null;
-        const dcf = k.dcf_param || {};
 
         const wzrost = [
             ["Sprzedaż na akcję — CAGR 3 lata", pct(m.rev_ps_cagr3), p.rev_ps_cagr3, "35 % w Growth"],
@@ -75,22 +71,16 @@
         const gotowka = pillar("Gotówka", qf.gotowka, [metricRow("Marża FCF — średnia 5 lat", pct(m.fcf_margin_5y), p.fcf_margin_5y), metricRow("Lata z dodatnim FCF", ok(m.fcf_positive_years5) ? count5(m.fcf_positive_years5) : "–", p.fcf_positive_rate5), metricRow("Konwersja zysku netto w FCF", pct(m.fcf_conversion_5y), p.fcf_conversion_5y, "mediana z 5 lat; bez lat z zyskiem bliskim zeru")]);
         const bezpieczenstwo = pillar("Bezpieczeństwo", qf.bezpieczenstwo, [metricRow("Dług / kapitał własny", multiple(m.de), p.de, "mniej = lepiej"), metricRow("Dług / aktywa", pct(m.debt_assets), p.debt_assets, "mniej = lepiej"), metricRow("Quick ratio — płynność", multiple(m.qr), p.qr), metricRow("Gotówka netto / kapitalizacja", pct(m.net_cash_mc), p.net_cash_mc), metricRow("Przepływy operacyjne / dług", multiple(m.ocf_dlug), p.ocf_dlug), metricRow("Pokrycie odsetek", multiple(m.interest_coverage), p.interest_coverage)]);
         const akcjonariusze = pillar("Efektywność i akcjonariusze", qf.akcjonariusze, [metricRow("Marża operacyjna — średnia 5 lat", pct(m.oper_margin_5y), p.oper_margin_5y), metricRow("Zmiana liczby akcji — 3 lata", pct(m.akcje_3l, 1, true), p.akcje_3l, "spadek = skup; wzrost = rozwodnienie")]);
-        const diagnostics = [["P/E raportowane", multiple(m.pe), p.pe], ["PEG analityków", multiple(m.peg), p.peg], ["P/S", multiple(m.ps), p.ps], ["P/FCF", multiple(m.pfcf), p.pfcf]].map((x) => metricRow(...x));
-        const wycena = [["P/E na znormalizowanym zysku", multiple(m.pe_norm_score), p.pe_norm_score, "mniej = taniej"], ["PEG-H — mediana 3-letnich CAGR EPS", multiple(m.peg_h), p.peg_h, (m.peg_h_windows || 0) + " nakładających się okien · bez prognoz"], ["FCF Yield", pct(m.fcf_yield), p.fcf_yield, "FCF / kapitalizacja"], ["Potencjał DCF — scenariusz bazowy", pct(m.dcf_pot, 1, true), p.dcf_pot, "wartość względem ceny"]].map((x) => metricRow(...x));
-        const dcfCases = ["bear", "base", "bull"].map((key) => ({ key, label: { bear: "Pesymistyczny", base: "Bazowy", bull: "Optymistyczny" }[key], value: k.dcf && k.dcf[key] && k.dcf[key].wartosc }));
-        const dcfScale = Math.max(m.price || 0, ...dcfCases.map((x) => ok(x.value) ? x.value : 0), 1);
-        const dcfChart = `<div class="gm-chart-card"><div class="gm-chart-head"><b>Wartość DCF na akcję</b><span>Cena rynkowa: ${esc(ok(m.price) ? W.fmtCena(m.price) : "brak danych")}</span></div>${dcfCases.map((x) => `<div class="gm-bar-row"><span>${x.label}</span><b>${esc(ok(x.value) ? W.fmtCena(x.value) : "brak danych")}</b><span class="pas"><i style="width:${ok(x.value) ? Math.max(0, Math.min(100, x.value / dcfScale * 100)) : 0}%"></i></span></div>`).join("")}<div class="gm-note">Wycena DCF pokazuje trzy założenia wzrostu i marży. Brak danych nie jest zastępowany wyceną neutralną.</div></div>`;
 
         const garpView = `
           <div class="gm-intro">
-            <div><span class="mut male">ETAP 1 / 3</span><h3>Fundamenty i wycena — czy to dobry biznes po rozsądnej cenie?</h3>
-              <p class="mut">Ocena fundamentalna łączy wzrost, jakość finansową i wycenę. Każdy wskaźnik pokazuje wartość spółki oraz jej percentyl względem całego analizowanego uniwersum.</p></div>
-            <div class="gm-score-big"><span>WYNIK FUNDAMENTALNY</span><b>${score(gScore)}</b><small>90 % wyniku końcowego</small></div>
+            <div><span class="mut male">ETAP 1 / 3</span><h3>Fundamenty — czy to dobry biznes?</h3>
+              <p class="mut">Wynik fundamentalny łączy wyłącznie jakość biznesu i wzrost. Wycena jest oddzielona i nie wpływa na ocenę ani miejsce w rankingu.</p></div>
+            <div class="gm-score-big"><span>WYNIK FUNDAMENTALNY</span><b>${score(gScore)}</b><small>Quality 40 % + Growth 30 %, przeskalowane do 0–10</small></div>
           </div>
           <div class="gm-score-grid">
             ${scoreCard("Quality", qualityScore, "40 %", "rentowność, gotówka, bezpieczeństwo i efektywność")}
             ${scoreCard("Growth", o.wzrost, "30 %", "sprzedaż i znormalizowany EPS na akcję")}
-            ${scoreCard("Valuation", o.wycena, "20 %", "PEG-H, P/E, FCF Yield i DCF")}
           </div>
           ${sectionTitle("Growth · 30 %", "Sprzedaż na akcję, znormalizowany EPS i powtarzalność wzrostu — bez prognoz analityków.")}
           <div class="gm-metrics">${wzrost.join("")}</div>
@@ -102,11 +92,6 @@
           <div class="gm-note">Do wyniku Quality potrzebne są co najmniej 3 z 4 podfilary. Brak danych nie jest punktowany neutralnie.</div>
           ${sectionTitle("Historia biznesu", "Roczne dane z raportów: sprzedaż na akcję, znormalizowany EPS i wolne przepływy pieniężne.")}
           <div class="gm-chart-grid">${historiaWykres("Sprzedaż na akcję", k.hist && k.hist.y, 11, "value", "roczna wartość na akcję")}${historiaWykres("Znormalizowany EPS", k.hist && k.hist.y, 10, "value", "po korekcie operacyjnej")}${historiaWykres("Free Cash Flow", k.hist && k.hist.y, 3, "money", "CFO − CAPEX")}</div>
-          ${sectionTitle("Valuation · 20 %", "P/E i PEG-H mierzą cenę względem zysku; FCF Yield i DCF — względem gotówki i wartości.")}
-          <div class="gm-metrics">${wycena.join("")}</div>
-          ${dcfChart}
-          <div class="gm-note">PEG-H wykorzystuje medianę nakładających się trzyletnich CAGR rozwodnionego EPS. Okna z ujemnym lub bliskim zeru EPS są pomijane, a PEG nie jest punktowany dla spółek cyklicznych. Prognozowany PEG, P/S i P/FCF pozostają wskaźnikami diagnostycznymi. P/FCF nie jest dodatkowo punktowany, ponieważ jest odwrotnością FCF Yield.</div>
-          <details class="gm-details"><summary>Dodatkowe wskaźniki wyceny (nie wchodzą bezpośrednio do wyniku)</summary><div class="gm-metrics">${diagnostics.join("")}</div></details>
         `;
 
         const momentumRows = [
@@ -116,9 +101,9 @@
         ].map((x) => metricRow(...x));
         const momView = `
           <div class="gm-intro">
-            <div><span class="mut male">ETAP 2 / 3</span><h3>Momentum — czy rynek potwierdza jakość i wycenę?</h3>
-              <p class="mut">Momentum jest oceniane na tle całego analizowanego uniwersum. Wynik nie może zastąpić słabych fundamentów.</p></div>
-            <div class="gm-score-big"><span>MOMENTUM SCORE</span><b>${score(mScore)}</b><small>10 % wyniku końcowego</small></div>
+            <div><span class="mut male">ETAP 2 / 3</span><h3>Momentum — niezależna diagnostyka zachowania kursu</h3>
+              <p class="mut">Momentum jest oceniane na tle całego analizowanego uniwersum. Nie wpływa na wynik fundamentalny ani ranking.</p></div>
+            <div class="gm-score-big"><span>MOMENTUM SCORE</span><b>${score(mScore)}</b><small>poza rankingiem fundamentalnym</small></div>
           </div>
           <div class="gm-score-grid">
             ${scoreCard("Zwrot 12–1", mp.ret_12_1, "40 %", "52 tygodnie do czterech tygodni temu")}
@@ -132,13 +117,11 @@
             <span>Okres RS 6M: <b>${mom.data_6m_od || "–"} – ${mom.data_6m_do || "–"}</b></span>
             <span>Benchmark: <b>S&P 500 (SPY)</b></span>
           </div>
-          ${!ok(mScore) ? '<div class="gm-alert">Brak wystarczającej historii notowań lub benchmarku. Momentum nie jest punktowane neutralnie, a wynik łączny nie powstaje.</div>' : ""}
+          ${!ok(mScore) ? '<div class="gm-alert">Brak wystarczającej historii notowań lub benchmarku. Momentum nie jest punktowane neutralnie i nie wpływa na wynik fundamentalny.</div>' : ""}
           <div class="gm-note">Wynik Momentum jest rankingiem względnym. Percentyl 90 oznacza wynik lepszy niż około 90 % spółek z analizowanego zbioru, a nie oczekiwany zwrot 90 %.</div>
         `;
 
-        const parts = [
-            ["Quality", qualityScore], ["Growth", o.wzrost], ["Valuation", o.wycena], ["Momentum", mScore]
-        ].filter((x) => ok(x[1]));
+        const parts = [["Quality", qualityScore], ["Growth", o.wzrost], ["Momentum", mScore]].filter((x) => ok(x[1]));
         const best = parts.slice().sort((a, b) => b[1] - a[1])[0];
         const worst = parts.slice().sort((a, b) => a[1] - b[1])[0];
         const cyc = ok(m.cykliczna) && m.cykliczna >= 60 && ok(m.cykl_spadki) && m.cykl_spadki >= 2;
@@ -147,45 +130,45 @@
         if (Array.isArray(m.spadek_2l) && m.spadek_2l.length) warnings.push("Przychody lub zysk spadają dwa lata z rzędu: " + m.spadek_2l.join(", ") + ".");
         if (cyc) warnings.push("Spółka ma cechy cykliczne. PEG nie jest używany w ocenie wyceny; analizuj zysk w całym cyklu, nie tylko ostatni rok.");
         (k.ostrzezenia || []).slice(0, 5).forEach((x) => warnings.push(x));
-        let headline = "Brak pełnego wyniku";
-        let explanation = "Brakuje wymaganych danych fundamentalnych lub Momentum. Nie traktujemy braków jako neutralnej oceny.";
-        if (ok(gScore) && ok(mScore) && ok(total)) {
+        let headline = "Brak wyniku fundamentalnego";
+        let explanation = "Brakuje danych wymaganych do oceny Quality + Growth. Braki nie są traktowane jako neutralne punkty.";
+        if (ok(gScore)) {
             if (gScore < 5) {
                 headline = "Słaba baza fundamentalna";
-                explanation = "Nawet mocny trend cenowy nie powinien maskować słabego wzrostu, jakości lub wyceny. To nie jest kandydat do wysokiego priorytetu w podejściu fundamentalnym.";
-            } else if (gScore >= 7 && mScore < 5) {
+                explanation = "Słaba ocena Quality + Growth oznacza, że biznes nie spełnia obecnie kryteriów wysokiej jakości. Mocne Momentum nie zmienia tej oceny.";
+            } else if (gScore >= 7 && ok(mScore) && mScore < 5) {
                 headline = "Dobre fundamenty, brak potwierdzenia rynku";
                 explanation = "Biznes wypada dobrze fundamentalnie, ale kurs nie pokazuje obecnie równie mocnej przewagi. Warto sprawdzić, czy rynek dyskontuje ryzyko, którego nie widać w danych fundamentalnych.";
-            } else if (mScore >= 7 && gScore < 6) {
+            } else if (ok(mScore) && mScore >= 7 && gScore < 6) {
                 headline = "Mocny trend, słabsze fundamenty";
-                explanation = "Kurs zachowuje się dobrze, ale jakość, wzrost lub wycena nie potwierdzają w pełni tezy. Momentum nie powinno samo wystarczyć do pozytywnej oceny.";
-            } else if (gScore >= 7 && mScore >= 7) {
+                explanation = "Kurs zachowuje się dobrze, ale fundamenty nie potwierdzają w pełni tezy. Momentum nie powinno samo wystarczyć do pozytywnej oceny.";
+            } else if (gScore >= 7 && ok(mScore) && mScore >= 7) {
                 headline = "Mocny kandydat do dalszej analizy";
                 explanation = "Fundamenty i zachowanie kursu są mocne jednocześnie. Następny krok to sprawdzenie trwałości wzrostu, jakości zysku, przewagi konkurencyjnej i założeń wyceny.";
-            } else if (total >= 6) {
+            } else if (gScore >= 6) {
                 headline = "Kandydat do dokładniejszej weryfikacji";
-                explanation = "Wynik łączony jest umiarkowanie dobry, ale przynajmniej jedna część analizy nie daje mocnego potwierdzenia. Sprawdź najsłabszy element przed podjęciem decyzji.";
+                explanation = "Wynik fundamentalny jest umiarkowanie dobry. Sprawdź najsłabszy filar, wiarygodność zysków i ryzyka biznesowe.";
             } else {
                 headline = "Niski priorytet";
-                explanation = "W obecnym rankingu spółka nie łączy wystarczająco mocnych fundamentów i trendu. Warto wrócić do niej dopiero po zmianie wyników lub nowych danych.";
+                explanation = "Wynik Quality + Growth jest poniżej preferowanego poziomu. Warto wrócić do spółki po poprawie fundamentów lub nowych danych.";
             }
         }
         const verdictView = `
           <div class="gm-intro">
             <div><span class="mut male">ETAP 3 / 3</span><h3>Werdykt — czy fundamenty uzasadniają dalszą analizę?</h3><p class="mut">Werdykt porządkuje sygnały i ryzyka. Nie jest automatycznym poleceniem kupna ani sprzedaży.</p></div>
-            <div class="gm-score-big"><span>WYNIK KOŃCOWY · FUNDAMENTY 90 % + MOMENTUM 10 %</span><b>${score(total)}</b><small>${customData ? "Wynik przeliczony z Twoimi danymi; miejsce w rankingu listy nie jest aktualizowane" : k.combined_rank ? "Miejsce #" + k.combined_rank + " w całym uniwersum" : "Brak miejsca w rankingu"}</small></div>
+            <div class="gm-score-big"><span>WYNIK FUNDAMENTALNY</span><b>${score(gScore)}</b><small>${customData ? "Przeliczono z Twoimi danymi; pozycja listy nie zmienia się automatycznie" : "Quality 40 % + Growth 30 %"}</small></div>
           </div>
           <div class="gm-verdict"><b>${esc(headline)}</b><p>${esc(explanation)}</p></div>
           <div class="gm-score-grid">
-            ${scoreCard("Fundamenty", gScore, "90 %", "Quality 40 % · Growth 30 % · Valuation 20 %")}
-            ${scoreCard("Momentum", mScore, "10 %", "pomocnicze potwierdzenie rynku")}
+            ${scoreCard("Fundamenty", gScore, "ranking", "Quality 40 % · Growth 30 %")}
+            ${scoreCard("Momentum", mScore, "poza rankingiem", "nie zmienia oceny fundamentalnej")}
           </div>
           <div class="gm-two">
             <div><span class="mut male">Najmocniejszy element</span><b>${best ? esc(best[0]) + " · " + score(best[1]) : "brak danych"}</b></div>
             <div><span class="mut male">Najsłabszy element</span><b>${worst ? esc(worst[0]) + " · " + score(worst[1]) : "brak danych"}</b></div>
           </div>
           ${warnings.length ? `<div class="gm-alert"><b>Co wymaga sprawdzenia</b><ul>${warnings.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : '<div class="gm-note">Nie wykryto dodatkowych ostrzeżeń w zapisanych danych. To nie oznacza braku ryzyka.</div>'}
-          <div class="gm-note"><b>Ograniczenie modelu:</b> wynik jest względnym rankingiem, zależy od jakości danych i obecnej konstrukcji rankingu fundamentalnego. Wagi Quality 40 / Growth 30 / Valuation 20 oraz 90 / 10 fundamenty–Momentum są założeniami roboczymi. Przed traktowaniem rankingu jako przewagi inwestycyjnej trzeba przetestować je historycznie.</div>
+          <div class="gm-note"><b>Ograniczenie modelu:</b> wynik jest względnym rankingiem, zależy od jakości danych i obecnej konstrukcji rankingu fundamentalnego. Wagi Quality 40 / Growth 30 są założeniem modelu fundamentalnego; Momentum pozostaje osobną diagnostyką bez udziału w rankingu. Przed traktowaniem rankingu jako przewagi inwestycyjnej trzeba przetestować je historycznie.</div>
         `;
 
         const views = [garpView, momView, verdictView];
@@ -193,8 +176,8 @@
         function draw() {
             el.innerHTML = `
               <div class="gm-top">
-                <div><h2>Analiza fundamentalna · krok po kroku</h2><p class="pod">Najpierw biznes i wycena. Momentum jest tylko potwierdzeniem zachowania rynku.</p></div>
-                <div class="gm-total"><span>WYNIK FUNDAMENTALNY + RYNEK</span><b>${score(total)}</b></div>
+                <div><h2>Fundamenty i Momentum · osobne sygnały</h2><p class="pod">Najpierw oceniamy biznes. Wycena jest osobna, a Momentum nie zmienia rankingu.</p></div>
+                <div class="gm-total"><span>WYNIK FUNDAMENTALNY</span><b>${score(gScore)}</b><small>Momentum poza rankingiem: ${score(mScore)}</small></div>
               </div>
               <div class="kr-kroki gm-nav">${labels.map((n, i) => `<button data-gm-step="${i}" class="${i === active ? "akt" : ""}"><span>${i + 1}</span>${n}</button>`).join("")}</div>
               <div class="gm-content">${views[active]}</div>
