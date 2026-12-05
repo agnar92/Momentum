@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, momentum as momentum_score, ocena, zdarzenia
+from momentum import business_quality, fundamenty, momentum as momentum_score, ocena, segmenty, zdarzenia
 
 OUT = os.path.join("docs", "data")
 URL = "https://finviz.com/screener/stocks"
@@ -357,7 +357,7 @@ def notowana_5_lat(c, dzis=None):
     return dt.date.fromisoformat(c[0][0]) <= (dzis or dt.date.today()) - dt.timedelta(days=round(4.9 * 365.25))
 
 
-def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None):
+def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None, seg=None):
     """Buduje bazę wszystkich spółek mid-cap+ notowanych co najmniej 5 lat; `top` jest opcjonalnym limitem do testów."""
     kand = set(kandydaci) if kandydaci is not None else {r["ticker"] for r in wybierz(fv, top)}
     lista = [r for r in wybierz(fv) if r["ticker"] in kand]
@@ -377,7 +377,8 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None):
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
         lynch_dodatki(m, t, dod or {}, zwroty(px.get(t)))
         rows.append(dict(t=t, cik=(dod or {}).get("mapa", {}).get(t), fv_data=r.get("fv_data"), n=r.get("company", t), sector=r.get("sector"), industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
-                         rank=rank, m=m, hist=hist, dcf=sc, ceny=px.get(t), zw=zwroty(px.get(t)), zdarzenia=(zd or {}).get(t)))
+                         rank=rank, m=m, hist=hist, dcf=sc, ceny=px.get(t), zw=zwroty(px.get(t)), zdarzenia=(zd or {}).get(t),
+                         segmenty=segmenty.podsumowanie((seg or {}).get(t), hist)))
     log(f"Pominięte (krócej niż 5 lat na rynku): {len(pominiete)} — {', '.join(pominiete[:40])}")
     # Lynch: u spółek o wyraźnie cyklicznych przychodach PEG nie działa (niskie P/E przy rekordowym zysku = często szczyt cyklu) — dopasowanie do typu
     for r in rows:
@@ -423,6 +424,8 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None):
             r["m"]["marza_przed_med"] = g[len(g) // 2]
     for r in rows:
         r["lynch"] = ocena.lynch(r["m"], r["typy"][0][0] if r["typy"] else None, r.get("zdarzenia"))
+    # Business Quality: porównanie z branżą, a przy małej próbie z sektorem.
+    business_quality.dodaj_benchmarki(rows, minimum=5)
     return rows
 
 
@@ -472,7 +475,7 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
                           kp=[r["kompletnosc"]["liczone"], r["kompletnosc"]["wszystkie"], r["kompletnosc"]["niepelne"]],
                           garp=r.get("fundamental_score", r.get("garp_score")), fundamental=r.get("fundamental_score", r.get("garp_score")), mom=r.get("momentum", {}).get("score"), combined=r.get("combined_score"), combined_rank=r.get("combined_rank"),
                           mom_12_1=r.get("momentum", {}).get("ret_12_1"), mom_rs_12_1=r.get("momentum", {}).get("rs_12_1"), mom_rs_6m=r.get("momentum", {}).get("rs_6m")))
-        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "fundamental_score", "combined_score", "combined_rank")}
+        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "fundamental_score", "combined_score", "combined_rank", "segmenty")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r["ceny"] else None
         karta["generated_at"] = today.isoformat()
         karta["fv_data"] = r.get("fv_data") or today.isoformat()     # data odczytu wskaźników Finviz (przy zapasie — starsza)
@@ -488,6 +491,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--top", type=int, default=None, help="opcjonalny limit liczby spółek (domyślnie wszystkie mid-cap i większe)")
     ap.add_argument("--cache", default=None, help="katalog podręczny wyciągów SEC (lokalnie, przyspiesza ponowne uruchomienia)")
+    ap.add_argument("--segment-years", type=int, default=3, help="liczba ostatnich raportów rocznych SEC do analizy segmentów (domyślnie 3)")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     try:
@@ -515,8 +519,11 @@ def main(argv=None):
     if zapas:
         aktualizuj_ceny(fv, px)
     zd, wyd = sec_zdarzenia(top, mapa, a.cache)
+    segment_tickers = top if a.top is None else top[:a.top]  # testowy --top nie pobiera segmentów dla całego bufora kandydatów
+    seg = segmenty.pobierz_wiele(segment_tickers, mapa, a.cache, headers=UA, years=a.segment_years, log=print)
+    print(f"SEC segmenty: {sum(1 for v in seg.values() if v.get('status') == 'available')} dostępnych, {sum(1 for v in seg.values() if v.get('status') == 'no_segment_data')} bez ujawnień, {len(seg)} spółek sprawdzonych.")
     dod = dict(mapa=mapa, wydzielenia=wyd, insiderzy=insiderzy(a.cache), yf=yf_info(top, a.cache), recesja=recesja_2020(top))
-    rows = buduj(fv, ex, px, a.top, kandydaci=top, zd=zd, dod=dod)
+    rows = buduj(fv, ex, px, a.top, kandydaci=top, zd=zd, dod=dod, seg=seg)
     pln = kursy(["PLN"]).get("PLN")                       # USD za 1 PLN -> kurs USD/PLN do portfela (IKE w złotówkach)
     zapisz(rows, a.out, usdpln=1 / pln if pln else None)
     print(f"Zapisano {len(rows)} spółek; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")

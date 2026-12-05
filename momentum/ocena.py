@@ -3,6 +3,8 @@ Momentum jest liczone osobno jako pomocnicze potwierdzenie. Funkcje czyste, bez 
 import datetime as dt
 import math
 from . import fundamenty as F
+from . import wiarygodnosc as W
+from . import business_quality as BQ
 
 SEKTORY_WYKL = {"Financial", "Basic Materials", "Energy", "Utilities", "Real Estate"}   # trudne do przewidzenia — poza listą (spolki.wybierz)
 DCF = dict(r=0.10, tg=0.03, lata=5, wygaszanie=5)
@@ -346,13 +348,16 @@ def metryki(ex, fv, dzis=None, splity=()):
             if F.D(d) > F.D(d0) and ratio > 0:
                 v0 *= ratio
         return v0
-    # lata obrotowe: [koniec, przychody, zysk netto, FCF, SBC, zysk operacyjny, skup akcji, dywidendy, liczba akcji] — wykresy fazy na karcie
+    # Lata obrotowe: przychody, zysk, FCF, SBC, zysk operacyjny, skup, dywidendy,
+    # akcje, rozwodnione akcje, wydatki na przejęcia i marża brutto (indeksy 0–11).
     for e in list(yr.get("rev", {}))[-12:]:
         ocf, cx = yr.get("ocf", {}).get(e), yr.get("capex", {}).get(e, 0.0)
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
         hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
                           _r(yr.get("op", {}).get(e), 0), _r(abs(sk) if sk is not None else (0 if yr.get("skup") else None), 0),
-                          _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0), _r(akcje_rozwodnione(e), 0)])
+                          _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0), _r(akcje_rozwodnione(e), 0),
+                          _r(abs(yr.get("przejecia", {}).get(e)) if yr.get("przejecia", {}).get(e) is not None else (0 if yr.get("przejecia") else None), 0),
+                          _r(yr.get("gp", {}).get(e) / yr["rev"][e] if yr.get("gp", {}).get(e) is not None and yr.get("rev", {}).get(e) else None, 6)])
     # splity spoza 5 lat notowań (np. NVDA 4:1 w 2021): skok liczby akcji ≈ całkowita wielokrotność rok do roku → przelicz wcześniejsze lata
     ak = [r[8] for r in hist["y"]]
     for k in range(len(ak) - 1, 0, -1):
@@ -499,6 +504,8 @@ def metryki(ex, fv, dzis=None, splity=()):
         dv12 = list(yr["dyw"].values())[-1]
     hist["ltm"] = [rt[-1][0] if rt else None, _r(m.get("rev_ttm"), 0), _r(m.get("op_ttm"), 0), _r(abs(sk12) if sk12 is not None else None, 0),
                    _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_na(list(sh)[-1]) if sh else None, 0)]
+    m["wiarygodnosc"] = W.ocena(m)
+    m["business_quality"] = BQ.ocena(m, hist)
     return m, hist
 
 

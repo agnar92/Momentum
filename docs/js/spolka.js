@@ -98,7 +98,241 @@
         });
         if (u) u.addEventListener("click", () => { WL = {}; const wsz = czytajWl(); delete wsz[K.t]; zapiszWl(wsz); zastosuj(); odswiez(); });
     }
-    function odswiez() { top(); liczby(); metryki(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
+    function odswiez() { top(); liczby(); metryki(); forensic(); businessQuality(); strategieOk(); if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0); }
+
+    // --- Forensic Quality: widoczne kontrole jakości danych finansowych, bez wpływu na scoring ---
+    function forensicValue(code, value) {
+        if (!W.ok(value)) return "–";
+        if (code === "cash_conversion") return W.fmtNum(value, 2) + "×";
+        if (code === "gross_margin_trend") return W.fmtNum(value * 100, 2) + " pp/rok";
+        if (code === "inventory_vs_sales") return W.fmtNum(value * 100, 1) + " pp";
+        return W.fmtPct(value, 1, true);
+    }
+    function forensic() {
+        const el = $("forensic");
+        if (!el) return;
+        if (GPW) { el.hidden = true; return; }
+        el.hidden = false;
+        const report = M && M.wiarygodnosc;
+        if (!report) {
+            el.innerHTML = `<h2>Wiarygodność wyników · Forensic Quality</h2>
+              <div class="fq-note">Brak raportu diagnostycznego w zapisanych danych tej spółki. Uruchom ponownie generowanie danych, aby obliczyć kontrole dla aktualnego zbioru.</div>`;
+            return;
+        }
+        const status = {
+            needs_review: ["Wymaga sprawdzenia", "fq-high", "Wykryto co najmniej jeden silny sygnał. Nie oznacza to manipulacji — wymaga sprawdzenia raportu i not objaśniających."],
+            monitor: ["Do obserwacji", "fq-warning", "Wykryto sygnały ostrzegawcze, które warto wyjaśnić w kontekście modelu biznesowego."],
+            insufficient_data: ["Za mało danych", "fq-muted", "Nie udało się wykonać wystarczającej liczby kontroli. Brak danych nie jest pozytywnym wynikiem."],
+            no_material_red_flags: ["Brak istotnych sygnałów", "fq-ok", "Dostępne kontrole nie przekroczyły progów ostrzegawczych. To nie jest potwierdzenie, że firma jest wolna od ryzyka."]
+        }[report.status] || ["Status nieznany", "fq-muted", "Nie można zinterpretować statusu raportu."];
+        const coverage = Math.max(0, Math.min(100, 100 * (Number(report.coverage) || 0)));
+        const checks = Array.isArray(report.checks) ? report.checks : [];
+        const cards = checks.map((x) => {
+            const severity = x.severity === "high" ? "fq-high" : x.severity === "warning" ? "fq-warning" : "fq-ok";
+            const label = x.severity === "high" ? "Wysoki sygnał" : x.severity === "warning" ? "Ostrzeżenie" : "Bez przekroczenia progu";
+            return `<article class="fq-check ${severity}">
+              <div class="fq-check-head"><b>${esc(x.label)}</b><span>${label}</span></div>
+              <div class="fq-value">${esc(forensicValue(x.code, x.value))}</div>
+              <p>${esc(x.explanation || "")}</p>
+            </article>`;
+        }).join("");
+        const missing = (report.missing || []).map((x) => `<li>${esc(x.label || x.code)}</li>`).join("");
+        const na = (report.not_applicable || []).map((x) => `<li><b>${esc(x.label || x.code)}:</b> ${esc(x.reason || "Nie dotyczy")}</li>`).join("");
+        el.innerHTML = `<div class="fq-top">
+            <div><h2>Wiarygodność wyników · Forensic Quality</h2>
+              <div class="pod">Kontrola jakości zysków i ryzyk rachunkowości. To osobna warstwa diagnostyczna — nie zmienia oceny jakości biznesu ani wyceny.</div></div>
+            <span class="fq-status ${status[1]}">${status[0]}</span>
+          </div>
+          <div class="fq-coverage">
+            <div><b>Pokrycie danych</b><strong>${W.fmtPct(coverage / 100, 0)}</strong></div>
+            <div class="fq-track" role="progressbar" aria-label="Pokrycie kontroli" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(coverage)}"><i style="width:${coverage}%"></i></div>
+            <div class="fq-meta"><span>Policzono: ${Number(report.available ?? report.checked ?? checks.length)} / ${Number(report.applicable ?? report.expected ?? 8)} kontroli mających zastosowanie</span><span>${Number(report.expected ?? 8)} łącznie</span></div>
+          </div>
+          <div class="fq-summary ${status[1]}">${status[2]}</div>
+          <div class="fq-grid">${cards || '<p class="mut">Nie udało się policzyć żadnej kontroli.</p>'}</div>
+          <div class="fq-foot">
+            ${missing ? `<details><summary>Brakujące dane (${(report.missing || []).length})</summary><ul>${missing}</ul></details>` : ""}
+            ${na ? `<details><summary>Kontrole nieadekwatne (${(report.not_applicable || []).length})</summary><ul>${na}</ul></details>` : ""}
+          </div>
+          <p class="fq-disclaimer">${esc(report.disclaimer || "Sygnały są heurystykami do ręcznej weryfikacji, a nie dowodem manipulacji.")} Progi mogą różnić się między branżami; sprawdź raport 10-K/20-F i noty do sprawozdań.</p>`;
+    }
+
+    // --- Business Quality: sześć filarów dowodów, bez punktacji i bez wyceny ---
+    function businessQualityValue(metric) {
+        const v = metric.value;
+        if (!W.ok(v)) return "Brak danych";
+        if (metric.unit === "%") return W.fmtPct(v, 1);
+        if (metric.unit === "pp/rok") return W.fmtNum(v * 100, 2) + " pp/rok";
+        if (metric.unit === "×") return W.fmtNum(v, 2) + "×";
+        if (metric.unit === "USD") return W.fmtUsd(v, 0) + " USD";
+        if (metric.unit === "lata") return W.fmtNum(v, 0) + " lat";
+        return W.fmtNum(v, 2) + (metric.unit ? " " + metric.unit : "");
+    }
+    function businessQualityBenchmark(metric) {
+        const b = metric.benchmark;
+        if (!b || !W.ok(b.value)) return "";
+        const label = b.level === "industry" ? "Mediana branży" : "Mediana sektora";
+        const value = businessQualityValue({ ...metric, value: b.value });
+        let delta = "";
+        if (W.ok(metric.value)) {
+            const d = metric.value - b.value;
+            const sign = d > 0 ? "+" : "";
+            if (metric.unit === "%") delta = " · " + sign + W.fmtNum(d * 100, 1) + " pp";
+            else if (metric.unit === "pp/rok") delta = " · " + sign + W.fmtNum(d * 100, 2) + " pp/rok";
+            else if (metric.unit === "×") delta = " · " + sign + W.fmtNum(d, 2) + "×";
+        }
+        return `<div class="bq-benchmark">${label}: <b>${esc(value)}</b> (n=${Number(b.n)})${delta}</div>`;
+    }
+    function businessQuality() {
+        const el = $("business-quality");
+        if (!el) return;
+        if (GPW) { el.hidden = true; return; }
+        el.hidden = false;
+        const report = M && M.business_quality;
+        if (!report || !Array.isArray(report.pillars)) {
+            el.innerHTML = '<h2>Jakość biznesu · Business Quality</h2><p class="bq-note">Brak raportu Business Quality w zapisanych danych. Uruchom ponownie generowanie danych spółek.</p>';
+            return;
+        }
+        const cards = report.pillars.map((p, i) => {
+            const metrics = (p.metrics || []).map((metric, j) => {
+                const chartId = "bq-chart-" + p.id + "-" + j;
+                const hasChart = Array.isArray(metric.series) && metric.series.length >= 2;
+                return `<div class="bq-metric">
+                    <div class="bq-metric-label">${esc(metric.label)}</div>
+                    <strong>${esc(businessQualityValue(metric))}</strong>
+                    ${metric.note ? `<p>${esc(metric.note)}</p>` : ""}
+                    ${businessQualityBenchmark(metric)}
+                    ${hasChart ? `<div class="bq-chart" id="${chartId}" data-code="${esc(metric.code)}"></div>` : ""}
+                </div>`;
+            }).join("");
+            const evidence = (p.evidence || []).map((x) => `<li>${esc(x)}</li>`).join("");
+            const unknowns = (p.unknowns || []).map((x) => `<li>${esc(x)}</li>`).join("");
+            return `<article class="bq-pillar">
+                <div class="bq-pillar-head"><span class="bq-number">${i + 1}</span><div><h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p></div>
+                <span class="bq-coverage">${Number(p.available || 0)}/${Number(p.expected || 0)} danych</span></div>
+                <div class="bq-metrics">${metrics}</div>
+                ${evidence ? `<div class="bq-evidence"><b>Co wspierają dane</b><ul>${evidence}</ul></div>` : ""}
+                ${unknowns ? `<details class="bq-unknown"><summary>Czego jeszcze nie wiemy (${(p.unknowns || []).length})</summary><ul>${unknowns}</ul></details>` : ""}
+            </article>`;
+        }).join("");
+        el.innerHTML = `<div class="bq-top"><div><h2>Jakość biznesu · Business Quality</h2>
+            <p class="pod">Sześć filarów analizy. Dane historyczne oddzielamy od interpretacji i luk — na tym etapie nie ma punktacji ani wpływu na ranking.</p></div>
+            <span class="bq-status">${Number(report.available || 0)}/${Number(report.expected || 0)} wskaźników dostępnych</span></div>
+            <div class="bq-grid">${cards}</div>
+            <p class="bq-disclaimer">${esc(report.disclaimer || "")}</p>`;
+        report.pillars.forEach((p) => (p.metrics || []).forEach((metric, j) => {
+            if (!Array.isArray(metric.series) || metric.series.length < 2) return;
+            const chart = $("bq-chart-" + p.id + "-" + j);
+            if (!chart || !window.WY) return;
+            const s = metric.series;
+            const seriesUnit = metric.series_unit || metric.unit;
+            const values = s.map((x) => seriesUnit === "%" || seriesUnit === "pp/rok" ? x.value * 100 : x.value);
+            const format = (v) => {
+                if (seriesUnit === "%") return W.fmtNum(v, 1) + "%";
+                if (seriesUnit === "pp/rok") return W.fmtNum(v, 2) + " pp/rok";
+                if (seriesUnit === "USD/akcję") return W.fmtNum(v, 2) + " USD/akcję";
+                if (seriesUnit === "×") return W.fmtNum(v, 2) + "×";
+                return W.fmtNum(v, 2);
+            };
+            WY.linia(chart, s.map((x) => x.date.slice(0, 4)), values, format, 150);
+        }));
+    }
+
+    function segmentyPanel() {
+        const el = $("segmenty");
+        if (!el) return;
+        if (GPW) { el.hidden = true; return; }
+        el.hidden = false;
+        const report = K && K.segmenty;
+        const status = report && report.status;
+        const coverage = report && report.coverage || {};
+        const reports = report && report.reports || [];
+        if (!report || !Array.isArray(report.segments)) {
+            el.innerHTML = '<h2>Segmenty biznesu</h2><p class="seg-note">Brak danych segmentowych. Wygeneruj ponownie dane spółek.</p>';
+            return;
+        }
+        const statusText = {
+            unavailable: "Nie udało się pobrać raportów segmentowych z SEC.",
+            no_segment_data: "W pobranych raportach nie znaleziono rozpoznawalnych faktów segmentowych.",
+            insufficient_comparable_data: "Znaleziono dane, ale nie ma wystarczającej liczby porównywalnych rocznych obserwacji.",
+            error: "Wystąpił błąd podczas pobierania lub analizy danych segmentowych."
+        };
+        const segments = report.segments.filter((s) => Array.isArray(s.series) && s.series.length);
+        const cards = segments.map((s, i) => {
+            const series = s.series.slice().sort((a, b) => a.date.localeCompare(b.date));
+            const last = series[series.length - 1];
+            const prev = series.length > 1 ? series[series.length - 2] : null;
+            const adjacent = prev && Number(last.year) - Number(prev.year) === 1;
+            const yoy = adjacent && prev.revenue > 0 ? (last.revenue / prev.revenue - 1) : null;
+            const revenueId = "seg-revenue-" + i;
+            const marginId = "seg-margin-" + i;
+            const shareId = "seg-share-" + i;
+            const hasMargin = series.some((x) => W.ok(x.profit_margin));
+            const profitRow = series.slice().reverse().find((x) => W.ok(x.profit_margin));
+            const profitMetric = profitRow ? profitRow.profit_metric : null;
+            const profitLabel = profitMetric === "segment_result" ? "Marża raportowanego wyniku" : "Marża operacyjna";
+            const hasShare = series.some((x) => W.ok(x.revenue_share));
+            const cagrPeriod = s.cagr_period ? s.cagr_period.from + "–" + s.cagr_period.to : "";
+            const cagrText = W.ok(s.revenue_cagr) ? W.fmtPct(s.revenue_cagr, 1, true) : "–";
+            const shareChange = W.ok(s.share_change_pp) ? (s.share_change_pp > 0 ? "+" : "") + W.fmtNum(s.share_change_pp, 1) + " pp" : "–";
+            const sharePeriod = s.share_change_period ? s.share_change_period.from + "–" + s.share_change_period.to : "";
+            const sources = [...new Set(series.flatMap((x) => x.sources || []))];
+            const concepts = [...new Set(series.flatMap((x) => x.concepts || []))];
+            const unit = last.unit || "";
+            const money = (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit;
+            const sourceLinks = sources.slice(-3).map((url) => {
+                const safe = esc(url);
+                return '<a href="' + safe + '" target="_blank" rel="noopener">SEC filing ↗</a>';
+            }).join(" · ");
+            return `<article class="seg-card">
+                <div class="seg-head"><div><h3>${esc(s.member || "Segment")}</h3><span class="seg-axis">${esc(s.axis || "")}</span></div>
+                    <div class="seg-latest"><b>${money(last.revenue)}</b><small>przychody · ${esc(last.year)}</small></div></div>
+                <div class="seg-stats">
+                    <div><small>Zmiana r/r</small><b class="${yoy === null ? "" : yoy >= 0 ? "plus" : "minus"}">${yoy === null ? "–" : W.fmtPct(yoy, 1, true)}</b></div>
+                    <div><small>CAGR segmentu</small><b>${cagrText}</b><small>${esc(cagrPeriod || "za mało lat")}</small></div>
+                    <div><small>${profitLabel}</small><b>${profitRow ? W.fmtPct(profitRow.profit_margin, 1) : "–"}</b><small>${profitRow ? esc(profitRow.year) : ""}</small></div>
+                    <div><small>Udział w sprzedaży</small><b>${W.ok(last.revenue_share) ? W.fmtPct(last.revenue_share, 1) : "–"}</b></div>
+                    <div><small>Zmiana udziału</small><b class="${s.share_change_pp === null || s.share_change_pp === undefined ? "" : s.share_change_pp >= 0 ? "plus" : "minus"}">${shareChange}</b><small>${esc(sharePeriod)}</small></div>
+                </div>
+                <div class="seg-charts"><div><b>Przychody segmentu</b><div id="${revenueId}" class="seg-chart"></div></div>
+                    ${hasMargin ? `<div><b>${esc(profitLabel)}</b><div id="${marginId}" class="seg-chart"></div></div>` : ""}
+                    ${hasShare ? `<div><b>Udział w przychodach grupy</b><div id="${shareId}" class="seg-chart"></div></div>` : ""}
+                </div>
+                <div class="seg-source">${sourceLinks || "Brak linku do źródłowego filing."}</div>
+                ${concepts.length ? `<details class="seg-tags"><summary>Tagi XBRL użyte w serii</summary><ul>${concepts.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+                ${s.ambiguous && s.ambiguous.length ? `<details class="seg-warning"><summary>Pominięte niejednoznaczne fakty (${s.ambiguous.length})</summary><p>Różne wartości dla tej samej metryki i okresu — nie zostały automatycznie rozstrzygnięte.</p></details>` : ""}
+            </article>`;
+        }).join("");
+        const reportStatus = status === "available" && cards
+            ? `<span class="seg-status">${segments.length} segmentów z danymi porównywalnymi</span>`
+            : `<p class="seg-note">${esc(statusText[status] || "Dane segmentowe są niedostępne.")}</p>`;
+        const concentration = (report.concentration || []).map((x) =>
+            `<div class="seg-concentration"><b>${esc(x.axis)}</b><span>${esc(x.year)} · HHI ${W.fmtNum(x.hhi, 0)}</span><small>Największy: ${esc(x.top_segment || "–")} (${W.fmtPct(x.top_segment_share, 1)}) · udziały sumują się do ${W.fmtPct(x.share_total, 1)} (${Number(x.segments)} segmentów)</small></div>`
+        ).join("");
+        el.innerHTML = `<div class="seg-top"><div><h2>Segmenty biznesu</h2>
+            <p class="pod">Przychody i rentowność raportowanych segmentów. To dane z raportów SEC, nie dodatkowy scoring jakości.</p></div>
+            ${reportStatus}</div>
+            <div class="seg-coverage">Raporty roczne: ${Number(coverage.reports_parsed || 0)} / ${Number(coverage.reports_found || reports.length || 0)} odczytane</div>
+            ${concentration ? '<div class="seg-concentration-wrap"><b>Koncentracja przychodów (HHI: 0–10 000)</b>' + concentration + '</div>' : ""}
+            ${cards ? '<div class="seg-grid">' + cards + '</div>' : ""}
+            <div class="seg-disclaimer">Udział w sprzedaży jest wyliczany wyłącznie przy zgodności okresu i waluty USD z historią skonsolidowaną. Brak wartości nie oznacza zera. Zmiany segmentów, przejęcia, zbycia i FX mogą zaburzać porównania. Dane segmentowe same w sobie nie dowodzą wzrostu organicznego.</div>
+            ${reports.length ? `<details class="seg-reports"><summary>Status raportów źródłowych</summary><ul>${reports.map((r) => `<li>${esc(r.form || "")} · ${esc(r.filed || "")} · ${esc(r.status || "ok")} ${r.accession ? "(" + esc(r.accession) + ")" : ""}</li>`).join("")}</ul></details>` : ""}`;
+        segments.forEach((s, i) => {
+            const series = s.series.slice().sort((a, b) => a.date.localeCompare(b.date));
+            const labels = series.map((x) => x.year);
+            const unit = series[series.length - 1].unit || "";
+            const revenueEl = $("seg-revenue-" + i);
+            if (revenueEl && window.WY) WY.linia(revenueEl, labels, series.map((x) => x.revenue), (v) => unit === "USD" ? "$" + W.fmtUsd(v) : W.fmtNum(v, 0) + " " + unit, 150);
+            const marginEl = $("seg-margin-" + i);
+            const latestProfit = series.slice().reverse().find((x) => W.ok(x.profit_margin));
+            const marginRows = series.filter((x) => W.ok(x.profit_margin) && x.profit_metric === (latestProfit ? latestProfit.profit_metric : null));
+            if (marginEl && window.WY && marginRows.length) WY.linia(marginEl, marginRows.map((x) => x.year), marginRows.map((x) => x.profit_margin * 100), (v) => W.fmtNum(v, 1) + "%", 130);
+            const shareEl = $("seg-share-" + i);
+            const shareRows = series.filter((x) => W.ok(x.revenue_share));
+            if (shareEl && window.WY && shareRows.length) WY.linia(shareEl, shareRows.map((x) => x.year), shareRows.map((x) => x.revenue_share * 100), (v) => W.fmtNum(v, 1) + "%", 130);
+        });
+    }
+
     const strategieOk = () => { /* kryteria strategii liczone w danych (bez własnych wpisów) */ };
 
     let LISTA = null;
@@ -1053,6 +1287,6 @@ Raport roczny: opis działalności (w USA 10-K „Item 1. Business”), ryzyka (
         domyslne(); top();
         if (!GPW && window.MomentumPanel) window.MomentumPanel.render(K, Object.keys(WL).length > 0);
         else krok(0);
-        liczby(); metryki(); strategie(); zyskZd(); lynch(); przyciskWiecej();
+        liczby(); metryki(); forensic(); businessQuality(); segmentyPanel(); strategie(); zyskZd(); lynch(); przyciskWiecej();
     }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie ma danych spółki ${t} (${e.message}). ${GPW ? "Lista GPW obejmuje WIG20, mWIG40 i sWIG80 (bez wykluczonych sektorów)." : "Lista obejmuje spółki mid-cap i większe (kapitalizacja od 2 mld USD)."}`; });
 })();
