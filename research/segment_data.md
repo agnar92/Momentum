@@ -45,3 +45,8 @@ SEC `companyfacts` agreguje fakty standardowych taksonomii odnoszące się do ca
 ## Interpretacja inwestycyjna
 
 Dane segmentowe pomagają odpowiedzieć, gdzie powstaje sprzedaż i zysk oraz czy wzrost koncentruje się w określonej części działalności. Nie dowodzą same w sobie jakości produktu ani wzrostu organicznego. Wnioski o wzroście organicznym wymagają dodatkowych ujawnień w MD&A i notach: przychodów przejętych działalności, zbyć, wpływu FX, a w miarę możliwości także ceny i wolumenu. Wydatków gotówkowych na przejęcia nie wolno odejmować od wzrostu przychodów i nazywać wyniku wzrostem organicznym.
+
+
+## Diagnostyka błędów SEC
+
+Odpowiedzi HTTP 403 i 404 z SEC Archives są zachowywane jako jawne statusy (np. index_http_403, instance_http_404), zamiast być zamieniane na ogólne index_unavailable. Błędy pobrania submissions są zapisywane jako submissions_http_<status>. Dzięki temu można odróżnić blokadę/odmowę dostępu od brakującego zasobu i błędu sieci. Cache parsera jest wersjonowany, więc po tej zmianie należy ponownie wygenerować dane spółek.
