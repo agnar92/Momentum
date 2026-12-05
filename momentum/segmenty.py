@@ -417,6 +417,122 @@ def _annual_fact_index(facts):
     return chosen, ambiguous
 
 
+def _subset_matches_target(values, target, tolerance=0.005):
+    """Czy co najmniej dwa składniki sumują się do wartości nadrzędnej."""
+    if target <= 0 or len(values) < 2:
+        return False
+    states = {0.0: []}
+    for index, value in enumerate(values):
+        if value is None or value <= 0:
+            continue
+        additions = {}
+        for total, chosen in states.items():
+            new_total = round(total + value, 4)
+            if new_total > target * (1 + tolerance):
+                continue
+            candidate = chosen + [index]
+            if new_total not in states and (
+                new_total not in additions or len(candidate) > len(additions[new_total])
+            ):
+                additions[new_total] = candidate
+        for total, chosen in additions.items():
+            if total not in states or len(chosen) > len(states[total]):
+                states[total] = chosen
+    return any(
+        len(chosen) >= 2 and abs(total - target) / target <= tolerance
+        for total, chosen in states.items()
+    )
+
+
+def _mark_segment_rollups(segments):
+    """Oznacz duplikaty i agregaty nadrzędne, nie usuwając surowych danych."""
+    for index, segment in enumerate(segments):
+        if segment.get("redundant"):
+            continue
+        for previous in segments[:index]:
+            if previous.get("axis") != segment.get("axis"):
+                continue
+            left = {row["year"]: row for row in previous.get("series", [])}
+            right = {row["year"]: row for row in segment.get("series", [])}
+            common = [
+                (left[year], right[year])
+                for year in left.keys() & right.keys()
+                if left[year].get("unit") == right[year].get("unit")
+            ]
+            if len(common) < 2:
+                continue
+            same = all(
+                abs(a["revenue"] - b["revenue"]) / max(abs(a["revenue"]), abs(b["revenue"]), 1)
+                <= 0.001
+                for a, b in common
+            )
+            if same:
+                segment["redundant"] = True
+                segment["redundant_of"] = previous.get("member")
+                break
+
+    for segment in segments:
+        if segment.get("redundant") or len(segment.get("series", [])) < 2:
+            continue
+        sibling_rows = [
+            item for item in segments
+            if item is not segment and item.get("axis") == segment.get("axis")
+            and not item.get("redundant")
+        ]
+        matched_years = 0
+        for row in segment["series"]:
+            siblings = []
+            for sibling in sibling_rows:
+                match = next(
+                    (candidate for candidate in sibling.get("series", [])
+                     if candidate.get("year") == row.get("year")
+                     and candidate.get("unit") == row.get("unit")),
+                    None,
+                )
+                if match:
+                    siblings.append(match["revenue"])
+            if _subset_matches_target(siblings, row["revenue"]):
+                matched_years += 1
+        if matched_years >= 2:
+            segment["rollup"] = True
+
+
+def _revenue_partition(members, year):
+    """Wybierz najbardziej szczegółowy zestaw udziałów, który pokrywa całość."""
+    candidates = []
+    for item in members:
+        row = next(
+            (entry for entry in item.get("series", [])
+             if entry.get("year") == year and entry.get("revenue_share") is not None),
+            None,
+        )
+        if row and row.get("revenue_share", 0) > 0:
+            candidates.append((item, row["revenue_share"]))
+    states = {0.0: []}
+    for index, (_, share) in enumerate(candidates):
+        additions = {}
+        for total, chosen in states.items():
+            new_total = round(total + share, 4)
+            if new_total > 1.05:
+                continue
+            candidate = chosen + [index]
+            if new_total not in states and (
+                new_total not in additions or len(candidate) > len(additions[new_total])
+            ):
+                additions[new_total] = candidate
+        for total, chosen in additions.items():
+            if total not in states or len(chosen) > len(states[total]):
+                states[total] = chosen
+    valid = [
+        (total, chosen) for total, chosen in states.items()
+        if 0.95 <= total <= 1.05 and len(chosen) >= 2
+    ]
+    if not valid:
+        return None
+    total, chosen = min(valid, key=lambda item: (abs(item[0] - 1), -len(item[1])))
+    return [(candidates[index][0], candidates[index][1]) for index in chosen], total
+
+
 def podsumowanie(report, consolidated_history=None):
     """Przygotuj bezpieczne serie segmentów do JSON i wykresów.
 
@@ -530,29 +646,31 @@ def podsumowanie(report, consolidated_history=None):
         })
 
     result["segments"].sort(key=lambda x: (x.get("axis") or "", x.get("member") or ""))
+    _mark_segment_rollups(result["segments"])
+
     concentration = []
     axes = sorted({x.get("axis") for x in result["segments"] if x.get("axis")})
     for axis in axes:
         members = [x for x in result["segments"] if x.get("axis") == axis]
-        common_years = set.intersection(*[
-            {row["year"] for row in item["series"] if row["revenue_share"] is not None}
-            for item in members
-        ]) if members else set()
-        for year in sorted(common_years, reverse=True):
-            shares = []
-            for item in members:
-                row = next((x for x in item["series"] if x["year"] == year and x["revenue_share"] is not None), None)
-                if row:
-                    shares.append((item.get("member"), row["revenue_share"]))
-            total = sum(value for _, value in shares)
-            if shares and 0.95 <= total <= 1.05:
-                top_member, top_share = max(shares, key=lambda x: x[1])
-                concentration.append({
-                    "axis": axis, "year": year, "segments": len(shares),
-                    "share_total": total, "hhi": sum((value / total) ** 2 for _, value in shares) * 10000,
-                    "top_segment": top_member, "top_segment_share": top_share,
-                })
-                break
+        years = sorted({
+            row["year"] for item in members for row in item.get("series", [])
+            if row.get("revenue_share") is not None
+        }, reverse=True)
+        for year in years:
+            partition = _revenue_partition(members, year)
+            if not partition:
+                continue
+            shares, total = partition
+            top_member, top_share = max(shares, key=lambda x: x[1])
+            concentration.append({
+                "axis": axis, "year": year, "segments": len(shares),
+                "share_total": total,
+                "hhi": sum((value / total) ** 2 for _, value in shares) * 10000,
+                "top_segment": top_member.get("member"),
+                "top_segment_share": top_share,
+                "members": [item.get("member") for item, _ in shares],
+            })
+            break
     result["concentration"] = concentration
     result["status"] = "available" if any(x["series"] for x in result["segments"]) else "insufficient_comparable_data"
     return result
