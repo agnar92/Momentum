@@ -64,3 +64,11 @@ def test_expensive_valuation_moves_qualified_company_to_watch():
     result = evaluate(_metrics(peg_h=2.5), "USA")
     assert result["decision"] == "watch"
     assert result["stages"][3]["status"] == "info"
+
+
+def test_missing_dividend_value_does_not_crash_strategy():
+    result = evaluate(_metrics(div=None, fcf_dividend_payout=None), "USA")
+    assert result["decision"] == "qualified"
+    payout = next(check for check in result["stages"][2]["checks"] if check["key"] == "fcf_dividend_payout")
+    assert payout["status"] == "unknown"
+    assert payout["required"] is False
