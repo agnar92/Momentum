@@ -36,7 +36,7 @@ def _check(key: str, label: str, value: Any, ok: bool | None, display: Any = Non
 def _stage(name: str, checks: list[dict]) -> dict:
     required = [x for x in checks if x["required"]]
     statuses = [x["status"] for x in required]
-    status = "fail" if "fail" in statuses else "unknown" if "unknown" in statuses else "pass"
+    status = "info" if not statuses else "fail" if "fail" in statuses else "unknown" if "unknown" in statuses else "pass"
     return {"name": name, "status": status, "checks": checks}
 
 
