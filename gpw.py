@@ -14,7 +14,7 @@ import time
 
 import requests
 
-from momentum import ocena as valuation_model, strategia as strategia_model
+from momentum import strategia as strategia_model
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -192,7 +192,7 @@ def scal_br(d, br):
     d["dyw_r"] = {e: abs(v) for e, v in rok("CashflowDividend").items()}
     d["skup_r"] = {e: abs(v) for e, v in rok("CashflowStockBuyback").items()}
     d["emisja_r"] = {e: max(0.0, v) for e, v in rok("CashflowShareCapitalCash").items()}
-    d["ttm"] = {k: ttm(p_) for k, p_ in (("rev", "IncomeRevenues"), ("ni", "IncomeShareholderNetProfit"), ("op", "IncomeEBIT"), ("fcf", "CashflowFCM"),
+    d["ttm"] = {k: ttm(p_) for k, p_ in (("rev", "IncomeRevenues"), ("ni", "IncomeShareholderNetProfit"), ("op", "IncomeEBIT"), ("ebitda", "IncomeEBITDA"), ("interest", "IncomeInterestExpense"), ("fcf", "CashflowFCM"),
                                           ("dyw", "CashflowDividend"), ("skup", "CashflowStockBuyback"), ("emisja", "CashflowShareCapitalCash"))}
     if d["ttm"]["ni"][1] is None:
         d["ttm"]["ni"] = ttm("IncomeNetProfit")
