@@ -124,6 +124,25 @@ def test_zysk_bez_gotowki_i_fcf():
     assert k["zysk_gotowka"]["s"] == "ok" and k["cfo_rosnie"]["s"] == "ok" and k["fcf"]["s"] == "ok"
 
 
+def _wyplaty_karta(skup, dlug):
+    k = _fin_karta(eq=1)
+    for r, sk in zip(k["hist"]["y"], skup):
+        r += [sk, 1]                                        # kolumny 6 (skup) i 7 (dywidendy)
+    k["hist"]["q"] = [[r[0], None, None, None, None, d] for r, d in zip(k["hist"]["y"], dlug)]
+    return _kontrole(k)["wyplaty_fcf"]
+
+
+def test_wyplaty_z_fcf_czy_z_kredytu_s263():
+    fcf = _kontrole(_fin_karta(eq=1))["fcf"]["v"]
+    c = _wyplaty_karta([fcf - 2] * 6, [50] * 6)              # wypłaty < FCF → z wolnej gotówki
+    assert c["s"] == "ok" and c["v"][0] < c["v"][1]
+    c = _wyplaty_karta([fcf * 3] * 6, [50, 60, 80, 100, 120, 150])   # wypłaty 3× FCF, dług +100
+    assert c["s"] == "nie" and c["v"][2] == 100
+    c = _wyplaty_karta([fcf * 3] * 6, [50] * 6)              # wypłaty > FCF, dług bez zmian → z kasy
+    assert c["s"] == "czesc"
+    assert _kontrole(_fin_karta(eq=1))["wyplaty_fcf"]["s"] == "brak"   # brak danych o wypłatach
+
+
 def test_rachunek_zyskow_ostatni_rok():
     r = M.sprawozdania(_fin_karta(eq=1))["rzis"]
     assert r["przychody"] == 150 and r["ebit"] == 20 and r["zysk"] == 10
@@ -145,3 +164,18 @@ def test_krotka_lista_jedna_klasa_akcji():
     rows = [dict(w, t="GOOG", n="Alphabet Inc", mc=1), dict(w, t="GOOGL", n="Alphabet Inc", mc=2), dict(w, t="X", n="X", mc=3, sp=1)]
     assert M.oznacz_krotka(rows) == 1
     assert [r["t"] for r in rows if r["kl"]] == ["GOOGL"]
+
+
+def test_usa_skup_przy_rosnacej_liczbie_akcji_nie_liczy_sie():
+    # skupuje co roku, ale liczba akcji rośnie (emisje) — to nie jest wypłata dla akcjonariuszy
+    rosnie = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 104, 108, 112, 116)]
+    assert M.lata_wyplat(rosnie, "USA") == 0
+    # liczba akcji spada — skup realnie oddaje gotówkę
+    spada = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 98, 96, 94, 92)]
+    assert M.lata_wyplat(spada, "USA") == 5          # pierwszy rok: brak porównania — sam skup wystarcza
+    # przejęcie za akcje 3 lata temu: liczą się tylko lata po nim
+    przej = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 100, 135, 134, 133, 132)]
+    assert M.lata_wyplat(przej, "USA") == 3
+    # dywidenda liczy się zawsze; bez liczby akcji sam skup wystarcza
+    assert M.lata_wyplat([dict(dywidenda=1, skup=0, akcje=a) for a in (100, 120, 140)], "USA") == 3
+    assert M.lata_wyplat([dict(dywidenda=0, skup=5)] * 4, "USA") == 4

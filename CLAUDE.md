@@ -19,13 +19,17 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 
 8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”):
 1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. `PROGI`: GPW = book (7 % / 7 % /
-   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback). Thresholds editable in the scanner (localStorage
+   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
+   (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
+   GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
    `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged.
 2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
 2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za
    inwestora”): income-statement cascade of the last FY (revenue → EBIT → net income), CFO vs net income (5-year sum ÷ ≥ 1 ok, ≥ 0.8 część — our thresholds),
    CFO up ≥ 4 of 5 years, FCF = CFO − CapEx (negative = „do sprawdzenia”, not bad), liabilities ÷ equity (< 1 ok, ≥ 2 nie — book „dwa–trzy razy”),
-   current ratio > 1. Data `hist.fin` rows [end, ocf, capex, assets, eq, aobr, lc, nal, cash, zob] built by `metoda.wiersze_fin` in `ocena.metryki`
+   current ratio > 1, payouts vs FCF (`wyplaty_fcf`, user: „wiedzieć czy skup jest za fcf czy za kredyt”: 5-year buybacks + dividends
+   (hist.y cols 6 / 7) ≤ 5-year FCF ok; larger and debt (hist.q[5] at FY ends ±100 days, else total liabilities) up ≥ half the gap nie; else czesc;
+   value [W, F, Δdebt]). Data `hist.fin` rows [end, ocf, capex, assets, eq, aobr, lc, nal, cash, zob] built by `metoda.wiersze_fin` in `ocena.metryki`
    (SEC tags AssetsCurrent / AccountsReceivableNetCurrent, IFRS CurrentAssets / CurrentTradeReceivables, SEC cache v11) and `gpw.karty`
    (biznesradar BalanceCurrentAssets / BalanceCurrentReceivables, br cache v4); fallbacks m.ocf_net_income, m.de, m.cr; list row `fz` = statuses.
 3. **Kurs**: 1 / 3 / 5-year return, drawdown from 52-week high (−30 % `SPADEK_MAX`), 40-week SMA, market median 12 m (`rynek_r1`) — a fall with the whole market is ok.
@@ -140,7 +144,8 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 
 ## CI (`.github/workflows/`)
 
-- `dane.yml` („Dane spółek”): Saturday 05:23 UTC + manual; `python spolki.py`, commits `docs/data` (`[skip ci]`, reset onto origin/main, retry loop),
+- `dane.yml` („Dane spółek”): Saturday 05:23 UTC + manual ONLY (user, Dec 2026: „bez sensu za każdą zmianą … pobierać” — no push trigger; method / UI
+  changes recompute locally with `python -m momentum.metoda docs/data` and commit the data, a new data source → run the workflow manually); `python spolki.py`, commits `docs/data` (`[skip ci]`, reset onto origin/main, retry loop),
   then DISPATCHES `deploy-pages.yml` on main (`gh workflow run`, GITHUB_TOKEN may trigger workflow_dispatch). It must not deploy itself: its build version = the commit it started from, usually already deployed after a PR merge → Pages 500 / „no artifacts” (Nov 2026). Concurrency group `dane`.
 - `deploy-pages.yml`: Pages deploy on push to `main`. Waits 20 s after upload before deploying (the artifact registers with a delay → „No artifacts” otherwise), then retries `deploy-pages` once after 60 s (Nov 2026: GitHub Pages often failed with „No artifacts named github-pages were found” / „Deployment failed, try again later”; a re-run always worked).
 - `tests.yml`: ruff + pytest (`tests/test_ocena.py`), ESLint + `node --test` (`tests/js/wspolne.test.js`).

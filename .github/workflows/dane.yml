@@ -1,21 +1,9 @@
 name: Dane spółek
 
-# Co tydzień, ręcznie oraz po zmianach silnika strategii: dane USA (min. 8 mld USD) + SEC/Finviz/Yahoo Finance i GPW (BiznesRadar/Yahoo Finance).
-# -> docs/data/lista.json, docs/data/gpw.json i karty spółek; po zapisie uruchamiany jest Deploy Pages.
+# Pobieranie danych tylko co tydzień (sobota) i ręcznie (Actions → „Dane spółek” → Run workflow), np. po dodaniu nowych danych do pobrania.
+# Zmiany metody / wyglądu NIE pobierają danych: metodę przelicza się lokalnie z istniejących danych (python -m momentum.metoda docs/data),
+# a push na main publikuje stronę (Deploy Pages). -> docs/data/lista.json, docs/data/gpw.json i karty spółek; po zapisie uruchamiany jest Deploy Pages.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "spolki.py"
-      - "gpw.py"
-      - "momentum/**"
-      - "docs/index.html"
-      - "docs/gpw.html"
-      - "docs/spolka.html"
-      - "docs/metoda.html"
-      - "docs/js/**"
-      - "docs/css/**"
-      - ".github/workflows/dane.yml"
   schedule:
     - cron: '23 5 * * 6'
   workflow_dispatch:

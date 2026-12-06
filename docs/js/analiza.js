@@ -43,7 +43,7 @@
         }).join("");
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         return krok(1, "k1", "Skaner — cztery warunki wstępne", st,
-            `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
+            `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje (skup liczy się, gdy liczba akcji naprawdę maleje, a nie tylko równoważy emisje)" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
             rows + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>. Skaner to tylko punkt zaczepienia — lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach).</p>`);
     }
 
@@ -128,7 +128,12 @@
                 <div class="pasek-b">${P.map(([v, k, n]) => seg(v, k, n)).join("")}</div>${leg(P)}</div>
             </div><p class="mut male">Bilans na koniec roku ${esc(B.rok)}. Suma aktywów zawsze równa się sumie pasywów.</p>`;
         }
-        const [c1, c2, c3, c4, c5] = ["zysk_gotowka", "cfo_rosnie", "fcf", "dlug_kapital", "plynnosc"].map((k) => C[k]);
+        const [c1, c2, c3, c4, c5, c6] = ["zysk_gotowka", "cfo_rosnie", "fcf", "dlug_kapital", "plynnosc", "wyplaty_fcf"].map((k) => C[k]);
+        // skup + dywidendy z 5 lat vs FCF z 5 lat i zmiana długu: [wypłaty, FCF, zmiana długu]
+        const wypl = (c) => {
+            const [w, f, d] = Array.isArray(c.v) ? c.v : [];
+            return `wypłaty ${kwota(w, WAL)} · FCF ${kwota(f, WAL)}` + (ok(d) ? ` · dług ${d >= 0 ? "+" : ""}${kwota(d, WAL)}` : "");
+        };
         const wz = (c) => Array.isArray(c.v) && c.v[1] ? `${c.v[0]} z ${c.v[1]} lat` : "–";
         const tab = `<details class="tabela"><summary>Tabela danych rocznych</summary><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk netto</th><th class="n">CFO</th><th class="n">CapEx</th><th class="n">FCF</th><th class="n">Kapitał własny</th><th class="n">Zobowiązania</th><th class="n">Zob. ÷ kapitał</th><th class="n">Płynność</th></tr></thead><tbody>${L.map((r) =>
             `<tr><td>${esc(r.rok)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n">${kwota(r.cfo, WAL)}</td><td class="n">${kwota(r.capex, WAL)}</td><td class="n ${ok(r.fcf) && r.fcf < 0 ? "minus" : ""}">${kwota(r.fcf, WAL)}</td><td class="n">${kwota(r.kapital, WAL)}</td><td class="n">${kwota(r.zobowiazania, WAL)}</td><td class="n">${x(r.dlug_kapital)}</td><td class="n">${x(r.plynnosc)}</td></tr>`).join("")}</tbody></table></div></details>`;
@@ -141,6 +146,7 @@
              ${check(c2, wz(c2), (c2.o ? esc(c2.o) + " · " : "") + "rok do roku w ostatnich 5 latach")}
              ${check(c3, kwota(c3.v, WAL), esc(c3.o || "ostatni rok obrotowy"))}
              <div class="zasada" style="margin-top:12px">Przy FCF zadaj sobie dwa pytania: <b>„Czy firma generuje coraz więcej gotówki dzięki swojej działalności?”</b> oraz <b>„Czy poziom inwestycji wystarcza, aby utrzymać konkurencyjność i rozwijać się w przyszłości?”</b> Liczy się nie samo tempo wzrostu FCF, ale skąd się bierze.</div>
+             ${c6 ? check(c6, wypl(c6), (c6.o ? esc(c6.o) + " · " : "") + "suma skupu akcji i dywidend z 5 lat porównana z sumą FCF z tych lat; gdy wypłaty przewyższają FCF, a dług w tym czasie urósł, skup jest częściowo na kredyt — działa tylko przy tanim długu") : ""}
              <h3 style="margin-top:16px">Bilans — czy firma jest stabilna finansowo?</h3>${bilans}
              ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
              ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}

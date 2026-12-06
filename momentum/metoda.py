@@ -31,6 +31,7 @@ REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
 SPADEK_MAX = -0.30       # „kilkudziesięcioprocentowy spadek” od szczytu 52 tyg. (s. 222)
 WZROST_MAX = 0.25        # domyślny wzrost długoterminowy obcinamy do 0–25 % (autor dla Synektiku przyjął 20–25 %)
+SKUP_TOLERANCJA = 0.01   # skup akcji liczy się, gdy dziś akcji jest najwyżej o 1 % więcej niż przed danym rokiem (nasz próg)
 LATA_WYPRZEDZENIA = 3    # sprzedaż: wycena wyprzedza wartość o ≥ 3 lata nawet w optymistycznym scenariuszu (s. 250)
 OPTYMIZM = 1.25          # scenariusz optymistyczny = wzrost × 1,25
 PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
@@ -229,14 +230,57 @@ def sprawozdania(karta):
         pl = m["cr"]
     st5 = "brak" if pl is None else ("ok" if pl > PLYNNOSC_MIN else "nie")
 
+    # 6. skąd pieniądze na wypłaty (skup + dywidendy): z wolnej gotówki czy z długu (s. 263: FCF można przeznaczyć m.in. na skup lub dywidendę)
+    st6, w6, op6 = _wyplaty_z_fcf(lata, hist)
+
     kontrole = [
         _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
         _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
         _chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf[-1] if fcf else None, op3),
         _chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, "ujemny kapitał własny" if ujemny_kap else op4),
         _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl),
+        _chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
+
+
+def _dlug_na(hist, data, fin_lata):
+    """Dług finansowy na koniec roku `data` (kwartały hist.q[5], ±100 dni); bez nich — zobowiązania ogółem z bilansu."""
+    from datetime import date
+    d0 = date.fromisoformat(data[:10])
+    kw = [(abs((date.fromisoformat(q[0][:10]) - d0).days), q[5]) for q in hist.get("q") or [] if q and len(q) > 5 and q[5] is not None]
+    kw = [x for x in kw if x[0] <= 100]
+    if kw:
+        return min(kw)[1], "dług finansowy"
+    r = next((x for x in fin_lata if x["rok"] == data), None)
+    return (r["zobowiazania"], "zobowiązania ogółem") if r and r.get("zobowiazania") is not None else (None, None)
+
+
+def _wyplaty_z_fcf(lata, hist):
+    """Suma wypłat (skup + dywidendy) i FCF z 5 lat oraz zmiana długu w tym czasie → (status, [wypłaty, FCF, zmiana długu], opis).
+    Nasze progi: wypłaty ≤ FCF = z wolnej gotówki; większe, a dług urósł o co najmniej połowę różnicy = część na kredyt."""
+    y = {r[0]: r for r in hist.get("y") or [] if r}
+    okno = lata[-LATA:]
+    wyp = [(_rok(y.get(r["rok"], []), 6), _rok(y.get(r["rok"], []), 7)) for r in okno]
+    if len(okno) < 3 or all(s is None and d is None for s, d in wyp):
+        return "brak", None, None
+    W = sum((s or 0) + (d or 0) for s, d in wyp)
+    fcf = [r["fcf"] for r in okno if r["fcf"] is not None]
+    if W <= 0:
+        return "brak", [0, sum(fcf) if fcf else None, None], "spółka nie wypłacała gotówki akcjonariuszom"
+    if len(fcf) < 3:
+        return "brak", [W, None, None], None
+    F = sum(fcf)
+    start = lata[-LATA - 1]["rok"] if len(lata) > LATA else okno[0]["rok"]
+    (d0, rodzaj), (d1, _) = _dlug_na(hist, start, lata), _dlug_na(hist, okno[-1]["rok"], lata)
+    dD = d1 - d0 if d0 is not None and d1 is not None else None
+    jaki = rodzaj or "dług"
+    if W <= F:
+        return "ok", [W, F, dD], f"wypłaty z 5 lat to {W / F * 100:.0f}% wolnej gotówki" if F > 0 else None
+    luka = W - F
+    if dD is not None and dD >= 0.5 * luka:
+        return "nie", [W, F, dD], f"wypłaty większe niż FCF, a {jaki} wzrósł — część skupu i dywidend sfinansowana kredytem"
+    return "czesc", [W, F, dD], "wypłaty większe niż FCF — różnica z gotówki w kasie" + ("" if dD is not None else " lub z długu (brak danych o długu)")
 
 
 def _na_akcje(lata, klucz):
@@ -252,17 +296,32 @@ def _na_akcje(lata, klucz):
 
 
 def lata_wyplat(lata, rynek):
-    """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji)."""
-    n = 0
-    for r in reversed(lata):
+    """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji).
+
+    Skup liczy się tylko wtedy, gdy dziś spółka ma nie więcej akcji niż przed tym rokiem (+1 % tolerancji):
+    skup, który tylko równoważy emisje (opcje dla pracowników, przejęcia za akcje), nie oddaje gotówki akcjonariuszom.
+    Bez historii liczby akcji — sam skup wystarcza."""
+    return _lata_wyplat(lata, rynek)[0]
+
+
+def _lata_wyplat(lata, rynek):
+    """(liczba lat, ile lat ze skupem odrzucono przez rosnącą liczbę akcji)."""
+    n, odrz = 0, 0
+    teraz = lata[-1].get("akcje") if lata else None
+    for i in range(len(lata) - 1, -1, -1):
+        r = lata[i]
         d, s = r.get("dywidenda"), r.get("skup")
-        wyplata = (d or 0) > 0 or (rynek == "USA" and (s or 0) > 0)
         if d is None and (rynek != "USA" or s is None):
             break
-        if not wyplata:
+        skup = False
+        if rynek == "USA" and (s or 0) > 0:
+            przed = lata[i - 1].get("akcje") if i > 0 else None
+            skup = not (teraz and przed) or teraz <= przed * (1 + SKUP_TOLERANCJA)
+            odrz += not skup and not (d or 0) > 0
+        if not ((d or 0) > 0 or skup):
             break
         n += 1
-    return n
+    return n, odrz
 
 
 def kurs(ceny):
@@ -339,7 +398,11 @@ def ocena(karta, rynek, rynek_r1=None):
     # 1. Skaner
     rev_c, rev_ps = _na_akcje(lata, "przychody")
     ebit_c, ebit_ps = _na_akcje(lata, "ebit")
-    wyp = lata_wyplat(lata, rynek) if lata else None
+    wyp, wyp_odrz = _lata_wyplat(lata, rynek) if lata else (None, 0)
+    akcje_zm = None
+    if wyp_odrz and lata[-1].get("akcje"):
+        przed = lata[-1 - min(len(lata) - 1, wyp + 1)].get("akcje")
+        akcje_zm = lata[-1]["akcje"] / przed - 1 if przed else None
     mc = m.get("mcap")
     def prog(v, minimum):
         return None if v is None else v >= minimum
@@ -349,7 +412,9 @@ def ocena(karta, rynek, rynek_r1=None):
         _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
              None if ebit_ps in (None, True) else "brak historii liczby akcji — wzrost łączny"),
         _chk("kapitalizacja", "Kapitalizacja", prog(mc, p["kapitalizacja"]), mc),
-        _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp),
+        _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp,
+             None if not wyp_odrz else "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
+             + (f" — akcji przybyło {akcje_zm * 100:+.0f}%" if akcje_zm is not None else "")),
     ]
     for c in skaner:
         c["s"] = "brak" if c["s"] is None else ("ok" if c["s"] else "nie")
