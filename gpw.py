@@ -278,10 +278,12 @@ def metryki(d):
             m["net_debt_ebitda"] = (debt_now - cash_now) / ebitda_ttm
             if m.get("mcap") is not None:
                 m["ev_ebitda"] = (m["mcap"] + debt_now - cash_now) / ebitda_ttm
-    if op is not None:
+    op_vals = _lata(d.get("op") or {})
+    op_now = op_vals[-1] if op_vals else None
+    if op_now is not None:
         interest_vals = _lata(d.get("interest") or {})
         interest = interest_vals[-1] if interest_vals else None
-        m["interest_coverage"] = op / abs(interest) if interest and interest != 0 else None
+        m["interest_coverage"] = op_now / abs(interest) if interest and interest != 0 else None
     cykle = 0
     for i in range(1, min(len(rev), len(ni), 11)):
         if rev[-i] < rev[-i-1] and ni[-i] < ni[-i-1]:
