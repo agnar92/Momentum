@@ -38,7 +38,7 @@ def metryki(ex, fv, dzis=None, splity=()):
              de=_f(fv.get("debtEq")), eps=p / pe if p and pe and pe > 0 else None)
     m["peg"] = pe / (100 * m["eps_next5"]) if pe and pe > 0 and m["eps_next5"] and m["eps_next5"] > 0 else None
     hist = dict(q=[], y=[])
-    q = {k: F.polacz(ex[k], F.kwartalne, k == "rev") for k in ("rev", "ni", "op", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
+    q = {k: F.polacz(ex[k], F.kwartalne, k == "rev") for k in ("rev", "ni", "op", "da", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
          if ex.get(k)}
     rt = F.ttm(q["rev"]) if "rev" in q else []
     nt = F.ttm(q["ni"]) if "ni" in q else []
@@ -289,6 +289,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             m["dywidenda_stabilna"] = bool(len(d5) == 5 and all(v > 0 for v in d5) and all(reg[k + 1] >= 0.8 * reg[k] for k in range(len(reg) - 1)))
             d6 = [abs(v) for _, v in dv[-6:]]                 # etap 93 (Lynch): dywidenda rośnie 5 lat z rzędu — u wolno rosnących +11 pp w 3 lata
             m["dyw_rosnie_5"] = bool(len(d6) == 6 and d6[0] > 0 and all(d6[k + 1] > d6[k] for k in range(5))) if len(d6) == 6 else None
+    m["dividend_years"] = m.get("dywidenda_lata")
     # rampa capex (etap 86): capex ≥ 2 × capex sprzed 2 lat i ≥ 5 % przychodów; „bogata” = przepływy operacyjne sprzed 2 lat ≥ 3 × ówczesny capex
     ya = {k: F.polacz(ex[k], F.roczne) for k in ("ocf", "capex") if ex.get(k)}
     if ya.get("capex") and ya.get("ocf") and m.get("rev_ttm"):
@@ -321,7 +322,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             else:
                 break
         m["dlug_rosnie_kw"] = n_
-    yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
+    yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
 
@@ -482,7 +483,40 @@ def metryki(ex, fv, dzis=None, splity=()):
     m["fcf_roic_5y"] = average_recent(fcf_roics)
     m["oper_margin_5y"] = average_recent(op_margins)
     m["gross_margin_5y"] = average_recent(gross_margins)
+    m["oper_margin_trend5"] = slope([v for _, v in op_margins[-5:]])
+
+    m["oper_margin_trend5"] = slope([v for _, v in op_margins[-5:]])
     m["gross_margin_trend5"] = slope([v for _, v in gross_margins[-5:]])
+    ebitda_ps = []
+    for row in hist["y"]:
+        e, revenue, net_income, fcf, _, operating = row[:6]
+        diluted_shares = row[9] if len(row) > 9 and row[9] and row[9] > 0 else row[8]
+        depreciation = yr.get("da", {}).get(e)
+        ebitda_ps.append((e, (operating + abs(depreciation)) / diluted_shares
+                          if operating is not None and depreciation is not None and diluted_shares and diluted_shares > 0 else None))
+    m["ebitda_ps_cagr5"] = cagr_serie(ebitda_ps, 5)
+    m["eps_cagr5"] = cagr_serie(eps_series, 5)
+    ocf_ni = [(yr["ocf"][e] / yr["ni"][e]) for e in list(yr.get("ocf", {}))[-5:]
+              if e in yr.get("ni", {}) and yr["ni"][e] and yr["ni"][e] > 0]
+    m["ocf_net_income"] = sorted(ocf_ni)[len(ocf_ni) // 2] if len(ocf_ni) >= 3 else None
+    fcf_ni = [(row[3] / row[2]) for row in hist["y"][-5:] if row[2] and row[2] > 0 and row[3] is not None]
+    m["fcf_net_income"] = sorted(fcf_ni)[len(fcf_ni) // 2] if len(fcf_ni) >= 3 else None
+    fcf_sum = sum(row[3] for row in hist["y"][-5:] if row[3] is not None and row[3] > 0)
+    div_sum = sum(row[7] for row in hist["y"][-5:] if len(row) > 7 and row[7] is not None)
+    m["fcf_dividend_payout"] = div_sum / fcf_sum if fcf_sum > 0 and div_sum > 0 else (0.0 if fcf_sum > 0 else None)
+    da_q = F.ttm(q["da"]) if "da" in q else []
+    da_ttm = da_q[-1][1] if da_q else None
+    if da_ttm is None and yr.get("da"):
+        da_ttm = list(yr["da"].values())[-1]
+    if m.get("op_ttm") is not None and da_ttm is not None:
+        m["ebitda_ttm"] = m["op_ttm"] + abs(da_ttm)
+    if m.get("ebitda_ttm") and m["ebitda_ttm"] > 0:
+        net_debt = (m.get("debt") or 0) - (m.get("cash") or 0)
+        m["net_debt_ebitda"] = net_debt / m["ebitda_ttm"]
+        if m.get("mcap") and m.get("debt") is not None and m.get("cash") is not None:
+            m["ev_ebitda"] = (m["mcap"] + net_debt) / m["ebitda_ttm"]
+    avg_volume = _f(fv.get("averageVolume") or fv.get("avgVolume"))
+    m["avg_dollar_volume"] = avg_volume * p if avg_volume and p else None
     m["debt_assets"] = debt_asset_ratios[-1][1] if debt_asset_ratios else None
     m["fcf_conversion_5y"] = history_fcf_conversion([(row[3], row[2]) for row in hist["y"][-5:]])
     m["gross_profit_assets"] = average_recent(gross_profit_assets)

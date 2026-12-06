@@ -1,40 +1,13 @@
 <!doctype html>
-<html lang="pl">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spółka · Fundamenta</title>
-<script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
-<link rel="stylesheet" href="css/styl.css">
-<link rel="icon" href="icons/icon-192.png">
-</head>
-<body>
-<header class="gora"><div class="w">
-  <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a href="index.html">Spółki</a><a href="gpw.html">GPW</a><a href="porownaj.html">Porównaj</a><a href="portfel.html">Portfel</a><a href="metoda.html">Metoda</a></nav>
-  <div class="szukaj"><input id="q" type="text" placeholder="Ticker, np. NVDA" list="tickery" autocomplete="off"><datalist id="tickery"></datalist></div>
-</div></header>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Analiza spółki · Fundamenta</title>
+<script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script><link rel="stylesheet" href="css/styl.css"></head>
+<body><header class="gora"><div class="w"><a class="logo" href="index.html">Funda<span>menta</span></a><nav><a href="index.html">USA</a><a href="gpw.html">GPW</a><a href="porownaj.html">Porównaj</a><a href="portfel.html">Portfel</a><a href="metoda.html">Strategia</a></nav><div class="szukaj"><a href="javascript:history.back()">← Wróć do listy</a></div></div></header>
 <main class="main">
-  <div id="err" class="blad" hidden></div>
-  <section class="karta ciemna" id="top"></section>
-  <section class="karta" id="krok"></section>
-  <div class="wiecej-w" id="szczegoly"><button type="button" id="wiecej" class="wiecej" aria-expanded="false">Pełne dane i wycena (opcjonalnie) ▾</button></div>
-  <div id="szczegoly-tresc" hidden>
-    <section class="siatka2">
-      <div class="karta" id="liczby"></div>
-      <div class="karta" id="wykres-ceny"></div>
-    </section>
-    <section class="karta metryki" id="metryki"></section>
-    <section class="karta" id="strategie"></section>
-    <section class="karta" id="zysk-zd"></section>
-    <section class="karta" id="lynch"></section>
-    <section class="karta" id="sprawozdania"></section>
-    <section class="karta" id="wycena"></section>
-  </div>
-  <div class="stopka">Informacyjnie, nie rekomendacja. Wycena DCF i PEG to model — zmieniaj założenia, żeby zobaczyć, co musi się wydarzyć, by cena była uczciwa.</div>
-</main>
-<div id="tip" class="tooltip" hidden></div>
-<script src="js/wspolne.js"></script>
-<script src="js/wykresy.js"></script>
-<script src="js/spolka.js"></script>
-</body>
-</html>
+  <div id="company-error" class="blad" hidden></div>
+  <section class="karta company-hero" id="company-hero"><div class="mut">Wczytywanie danych spółki…</div></section>
+  <section class="karta" id="strategy-summary"></section>
+  <div id="strategy-stages"></div>
+  <section class="karta" id="valuation-panel"></section>
+  <section class="karta" id="portfolio-rules"></section>
+  <div class="stopka">Analiza oparta na danych finansowych i jawnych regułach. Brak danych nie jest zaliczany jako wynik pozytywny. Informacyjnie, nie rekomendacja.</div>
+</main><script src="js/strategia-karta.js"></script><script src="js/theme.js"></script></body></html>

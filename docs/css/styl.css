@@ -657,3 +657,123 @@ button.maly { font-size: 11px; padding: 2px 8px; }
   #krok h2 { font-size:22px; }
   #krok h3 { margin-top:18px; }
 }
+
+/* Jedna strategia Fundamenta — responsywny układ list i karty spółki */
+.naglowek-strategii,.hero-main,.stage-head,.section-title { display:flex; justify-content:space-between; align-items:flex-start; gap:14px; }
+.naglowek-strategii h1,.company-hero h1 { margin:0 0 6px; font-size:clamp(23px,4vw,30px); line-height:1.15; }
+.data-danych { color:var(--tekst2); font-size:12px; white-space:nowrap; padding-top:7px; }
+.strategy-profile { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:16px 0; }
+.strategy-profile>div,.hero-metrics>div,.portfolio-guides>div { display:flex; flex-direction:column; gap:4px; padding:12px; border:1px solid var(--linia); border-radius:11px; background:var(--tlo2); min-width:0; }
+.strategy-profile small,.hero-metrics small,.portfolio-guides small,.pe-current small { color:var(--tekst2); font-size:11px; }
+.strategy-profile b,.hero-metrics b,.portfolio-guides b { font-size:18px; line-height:1.2; overflow-wrap:anywhere; }
+.strategy-filters { margin:14px 0; }
+.strategy-table { min-width:720px; }
+.strategy-table td small { display:block; color:var(--tekst2); font-size:11px; margin-top:3px; white-space:normal; }
+.strategy-status { display:inline-flex; align-items:center; padding:5px 9px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+.strategy-status.good { background:var(--zielony-tlo); color:var(--zielony-t); }
+.strategy-status.watch { background:var(--zolty-tlo); color:var(--zolty); }
+.strategy-status.unknown,.strategy-status.info { background:var(--tlo2); color:var(--tekst2); border:1px solid var(--linia); }
+.strategy-status.bad { background:var(--czerwony-tlo); color:var(--czerwony-t); }
+.gw { border:0; background:transparent; color:#eab308; padding:3px 6px; font-size:18px; }
+.gw.off { color:var(--tekst2); opacity:.5; }
+.company-hero { background:linear-gradient(145deg,var(--ciemne),var(--ciemne2)); color:var(--ciemny-tekst); }
+.company-hero .mut,.company-hero small { color:var(--ciemny-tekst2); }
+.company-hero .ticker-line { color:var(--ciemny-tekst2); margin:0; }
+.hero-main { align-items:center; }
+.hero-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:16px; }
+.hero-metrics>div { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.12); }
+.hero-metrics small { color:var(--ciemny-tekst2); }
+.hero-metrics b { color:var(--ciemny-tekst); }
+#strategy-summary { padding:18px; }
+.section-title { align-items:center; margin-bottom:12px; }
+.section-title small,.stage-head small { color:var(--tekst2); font-size:10px; font-weight:700; letter-spacing:.08em; }
+.section-title h2,.stage-head h2 { margin:2px 0 0; font-size:20px; }
+.strategy-summary-flags { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+.strategy-stage { padding:16px; }
+.stage-head { align-items:center; margin-bottom:12px; }
+.strategy-checks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.strategy-check { display:grid; grid-template-columns:22px minmax(0,1fr) auto; align-items:center; gap:8px; padding:10px; background:var(--tlo2); border:1px solid var(--linia); border-radius:10px; min-width:0; font-size:13px; }
+.strategy-check>b { font-size:12px; text-align:right; white-space:nowrap; }
+.check-icon { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; font-weight:800; }
+.check-icon.pass { color:var(--zielony-t); background:var(--zielony-tlo); }
+.check-icon.fail { color:var(--czerwony-t); background:var(--czerwony-tlo); }
+.check-icon.unknown,.check-icon.info { color:var(--tekst2); background:var(--linia); }
+.valuation-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.valuation-card { padding:14px; border:1px solid var(--linia); border-radius:12px; background:var(--tlo2); min-width:0; }
+.valuation-card h3 { margin:0 0 6px; font-size:16px; }
+.valuation-card .mut { font-size:12px; }
+.valuation-card label { display:flex; flex-direction:column; gap:4px; color:var(--tekst2); font-size:12px; margin:8px 0; }
+.valuation-card input,.valuation-card select { width:100%; min-width:0; }
+.valuation-result { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; padding:12px; border-radius:10px; background:var(--karta); }
+.valuation-result small { color:var(--tekst2); }
+.valuation-result b { font-size:28px; }
+.valuation-result span { color:var(--tekst2); font-size:12px; }
+.dcf-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+.dcf-scenarios { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:12px; }
+.dcf-scenarios>div { display:flex; flex-direction:column; gap:4px; padding:9px; border-radius:9px; background:var(--karta); min-width:0; }
+.dcf-scenarios small { color:var(--tekst2); font-size:10px; }
+.dcf-scenarios b { font-size:15px; overflow-wrap:anywhere; }
+.valuation-history { grid-column:1/-1; }
+.pe-current { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.pe-current>div { display:flex; flex-direction:column; gap:4px; }
+.pe-current b { font-size:19px; }
+.pe-chart-meta { display:flex; justify-content:space-between; gap:10px; color:var(--tekst2); font-size:11px; }
+.valuation-history svg { width:100%; height:auto; display:block; margin:5px 0; overflow:visible; }
+.portfolio-guides { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+#portfolio-rules h3 { font-size:16px; margin:18px 0 8px; }
+#portfolio-rules ul { margin:0; padding-left:20px; line-height:1.6; }
+.strategy-method { margin-top:22px; }
+.strategy-method h2 { font-size:19px; margin:0 0 8px; }
+.strategy-method p,.strategy-method li { line-height:1.6; }
+.strategy-decision-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+.strategy-decision-list>div { padding:12px; border:1px solid var(--linia); border-radius:11px; background:var(--tlo2); }
+.strategy-decision-list p { margin:8px 0 0; font-size:12px; color:var(--tekst2); }
+@media(max-width:700px) {
+  .main { padding:10px; }
+  .karta { padding:13px; }
+  .gora .w { gap:8px; padding:10px 12px; }
+  .gora nav { display:flex; gap:14px; overflow-x:auto; white-space:nowrap; width:100%; order:3; scrollbar-width:none; }
+  .gora nav a { flex:0 0 auto; margin:0; }
+  .szukaj { margin-left:auto; }
+  .szukaj input { width:155px; }
+  .naglowek-strategii,.hero-main { flex-direction:column; align-items:flex-start; }
+  .data-danych { padding:0; }
+  .strategy-profile { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .strategy-profile b { font-size:16px; }
+  .hero-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .hero-metrics b { font-size:16px; }
+  .strategy-checks { grid-template-columns:1fr; }
+  .strategy-check { grid-template-columns:22px minmax(0,1fr) auto; font-size:12px; padding:9px; }
+  .valuation-grid { grid-template-columns:1fr; }
+  .valuation-history { grid-column:auto; }
+  .dcf-inputs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dcf-scenarios { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .dcf-scenarios b { font-size:13px; }
+  .pe-current b { font-size:16px; }
+  .portfolio-guides { grid-template-columns:1fr; }
+  .strategy-decision-list { grid-template-columns:1fr; }
+  .section-title { align-items:flex-start; }
+}
+
+.portfolio-add { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; align-items:end; margin-top:12px; }
+.portfolio-add label,.position-metrics label { display:flex; flex-direction:column; gap:4px; color:var(--tekst2); font-size:12px; min-width:0; }
+.portfolio-add input,.position-metrics input { width:100%; min-width:0; }
+.position-card { border:1px solid var(--linia); border-radius:12px; padding:14px; margin:10px 0; background:var(--tlo2); }
+.position-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.position-head h3 { margin:0 0 5px; font-size:17px; }
+.position-head h3 small { color:var(--tekst2); font-size:11px; font-weight:500; }
+.remove-position { color:var(--czerwony-t); }
+.position-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:14px 0; }
+.position-metrics>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.position-metrics small { color:var(--tekst2); font-size:11px; }
+.position-metrics b { font-size:15px; overflow-wrap:anywhere; }
+.position-thesis { display:flex; flex-direction:column; gap:5px; color:var(--tekst2); font-size:12px; }
+.position-thesis textarea { width:100%; border:1px solid var(--linia); border-radius:9px; background:var(--pole); color:var(--tekst); font:inherit; padding:9px; resize:vertical; }
+.position-foot { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px; }
+.position-foot a { font-size:12px; }
+@media(max-width:700px) {
+ .portfolio-add { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .portfolio-add button { grid-column:1/-1; }
+ .position-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .position-head { align-items:flex-start; }
+}

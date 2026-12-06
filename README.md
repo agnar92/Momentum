@@ -1,25 +1,40 @@
-# Fundamenta — jakość vs wycena
+# Fundamenta
 
-Statyczna strona (GitHub Pages, `docs/`) do szukania **jakościowych spółek wzrostowych**, które na tle rynku są wyraźnie lepsze, i do sprawdzania,
-czy ich cena jest rozsądna (PEG i DCF). Obejmuje wszystkie spółki mid-cap i większe notowane na rynku USA (kapitalizacja ≥ 2 mld USD; bez finansów, surowców, energii, użyteczności publicznej i nieruchomości), dane odświeżane co tydzień.
+Fundamenta is a Polish-language stock research app built around **one five-stage investment strategy**:
 
-- **Lista spółek** (`index.html`): oceny 0–10 na tle uniwersum mid-cap+ — wzrost, wycena i zrównoważona ocena ogólna jakości finansowej; typ spółki (kategorie Petera Lyncha);
-  PEG, potencjał DCF i etykieta wyceny; dopasowanie do strategii z badania (7/7, Jakość, Konsekwentny wzrost); zwrot 1 rok; filtry, sortowanie, obserwowane ★.
-- **Karta spółki** (`spolka.html?t=NVDA`): podsumowanie, pasek wyceny, typ spółki, oceny, cena 1 rok / 5 lat, wskaźniki z porównaniem do sektora,
-  checklisty strategii, **wycena PEG** (EPS i oczekiwany wzrost do edycji, scenariusze) i **DCF** (wzrost przychodów, lata, marża FCF, stopa dyskonta,
-  wzrost długoterminowy do edycji; scenariusze; co zakłada dzisiejsza cena), sprawozdania kwartalne / 12 mies. / roczne (przychody, zysk, FCF, gotówka i dług).
-- **Metoda** (`metoda.html`): wszystkie wzory i progi.
+1. Initial screen — market size, liquidity, five-year revenue growth and EBITDA per share.
+2. Business quality — margin trends, EPS stability and cyclicality.
+3. Cash and balance sheet — leverage, interest coverage, operating cash conversion and free cash flow.
+4. Valuation — historical PEG-H, DCF, historical P/E, EV/EBITDA and FCF yield. Valuation never improves the quality qualification.
+5. Position management — normally 5–10% per company, one or two entry tranches, review after each report and exit when the investment thesis breaks.
 
-Dane: Finviz (wskaźniki bieżące, prognozy EPS), SEC EDGAR (historia raportów), Yahoo Finance (ceny). Warstwa wiarygodności wyników: `momentum/wiarygodnosc.py`; założenia docelowej strategii: `research/business_quality.md`. Informacyjnie, nie rekomendacja.
+## Market profiles
 
-## Uruchomienie
+| Criterion | USA | GPW |
+|---|---:|---:|
+| Minimum market capitalization | 8bn USD | 300m PLN |
+| Minimum average daily dollar volume | 10m USD | — |
+| Revenue CAGR, 5Y | 7% | 7% |
+| EBITDA per share CAGR, 5Y | 8% | 7% |
+| Dividend history | 5 years preferred, not mandatory | 4 years required |
 
-```bash
-pip install -r requirements.txt -r requirements-dev.txt
-python spolki.py                 # pobiera dane -> docs/data/
-cd docs && python3 -m http.server
-python -m pytest -q && ruff check .
-npm ci && npm test && npm run lint
-```
+USA data is sourced from Finviz, SEC EDGAR/XBRL and Yahoo Finance. GPW data is sourced from BiznesRadar and Yahoo Finance. The two data pipelines remain separate, but both feed the same strategy engine in `momentum/strategia.py`.
 
-Workflow **Dane spółek** (`.github/workflows/dane.yml`) robi to co tydzień i publikuje stronę. Katalog `research/` to badania, z których wzięły się kryteria strategii.
+Missing values are reported as unknown and are never treated as positive evidence. Sector-specific accounting models (banks, insurers and REITs) are not mixed into the standard universe.
+
+## Run locally
+
+- USA dataset: `python spolki.py`
+- GPW dataset: `python gpw.py`
+- Tests: `python -m pytest`
+- JavaScript tests: `npm test`
+- JavaScript lint: `npm run lint`
+
+The static app is served from `docs/` and does not require a frontend build step.
+
+## Important limitations
+
+- EBITDA per share depends on available SEC depreciation/amortization tags or GPW EBITDA disclosures. Missing data remains unknown.
+- The USA liquidity gate depends on the average-volume field supplied by Finviz.
+- GPW thresholds are working assumptions and have not yet been validated by a sufficiently long historical backtest.
+- PEG-H, DCF and historical P/E are decision-support tools, not automatic buy/sell signals.

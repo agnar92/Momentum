@@ -2,64 +2,41 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fundamenta · ranking fundamentalny</title>
+<title>Fundamenta · strategia jakości i wzrostu USA</title>
 <script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
-<link rel="stylesheet" href="css/styl.css">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png">
 </head>
 <body>
 <header class="gora"><div class="w">
   <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a class="akt" href="index.html">Spółki</a><a href="gpw.html">GPW</a><a href="porownaj.html">Porównaj</a><a href="portfel.html">Portfel</a><a href="metoda.html">Metoda</a></nav>
-  <div class="szukaj"><input id="q" type="text" placeholder="Szukaj: NVDA, Microsoft…" autocomplete="off"></div>
+  <nav><a class="akt" href="index.html">USA</a><a href="gpw.html">GPW</a><a href="porownaj.html">Porównaj</a><a href="portfel.html">Portfel</a><a href="metoda.html">Strategia</a></nav>
+  <div class="szukaj"><input id="q" type="search" placeholder="Szukaj spółki, np. NVDA…" autocomplete="off"></div>
 </div></header>
 <main class="main">
-  <section class="karta">
-    <h2>Ranking fundamentalny spółek USA</h2>
-    <div class="pod">Spółki uporządkowane według jakości biznesu i wzrostu. PEG, DCF, historyczne P/E oraz momentum są informacjami pomocniczymi — nie zmieniają wyniku ani miejsca w rankingu. Dane z <span id="asof">–</span>. Informacyjnie, nie rekomendacja.</div>
-    <details class="objasnienie">
-      <summary><b>Jak powstaje ranking</b> <span class="mut male">(wynik 0–10, porównanie z całym uniwersum)</span></summary>
-      <div class="kol3 male" style="margin-top:8px">
-        <div><b>🛡️ Quality · 40%</b><br>rentowność, marże, FCF, ROIC, zadłużenie, płynność i rozwodnienie akcji.</div>
-        <div><b>📈 Growth · 30%</b><br>sprzedaż na akcję, znormalizowany EPS, konsekwencja i tempo wzrostu.</div>
-      </div>
-      <p class="mut male">Quality i Growth są normalizowane do wspólnej skali 0–10. Brak danych nie dostaje neutralnych punktów; jeśli brakuje kluczowych danych w jednym z dwóch filarów, wynik nie powstaje. Wszystkie percentyle liczymy względem całego uniwersum spółek, a nie tylko sektora. PEG-H (historyczny EPS), DCF i mediana P/E z 5 lat są trzema niezależnymi narzędziami wyceny na końcu karty spółki. Momentum pokazujemy oddzielnie i nie łączymy go z wynikiem fundamentalnym.</p>
-    </details>
-    <div class="narzedzia">
-      <select id="sektor"><option value="">Wszystkie sektory</option></select>
-      <select id="typ"><option value="">Każdy typ</option></select>
-      <select id="strategia">
-        <option value="">Bez filtra strategii</option>
-        <option value="7/7 (niskie ryzyko)|7">7/7 — wszystkie kryteria</option>
-        <option value="7/7 (niskie ryzyko)|6">7/7 — co najmniej 6</option>
-        <option value="Jakość (7 kryteriów)|7">Jakość — wszystkie 7</option>
-        <option value="Jakość (7 kryteriów)|6">Jakość — co najmniej 6</option>
-        <option value="Konsekwentny wzrost|3">Konsekwentny wzrost</option>
-        <option value="Duży zwycięzca (10+ lat)|6">Duży zwycięzca — wszystkie 6</option>
-        <option value="Zyskowność (4 kryteria)|4">Zyskowność — wszystkie 4</option>
-        <option value="Przepływy pieniężne (4 kryteria)|4">Przepływy pieniężne — wszystkie 4</option>
-      </select>
-      <label class="mut"><input id="obs" type="checkbox"> tylko obserwowane ★</label>
-      <label class="mut"><input id="jak" type="checkbox"> tylko <span class="jakosc">✔ Jakość 7/7</span></label>
-      <label class="mut"><input id="duz" type="checkbox"> tylko <span class="jakosc duzy-z">🏛 Duży zwycięzca</span></label>
-      <label class="mut"><input id="dyw" type="checkbox"> tylko 💰 stabilna dywidenda</label>
-      <label class="mut"><input id="ins" type="checkbox"> tylko 👤 zarząd kupuje akcje</label>
-      <label class="mut" title="Pokazuje spółki z wynikiem fundamentalnym co najmniej 7/10"><input id="wynik" type="checkbox"> tylko fundamenty ≥ 7</label>
-      <span id="ile" class="mut male"></span>
-    </div>
-    <div id="err" class="blad" hidden></div>
-    <div class="tabela-wrap"><table>
-      <thead><tr>
-        <th></th><th class="n">#</th><th data-k="nazwa">Spółka</th><th>Typ</th>
-        <th data-k="zw" class="n">1 rok</th><th data-k="lr" class="n">7/7</th><th data-k="jak" class="n">Jakość</th>
-        <th data-k="fundamental" class="n">Fundamenty</th><th data-k="mc" class="n">Kapitalizacja</th>
-      </tr></thead>
-      <tbody id="lista"></tbody>
-    </table></div>
-  </section>
-  <div class="stopka">Źródła: Finviz, SEC EDGAR i Yahoo Finance. Wycena jest oddzielona od rankingu fundamentalnego.</div>
+<section class="karta">
+  <div class="naglowek-strategii">
+    <div><h1>USA · jakość, wzrost i cena</h1><p class="pod">Jedna strategia. Najpierw sito i jakość biznesu, następnie gotówka i bilans. Wycena nie poprawia jakości spółki — pomaga ocenić cenę wejścia.</p></div>
+    <div class="data-danych">Dane: <b id="asof">–</b></div>
+  </div>
+  <div class="strategy-profile">
+    <div><small>Kapitalizacja minimum</small><b>8 mld USD</b></div>
+    <div><small>Przychody CAGR 5Y</small><b>7%</b></div>
+    <div><small>EBITDA/akcję CAGR 5Y</small><b>8%</b></div>
+    <div><small>Średni obrót dzienny</small><b>10 mln USD</b></div>
+  </div>
+  <div class="narzedzia strategy-filters">
+    <select id="status"><option value="">Wszystkie statusy</option><option value="qualified">Przeszła etapy 1–3</option><option value="watch">Obserwuj — wycena</option><option value="incomplete">Brak danych</option><option value="reject">Nie przeszła sita</option></select>
+    <select id="sektor"><option value="">Wszystkie sektory</option></select>
+    <label class="mut"><input id="obs" type="checkbox"> obserwowane ★</label>
+    <span id="ile" class="mut male"></span>
+  </div>
+  <div id="err" class="blad" hidden></div>
+  <div class="tabela-wrap"><table class="strategy-table">
+    <thead><tr><th></th><th>Spółka</th><th>Status strategii</th><th class="n">Przychody 5Y</th><th class="n">EBITDA/akcję 5Y</th><th class="n">Dywidenda</th><th class="n">Kapitalizacja</th></tr></thead>
+    <tbody id="lista"></tbody>
+  </table></div>
+</section>
+<div class="stopka">Źródła: Finviz, SEC EDGAR i Yahoo Finance. Brak danych nie jest zaliczany jako pozytywny wynik. To narzędzie analityczne, nie rekomendacja.</div>
 </main>
-<script src="js/wspolne.js"></script>
 <script src="js/lista.js"></script>
-</body>
-</html>
+<script src="js/theme.js"></script></body></html>

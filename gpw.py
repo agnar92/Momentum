@@ -1,6 +1,4 @@
-"""GPW (Fundamenta): WIG20 + mWIG40 + sWIG80 bez sektorów trudnych do przewidzenia — sprawozdania roczne z biznesradar.pl (od 2007 r.), ceny, kapitalizacja, dywidenda na akcję i liczba akcji z yfinance, oceny
-na tle tych spółek i listy kontrolne z OBNIŻONYMI progami wzrostu (użytkownik: „dla GPW trzeba zmniejszyć procenty wzrostowe, to wolniejszy rynek”).
-Progi GPW nie są przetestowane (brak historii danych) — strona to zaznacza. Wynik: docs/data/gpw.json.
+"""GPW (Fundamenta): WIG20 + mWIG40 + sWIG80, osobny pipeline danych z BiznesRadar i Yahoo Finance, wspólny silnik pięcioetapowej strategii. Progi GPW są robocze i wymagają testu historycznego. Wynik: docs/data/gpw.json.
 
 python gpw.py [--cache DIR] [--out docs/data/gpw.json]
 """
@@ -13,6 +11,8 @@ import sys
 import time
 
 import requests
+
+from momentum import strategia as strategia_model
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -57,7 +57,7 @@ def _wiersz(df, nazwy):
 
 MIES = {"sty": 1, "lut": 2, "mar": 3, "kwi": 4, "maj": 5, "cze": 6, "lip": 7, "sie": 8, "wrz": 9, "paź": 10, "lis": 11, "gru": 12}
 BR_STRONY = {"rachunek-zyskow-i-strat": ("IncomeRevenues", "IncomeEBIT", "IncomeNetProfit", "IncomeShareholderNetProfit", "IncomeGrossProfit",
-                                         "IncomeCostOfSales", "IncomeDistributionExpenses", "IncomeAdministrativExpenses"),
+                                         "IncomeCostOfSales", "IncomeDistributionExpenses", "IncomeAdministrativExpenses", "IncomeEBITDA", "IncomeInterestExpense"),
              "przeplywy-pieniezne": ("CashflowOperatingCashflow", "CashflowCapex", "CashflowFCM", "CashflowDividend", "CashflowStockBuyback",
                                      "CashflowShareCapitalCash"),
              "bilans": ("BalanceCapital", "BalanceTotalAssets", "BalanceCurrentLiabilities", "BalanceCash", "BalanceNoncurrentBorrowings",
@@ -107,9 +107,9 @@ def pobierz_br(t, slug, cache=None):
     p = os.path.join(cache, f"{t}.br.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
-        if d.get("_v", 1) >= 2:                  # v2: koszty sprzedaży i zarządu, koszt wytworzenia (reguły Buffetta, etap 118)
+        if d.get("_v", 1) >= 3:                  # v2: koszty sprzedaży i zarządu, koszt wytworzenia (reguły Buffetta, etap 118)
             return d
-    out = {"_v": 2}
+    out = {"_v": 3}
     for strona, pola in BR_STRONY.items():
         try:
             h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-{strona}/{slug}", headers=UA, timeout=30).text
@@ -127,7 +127,7 @@ def pobierz(t, cache=None):
     p = os.path.join(cache, f"{t}.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400:
         d = json.load(open(p))
-        if d.get("v", 1) >= 2:
+        if d.get("v", 1) >= 3:
             return d
     import yfinance as yf
     tk = yf.Ticker(f"{t}.WA")
@@ -138,7 +138,7 @@ def pobierz(t, cache=None):
         info={k: inf.get(k) for k in ("longName", "shortName", "sector", "industry", "marketCap", "currentPrice", "trailingPE", "dividendYield",
                                        "sharesOutstanding", "currency", "financialCurrency", "website")},
         rev=_wiersz(f, ["Total Revenue", "Operating Revenue"]), ni=_wiersz(f, ["Net Income Common Stockholders", "Net Income"]),
-        op=_wiersz(f, ["Operating Income", "EBIT"]), gp=_wiersz(f, ["Gross Profit"]), norm=_wiersz(f, ["Normalized Income"]),
+        op=_wiersz(f, ["Operating Income", "EBIT"]), gp=_wiersz(f, ["Gross Profit"]), ebitda=_wiersz(f, ["EBITDA", "Normalized EBITDA"]), interest=_wiersz(f, ["Interest Expense Non Operating", "Interest Expense"]), norm=_wiersz(f, ["Normalized Income"]),
         eq=_wiersz(b, ["Stockholders Equity", "Common Stock Equity"]), assets=_wiersz(b, ["Total Assets"]), lc=_wiersz(b, ["Current Liabilities"]),
         debt=_wiersz(b, ["Total Debt"]), cash=_wiersz(b, ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"]),
         ocf=_wiersz(c, ["Operating Cash Flow"]), capex=_wiersz(c, ["Capital Expenditure"]), fcf=_wiersz(c, ["Free Cash Flow"]),
@@ -146,7 +146,7 @@ def pobierz(t, cache=None):
         q_rev=_wiersz(q, ["Total Revenue", "Operating Revenue"]), q_ni=_wiersz(q, ["Net Income Common Stockholders", "Net Income"]),
         akcje=_wiersz(b, ["Ordinary Shares Number", "Share Issued"]),
         dps=[[x.strftime("%Y-%m-%d"), float(v)] for x, v in tk.dividends.items()] if len(tk.dividends) else [],
-        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=2)
+        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=3)
     if p:
         json.dump(d, open(p, "w"))
     return d
@@ -163,7 +163,7 @@ def scal_br(d, br):
         return next(((k[4:], v) for k, v in (br.get(pole) or {}).items() if k.startswith("ttm:")), (None, None))
     d = dict(d)
     ni = rok("IncomeShareholderNetProfit") or rok("IncomeNetProfit")
-    zam = {"rev": rok("IncomeRevenues"), "ni": ni, "op": rok("IncomeEBIT"), "ocf": rok("CashflowOperatingCashflow"), "capex": rok("CashflowCapex"),
+    zam = {"rev": rok("IncomeRevenues"), "ni": ni, "op": rok("IncomeEBIT"), "ebitda": rok("IncomeEBITDA"), "interest": rok("IncomeInterestExpense"), "ocf": rok("CashflowOperatingCashflow"), "capex": rok("CashflowCapex"),
            "fcf": rok("CashflowFCM"), "eq": rok("BalanceCapital"), "assets": rok("BalanceTotalAssets"), "lc": rok("BalanceCurrentLiabilities"),
            "cash": rok("BalanceCash")}
     if len(zam["rev"]) >= max(3, len(d.get("rev") or {})):
@@ -190,7 +190,7 @@ def scal_br(d, br):
     d["dyw_r"] = {e: abs(v) for e, v in rok("CashflowDividend").items()}
     d["skup_r"] = {e: abs(v) for e, v in rok("CashflowStockBuyback").items()}
     d["emisja_r"] = {e: max(0.0, v) for e, v in rok("CashflowShareCapitalCash").items()}
-    d["ttm"] = {k: ttm(p_) for k, p_ in (("rev", "IncomeRevenues"), ("ni", "IncomeShareholderNetProfit"), ("op", "IncomeEBIT"), ("fcf", "CashflowFCM"),
+    d["ttm"] = {k: ttm(p_) for k, p_ in (("rev", "IncomeRevenues"), ("ni", "IncomeShareholderNetProfit"), ("op", "IncomeEBIT"), ("ebitda", "IncomeEBITDA"), ("interest", "IncomeInterestExpense"), ("fcf", "CashflowFCM"),
                                           ("dyw", "CashflowDividend"), ("skup", "CashflowStockBuyback"), ("emisja", "CashflowShareCapitalCash"))}
     if d["ttm"]["ni"][1] is None:
         d["ttm"]["ni"] = ttm("IncomeNetProfit")
@@ -231,13 +231,71 @@ def metryki(d):
     if len(rev) >= 6 and rev[-6] and rev[-6] > 0 and rev[-1] > 0:
         m["rev_5y"] = rev[-1] / rev[-6] - 1
         m["rev_cagr5"] = (rev[-1] / rev[-6]) ** (1 / 5) - 1
+
     if len(ni) >= 6 and ni[-6] and ni[-6] > 0 and ni[-1] > 0:
         m["ni_5y"] = ni[-1] / ni[-6] - 1
+    ebitda = _lata(d.get("ebitda") or {})
+    ebitda_dates = sorted((d.get("ebitda") or {}).keys())
+    if len(ebitda_dates) >= 6:
+        e0, e1 = ebitda_dates[-6], ebitda_dates[-1]
+        sh0, sh1 = _akcje_na(d, e0), _akcje_na(d, e1)
+        if ebitda[-6] > 0 and ebitda[-1] > 0 and sh0 and sh1 and sh0 > 0 and sh1 > 0:
+            m["ebitda_ps_cagr5"] = ((ebitda[-1] / sh1) / (ebitda[-6] / sh0)) ** (1 / 5) - 1
+    ni_dates = sorted((d.get("ni") or {}).keys())
+    if len(ni_dates) >= 6:
+        sh0, sh1 = _akcje_na(d, ni_dates[-6]), _akcje_na(d, ni_dates[-1])
+        if sh0 and sh1 and sh0 > 0 and sh1 > 0 and d["ni"][ni_dates[-6]] > 0 and d["ni"][ni_dates[-1]] > 0:
+            m["eps_cagr5"] = ((d["ni"][ni_dates[-1]] / sh1) / (d["ni"][ni_dates[-6]] / sh0)) ** (1 / 5) - 1
+    def trend(series):
+        vals = [v for v in series if v is not None]
+        if len(vals) < 3:
+            return None
+        xs = list(range(len(vals)))
+        xm, ym = sum(xs) / len(xs), sum(vals) / len(vals)
+        den = sum((x - xm) ** 2 for x in xs)
+        return sum((x - xm) * (y - ym) for x, y in zip(xs, vals)) / den if den else None
+    gm_series = [d["gp"][e] / d["rev"][e] for e in sorted(d.get("rev", {}))[-5:]
+                 if e in (d.get("gp") or {}) and d["rev"][e] > 0]
+    om_series = [d["op"][e] / d["rev"][e] for e in sorted(d.get("rev", {}))[-5:]
+                 if e in (d.get("op") or {}) and d["rev"][e] > 0]
+    m["gross_margin_trend5"], m["oper_margin_trend5"] = trend(gm_series), trend(om_series)
+    years = sorted(d.get("ni", {}))[-5:]
+    fcf_vals = [d.get("fcf", {}).get(e) for e in years]
+    m["fcf_positive_years5"] = sum(v > 0 for v in fcf_vals if v is not None) if sum(v is not None for v in fcf_vals) >= 3 else None
+    ocf_ni = [d["ocf"][e] / d["ni"][e] for e in years if e in d.get("ocf", {}) and e in d.get("ni", {}) and d["ni"][e] > 0]
+    fcf_ni = [d["fcf"][e] / d["ni"][e] for e in years if e in d.get("fcf", {}) and e in d.get("ni", {}) and d["ni"][e] > 0]
+    m["ocf_net_income"] = sorted(ocf_ni)[len(ocf_ni)//2] if len(ocf_ni) >= 3 else None
+    m["fcf_net_income"] = sorted(fcf_ni)[len(fcf_ni)//2] if len(fcf_ni) >= 3 else None
+    fcf_sum = sum(v for v in fcf_vals if v is not None and v > 0)
+    div_sum = sum(abs(d.get("dyw_r", {}).get(e, 0)) for e in years)
+    m["fcf_dividend_payout"] = div_sum / fcf_sum if fcf_sum > 0 and div_sum > 0 else (0.0 if fcf_sum > 0 else None)
+    if ebitda:
+        ebitda_ttm = (tt.get("ebitda") or (None, None))[1] or ebitda[-1]
+        m["ebitda_ttm"] = ebitda_ttm
+        debt_now = _lata(d.get("debt") or {})[-1] if d.get("debt") else 0.0
+        cash_now = _lata(d.get("cash") or {})[-1] if d.get("cash") else 0.0
+        if ebitda_ttm > 0:
+            m["net_debt_ebitda"] = (debt_now - cash_now) / ebitda_ttm
+            if m.get("mcap") is not None:
+                m["ev_ebitda"] = (m["mcap"] + debt_now - cash_now) / ebitda_ttm
+    op_vals = _lata(d.get("op") or {})
+    op_now = op_vals[-1] if op_vals else None
+    if op_now is not None:
+        interest_vals = _lata(d.get("interest") or {})
+        interest = interest_vals[-1] if interest_vals else None
+        m["interest_coverage"] = op_now / abs(interest) if interest and interest != 0 else None
+    cykle = 0
+    for i in range(1, min(len(rev), len(ni), 11)):
+        if rev[-i] < rev[-i-1] and ni[-i] < ni[-i-1]:
+            cykle += 1
+    m["cyclical"] = cykle >= 2
     # dywidendy (wypłaty z przepływów, biznesradar.pl): lata z wypłatą z 5 ostatnich, stabilna (bez cięcia > 20 %, jak w USA), rośnie 5 lat
     dv = _lata(d.get("dyw_r") or {})
+    if len(dv) >= 4:
+        okno = dv[-5:] if len(dv) >= 5 else dv[-4:]
+        m["dywidenda_lata"] = sum(v > 0 for v in okno)
     if len(dv) >= 5:
         d5 = dv[-5:]
-        m["dywidenda_lata"] = sum(v > 0 for v in d5)
         med_ = sorted(d5)[2]
         reg = [v for v in d5 if med_ and v <= 1.5 * med_]
         m["dywidenda_stabilna"] = bool(all(v > 0 for v in d5) and all(reg[k + 1] >= 0.8 * reg[k] for k in range(len(reg) - 1)))
@@ -303,6 +361,7 @@ def metryki(d):
         if len(s) >= 3 and s[-1] < s[-2] < s[-3]:
             sp.append(nm_)
     m["spadek_2l"] = sp or None
+    m["dividend_years"] = m.get("dywidenda_lata")
     # pola karty spółki (te same nazwy co w USA)
     m["fcf_ttm"], m["cash"], m["debt"], m["roe_sec"] = fcf, cash, debt, m.get("roe")
     m["shares"] = (m["mcap"] / m["price"]) if m["mcap"] and m["price"] else inf.get("sharesOutstanding")
@@ -341,82 +400,6 @@ def metryki(d):
     return m
 
 
-def _gt(x, p):
-    return x is not None and x > p
-
-
-def strategie(m):
-    """Listy kontrolne z obniżonymi progami wzrostu (GPW): {nazwa: [(kryterium, wartość, spełnione)]}."""
-    P = GPW_PROGI
-    de_ok = m.get("de") is not None and 0 <= m["de"] < 1
-    return {
-        "Jakość (7 kryteriów, GPW)": [
-            (f"Przychody 3 lata > {100 * P['rev_cagr3']:.0f} % rocznie", m.get("rev_cagr3"), _gt(m.get("rev_cagr3"), P["rev_cagr3"])),
-            ("Dług / kapitał 0–1", m.get("de"), de_ok), ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_margin"), 0)),
-            ("ROE > 15 %", m.get("roe"), _gt(m.get("roe"), 0.15)), ("ROA > 10 %", m.get("roa"), _gt(m.get("roa"), 0.10)),
-            ("ROE wyższe niż 3 lata temu", m.get("roe_wcz"), m.get("roe") is not None and m.get("roe_wcz") is not None and m["roe"] >= m["roe_wcz"]),
-            ("ROCE > 15 %", m.get("roce"), _gt(m.get("roce"), 0.15))],
-        "7/7 (niskie ryzyko, GPW)": [
-            (f"Przychody 3 lata > +{100 * P['rev_3y']:.0f} %", m.get("rev_3y"), _gt(m.get("rev_3y"), P["rev_3y"])),
-            (f"Przychody 1 rok > {100 * P['rok']:.0f} %", m.get("rev_1y"), _gt(m.get("rev_1y"), P["rok"])),
-            (f"Zysk 1 rok > {100 * P['rok']:.0f} %", m.get("ni_1y"), _gt(m.get("ni_1y"), P["rok"])),
-            ("ROE > 15 %", m.get("roe"), _gt(m.get("roe"), 0.15)), ("Dług / kapitał 0–1", m.get("de"), de_ok),
-            ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_margin"), 0)),
-            ("PEG 0–2 (z przeszłego wzrostu zysku)", m.get("peg"), m.get("peg") is not None and 0 < m["peg"] < 2)],
-        "Konsekwentny wzrost (GPW)": [
-            (f"Przychody > {100 * P['lata_wzrostu']:.0f} % w ≥ 2 z 3 lat", m.get("lata_wzrostu"), m.get("lata_wzrostu") is not None and m["lata_wzrostu"] >= 2),
-            ("Dług / kapitał < 1", m.get("de"), m.get("de") is not None and m["de"] < 1), ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_margin"), 0))],
-    }
-
-
-GRUPY = {"wzrost": [("rev_1y", 1), ("rev_cagr3", 1), ("ni_1y", 1), ("ni_cagr3", 1), ("lata_wzrostu", 1)],
-         "sila": [("gm", 1), ("om", 1), ("nm", 1), ("roe", 1), ("roa", 1), ("roce", 1), ("fcf_margin", 1), ("de", -1), ("net_cash_mc", 1)],
-         "wycena": [("pe", -1), ("peg", -1), ("ps", -1), ("pfcf", -1)]}
-DOD = {"pe", "peg", "ps", "pfcf"}
-# ocena ogólna = jakość (etap 118, jak ocena.OGOLNA): Siła + SG&A ÷ zysk brutto i capex ÷ zysk netto (mniej = lepiej)
-OGOLNA = GRUPY["sila"] + [("bf_sga_gp", -1), ("bf_capex_ni", -1)]
-
-
-def oceny(rows):
-    """Percentyl każdego wskaźnika wśród spółek GPW z listy; ocena grupy = średnia × 10 (brak = 0,5); ogólna 0,4 / 0,35 / 0,25 (jak w USA)."""
-    for gr, pola in list(GRUPY.items()) + [("ogolna", OGOLNA[-2:])]:
-        for p, kier in pola:
-            v = [(r, r["m"].get(p)) for r in rows]
-            ok = [(r, x) for r, x in v if x is not None and (p not in DOD or x > 0) and (p != "de" or x >= 0)]
-            s = sorted(x for _, x in ok)
-            for r, x in ok:
-                lo, eq = sum(1 for y in s if y < x), sum(1 for y in s if y == x)
-                pc = (lo + eq / 2) / len(s)
-                r.setdefault("pct", {})[p] = pc if kier > 0 else 1 - pc
-    # strata / spadek zysku / ujemny FCF to nie „brak danych”: P/E, PEG, P/FCF nie istnieją, bo jest źle — najgorszy percentyl (0), nie neutralne 0,5
-    # (użytkownik: „brakuje dużo danych … ranking jest przekłamany”)
-    for r in rows:
-        m, pc = r["m"], r.setdefault("pct", {})
-        zl = m.get("ni_ttm") is not None and m["ni_ttm"] <= 0
-        if "pe" not in pc and zl:
-            pc["pe"] = 0.0
-        if "peg" not in pc and (zl or (m.get("ni_cagr3") is not None and m["ni_cagr3"] <= 0)):
-            pc["peg"] = 0.0
-        if "pfcf" not in pc and m.get("fcf_ttm") is not None and m["fcf_ttm"] <= 0:
-            pc["pfcf"] = 0.0
-    for r in rows:
-        pc, o = r.get("pct", {}), {}
-        for gr, pola in GRUPY.items():
-            vals = [pc.get(p, 0.5) for p, _ in pola]
-            n_ = sum(1 for p, _ in pola if p in pc)
-            o[gr] = round(10 * sum(vals) / len(vals), 1) if n_ >= 2 else None
-        # ocena ogólna = jakość (etap 118): Siła + reguły Buffetta (SG&A, capex); spółki bez wariantu kalkulacyjnego — SG&A brak = 0,5
-        v_ = [pc.get(p, 0.5) for p, _ in OGOLNA]
-        o["ogolna"] = round(10 * sum(v_) / len(v_), 1) if sum(1 for p, _ in OGOLNA if p in pc) >= 2 else None
-        r["oceny"] = o
-
-
-def etykieta(peg):
-    if peg is None or peg <= 0:
-        return None
-    return "Bardzo tania" if peg < 0.5 else "Niedowartościowana" if peg < 1 else "Wyceniona uczciwie" if peg < 2 else "Droga" if peg < 3 else "Bardzo droga"
-
-
 def _czysc(x):
     if isinstance(x, float):
         return round(x, 6) if x == x and abs(x) != float("inf") else None
@@ -442,54 +425,38 @@ def _akcje_na(d, e):
 
 
 def karty(rows, katalog, dane):
-    """Karty spółek GPW w formacie karty USA (spolka.html?r=gpw): oceny, typ Lyncha (progi GPW), PEG z przeszłego wzrostu zysku, DCF, sprawozdania, ceny."""
+    """Generuje kartę spółki GPW zgodną z pięcioetapową strategią USA/GPW."""
     from momentum import ocena
     os.makedirs(katalog, exist_ok=True)
-    for f in os.listdir(katalog):
-        os.remove(os.path.join(katalog, f))
-    med = {}
-    for gr, pola in GRUPY.items():
-        for p, _ in pola:
-            v = sorted(r["m"][p] for r in rows if r["m"].get(p) is not None)
-            if v:
-                med[p] = v[len(v) // 2]
-    for nr, r in enumerate(rows, 1):
+    for filename in os.listdir(katalog):
+        os.remove(os.path.join(katalog, filename))
+    for r in rows:
         m, d = r["m"], dane.get(r["t"]) or {}
-        # typ Lyncha: wzrost z 3 lat (zamiast 5), progi obniżone o 3 pp, „duża spółka” ≥ 5 mld zł (zamiast 20 mld USD)
-        mt = dict(m, rev_cagr5=m.get("rev_cagr3"), eps_next5=None)
-        typy = ocena.typy(mt, r["s"], duza=5e9, g_off=0.03)
-        zam = (("≥ 20 % rocznie", "≥ 17 % rocznie (próg GPW)"), ("duża spółka, przychody +8–18 % rocznie", "duża jak na GPW (≥ 5 mld zł), przychody +5–15 % rocznie"),
-               ("przychody < 8 % rocznie", "przychody < 5 % rocznie (próg GPW)"))
-        def _opis(c):
-            for o, n in zam:
-                c = c.replace(o, n)
-            return c
-        typy = [(a_, b_, _opis(c_)) for a_, b_, c_ in typy]
-        hist = dict(q=[[e, v, (d.get("q_ni") or {}).get(e), None, None, None] for e, v in sorted((d.get("q_rev") or {}).items())],
-                    y=[[e, v, (d.get("ni") or {}).get(e), (d.get("fcf") or {}).get(e), None, (d.get("op") or {}).get(e),
-                        (d.get("skup_r") or {}).get(e, 0.0 if d.get("br") else None), (d.get("dyw_r") or {}).get(e, 0.0 if d.get("br") else None),
-                        _akcje_na(d, e)] for e, v in sorted((d.get("rev") or {}).items())][-12:])
+        hist = dict(
+            q=[[e, v, (d.get("q_ni") or {}).get(e), None, None, None]
+               for e, v in sorted((d.get("q_rev") or {}).items())],
+            y=[[e, v, (d.get("ni") or {}).get(e), (d.get("fcf") or {}).get(e), None,
+                (d.get("op") or {}).get(e), (d.get("skup_r") or {}).get(e, 0.0 if d.get("br") else None),
+                (d.get("dyw_r") or {}).get(e, 0.0 if d.get("br") else None), _akcje_na(d, e)]
+               for e, v in sorted((d.get("rev") or {}).items())][-12:])
         tt = d.get("ttm") or {}
         if (tt.get("rev") or (None, None))[0] and hist["y"] and tt["rev"][0] > hist["y"][-1][0]:
-            hist["ltm"] = [tt["rev"][0], tt["rev"][1], (tt.get("op") or (None, None))[1], abs((tt.get("skup") or (None, 0))[1] or 0),
+            hist["ltm"] = [tt["rev"][0], tt["rev"][1], (tt.get("op") or (None, None))[1],
+                           abs((tt.get("skup") or (None, 0))[1] or 0),
                            abs((tt.get("dyw") or (None, 0))[1] or 0), m.get("shares")]
-        try:
-            dcf = ocena.dcf_scenariusze(m, hist, r["s"])
-        except Exception:  # noqa: BLE001
-            dcf = None
+        prices = d.get("ceny") or []
+        price_series = ([x[0] for x in prices], [x[1] for x in prices])
+        dcf = ocena.dcf_scenariusze(m, hist, r["s"])
         m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
-        typ = typy[0][0] if typy else None
-        n_ = sum(1 for p in NAZWY if p in (r.get("pct") or {}))
-        ceny = d.get("ceny") or []
-        karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska", www=r.get("www"), rank=nr, m=m, pct=r.get("pct") or {}, oceny=r["oceny"],
-                     typy=typy, strategie=r["st"], peg=ocena.peg_scenariusze(m.get("pe"), m.get("ni_cagr3")), dcf=dcf, etykieta=r["et"], hist=hist,
-                     zw=m.get("zw") or {}, kompletnosc=dict(liczone=n_, wszystkie=len(NAZWY), niepelne=n_ < 0.75 * len(NAZWY), kategorie=[]), med500=med,
-                     ostrzezenia=([f"Fundamenty słabną 2 lata z rzędu: {' i '.join(m['spadek_2l'])}."] if m.get("spadek_2l") else []),
-                     zdarzenia=None, lynch=ocena.lynch(m, typ, None), ceny={"d": [x[0] for x in ceny], "c": [x[1] for x in ceny]} if ceny else None,
-                     grupy={g: [[p, NAZWY[p]] for p, _ in pola] for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA)]}, generated_at=dt.date.today().isoformat(), dcf_param=ocena.DCF, gpw=True)
-        r["typ"] = typ
-        json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+        m["pe_med5"] = ocena.pe_mediana(hist, price_series, m.get("shares"))
+        m["strategia"] = strategia_model.evaluate(m, "GPW", hist)
+        karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska",
+                     www=r.get("www"), m=m, hist=hist, dcf=dcf, strategia=m["strategia"],
+                     ceny={"d": price_series[0], "c": price_series[1]} if prices else None,
+                     generated_at=dt.date.today().isoformat(), dcf_param=ocena.DCF, gpw=True)
+        json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"),
+                  ensure_ascii=False, separators=(",", ":"))
 
 
 def main(argv=None):
@@ -528,7 +495,7 @@ def main(argv=None):
         m = metryki(d)
         DANE[t] = d
         rows.append(dict(t=t, n=inf.get("longName") or inf.get("shortName") or t, s=inf.get("sector"), i=inf.get("industry"), ind=ind[t], www=inf.get("website"),
-                         m=m, st=strategie(m), et=etykieta(m.get("peg")), ceny=d.get("ceny")[-260:] if d.get("ceny") else None))
+                         m=m, ceny=d.get("ceny")[-260:] if d.get("ceny") else None))
         if (n + 1) % 20 == 0:
             print(f"GPW: {n + 1}/{len(ind)}", flush=True)
         if not a.cache or not os.path.exists(os.path.join(a.cache, f"{t}.json")):
@@ -536,7 +503,6 @@ def main(argv=None):
     if len(rows) < 40:
         print(f"Za mało spółek z danymi ({len(rows)}) — nic nie zapisuję.")
         return 1
-    oceny(rows)
     rows.sort(key=lambda r: -(r["m"].get("mcap") or 0))
     karty(rows, os.path.join(os.path.dirname(a.out), "gpw", "spolki"), DANE)
     out = dict(generated_at=dt.date.today().isoformat(), progi=GPW_PROGI, wykluczone=wykl, bez_danych=bledy, rows=rows)

@@ -15,14 +15,14 @@ import time
 
 import requests
 
-from momentum import business_quality, fundamenty, momentum as momentum_score, ocena, segmenty, zdarzenia
+from momentum import fundamenty, ocena, strategia as strategia_model, zdarzenia
 
 OUT = os.path.join("docs", "data")
 URL = "https://finviz.com/screener/stocks"
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 UA = {"User-Agent": os.environ.get("SEC_UA") or "Fundamenta research bot admin@example.com"}
 VIEWS = ("111", "121", "161")
-MIN_MCAP_M = 2_000  # Finviz marketCap jest podawany w mln USD; Mid-cap i większe = 2 mld USD+
+MIN_MCAP_M = 8_000  # Strategia USA: minimum 8 mld USD kapitalizacji
 
 
 def ssr_rows(page):
@@ -234,7 +234,7 @@ def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.json") if cache else None
             ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
-            if ex is None or ex.get("v", 1) < 9 and ex.get("rev"):    # stary format cache (bez waluty / akcji rozwodnionych / SBC, leasingu, skupu akcji, dywidend, SG&A i zobowiązań) -> pobierz ponownie
+            if ex is None or ex.get("v", 1) < 10 and ex.get("rev"):    # odśwież cache, aby dołączyć historię amortyzacji do EBITDA/akcję
                 d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{mapa[t]:010d}.json")
                 ex = fundamenty.wyciag(d["facts"]) if d and "facts" in d else {"waluta": None}
                 if p:
@@ -344,7 +344,7 @@ def aktualizuj_ceny(fv, px):
 
 
 def wybierz(fv, top=None):
-    """Wszystkie spółki mid-cap i większe (≥ 2 mld USD), bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
+    """Spółki USA z kapitalizacją ≥ 8 mld USD, bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
     rows = sorted((r for r in fv.values() if r.get("marketCap") and r["marketCap"] >= MIN_MCAP_M
                    and r.get("sector") not in ocena.SEKTORY_WYKL), key=lambda r: -r["marketCap"])
     return rows if top is None else rows[:top]
@@ -357,8 +357,8 @@ def notowana_5_lat(c, dzis=None):
     return dt.date.fromisoformat(c[0][0]) <= (dzis or dt.date.today()) - dt.timedelta(days=round(4.9 * 365.25))
 
 
-def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None, seg=None):
-    """Buduje bazę wszystkich spółek mid-cap+ notowanych co najmniej 5 lat; `top` jest opcjonalnym limitem do testów."""
+def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
+    """Buduje bazę spółek według jedynej aktywnej strategii jakości i wzrostu."""
     kand = set(kandydaci) if kandydaci is not None else {r["ticker"] for r in wybierz(fv, top)}
     lista = [r for r in wybierz(fv) if r["ticker"] in kand]
     rows, pominiete = [], []
@@ -371,66 +371,18 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print, zd=None, dod=None, se
         if not wiek_ok:
             pominiete.append(t)
             continue
-        rank = len(rows) + 1
-        sc = ocena.dcf_scenariusze(m, hist, r.get("sector"))
-        m["dcf"] = sc["base"]["wartosc"] if sc else None
+        m["cyclical"] = ocena.cykl_spadki((hist or {}).get("y")) >= 2
+        m["dividend_years"] = m.get("dywidenda_lata")
+        dcf = ocena.dcf_scenariusze(m, hist, r.get("sector"))
+        m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
-        lynch_dodatki(m, t, dod or {}, zwroty(px.get(t)))
-        rows.append(dict(t=t, cik=(dod or {}).get("mapa", {}).get(t), fv_data=r.get("fv_data"), n=r.get("company", t), sector=r.get("sector"), industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
-                         rank=rank, m=m, hist=hist, dcf=sc, ceny=px.get(t), zw=zwroty(px.get(t)), zdarzenia=(zd or {}).get(t),
-                         segmenty=segmenty.podsumowanie((seg or {}).get(t), hist)))
+        m["pe_med5"] = ocena.pe_mediana(hist, px.get(t), m.get("shares"))
+        strategy = strategia_model.evaluate(m, "USA", hist)
+        rows.append(dict(t=t, fv_data=r.get("fv_data"), n=r.get("company", t), sector=r.get("sector"),
+                         industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
+                         m=m, hist=hist, dcf=dcf, strategia=strategy, ceny=px.get(t),
+                         zw=zwroty(px.get(t))))
     log(f"Pominięte (krócej niż 5 lat na rynku): {len(pominiete)} — {', '.join(pominiete[:40])}")
-    # Lynch: u spółek o wyraźnie cyklicznych przychodach PEG nie działa (niskie P/E przy rekordowym zysku = często szczyt cyklu) — dopasowanie do typu
-    for r in rows:
-        # ochrona zdrowia: skoki przychodów to kamienie milowe / jednorazowe (szczepionki), nie cykl koniunktury — nie traktujemy jako cyklicznej
-        r["m"]["cykliczna"] = 0 if r["sector"] == "Healthcare" else next((f for t_, f, _ in ocena.typy(r["m"], r["sector"]) if t_ == "Cykliczna"), 0)
-        r["m"]["cykl_spadki"] = ocena.cykl_spadki((r.get("hist") or {}).get("y"))
-        r["m"]["cykl_peg"] = ocena.cykliczna(r["m"]) or None
-    ocena.oceny(rows)
-    momentum_score.ocen(rows, px)
-    # Jedyny ranking listy: wynik fundamentalny Quality + Growth. Momentum i wycena są niezależne.
-    ranked = sorted((r for r in rows if r.get("fundamental_score") is not None), key=lambda r: r["fundamental_score"], reverse=True)
-    miejsca = {id(r): i for i, r in enumerate(ranked, 1)}
-    for r in rows:
-        r["rank"] = miejsca.get(id(r))
-    pes = sorted(r["m"]["pe"] for r in rows if r["m"].get("pe") and r["m"]["pe"] > 0)
-    pe67 = pes[int(len(pes) * 2 / 3)] if pes else None
-    for r in rows:
-        c = r["ceny"]
-        if c and len(c[1]) >= 52:
-            r["m"]["od_maks_12m"] = c[1][-1] / max(c[1][-52:]) - 1
-        r["m"]["pe_gorna_tercyla"] = bool(pe67 and r["m"].get("pe") and r["m"]["pe"] >= pe67)
-    for r in rows:
-        r["m"]["pe_med5"] = ocena.pe_mediana(r["hist"], r["ceny"], r["m"].get("shares"))
-        r["typy"] = ocena.typy_cykl(ocena.typy(r["m"], r["sector"]), r["m"])
-        r["strategie"] = ocena.strategie(r["m"], r["sector"])
-        r["peg"] = ocena.peg_scenariusze(r["m"].get("pe"), r["m"].get("eps_next5"))
-        r["etykieta"] = ocena.etykieta(r["m"].get("dcf_pot"), None if ocena.cykliczna(r["m"]) else r["m"].get("peg_h"))   # PEG-H, cykliczne: etykieta z DCF
-        r["ostrzezenia"] = ocena.ostrzezenia(r["m"], r["typy"][0][0] if r["typy"] else None, r["rank"]) + zdarzenia.ostrzezenia(r["zdarzenia"])
-    # etap 93 (Lynch): marża netto w górnej 1/3 stabilnie rosnących
-    stab = [r for r in rows if r["typy"] and r["typy"][0][0] == "Stabilnie rosnąca" and r["m"].get("nm") is not None]
-    nms = sorted(r["m"]["nm"] for r in stab)
-    if len(nms) >= 15:
-        prog = nms[int(len(nms) * 2 / 3)]
-        for r in stab:
-            r["m"]["nm_gorna_tercyla_stab"] = r["m"]["nm"] >= prog
-    # Lynch (rozdz. 13): marża przed opodatkowaniem na tle branży (mediana; mniej niż 5 spółek w branży → sektor)
-    grupy = {}
-    for r in rows:
-        if r["m"].get("marza_przed") is not None:
-            grupy.setdefault(("i", r["industry"]), []).append(r["m"]["marza_przed"])
-            grupy.setdefault(("s", r["sector"]), []).append(r["m"]["marza_przed"])
-    for r in rows:
-        g = grupy.get(("i", r["industry"])) or []
-        if len(g) < 5:
-            g = grupy.get(("s", r["sector"])) or []
-        if len(g) >= 5:
-            g = sorted(g)
-            r["m"]["marza_przed_med"] = g[len(g) // 2]
-    for r in rows:
-        r["lynch"] = ocena.lynch(r["m"], r["typy"][0][0] if r["typy"] else None, r.get("zdarzenia"))
-    # Business Quality: porównanie z branżą, a przy małej próbie z sektorem.
-    business_quality.dodaj_benchmarki(rows, minimum=5)
     return rows
 
 
@@ -465,38 +417,35 @@ def _czysc(x):
 
 
 def zapisz(rows, out=OUT, today=None, usdpln=None):
+    """Zapisuje tylko dane potrzebne do jednej strategii i jej narzędzi wyceny."""
     today = today or dt.date.today()
     os.makedirs(os.path.join(out, "spolki"), exist_ok=True)
     for f in os.listdir(os.path.join(out, "spolki")):
         os.remove(os.path.join(out, "spolki", f))
     lista = []
     for r in rows:
-        st = {k: [sum(1 for _, _, ok in v if ok), len(v)] for k, v in r["strategie"].items()}
-        lista.append(dict(t=r["t"], n=r["n"], s=r["sector"], i=r["industry"], rank=r["rank"], c=r["m"].get("price"), mc=r["m"].get("mcap"),
-                          o=r["oceny"], typ=r["typy"][0][0] if r["typy"] else None, peg=r["m"].get("peg_h"), peg_forecast=r["m"].get("peg"), pe=r["m"].get("pe"),
-                          dcf_pot=r["m"].get("dcf_pot"), et=r["etykieta"], st=st, zw=r["zw"], rev_1y=r["m"].get("rev_1y"), rev_cagr5=r["m"].get("rev_cagr5"),
-                          roe=r["m"].get("roe"), de=r["m"].get("de"), eps_next5=r["m"].get("eps_next5"), sp=r["m"].get("spadek_2l"), ow=len(r["ostrzezenia"]) or None, dw=r["m"].get("dywidenda_stabilna") or None, ik=r["m"].get("ins_kupujacy") or None, cy=1 if ocena.cykliczna(r["m"]) else None, csz=1 if r["m"].get("cykl_szczyt") else None,
-                          zd=sum(1 for z in r["zdarzenia"] or [] if z["poz"] == 2) or None, om=r["m"].get("od_maks_12m"),
-                          kp=[r["kompletnosc"]["liczone"], r["kompletnosc"]["wszystkie"], r["kompletnosc"]["niepelne"]],
-                          garp=r.get("fundamental_score", r.get("garp_score")), fundamental=r.get("fundamental_score", r.get("garp_score")), mom=r.get("momentum", {}).get("score"),
-                          mom_12_1=r.get("momentum", {}).get("ret_12_1"), mom_rs_12_1=r.get("momentum", {}).get("rs_12_1"), mom_rs_6m=r.get("momentum", {}).get("rs_6m")))
-        karta = {k: r.get(k) for k in ("t", "cik", "n", "sector", "industry", "country", "www", "rank", "m", "pct", "oceny", "typy", "strategie", "peg", "dcf", "etykieta", "hist", "zw", "kompletnosc", "med500", "ostrzezenia", "zdarzenia", "lynch", "momentum", "garp_score", "fundamental_score", "segmenty")}
-        karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r["ceny"] else None
+        m = r["m"]
+        lista.append(dict(t=r["t"], n=r["n"], s=r["sector"], i=r["industry"], mc=m.get("mcap"),
+                          rev_cagr5=m.get("rev_cagr5"), ebitda_ps_cagr5=m.get("ebitda_ps_cagr5"),
+                          dividend_years=m.get("dividend_years"), avg_dollar_volume=m.get("avg_dollar_volume"),
+                          fundamental=None, strategia=r["strategia"]))
+        karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist", "dcf", "strategia")}
+        karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r.get("ceny") else None
         karta["generated_at"] = today.isoformat()
-        karta["fv_data"] = r.get("fv_data") or today.isoformat()     # data odczytu wskaźników Finviz (przy zapasie — starsza)
         karta["dcf_param"] = ocena.DCF
-        json.dump(_czysc(karta), open(os.path.join(out, "spolki", f"{r['t']}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
-    json.dump(_czysc(ocena.rozklady(rows)), open(os.path.join(out, "sektory.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+        karta["fv_data"] = r.get("fv_data") or today.isoformat()
+        json.dump(_czysc(karta), open(os.path.join(out, "spolki", f"{r['t']}.json"), "w"),
+                  ensure_ascii=False, separators=(",", ":"))
     fvd = min((r.get("fv_data") or today.isoformat() for r in rows), default=today.isoformat())
-    json.dump(_czysc(dict(generated_at=today.isoformat(), fv_data=fvd, usdpln=usdpln, n=len(lista), sektory=sorted({x["s"] for x in lista if x["s"]}), rows=lista)),
+    json.dump(_czysc(dict(generated_at=today.isoformat(), fv_data=fvd, usdpln=usdpln,
+                          n=len(lista), rows=lista, sectors=sorted({x["s"] for x in lista if x.get("s")}))),
               open(os.path.join(out, "lista.json"), "w"), ensure_ascii=False, separators=(",", ":"))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--top", type=int, default=None, help="opcjonalny limit liczby spółek (domyślnie wszystkie mid-cap i większe)")
-    ap.add_argument("--cache", default=None, help="katalog podręczny wyciągów SEC (lokalnie, przyspiesza ponowne uruchomienia)")
-    ap.add_argument("--segment-years", type=int, default=3, help="liczba ostatnich raportów rocznych SEC do analizy segmentów (domyślnie 3)")
+    ap.add_argument("--top", type=int, default=None, help="opcjonalny limit liczby spółek (tylko do testów)")
+    ap.add_argument("--cache", default=None, help="katalog podręczny wyciągów SEC")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     try:
@@ -505,33 +454,28 @@ def main(argv=None):
         print(f"Finviz niedostępny ({e}).")
         fv = {}
     zapas = len(fv) < 400
-    if zapas:                                               # Finviz blokuje — spółki i wskaźniki rynkowe z ostatnich kart, ceny aktualne z yfinance
+    if zapas:
         fv = finviz_z_kart(a.out)
         print(f"Zapas: {len(fv)} spółek z ostatnich kart (wskaźniki Finviz z {min((r['fv_data'] for r in fv.values() if r.get('fv_data')), default='?')}).")
         if len(fv) < 400:
             print("Za mało spółek w zapasie — nic nie zapisuję.")
             return 1
-    kandydaci = wybierz(fv, a.top + 200 if a.top is not None else None)  # zapas na spółki odpadające przez historię krótszą niż 5 lat
-    top = [r["ticker"] for r in kandydaci]
+    kandydaci = wybierz(fv, a.top + 200 if a.top is not None else None)
+    tickers = [r["ticker"] for r in kandydaci]
     if a.cache:
         os.makedirs(a.cache, exist_ok=True)
     mapa = cik_mapa()
-    ex = sec_wyciagi(top, a.cache, mapa=mapa)
-    if sum(1 for v in ex.values() if v.get("rev")) < 0.7 * len(top):
+    ex = sec_wyciagi(tickers, a.cache, mapa=mapa)
+    if sum(1 for v in ex.values() if v.get("rev")) < 0.7 * len(tickers):
         print("Za mało danych SEC — nic nie zapisuję.")
         return 1
-    px = ceny(top + ["SPY"])
+    px = ceny(tickers)
     if zapas:
         aktualizuj_ceny(fv, px)
-    zd, wyd = sec_zdarzenia(top, mapa, a.cache)
-    segment_tickers = top if a.top is None else top[:a.top]  # testowy --top nie pobiera segmentów dla całego bufora kandydatów
-    seg = segmenty.pobierz_wiele(segment_tickers, mapa, a.cache, headers=UA, years=a.segment_years, log=print)
-    print(f"SEC segmenty: {sum(1 for v in seg.values() if v.get('status') == 'available')} dostępnych, {sum(1 for v in seg.values() if v.get('status') == 'no_segment_data')} bez ujawnień, {len(seg)} spółek sprawdzonych.")
-    dod = dict(mapa=mapa, wydzielenia=wyd, insiderzy=insiderzy(a.cache), yf=yf_info(top, a.cache), recesja=recesja_2020(top))
-    rows = buduj(fv, ex, px, a.top, kandydaci=top, zd=zd, dod=dod, seg=seg)
-    pln = kursy(["PLN"]).get("PLN")                       # USD za 1 PLN -> kurs USD/PLN do portfela (IKE w złotówkach)
+    rows = buduj(fv, ex, px, a.top, kandydaci=tickers)
+    pln = kursy(["PLN"]).get("PLN")
     zapisz(rows, a.out, usdpln=1 / pln if pln else None)
-    print(f"Zapisano {len(rows)} spółek; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")
+    print(f"Zapisano {len(rows)} spółek USA dla strategii; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")
     return 0
 
 
