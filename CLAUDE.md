@@ -6,8 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Fundamenta — the user's own investment method** (user, Dec 2026, scanned pp. 221–252 of the book chapter „Inwestowanie aktywne w praktyce”, pp. 224–225 missing:
 „to czym się kieruje ja sam … analiza spółek ma być dokładnie jak w pdf … Przepisz całkowicie aplikację … z pełną wizualizacją każdego kroku”; „nasz święty
-gral” — do NOT replace it with backtest-driven rules or other authors' methods). A static site (`docs/`, GitHub Pages) for GPW (WIG20 + mWIG40 + sWIG80) and the
-500 largest US stocks (excluded sectors as before), refreshed weekly. The earlier apps (Buffett/Lynch verdict, 5-stage `strategia.py`) are in git history and
+gral” — do NOT replace it with backtest-driven rules or other authors' methods). A static site (`docs/`, GitHub Pages) for GPW (WIG20 + mWIG40 + sWIG80) and ALL US stocks
+with market cap ≥ 8 bn USD listed ≥ 5 years (excluded sectors as before; user, Dec 2026: „dlaczego z USA bierzemy tylko 500 a nie po kapitalizacji jak w filtrze”
+→ chose ≥ 8 bn, ~650 stocks), refreshed weekly. Universe: `spolki.nasdaq_lista` (api.nasdaq.com screener, all NYSE / Nasdaq / AMEX listings) +
+`dolacz_nasdaq` adds stocks ≥ `MIN_MCAP_M` missing from Finviz / the card fallback (one ticker per SEC CIK, only tickers with a CIK); their sector, industry and
+forward P/E come from yfinance (`profil_yf`, cache `<T>.pr.json`, `YF_SEKTORY` maps „Financial Services” → „Financial”) because Nasdaq sectors are unreliable
+(Visa = Consumer Discretionary, NUE = Industrials). New stocks have no Finviz EPS-5Y forecast → growth from history (like GPW). The earlier apps (Buffett/Lynch verdict, 5-stage `strategia.py`) are in git history and
 `archive/strategia-5-etapow-2026-12/`. The repo and the Python package `momentum/` keep the old name. `research/` stays (old backtests, not used by the method).
 Informational only, not investment advice. Code comments, UI and CLI messages are in Polish; keep that convention.
 

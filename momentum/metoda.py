@@ -308,7 +308,7 @@ def domyslna_prognoza(m, lata, rynek):
     mc = m.get("mcap")
     zysk, zrodlo = None, None
     if rynek == "USA" and m.get("fpe") and m["fpe"] > 0 and mc:
-        zysk, zrodlo = mc / m["fpe"], "prognoza analityków (Finviz, EPS na następny rok)"
+        zysk, zrodlo = mc / m["fpe"], "prognoza analityków (EPS na następny rok)"
     elif m.get("ni_ttm"):
         zysk, zrodlo = m["ni_ttm"], "zysk netto z ostatnich 4 kwartałów (brak prognoz — wpisz prognozę z rekomendacji)"
     elif lata and lata[-1].get("zysk"):
