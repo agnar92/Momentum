@@ -54,14 +54,15 @@
   }
   function valuation(){
     const m=K.m||{},currency=market==="GPW"?"PLN":"USD",price=m.price;
-    const epsInput=m.eps_norm>0?m.eps_norm:m.eps;
-    const growthInput=market==="GPW"?(m.ni_cagr3||m.eps_cagr5):(m.eps_growth_cagr3_median||m.eps_cagr5);
+    const epsInput=m.eps_norm>0?m.eps_norm:(m.eps??(price&&m.pe>0?price/m.pe:null));
+    const growthInput=market==="GPW"?(m.eps_cagr5||m.ni_cagr3):(m.eps_growth_cagr3_median||m.eps_cagr5);
+    const defaultMargin=m.dcf_marza??(m.fcf_margin!=null?m.fcf_margin-(m.sbc_przych||0)+(m.odsetki_przych||0):.1);
     const pegPe=price&&epsInput>0?price/epsInput:null;
     const peg=pegPe&&growthInput>0?pegPe/(100*growthInput):null;
     const dcfParams=K.dcf_param||{r:.10,tg:.03,lata:5,wygaszanie:5};
-    const base=dcfValue(m.dcf_g??.08,m.dcf_marza??m.fcf_margin??.1,dcfParams.r,dcfParams.tg,dcfParams.lata);
-    const bear=dcfValue((m.dcf_g??.08)*.6,(m.dcf_marza??m.fcf_margin??.1)*.85,dcfParams.r,dcfParams.tg,dcfParams.lata);
-    const bull=dcfValue((m.dcf_g??.08)*1.2,(m.dcf_marza??m.fcf_margin??.1)*1.1,dcfParams.r,dcfParams.tg,dcfParams.lata);
+    const base=dcfValue(m.dcf_g??.08,defaultMargin,dcfParams.r,dcfParams.tg,dcfParams.lata);
+    const bear=dcfValue((m.dcf_g??.08)*.6,defaultMargin*.85,dcfParams.r,dcfParams.tg,dcfParams.lata);
+    const bull=dcfValue((m.dcf_g??.08)*1.2,defaultMargin*1.1,dcfParams.r,dcfParams.tg,dcfParams.lata);
     $("valuation-panel").innerHTML=`<div class="section-title"><div><small>ETAP 4</small><h2>Wycena i moment wejścia</h2></div><span class="mut">Poza oceną jakości</span></div>
       <div class="valuation-grid">
         <article class="valuation-card"><h3>PEG-H · historyczny EPS</h3><p class="mut">Domyślnie używamy historycznego wzrostu EPS, bez prognoz analityków.</p>
@@ -72,7 +73,7 @@
         <article class="valuation-card"><h3>DCF · wartość na akcję</h3><p class="mut">Model FCFF. Możesz zmienić wzrost, marżę, stopę dyskonta i okres prognozy.</p>
           <div class="dcf-inputs">
             <label>Wzrost przychodów (%)<input id="dcf-g" type="number" step=".5" value="${((m.dcf_g??.08)*100).toFixed(1)}"></label>
-            <label>Marża FCF (%)<input id="dcf-margin" type="number" step=".5" value="${((m.dcf_marza??m.fcf_margin??.1)*100).toFixed(1)}"></label>
+            <label>Marża FCF (%)<input id="dcf-margin" type="number" step=".5" value="${(defaultMargin*100).toFixed(1)}"></label>
             <label>Stopa dyskonta (%)<input id="dcf-r" type="number" step=".25" value="${(dcfParams.r*100).toFixed(2)}"></label>
             <label>Wzrost terminalny (%)<input id="dcf-tg" type="number" step=".25" value="${(dcfParams.tg*100).toFixed(2)}"></label>
             <label>Lata prognozy<select id="dcf-years"><option value="5">5 lat</option><option value="7">7 lat</option><option value="10">10 lat</option></select></label>
