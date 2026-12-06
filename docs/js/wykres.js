@@ -1,0 +1,134 @@
+/* Wykresy SVG bez bibliotek: słupki (z wartościami ujemnymi), linia z pasmem i kursorem, mini-słupki.
+   Kolory przez zmienne CSS (--s1 niebieski, --s2 pomarańczowy, --strata, --siatka, --os, --tekst2). */
+"use strict";
+(function (root) {
+    const ok = (x) => typeof x === "number" && Number.isFinite(x);
+    const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+    // ładne podziałki osi
+    function podzialki(min, max, n = 4) {
+        if (min === max) { max = min + 1; }
+        const krok0 = (max - min) / n, p = Math.pow(10, Math.floor(Math.log10(krok0)));
+        const krok = [1, 2, 2.5, 5, 10].map((k) => k * p).find((k) => k >= krok0) || p * 10;
+        const a = Math.floor(min / krok) * krok, out = [];
+        for (let v = a; v <= max + krok * 0.001; v += krok) out.push(+v.toFixed(10));
+        if (out[out.length - 1] < max) out.push(out[out.length - 1] + krok);
+        return out;
+    }
+
+    // słupek: zaokrąglony koniec danych (4px), kwadratowy przy linii bazowej
+    function slupekPath(x, y0, y1, w) {
+        const r = Math.min(4, w / 2, Math.abs(y1 - y0));
+        if (y1 <= y0) return `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 + r}V${y0}Z`;
+        return `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 - r}V${y0}Z`;
+    }
+
+    /** Słupki: o = {etykiety, wartosci, kolor:'var(--s1)', kolory:[per słupek], fmt, tytul, wys, podpis:[indeksy z etykietą], poziom:{v,nazwa}} */
+    function slupki(o) {
+        const W = o.szer || 560, H = o.wys || 220, L = 52, R = 10, T = 22, B = 26;
+        const v = o.wartosci.map((x) => ok(x) ? x : null), dane = v.filter(ok);
+        if (!dane.length) return '<p class="mut">Brak danych do wykresu.</p>';
+        const zakres = o.poziom && ok(o.poziom.v) ? dane.concat([o.poziom.v]) : dane;
+        const ticks = podzialki(Math.min(0, ...zakres), Math.max(0, ...zakres));
+        const lo = ticks[0], hi = ticks[ticks.length - 1], sy = (y) => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
+        const n = v.length, pas = (W - L - R) / n, bw = Math.min(24 * 1.6, pas * 0.6), y0 = sy(0);
+        const fmt = o.fmt || ((x) => String(x));
+        const etyk = new Set(o.podpis || [n - 1]);
+        let s = `<svg class="wyk" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.tytul || "wykres słupkowy")}">`;
+        ticks.forEach((t) => { s += `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" class="siatka"/><text x="${L - 8}" y="${sy(t) + 4}" class="os-t" text-anchor="end">${esc(fmt(t, true))}</text>`; });
+        v.forEach((x, i) => {
+            const cx = L + pas * i + pas / 2;
+            s += `<text x="${cx}" y="${H - 8}" class="os-t" text-anchor="middle">${esc(o.etykiety[i])}</text>`;
+            if (x == null) return;
+            const y1 = sy(x), kol = x < 0 ? "var(--strata)" : ((o.kolory && o.kolory[i]) || o.kolor || "var(--s1)");
+            s += `<g class="cel" data-tip="${esc(o.etykiety[i] + ": " + fmt(x))}"><rect x="${L + pas * i}" y="${T}" width="${pas}" height="${H - T - B}" fill="transparent"/>`;
+            s += `<path d="${slupekPath(cx - bw / 2, y0, y1, bw)}" fill="${kol}"/></g>`;
+            if (etyk.has(i)) s += `<text x="${cx}" y="${x < 0 ? y1 + 14 : y1 - 6}" class="wart" text-anchor="middle">${esc(fmt(x))}</text>`;
+        });
+        if (o.poziom && ok(o.poziom.v)) s += `<line x1="${L}" x2="${W - R}" y1="${sy(o.poziom.v)}" y2="${sy(o.poziom.v)}" class="poziom"/><text x="${L + 4}" y="${sy(o.poziom.v) - 6}" class="os-t">${esc(o.poziom.nazwa)}</text>`;
+        s += `<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" class="baza"/></svg>`;
+        return s;
+    }
+
+    /** Linia: o = {x:[etykiety], serie:[{v, kolor, nazwa, przer}], pasmo:{dol,gora}, poziomy:[{v, nazwa}], fmt, tytul, wys, xfmt} */
+    function linia(o) {
+        const W = o.szer || 560, H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
+        const wszystkie = [];
+        o.serie.forEach((s) => s.v.forEach((x) => ok(x) && wszystkie.push(x)));
+        if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
+        (o.poziomy || []).forEach((p) => ok(p.v) && wszystkie.push(p.v));
+        if (wszystkie.length < 2) return '<p class="mut">Brak danych do wykresu.</p>';
+        const ticks = podzialki(Math.min(...wszystkie), Math.max(...wszystkie));
+        const lo = ticks[0], hi = ticks[ticks.length - 1], n = o.x.length;
+        const sx = (i) => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0.5), sy = (y) => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
+        const fmt = o.fmt || ((x) => String(x));
+        const sciezka = (arr) => { let d = "", pen = false; arr.forEach((x, i) => { if (ok(x)) { d += (pen ? "L" : "M") + sx(i).toFixed(1) + "," + sy(x).toFixed(1); pen = true; } else pen = false; }); return d; };
+        let s = `<svg class="wyk" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.tytul || "wykres liniowy")}">`;
+        ticks.forEach((t) => { s += `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" class="siatka"/><text x="${L - 8}" y="${sy(t) + 4}" class="os-t" text-anchor="end">${esc(fmt(t, true))}</text>`; });
+        const xs = o.xTicks || [0, Math.round((n - 1) / 2), n - 1];
+        xs.forEach((i) => { s += `<text x="${sx(i)}" y="${H - 8}" class="os-t" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${esc((o.xfmt || String)(o.x[i]))}</text>`; });
+        if (o.pasmo) {
+            const g = o.pasmo.gora, d = o.pasmo.dol;
+            let p = "";
+            g.forEach((x, i) => { p += (i ? "L" : "M") + sx(i).toFixed(1) + "," + sy(x).toFixed(1); });
+            for (let i = d.length - 1; i >= 0; i--) p += "L" + sx(i).toFixed(1) + "," + sy(d[i]).toFixed(1);
+            s += `<path d="${p}Z" class="pasmo"/>`;
+            s += `<path d="${sciezka(g)}" class="pasmo-kr"/><path d="${sciezka(d)}" class="pasmo-kr"/>`;
+        }
+        (o.poziomy || []).forEach((p) => { if (!ok(p.v)) return; s += `<line x1="${L}" x2="${W - R}" y1="${sy(p.v)}" y2="${sy(p.v)}" class="poziom"/><text x="${W - R + 6}" y="${sy(p.v) + 4}" class="os-t">${esc(p.nazwa)}</text>`; });
+        o.serie.forEach((se) => {
+            s += `<path d="${sciezka(se.v)}" fill="none" stroke="${se.kolor}" stroke-width="${se.szer || 2}" stroke-linejoin="round" stroke-linecap="round"${se.przer ? ' stroke-dasharray="5 4"' : ""}/>`;
+            let k = se.v.length - 1; while (k >= 0 && !ok(se.v[k])) k--;
+            if (k >= 0 && se.koniec !== false) {
+                s += `<circle cx="${sx(k)}" cy="${sy(se.v[k])}" r="4.5" fill="${se.kolor}" class="kropka"/>`;
+                if (se.nazwa) s += `<text x="${sx(k) + 8}" y="${sy(se.v[k]) + 4}" class="wart">${esc(fmt(se.v[k]))}</text>`;
+            }
+        });
+        // warstwa kursora
+        const dane = JSON.stringify({ x: o.x.map((x) => (o.xfmt || String)(x)), s: o.serie.map((se) => ({ n: se.nazwa || "", v: se.v.map((x) => ok(x) ? fmt(x) : null), y: se.v.map((x) => ok(x) ? +sy(x).toFixed(1) : null), k: se.kolor })), L, R, W, T, B, H });
+        s += `<g class="kursor" style="display:none"><line y1="${T}" y2="${H - B}" class="krzyz"/></g>`;
+        s += `<rect class="trafienie" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" data-linia='${esc(dane)}'/></svg>`;
+        return s;
+    }
+
+    /** Mini-słupki do tabeli (bez osi). */
+    function mini(wartosci, kolor) {
+        const v = (wartosci || []).map((x) => ok(x) ? x : null), d = v.filter(ok);
+        if (d.length < 2) return '<span class="mut">–</span>';
+        const W = 64, H = 22, max = Math.max(0, ...d), min = Math.min(0, ...d), span = max - min || 1, bw = W / v.length - 2;
+        const y0 = H * max / span;
+        let s = `<svg class="mini" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">`;
+        v.forEach((x, i) => { if (x == null) return; const h = Math.max(1, Math.abs(x) / span * H); s += `<rect x="${i * (bw + 2)}" y="${x >= 0 ? y0 - h : y0}" width="${bw}" height="${h}" rx="1.5" fill="${x < 0 ? "var(--strata)" : kolor}"/>`; });
+        return s + "</svg>";
+    }
+
+    // wspólny dymek: elementy z data-tip i warstwa kursora linii
+    function podlacz(doc) {
+        if (!doc || doc.getElementById("dymek")) return;
+        const tip = doc.createElement("div"); tip.id = "dymek"; tip.setAttribute("role", "tooltip"); doc.body.appendChild(tip);
+        const pokaz = (html, e) => { tip.innerHTML = html; tip.style.display = "block"; const r = tip.getBoundingClientRect(); let x = e.clientX + 14, y = e.clientY + 14; if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14; tip.style.left = x + "px"; tip.style.top = y + "px"; };
+        const ukryj = () => { tip.style.display = "none"; doc.querySelectorAll(".kursor").forEach((k) => { k.style.display = "none"; }); };
+        doc.addEventListener("mousemove", (e) => {
+            const cel = e.target.closest && e.target.closest("[data-tip]");
+            if (cel) { pokaz(esc(cel.dataset.tip), e); return; }
+            const t = e.target.closest && e.target.closest("[data-linia]");
+            if (t) {
+                const d = JSON.parse(t.dataset.linia), svg = t.ownerSVGElement, r = svg.getBoundingClientRect();
+                const xv = (e.clientX - r.left) / r.width * d.W, n = d.x.length;
+                const i = Math.max(0, Math.min(n - 1, Math.round((xv - d.L) / (d.W - d.L - d.R) * (n - 1))));
+                const px = d.L + (d.W - d.L - d.R) * (n > 1 ? i / (n - 1) : 0.5);
+                const k = svg.querySelector(".kursor"); k.style.display = ""; k.querySelector("line").setAttribute("x1", px); k.querySelector("line").setAttribute("x2", px);
+                k.querySelectorAll("circle").forEach((c) => c.remove());
+                d.s.forEach((se) => { if (se.y[i] != null) { const c = doc.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("cx", px); c.setAttribute("cy", se.y[i]); c.setAttribute("r", 4.5); c.setAttribute("fill", se.k); c.setAttribute("class", "kropka"); k.appendChild(c); } });
+                pokaz(`<b>${esc(d.x[i])}</b>` + d.s.filter((se) => se.v[i] != null).map((se) => `<div><span class="klucz" style="background:${se.k}"></span>${esc(se.n)} <b>${esc(se.v[i])}</b></div>`).join(""), e);
+                return;
+            }
+            ukryj();
+        });
+        doc.addEventListener("mouseleave", ukryj);
+    }
+
+    const WY = { slupki, linia, mini, podzialki, podlacz };
+    if (typeof module !== "undefined" && module.exports) module.exports = WY;
+    else { root.WY = WY; if (root.document) root.addEventListener("DOMContentLoaded", () => podlacz(root.document)); }
+})(typeof window !== "undefined" ? window : this);
