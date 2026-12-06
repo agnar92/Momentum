@@ -60,6 +60,28 @@
         return out;
     }
 
+    // --- krótka lista (s. 221–251): spośród „spełnia” zostają spółki najbliższe ideałowi z książki ---
+    const KROTKA = [
+        { k: "spelnia", n: "Spełnia metodę", z: "skaner 4/4, regularny wzrost przychodów i EBIT, kurs w długim trendzie (s. 221–228)" },
+        { k: "rok_po_roku", n: "Przychody rosły rok po roku (5 z 5 lat)", z: "„Najlepiej, żeby przychody rosły rok po roku” (s. 221)" },
+        { k: "dzwignia", n: "Dźwignia operacyjna — marża operacyjna rośnie", z: "s. 222 i 242" },
+        { k: "wycena", n: "Wycena co najmniej odpowiednia", z: "wzrost zysku ≥ ok. C/Z (s. 246); „nie kupić ich kosmicznie drogo” (s. 237, 248)" },
+        { k: "bez_sygnalu", n: "Brak sygnału sprzedaży", z: "wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 249–251)" },
+    ];
+    const WYCENA_OK = ["bardzo_tanio", "atrakcyjnie", "odpowiednio"];
+    function lataWzrostu(wart) {
+        let w = 0, n = 0;
+        for (let i = 1; i < (wart || []).length; i++) if (ok(wart[i - 1]) && ok(wart[i])) { n++; if (wart[i] > wart[i - 1]) w++; }
+        return [w, n];
+    }
+    // r: wiersz listy (wd, wr, h, et, sp) — zwraca { warunek: true/false }
+    function krotka(r, wd) {
+        const [w, n] = lataWzrostu((r.wr || []).slice(-6));
+        return { spelnia: (wd || r.wd) === "spelnia", rok_po_roku: n >= 5 && w === n, dzwignia: (r.h || [])[2] === "ok",
+            wycena: WYCENA_OK.includes(r.et), bez_sygnalu: !r.sp };
+    }
+    const naKrotkiej = (r, wd) => Object.values(krotka(r, wd)).every(Boolean);
+
     // --- słowniki etykiet ---
     const WYCENA = {
         bardzo_tanio: { t: "Bardzo tanio", k: "dobry", o: "Wzrost zysku co najmniej 1,5× wyższy niż C/Z." },
@@ -86,7 +108,7 @@
         return `<span class="pill ${s.k}">${s.i ? `<i aria-hidden="true">${s.i}</i>` : ""}${esc(tekst || s.t)}</span>`;
     };
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

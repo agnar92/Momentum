@@ -3,12 +3,12 @@
 (() => {
     const $ = (id) => document.getElementById(id);
     const { esc, pct, kwota, num, pill, WERDYKT, WYCENA, PROGI } = M;
-    const KEY_PROGI = "fundamenta_progi_v3", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v3";
+    const KEY_PROGI = "fundamenta_progi_v3", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v3", KEY_WD = "fundamenta_filtr_wd";
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
     let rynek = (params.get("r") || load("fundamenta_rynek", "GPW")).toUpperCase() === "USA" ? "USA" : "GPW";
-    let rows = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "wd", d: 1 });
+    let rows = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "et", d: 1 });
 
     const progi = () => Object.assign({}, PROGI[rynek], (load(KEY_PROGI, {})[rynek]) || {});
     const WARUNKI = [
@@ -26,6 +26,16 @@
         const skOk = r.skU.filter((s) => s === "ok").length, reg = [r.h[0], r.h[1]];
         r.wdU = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
+        r.klW = M.krotka(r, r.wdU);
+        r.st = r.cz > 0 && r.wz != null ? r.wz * 100 / r.cz : null;   // wzrost zysku ÷ C/Z — im wyżej, tym lepsza okazja (s. 246)
+    }
+    // krótka lista: wszystkie warunki; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa
+    function oznacz() {
+        const byly = new Set();
+        [...rows].sort((a, b) => (b.mc || 0) - (a.mc || 0)).forEach((r) => {
+            r.kl = Object.values(r.klW).every(Boolean) && !byly.has(r.n);
+            if (r.kl) byly.add(r.n);
+        });
     }
 
     function warunkiHTML() {
@@ -45,7 +55,7 @@
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
             const w = WARUNKI.find((x) => x.k === inp.dataset.w), all = load(KEY_PROGI, {}), x = +inp.value;
             all[rynek] = Object.assign({}, all[rynek], { [w.k]: w.proc ? x / 100 : w.mln ? x * 1e6 : x });
-            save(KEY_PROGI, all); rows.forEach(przelicz); warunkiHTML(); render();
+            save(KEY_PROGI, all); rows.forEach(przelicz); oznacz(); warunkiHTML(); render();
         }));
     }
 
@@ -59,17 +69,27 @@
             ["+ regularny wzrost", (r) => r.h[0] === "ok" && r.h[1] === "ok"],
             ["Spełnia metodę", (r) => r.wdU === "spelnia"],
         ];
+        const etap = (n, ile, z, kl) => `<div class="etap${kl ? " kl" : ""}"><b>${ile}</b><span>${esc(n)}</span><div class="pasek"><i style="width:${z ? ile / z * 100 : 0}%"></i></div></div>`;
         let pula = rows;
         $("lejek").innerHTML = etapy.map(([n, f], i) => {
             pula = i === etapy.length - 1 ? rows.filter(f) : pula.filter(f);
-            return `<div class="etap"><b>${pula.length}</b><span>${esc(n)}</span><div class="pasek"><i style="width:${rows.length ? pula.length / rows.length * 100 : 0}%"></i></div></div>`;
+            return etap(n, pula.length, rows.length);
         }).join("");
+        // drugi lejek: od „spełnia” do krótkiej listy (s. 221–251)
+        let p2 = rows.filter((r) => r.klW.spelnia);
+        const n0 = p2.length, kroki = M.KROTKA.slice(1).map((w) => {
+            p2 = p2.filter((r) => r.klW[w.k]);
+            return etap("+ " + w.n.charAt(0).toLowerCase() + w.n.slice(1), p2.length, n0);
+        });
+        const kl = rows.filter((r) => r.kl).length;
+        $("lejek2").innerHTML = etap("Spełnia metodę", n0, n0) + kroki.join("") + etap("Krótka lista", kl, n0, true);
     }
 
     const ORD = { spelnia: 0, obserwuj: 1, odrzuc: 2 }, ORD_ET = { bardzo_tanio: 0, atrakcyjnie: 1, odpowiednio: 2, raczej_drogo: 3, drogo: 4 };
     function klucz(r, k) {
         if (k === "wd") return [ORD[r.wdU], -(r.rev ?? -9)];
-        if (k === "et") return [ORD_ET[r.et] ?? 9];
+        if (k === "et") return [ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
+        if (k === "st") return [r.st == null ? Infinity : -r.st];
         if (k === "h") return [-r.h.filter((s) => s === "ok").length];
         if (k === "n") return [r.n || r.t];
         const v = r[k];
@@ -79,7 +99,7 @@
     function render() {
         const q = $("q").value.trim().toLowerCase(), wd = $("wd").value, sek = $("sektor").value, ind = $("ind").value, tylkoObs = $("obs").checked;
         let v = rows.filter((r) => (!q || (r.n + " " + r.t).toLowerCase().includes(q))
-            && (!wd || (wd === "dobre" ? r.wdU !== "odrzuc" : r.wdU === wd))
+            && (!wd || (wd === "krotka" ? r.kl : wd === "dobre" ? r.wdU !== "odrzuc" : r.wdU === wd))
             && (!sek || r.s === sek) && (!ind || r.ind === ind) && (!tylkoObs || obs.includes(rynek + ":" + r.t)));
         v.sort((a, b) => {
             const ka = klucz(a, sort.k), kb = klucz(b, sort.k);
@@ -93,7 +113,7 @@
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
-              <td class="firma c-firma"><b>${esc(r.n)}</b><small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}</td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
@@ -101,7 +121,7 @@
               <td class="n" data-l="Kapitalizacja">${kom(r.skU[2], kwota(r.mc, wal))}</td>
               <td data-l="Historia"><span class="kropki" title="przychody · EBIT · dźwignia · kurs">${r.h.map((s) => `<i class="${s}"></i>`).join("")}</span></td>
               <td class="n" data-l="C/Z">${r.cz ? num(r.cz, 1) : "–"}</td>
-              <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) : '<span class="mut">–</span>'}</td>
+              <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>` : '<span class="mut">–</span>'}</td>
               <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
             </tr>`;
         }).join("") || '<tr><td colspan="11" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
@@ -118,7 +138,7 @@
         $("err").hidden = true;
         warunkiHTML();
         fetch(rynek === "GPW" ? "data/gpw.json" : "data/lista.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }).then((d) => {
-            rows = (d.rows || []).filter((r) => r.wd); rows.forEach(przelicz);
+            rows = (d.rows || []).filter((r) => r.wd); rows.forEach(przelicz); oznacz();
             $("asof").textContent = d.generated_at || "–";
             $("sektor").innerHTML = '<option value="">Wszystkie sektory</option>' + [...new Set(rows.map((r) => r.s).filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("");
             render();
@@ -137,6 +157,9 @@
         const tr = e.target.closest("tr[data-t]");
         if (tr) location.href = "spolka.html?t=" + encodeURIComponent(tr.dataset.t) + "&r=" + rynek.toLowerCase();
     });
-    ["q", "wd", "sektor", "ind", "obs"].forEach((id) => $(id).addEventListener("input", render));
+    ["q", "sektor", "ind", "obs"].forEach((id) => $(id).addEventListener("input", render));
+    // krótka lista domyślnie od najlepszej okazji: wycena (wzrost ÷ C/Z) od najwyższej
+    $("wd").addEventListener("input", () => { save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "et", d: 1 }; save(KEY_SORT, sort); } render(); });
+    $("wd").value = load(KEY_WD, "krotka");
     start();
 })();
