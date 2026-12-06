@@ -127,7 +127,7 @@ def pobierz(t, cache=None):
     p = os.path.join(cache, f"{t}.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400:
         d = json.load(open(p))
-        if d.get("v", 1) >= 2:
+        if d.get("v", 1) >= 3:
             return d
     import yfinance as yf
     tk = yf.Ticker(f"{t}.WA")
@@ -146,7 +146,7 @@ def pobierz(t, cache=None):
         q_rev=_wiersz(q, ["Total Revenue", "Operating Revenue"]), q_ni=_wiersz(q, ["Net Income Common Stockholders", "Net Income"]),
         akcje=_wiersz(b, ["Ordinary Shares Number", "Share Issued"]),
         dps=[[x.strftime("%Y-%m-%d"), float(v)] for x, v in tk.dividends.items()] if len(tk.dividends) else [],
-        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=2)
+        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=3)
     if p:
         json.dump(d, open(p, "w"))
     return d
@@ -272,12 +272,15 @@ def metryki(d):
     if ebitda:
         ebitda_ttm = (tt.get("ebitda") or (None, None))[1] or ebitda[-1]
         m["ebitda_ttm"] = ebitda_ttm
+        debt_now = _lata(d.get("debt") or {})[-1] if d.get("debt") else 0.0
+        cash_now = _lata(d.get("cash") or {})[-1] if d.get("cash") else 0.0
         if ebitda_ttm > 0:
-            m["net_debt_ebitda"] = ((debt or 0) - (cash or 0)) / ebitda_ttm
+            m["net_debt_ebitda"] = (debt_now - cash_now) / ebitda_ttm
             if m.get("mcap") is not None:
-                m["ev_ebitda"] = (m["mcap"] + (debt or 0) - (cash or 0)) / ebitda_ttm
+                m["ev_ebitda"] = (m["mcap"] + debt_now - cash_now) / ebitda_ttm
     if op is not None:
-        interest = last("interest")
+        interest_vals = _lata(d.get("interest") or {})
+        interest = interest_vals[-1] if interest_vals else None
         m["interest_coverage"] = op / abs(interest) if interest and interest != 0 else None
     cykle = 0
     for i in range(1, min(len(rev), len(ni), 11)):
