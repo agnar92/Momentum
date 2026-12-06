@@ -144,7 +144,8 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 
 ## CI (`.github/workflows/`)
 
-- `dane.yml` („Dane spółek”): Saturday 05:23 UTC + manual; `python spolki.py`, commits `docs/data` (`[skip ci]`, reset onto origin/main, retry loop),
+- `dane.yml` („Dane spółek”): Saturday 05:23 UTC + manual ONLY (user, Dec 2026: „bez sensu za każdą zmianą … pobierać” — no push trigger; method / UI
+  changes recompute locally with `python -m momentum.metoda docs/data` and commit the data, a new data source → run the workflow manually); `python spolki.py`, commits `docs/data` (`[skip ci]`, reset onto origin/main, retry loop),
   then DISPATCHES `deploy-pages.yml` on main (`gh workflow run`, GITHUB_TOKEN may trigger workflow_dispatch). It must not deploy itself: its build version = the commit it started from, usually already deployed after a PR merge → Pages 500 / „no artifacts” (Nov 2026). Concurrency group `dane`.
 - `deploy-pages.yml`: Pages deploy on push to `main`. Waits 20 s after upload before deploying (the artifact registers with a delay → „No artifacts” otherwise), then retries `deploy-pages` once after 60 s (Nov 2026: GitHub Pages often failed with „No artifacts named github-pages were found” / „Deployment failed, try again later”; a re-run always worked).
 - `tests.yml`: ruff + pytest (`tests/test_ocena.py`), ESLint + `node --test` (`tests/js/wspolne.test.js`).
