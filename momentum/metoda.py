@@ -422,6 +422,24 @@ def ocena(karta, rynek, rynek_r1=None):
                 sprawozdania=sprawozdania(karta), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1)
 
 
+KROTKA = (  # krótka lista (s. 221–251) — kolejność i nazwy jak w JS M.KROTKA
+    ("spelnia", "Spełnia metodę"),
+    ("rok_po_roku", "Przychody rosły rok po roku (5 z 5 lat)"),
+    ("dzwignia", "Dźwignia operacyjna — marża operacyjna rośnie"),
+    ("wycena", "Wycena co najmniej odpowiednia"),
+    ("bez_sygnalu", "Brak sygnału sprzedaży"),
+)
+WYCENA_OK = ("bardzo_tanio", "atrakcyjnie", "odpowiednio")
+
+
+def krotka(wiersz):
+    """Warunki krótkiej listy dla wiersza listy (wd, wr, h, et, sp): {klucz: bool}."""
+    w, n = _lata_wzrostu((wiersz.get("wr") or [])[-6:])
+    h = wiersz.get("h") or []
+    return dict(spelnia=wiersz.get("wd") == "spelnia", rok_po_roku=n >= 5 and w == n, dzwignia=len(h) > 2 and h[2] == "ok",
+                wycena=wiersz.get("et") in WYCENA_OK, bez_sygnalu=not wiersz.get("sp"))
+
+
 def wiersz_listy(karta, o, rynek):
     """Wiersz tabeli skanera (lista.json / gpw.json)."""
     m = karta.get("m") or {}
@@ -435,6 +453,16 @@ def wiersz_listy(karta, o, rynek):
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"],
                 r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata])
+
+
+def oznacz_krotka(rows):
+    """`kl` = 1 dla spółek z krótkiej listy; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa."""
+    byly = set()
+    for r in sorted(rows, key=lambda r: -(r.get("mc") or 0)):
+        r["kl"] = int(all(krotka(r).values()) and r.get("n") not in byly)
+        if r["kl"]:
+            byly.add(r.get("n"))
+    return sum(r["kl"] for r in rows)
 
 
 def _czysc(x):
@@ -484,6 +512,7 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
             json.dump(_czysc(k), fh, ensure_ascii=False, separators=(",", ":"))
         rows.append(wiersz_listy(k, o, rynek))
     rows.sort(key=lambda r: -(r.get("mc") or 0))
+    kl = oznacz_krotka(rows)
     out = dict(generated_at=stara.get("generated_at") or next((k.get("generated_at") for _, k in karty if k.get("generated_at")), None),
                rynek=rynek, progi=PROGI[rynek], rynek_r1=rynek_r1, n=len(rows), rows=rows)
     for klucz in ("fv_data", "usdpln", "wykluczone", "bez_danych"):
@@ -492,7 +521,7 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
     with open(plik_listy, "w") as fh:
         json.dump(_czysc(out), fh, ensure_ascii=False, separators=(",", ":"))
     log(f"{rynek}: metoda przeliczona dla {len(rows)} spółek; spełnia {sum(r['wd'] == 'spelnia' for r in rows)}, "
-        f"obserwuj {sum(r['wd'] == 'obserwuj' for r in rows)}.")
+        f"obserwuj {sum(r['wd'] == 'obserwuj' for r in rows)}, krótka lista {kl}.")
     return len(rows)
 
 

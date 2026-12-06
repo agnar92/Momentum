@@ -336,6 +336,13 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
     }
 
     // ---------- nagłówek i podsumowanie ----------
+    // krótka lista (s. 221–251) — te same warunki co w skanerze; wycena z Twoimi założeniami z kroku 7
+    function krotkaHTML(w) {
+        const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly };
+        const k = M.krotka(r), brak = M.KROTKA.filter((x) => !k[x.k]);
+        return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży. Przeanalizuj biznes i ryzyka (kroki 5–6)."}</span></div>`;
+    }
     function naglowek() {
         const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik;
         const kroki = [["Skaner", O.skaner_ok === 4 ? "dobry" : O.skaner_ok === 3 ? "uwaga" : "zly"],
@@ -359,6 +366,7 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
             <div class="liczba"><small>Wzrost zysku (założenie)</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
             <div class="liczba"><small>Zwrot z zysków</small><b>${w && w.zwrot_lat ? w.zwrot_lat + ". rok" : "–"}</b></div>
           </div>
+          ${krotkaHTML(w)}
           <nav class="mapa" aria-label="Kroki analizy">${kroki.map(([n, k], i) => `<a href="#${["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]}"><span class="nr ${k}">${i + 1}</span><br>${n}</a>`).join("")}</nav>
         </section>`;
     }
