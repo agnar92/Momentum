@@ -103,7 +103,7 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
         _check("net_debt_ebitda", "Dług netto / EBITDA < 2×", nd_ebitda,
                None if nd_ebitda is None else nd_ebitda < 2, _num(nd_ebitda, "×"), required=bool(m.get("debt") or nd_ebitda is not None)),
         _check("interest_coverage", "Pokrycie odsetek > 5×", interest,
-               None if interest is None else interest > 5, _num(interest, "×"), required=bool(m.get("debt") or nd_ebitda is not None)),
+               None if interest is None else interest > 5, _num(interest, "×"), required=bool(m.get("debt") and m.get("debt") > 0)),
         _check("fcf_positive_years5", "Dodatni FCF w min. 4 z 5 lat", fcf_years,
                None if fcf_years is None else fcf_years >= 4, None if fcf_years is None else f"{fcf_years}/5"),
         _check("ocf_net_income", "OCF / zysk netto ≥ 0,8", ocf_ni,
