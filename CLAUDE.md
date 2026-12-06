@@ -19,7 +19,9 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 
 8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”):
 1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. `PROGI`: GPW = book (7 % / 7 % /
-   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback). Thresholds editable in the scanner (localStorage
+   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
+   (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
+   GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
    `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged.
 2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
 2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za

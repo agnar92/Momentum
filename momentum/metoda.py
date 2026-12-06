@@ -31,6 +31,7 @@ REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
 SPADEK_MAX = -0.30       # „kilkudziesięcioprocentowy spadek” od szczytu 52 tyg. (s. 222)
 WZROST_MAX = 0.25        # domyślny wzrost długoterminowy obcinamy do 0–25 % (autor dla Synektiku przyjął 20–25 %)
+SKUP_TOLERANCJA = 0.01   # skup akcji liczy się, gdy dziś akcji jest najwyżej o 1 % więcej niż przed danym rokiem (nasz próg)
 LATA_WYPRZEDZENIA = 3    # sprzedaż: wycena wyprzedza wartość o ≥ 3 lata nawet w optymistycznym scenariuszu (s. 250)
 OPTYMIZM = 1.25          # scenariusz optymistyczny = wzrost × 1,25
 PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
@@ -252,17 +253,32 @@ def _na_akcje(lata, klucz):
 
 
 def lata_wyplat(lata, rynek):
-    """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji)."""
-    n = 0
-    for r in reversed(lata):
+    """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji).
+
+    Skup liczy się tylko wtedy, gdy dziś spółka ma nie więcej akcji niż przed tym rokiem (+1 % tolerancji):
+    skup, który tylko równoważy emisje (opcje dla pracowników, przejęcia za akcje), nie oddaje gotówki akcjonariuszom.
+    Bez historii liczby akcji — sam skup wystarcza."""
+    return _lata_wyplat(lata, rynek)[0]
+
+
+def _lata_wyplat(lata, rynek):
+    """(liczba lat, ile lat ze skupem odrzucono przez rosnącą liczbę akcji)."""
+    n, odrz = 0, 0
+    teraz = lata[-1].get("akcje") if lata else None
+    for i in range(len(lata) - 1, -1, -1):
+        r = lata[i]
         d, s = r.get("dywidenda"), r.get("skup")
-        wyplata = (d or 0) > 0 or (rynek == "USA" and (s or 0) > 0)
         if d is None and (rynek != "USA" or s is None):
             break
-        if not wyplata:
+        skup = False
+        if rynek == "USA" and (s or 0) > 0:
+            przed = lata[i - 1].get("akcje") if i > 0 else None
+            skup = not (teraz and przed) or teraz <= przed * (1 + SKUP_TOLERANCJA)
+            odrz += not skup and not (d or 0) > 0
+        if not ((d or 0) > 0 or skup):
             break
         n += 1
-    return n
+    return n, odrz
 
 
 def kurs(ceny):
@@ -339,7 +355,11 @@ def ocena(karta, rynek, rynek_r1=None):
     # 1. Skaner
     rev_c, rev_ps = _na_akcje(lata, "przychody")
     ebit_c, ebit_ps = _na_akcje(lata, "ebit")
-    wyp = lata_wyplat(lata, rynek) if lata else None
+    wyp, wyp_odrz = _lata_wyplat(lata, rynek) if lata else (None, 0)
+    akcje_zm = None
+    if wyp_odrz and lata[-1].get("akcje"):
+        przed = lata[-1 - min(len(lata) - 1, wyp + 1)].get("akcje")
+        akcje_zm = lata[-1]["akcje"] / przed - 1 if przed else None
     mc = m.get("mcap")
     def prog(v, minimum):
         return None if v is None else v >= minimum
@@ -349,7 +369,9 @@ def ocena(karta, rynek, rynek_r1=None):
         _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
              None if ebit_ps in (None, True) else "brak historii liczby akcji — wzrost łączny"),
         _chk("kapitalizacja", "Kapitalizacja", prog(mc, p["kapitalizacja"]), mc),
-        _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp),
+        _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp,
+             None if not wyp_odrz else "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
+             + (f" — akcji przybyło {akcje_zm * 100:+.0f}%" if akcje_zm is not None else "")),
     ]
     for c in skaner:
         c["s"] = "brak" if c["s"] is None else ("ok" if c["s"] else "nie")

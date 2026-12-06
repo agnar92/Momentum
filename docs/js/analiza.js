@@ -43,7 +43,7 @@
         }).join("");
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         return krok(1, "k1", "Skaner — cztery warunki wstępne", st,
-            `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
+            `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje (skup liczy się, gdy liczba akcji naprawdę maleje, a nie tylko równoważy emisje)" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
             rows + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>. Skaner to tylko punkt zaczepienia — lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach).</p>`);
     }
 

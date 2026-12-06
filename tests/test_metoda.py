@@ -145,3 +145,18 @@ def test_krotka_lista_jedna_klasa_akcji():
     rows = [dict(w, t="GOOG", n="Alphabet Inc", mc=1), dict(w, t="GOOGL", n="Alphabet Inc", mc=2), dict(w, t="X", n="X", mc=3, sp=1)]
     assert M.oznacz_krotka(rows) == 1
     assert [r["t"] for r in rows if r["kl"]] == ["GOOGL"]
+
+
+def test_usa_skup_przy_rosnacej_liczbie_akcji_nie_liczy_sie():
+    # skupuje co roku, ale liczba akcji rośnie (emisje) — to nie jest wypłata dla akcjonariuszy
+    rosnie = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 104, 108, 112, 116)]
+    assert M.lata_wyplat(rosnie, "USA") == 0
+    # liczba akcji spada — skup realnie oddaje gotówkę
+    spada = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 98, 96, 94, 92)]
+    assert M.lata_wyplat(spada, "USA") == 5          # pierwszy rok: brak porównania — sam skup wystarcza
+    # przejęcie za akcje 3 lata temu: liczą się tylko lata po nim
+    przej = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 100, 135, 134, 133, 132)]
+    assert M.lata_wyplat(przej, "USA") == 3
+    # dywidenda liczy się zawsze; bez liczby akcji sam skup wystarcza
+    assert M.lata_wyplat([dict(dywidenda=1, skup=0, akcje=a) for a in (100, 120, 140)], "USA") == 3
+    assert M.lata_wyplat([dict(dywidenda=0, skup=5)] * 4, "USA") == 4
