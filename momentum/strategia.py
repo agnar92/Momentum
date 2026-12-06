@@ -53,7 +53,6 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     market = "GPW" if str(market).upper() == "GPW" else "USA"
     p = PROFILES[market]
     m = metrics or {}
-    hist = history or {}
     mcap = m.get("mcap")
     rev = m.get("rev_cagr5")
     ebitda_ps = m.get("ebitda_ps_cagr5")
