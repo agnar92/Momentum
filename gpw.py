@@ -1,6 +1,4 @@
-"""GPW (Fundamenta): WIG20 + mWIG40 + sWIG80 bez sektorów trudnych do przewidzenia — sprawozdania roczne z biznesradar.pl (od 2007 r.), ceny, kapitalizacja, dywidenda na akcję i liczba akcji z yfinance, oceny
-na tle tych spółek i listy kontrolne z OBNIŻONYMI progami wzrostu (użytkownik: „dla GPW trzeba zmniejszyć procenty wzrostowe, to wolniejszy rynek”).
-Progi GPW nie są przetestowane (brak historii danych) — strona to zaznacza. Wynik: docs/data/gpw.json.
+"""GPW (Fundamenta): WIG20 + mWIG40 + sWIG80, osobny pipeline danych z BiznesRadar i Yahoo Finance, wspólny silnik pięcioetapowej strategii. Progi GPW są robocze i wymagają testu historycznego. Wynik: docs/data/gpw.json.
 
 python gpw.py [--cache DIR] [--out docs/data/gpw.json]
 """
