@@ -56,7 +56,7 @@ def test_missing_data_is_not_counted_as_a_pass():
 
 def test_cyclical_business_is_flagged_for_manual_cycle_review():
     result = evaluate(_metrics(cyclical=True), "USA")
-    assert result["decision"] == "qualified"
+    assert result["decision"] == "watch"
     assert result["summary"]["cycle_warning"] is True
 
 
