@@ -63,4 +63,4 @@ def test_cyclical_business_is_flagged_for_manual_cycle_review():
 def test_expensive_valuation_moves_qualified_company_to_watch():
     result = evaluate(_metrics(peg_h=2.5), "USA")
     assert result["decision"] == "watch"
-    assert result["stages"][3]["status"] == "unknown"
+    assert result["stages"][3]["status"] == "info"
