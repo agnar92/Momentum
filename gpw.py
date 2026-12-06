@@ -291,9 +291,11 @@ def metryki(d):
     m["cyclical"] = cykle >= 2
     # dywidendy (wypłaty z przepływów, biznesradar.pl): lata z wypłatą z 5 ostatnich, stabilna (bez cięcia > 20 %, jak w USA), rośnie 5 lat
     dv = _lata(d.get("dyw_r") or {})
+    if len(dv) >= 4:
+        okno = dv[-5:] if len(dv) >= 5 else dv[-4:]
+        m["dywidenda_lata"] = sum(v > 0 for v in okno)
     if len(dv) >= 5:
         d5 = dv[-5:]
-        m["dywidenda_lata"] = sum(v > 0 for v in d5)
         med_ = sorted(d5)[2]
         reg = [v for v in d5 if med_ and v <= 1.5 * med_]
         m["dywidenda_stabilna"] = bool(all(v > 0 for v in d5) and all(reg[k + 1] >= 0.8 * reg[k] for k in range(len(reg) - 1)))
