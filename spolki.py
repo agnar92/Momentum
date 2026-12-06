@@ -479,7 +479,7 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
         st = {k: [sum(1 for _, _, ok in v if ok), len(v)] for k, v in r["strategie"].items()}
         lista.append(dict(t=r["t"], n=r["n"], s=r["sector"], i=r["industry"], rank=r["rank"], c=r["m"].get("price"), mc=r["m"].get("mcap"),
                           o=r["oceny"], typ=r["typy"][0][0] if r["typy"] else None, peg=r["m"].get("peg_h"), peg_forecast=r["m"].get("peg"), pe=r["m"].get("pe"),
-                          dcf_pot=r["m"].get("dcf_pot"), et=r["etykieta"], st=st, zw=r["zw"], strategia=r.get("strategia"), rev_1y=r["m"].get("rev_1y"), rev_cagr5=r["m"].get("rev_cagr5"),
+                          dcf_pot=r["m"].get("dcf_pot"), et=r["etykieta"], st=st, zw=r["zw"], strategia=r.get("strategia"), rev_1y=r["m"].get("rev_1y"), rev_cagr5=r["m"].get("rev_cagr5"), ebitda_ps_cagr5=r["m"].get("ebitda_ps_cagr5"), dividend_years=r["m"].get("dividend_years"), avg_dollar_volume=r["m"].get("avg_dollar_volume"),
                           roe=r["m"].get("roe"), de=r["m"].get("de"), eps_next5=r["m"].get("eps_next5"), sp=r["m"].get("spadek_2l"), ow=len(r["ostrzezenia"]) or None, dw=r["m"].get("dywidenda_stabilna") or None, ik=r["m"].get("ins_kupujacy") or None, cy=1 if ocena.cykliczna(r["m"]) else None, csz=1 if r["m"].get("cykl_szczyt") else None,
                           zd=sum(1 for z in r["zdarzenia"] or [] if z["poz"] == 2) or None, om=r["m"].get("od_maks_12m"),
                           kp=[r["kompletnosc"]["liczone"], r["kompletnosc"]["wszystkie"], r["kompletnosc"]["niepelne"]],
