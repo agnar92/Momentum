@@ -226,20 +226,23 @@ def test_pierwszy_kwartal_z_polrocza():
     assert q == {"2026-03-31": 270.0, "2026-06-30": 230.0, "2026-09-30": 350.0}     # I kw. = 6 mies. − II kw.
 
 
-def test_gpw_metryki_i_progi():
+def test_gpw_metrics_feed_the_single_strategy():
     import gpw
+    from momentum.strategia import evaluate
     d = dict(info=dict(marketCap=1e9, currentPrice=10.0, trailingPE=10.0),
-             rev={"2022-12-31": 100.0, "2023-12-31": 110.0, "2024-12-31": 121.0, "2025-12-31": 133.1},
-             ni={"2022-12-31": 10.0, "2023-12-31": 12.0, "2024-12-31": 14.0, "2025-12-31": 20.0},
-             eq={"2022-12-31": 80.0, "2025-12-31": 100.0}, assets={"2025-12-31": 150.0}, lc={"2025-12-31": 30.0}, op={"2025-12-31": 25.0},
-             debt={"2025-12-31": 20.0}, fcf={"2025-12-31": 15.0}, cash={"2025-12-31": 30.0})
+             rev={"2020-12-31": 100.0, "2021-12-31": 110.0, "2022-12-31": 121.0,
+                  "2023-12-31": 133.1, "2024-12-31": 146.41, "2025-12-31": 161.051},
+             ni={"2020-12-31": 10.0, "2021-12-31": 12.0, "2022-12-31": 14.0,
+                 "2023-12-31": 16.0, "2024-12-31": 18.0, "2025-12-31": 20.0},
+             eq={"2020-12-31": 80.0, "2025-12-31": 100.0}, assets={"2025-12-31": 150.0},
+             lc={"2025-12-31": 30.0}, op={"2025-12-31": 25.0}, debt={"2025-12-31": 20.0},
+             fcf={"2025-12-31": 15.0}, cash={"2025-12-31": 30.0})
     m = gpw.metryki(d)
-    assert abs(m["rev_cagr3"] - 0.10) < 1e-9 and m["lata_wzrostu"] == 3 and abs(m["roe"] - 0.2) < 1e-9
-    assert abs(m["peg"] - 10 / (100 * ((20 / 10) ** (1 / 3) - 1))) < 1e-9 and m["spadek_2l"] is None
-    st = gpw.strategie(m)
-    assert st["Jakość (7 kryteriów, GPW)"][0][2] is True          # przychody 10 %/rok > próg GPW 5 %
-    assert gpw.etykieta(0.4) == "Bardzo tania" and gpw.etykieta(None) is None
-
+    assert abs(m["rev_cagr5"] - 0.10) < 1e-9
+    result = evaluate(dict(m, dividend_years=4, ebitda_ps_cagr5=0.09), "GPW")
+    assert result["profile"]["min_market_cap"] == 300_000_000
+    assert result["stages"][0]["status"] == "pass"
+    assert result["decision"] == "incomplete"  # braki danych o EBITDA/FCF/odsetkach nie są zaliczane jako pozytywne
 
 def test_dcf_fcff_dodaje_odsetki_po_podatku():
     """FCFF: marża = FCF − SBC + odsetki × (1 − podatek); dług odejmowany od wartości, więc koszt długu nie jest liczony dwa razy."""
