@@ -191,3 +191,30 @@ def test_dywidenda_z_biezacego_roku_jak_myfund_s229():
     assert M.ocena(k, "GPW")["skaner"][3]["v"] == 3
     k["hist"]["ltm"] = ["2026-09-30", 110, 13, 0, 0, None]          # bez wypłaty w ostatnich 12 mies. — seria się nie przerywa
     assert M.ocena(k, "GPW")["skaner"][3]["v"] == 3
+
+
+def _kwartaly(n, rev, op, ni=None, start=2016):
+    """Kwartały [koniec, przychody, zysk netto, fcf, gotówka, dług, EBIT] od 03.`start`."""
+    ends = [f"{start + k // 4}-{['03-31', '06-30', '09-30', '12-31'][k % 4]}" for k in range(n)]
+    return [[e, rev(k), (ni or op)(k), None, None, None, op(k)] for k, e in enumerate(ends)]
+
+
+def test_skaner_z_ostatnich_4_kwartalow_jak_myfund_s226():
+    # s. 226–228: MyFund liczy dynamikę 5Y CAGR na „ostatni kwartał” — 4 ostatnie kwartały vs 4 kwartały sprzed 5 lat
+    q = _kwartaly(24, lambda k: 100 * 1.02 ** k, lambda k: 10 * 1.03 ** k)
+    c, na_akcje, zr = M.skaner_cagr({"q": q}, [], "przychody")
+    assert zr == "ttm" and na_akcje is False and abs(c - (1.02 ** 4 - 1)) < 1e-9
+    c, _, zr = M.skaner_cagr({"q": q}, [], "ebit")
+    assert zr == "ttm" and abs(c - (1.03 ** 4 - 1)) < 1e-9
+    # za mało kwartałów → lata obrotowe
+    assert M.skaner_cagr({"q": q[-12:]}, [], "przychody")[2] == "lata"
+
+
+def test_sprzedaz_patrzy_na_ebit_nie_zysk_netto_s259():
+    # s. 259–260: „zysk netto spadł, to sprzedaję” mógłby być błędem (np. odsetki po przejęciu na kredyt) — rozwój śledzi EBIT
+    q = _kwartaly(12, lambda k: 100 + k, lambda k: 10 + k, ni=lambda k: 10 - k)
+    karta = {"m": {"mcap": 1e9}, "hist": {"q": q}}
+    nd = M.ocena(karta, "GPW")["sprzedaz"][0]
+    assert nd["s"] == "ok" and "EBIT" in nd["o"]
+    q = _kwartaly(12, lambda k: 100 + k, lambda k: 10 - k)
+    assert M.ocena({"m": {"mcap": 1e9}, "hist": {"q": q}}, "GPW")["sprzedaz"][0]["s"] == "nie"

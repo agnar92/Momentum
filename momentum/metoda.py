@@ -295,6 +295,62 @@ def _na_akcje(lata, klucz):
     return cagr(a[klucz], b[klucz], LATA), False
 
 
+def _ttm(q, i, kol):
+    """Suma 4 kwartałów kończących się na q[i] (kolumna `kol`) — tylko gdy kwartały są kolejne (≈ 1 rok)."""
+    from datetime import date
+    if i < 3:
+        return None
+    w = [r[kol] if len(r) > kol else None for r in q[i - 3:i + 1]]
+    if any(v is None for v in w):
+        return None
+    dni = (date.fromisoformat(q[i][0][:10]) - date.fromisoformat(q[i - 3][0][:10])).days
+    return sum(w) if 240 <= dni <= 300 else None
+
+
+def _na_akcje_ttm(hist, lata, kol):
+    """CAGR 5 lat z ostatnich 4 kwartałów (jak skaner MyFund z książki: „Okres: ostatni kwartał”, s. 226–228):
+    suma 4 ostatnich kwartałów vs suma 4 kwartałów sprzed 5 lat, na akcję, gdy znamy liczbę akcji z obu dat.
+    Zwraca (CAGR, na_akcje, koniec) albo None, gdy brakuje kwartałów (wtedy skaner liczy z lat obrotowych)."""
+    from datetime import date, timedelta
+    q = sorted((r for r in (hist or {}).get("q") or [] if r and r[0]), key=lambda r: r[0])
+    if len(q) < 24:
+        return None
+    i = len(q) - 1
+    while i >= 23 and _ttm(q, i, kol) is None and i > len(q) - 3:   # ostatni kwartał bez danych (np. brak EBIT) — o jeden wstecz
+        i -= 1
+    teraz = _ttm(q, i, kol)
+    if teraz is None:
+        return None
+    d1 = date.fromisoformat(q[i][0][:10])
+    cel = d1 - timedelta(days=round(LATA * 365.25))
+    j = min(range(i), key=lambda k: abs((date.fromisoformat(q[k][0][:10]) - cel).days))
+    if abs((date.fromisoformat(q[j][0][:10]) - cel).days) > 45:
+        return None
+    przed = _ttm(q, j, kol)
+    if przed is None:
+        return None
+    ltm = (hist or {}).get("ltm") or []
+    a1 = ltm[5] if len(ltm) > 5 and ltm[5] and ltm[0] and abs((date.fromisoformat(ltm[0][:10]) - d1).days) <= 100 else (lata[-1].get("akcje") if lata else None)
+    a0 = None
+    if lata:
+        kand = [(abs((date.fromisoformat(r["rok"][:10]) - date.fromisoformat(q[j][0][:10])).days), r.get("akcje")) for r in lata if r.get("akcje")]
+        kand = [x for x in kand if x[0] <= 200]
+        a0 = min(kand)[1] if kand else None
+    if a0 and a1:
+        return cagr(przed / a0, teraz / a1, LATA), True, q[i][0]
+    return cagr(przed, teraz, LATA), False, q[i][0]
+
+
+def skaner_cagr(hist, lata, klucz):
+    """CAGR do skanera: z ostatnich 4 kwartałów (jak MyFund), a bez kwartałów sprzed 5 lat — z lat obrotowych.
+    Zwraca (CAGR, na_akcje, źródło)."""
+    t = _na_akcje_ttm(hist, lata, 1 if klucz == "przychody" else 6)
+    if t is not None:
+        return t[0], t[1], "ttm"
+    c, ps = _na_akcje(lata, klucz)
+    return c, ps, "lata"
+
+
 def lata_wyplat(lata, rynek):
     """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji).
 
@@ -356,7 +412,8 @@ def kurs(ceny):
 
 
 def kwartaly(hist, n=8):
-    """Ostatnie kwartały z dynamiką r/r przychodów i zysku netto (porównanie z kwartałem sprzed roku)."""
+    """Ostatnie kwartały z dynamiką r/r przychodów, zysku operacyjnego (EBIT, hist.q[6]) i zysku netto
+    (porównanie z kwartałem sprzed roku, s. 236)."""
     q = [r for r in (hist or {}).get("q") or [] if r and r[0]]
     idx = {r[0]: r for r in q}
     out = []
@@ -368,12 +425,19 @@ def kwartaly(hist, n=8):
             if ky == y - 1 and abs(km - m) <= 1:
                 prev = v
         def dyn(i):
-            a, b = (prev[i] if prev else None), r[i]
+            a, b = (prev[i] if prev and len(prev) > i else None), (r[i] if len(r) > i else None)
             if a is None or b is None:
                 return None
             return b / a - 1 if a > 0 else (1.0 if b > a else -1.0)  # baza ≤ 0: tylko kierunek
-        out.append(dict(kw=r[0], przychody=r[1], zysk=r[2], przychody_rr=dyn(1), zysk_rr=dyn(2)))
+        out.append(dict(kw=r[0], przychody=r[1], zysk=r[2], ebit=r[6] if len(r) > 6 else None,
+                        przychody_rr=dyn(1), zysk_rr=dyn(2), ebit_rr=dyn(6)))
     return out
+
+
+def _opis_cagr(na_akcje, zrodlo):
+    """Opis wartości w skanerze: skąd CAGR (4 ostatnie kwartały jak w MyFund albo lata obrotowe) i czy na akcję."""
+    z = "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" if zrodlo == "ttm" else "lata obrotowe (brak kwartałów sprzed 5 lat)"
+    return z if na_akcje in (None, True) else z + "; brak historii liczby akcji — wzrost łączny"
 
 
 def _chk(klucz, nazwa, status, wartosc=None, opis=None):
@@ -414,8 +478,8 @@ def ocena(karta, rynek, rynek_r1=None):
     lata = historia(karta.get("hist"))
 
     # 1. Skaner
-    rev_c, rev_ps = _na_akcje(lata, "przychody")
-    ebit_c, ebit_ps = _na_akcje(lata, "ebit")
+    rev_c, rev_ps, rev_zr = skaner_cagr(karta.get("hist"), lata, "przychody")
+    ebit_c, ebit_ps, ebit_zr = skaner_cagr(karta.get("hist"), lata, "ebit")
     lata_w = _z_biezacym_rokiem(lata, karta.get("hist"))
     wyp, wyp_odrz = _lata_wyplat(lata_w, rynek) if lata_w else (None, 0)
     akcje_zm = None
@@ -426,10 +490,8 @@ def ocena(karta, rynek, rynek_r1=None):
     def prog(v, minimum):
         return None if v is None else v >= minimum
     skaner = [
-        _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c,
-             None if rev_ps in (None, True) else "brak historii liczby akcji — wzrost łączny"),
-        _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
-             None if ebit_ps in (None, True) else "brak historii liczby akcji — wzrost łączny"),
+        _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c, _opis_cagr(rev_ps, rev_zr)),
+        _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c, _opis_cagr(ebit_ps, ebit_zr)),
         _chk("kapitalizacja", "Kapitalizacja", prog(mc, p["kapitalizacja"]), mc),
         _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp,
              None if not wyp_odrz else "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
@@ -482,12 +544,16 @@ def ocena(karta, rynek, rynek_r1=None):
 
     # 4. Kiedy sprzedawać
     kw = kwartaly(karta.get("hist"))
-    gorsze = [x for x in kw[-4:] if (x["przychody_rr"] is not None and x["przychody_rr"] < 0) or (x["zysk_rr"] is not None and x["zysk_rr"] < 0)]
-    ocenione = [x for x in kw[-4:] if x["przychody_rr"] is not None or x["zysk_rr"] is not None]
+    # wyniki = przychody i zysk operacyjny (EBIT): „zysk netto spadł, to sprzedaję” mógłby być błędem — odsetki, podatki
+    # i jednorazowe pozycje; EBIT lepiej śledzi rozwój podstawowego biznesu (s. 259–260). Bez kwartalnego EBIT — zysk netto.
+    zk = "ebit_rr" if sum(x["ebit_rr"] is not None for x in kw[-4:]) >= 3 else "zysk_rr"
+    gorsze = [x for x in kw[-4:] if (x["przychody_rr"] is not None and x["przychody_rr"] < 0) or (x[zk] is not None and x[zk] < 0)]
+    ocenione = [x for x in kw[-4:] if x["przychody_rr"] is not None or x[zk] is not None]
     wyprz = w.get("wyprzedza_lat")
     sprzedaz = [
         _chk("nie_dowozi", "Od 3–4 kwartałów wyniki gorsze niż rok wcześniej",
-             "brak" if len(ocenione) < 3 else ("nie" if len(gorsze) >= 3 else "ok"), [len(gorsze), len(ocenione)]),
+             "brak" if len(ocenione) < 3 else ("nie" if len(gorsze) >= 3 else "ok"), [len(gorsze), len(ocenione)],
+             "przychody lub zysk operacyjny (EBIT)" if zk == "ebit_rr" else "przychody lub zysk netto (brak kwartalnego EBIT)"),
         _chk("przewartosciowanie", "Wycena wyprzedza wartość o kilka lat nawet w optymistycznym scenariuszu",
              "brak" if wyprz is None else ("nie" if wyprz >= LATA_WYPRZEDZENIA else "ok"), wyprz),
     ]

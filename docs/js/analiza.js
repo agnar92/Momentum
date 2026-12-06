@@ -115,7 +115,7 @@
             const got = Math.min(B.gotowka || 0, B.aobr || B.gotowka || 0), nal = Math.min(B.naleznosci || 0, Math.max(0, (B.aobr || 0) - got));
             const reszta = ok(B.aobr) ? Math.max(0, B.aobr - got - nal) : 0, trwaly = Math.max(0, B.aktywa - (ok(B.aobr) ? B.aobr : got));
             const zobKr = Math.min(B.zob_kr || 0, B.zobowiazania || 0), zobDl = Math.max(0, (B.zobowiazania || 0) - zobKr);
-            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}" data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
+            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}"${kol.startsWith("var(") ? ' class="pelny"' : ""} data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
             const A = [[trwaly, "var(--s1)", "majątek trwały"], [reszta, "color-mix(in srgb, var(--s1) 60%, var(--karta))", "zapasy i inne obrotowe"],
                 [nal, "color-mix(in srgb, var(--s1) 40%, var(--karta))", "należności"], [got, "color-mix(in srgb, var(--s1) 22%, var(--karta))", "gotówka"]];
             const P = [[B.kapital, "var(--dobry)", "kapitał własny"], [zobDl, "color-mix(in srgb, var(--s2) 70%, var(--karta))", "zobowiązania długoterminowe"],
@@ -297,7 +297,7 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
             <div class="skala" role="img" aria-label="Pozycja na skali wyceny: ${esc(et.t)}">
               <div class="wsk"><b style="left:${poz}%">${num(w.stosunek, 2)}</b></div>
               <div class="tor"><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="opisy"><span>drogo</span><span>raczej drogo</span><span>odpowiednio</span><span>atrakcyjnie</span><span>bardzo tanio</span></div>
+              <div class="opisy">${[["drogo", "drogo"], ["raczej_drogo", "raczej drogo"], ["odpowiednio", "odpowiednio"], ["atrakcyjnie", "atrakcyjnie"], ["bardzo_tanio", "bardzo tanio"]].map(([k, n]) => `<span${k === w.etykieta ? ' class="akt"' : ""}>${n}</span>`).join("")}</div>
             </div>`;
         const eps = s.p / w.cz, tab = M.tabelaZwrotu(s.p, eps, w.wzrost, 10), rokZ = tab.findIndex((r) => r.zwrot);
         $("w-zwrot").innerHTML = WY.slupki({ etykiety: tab.map((r) => "rok " + r.rok), wartosci: tab.map((r) => r.suma), kolor: "var(--s1)", fmt: (x) => cena(x, WAL), podpis: rokZ >= 0 ? [rokZ] : [9], poziom: { v: s.p, nazwa: "dzisiejsza cena " + cena(s.p, WAL) }, tytul: "Skumulowany zysk na akcję" })
@@ -319,14 +319,18 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
     function krok7() {
         const kw = O.kwartaly || [], [nd] = O.sprzedaz;
         const k = (x) => !ok(x) ? "mut" : x >= 0 ? "plus" : "minus";
-        const tab = kw.length ? `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Kwartał (koniec)</th><th class="n">Przychody</th><th class="n">r/r</th><th class="n">Zysk netto</th><th class="n">r/r</th></tr></thead><tbody>${kw.map((r) =>
-            `<tr><td>${mies(r.kw)}</td><td class="n">${kwota(r.przychody, WAL)}</td><td class="n ${k(r.przychody_rr)}">${pct(r.przychody_rr)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n ${k(r.zysk_rr)}">${pct(r.zysk_rr)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mut">Brak danych kwartalnych.</p>';
-        const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 180 }) : "";
+        const maE = kw.some((r) => ok(r.ebit_rr));
+        const tab = kw.length ? `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Kwartał (koniec)</th><th class="n">Przychody</th><th class="n">r/r</th><th class="n">EBIT</th><th class="n">r/r</th><th class="n">Zysk netto</th><th class="n">r/r</th></tr></thead><tbody>${kw.map((r) =>
+            `<tr><td>${mies(r.kw)}</td><td class="n">${kwota(r.przychody, WAL)}</td><td class="n ${k(r.przychody_rr)}">${pct(r.przychody_rr)}</td><td class="n">${kwota(r.ebit, WAL)}</td><td class="n ${k(r.ebit_rr)}">${pct(r.ebit_rr)}</td><td class="n mut">${kwota(r.zysk, WAL)}</td><td class="n mut">${pct(r.zysk_rr)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mut">Brak danych kwartalnych.</p>';
+        const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 160, limit: [-1, 1.5] }) : "";
+        const wykE = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => maE ? (ok(r.ebit_rr) ? r.ebit_rr : null) : (ok(r.zysk_rr) ? r.zysk_rr : null)), kolor: "var(--s2)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: maE ? "Dynamika EBIT r/r" : "Dynamika zysku netto r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const nde = Array.isArray(nd.v) ? `${nd.v[0]} z ${nd.v[1]}` : "–";
         return krok(8, "k7", "Kiedy sprzedawać", null,
             `<b>Zasada:</b> nie sprzedajemy <b>tylko</b> dlatego, że kurs urósł albo spadł — wahania są naturalne. Sprzedaż rozważamy, gdy od 3–4 kwartałów spółka zdecydowanie nie dowozi tego, co obiecywała, albo stało się coś, co trwale przekreśla dotychczasowy wzrost. Drugi przypadek: wycena, której nie uzasadnia nawet optymistyczny scenariusz — wtedy stopniowo zmniejszamy pozycję.`,
-            `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymuje trend wzrostu wyników?</p>${wykQ}</div><div>${tab}</div></div>
-             ${check(nd, nde, "kwartały z ostatnich 4, w których przychody lub zysk netto były niższe niż rok wcześniej (3+ = sygnał; dane cykliczne mogą być po prostu gorsze — sprawdź obietnice zarządu)", SPRZEDAZ)}
+            `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymała trend wzrostu wyników? spadek na czerwono</p>${wykQ}</div>
+               <div class="wyk-box"><h3>${maE ? "Zysk operacyjny (EBIT)" : "Zysk netto"} — kwartał do kwartału sprzed roku</h3><p class="mut">${maE ? "EBIT, nie zysk netto: odsetki, podatki i jednorazowe pozycje nie mówią o rozwoju biznesu" : "brak kwartalnego EBIT w danych"}</p>${wykE}</div></div>
+             ${tab}
+             ${check(nd, nde, `kwartały z ostatnich 4, w których ${maE ? "przychody lub zysk operacyjny (EBIT)" : "przychody lub zysk netto"} były niższe niż rok wcześniej (3+ = sygnał). Dane mogą być po prostu cyklicznie gorsze — o sprzedaży decyduje porównanie z zapowiedziami zarządu`, SPRZEDAZ)}
              <div id="k7-wycena"></div>
              <div class="uwagi"><b>Pamiętaj</b><ul>
                <li>Jeśli rdzeń biznesu pozostaje zdrowy (np. rośnie liczba otwieranych sklepów), można przymknąć oko na 3–4 kwartały gorszych wyników.</li>

@@ -17,8 +17,8 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 
 ## Method (`momentum/metoda.py` = JS `docs/js/metoda.js`, keep both in sync; tests `tests/test_metoda.py`, `tests/js/metoda.test.js`)
 
-8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”):
-1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. `PROGI`: GPW = book (7 % / 7 % /
+8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”; the author's split, user Dec 2026: PDFs 3–4 = how to pick and sell stocks (verdict), PDF 5 = how to read statements (step 3, informational)):
+1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. CAGR „Okres: ostatni kwartał” like MyFund: sum of the last 4 quarters vs 4 quarters 5 years earlier (`metoda.skaner_cagr` / `_na_akcje_ttm`, hist.q[1] revenue, hist.q[6] EBIT; per share with hist.ltm[5] / hist.y[8]); fiscal years only when quarters 5 years back are missing (user, Dec 2026: „autor … jego musimy się trzymać co do słowa”; TTM matched the book's p. 229 table better: MNC 17.4 = 17.4, ATR 32.6 = 32.6). `PROGI`: GPW = book (7 % / 7 % /
    300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
    (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
    GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
@@ -40,7 +40,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
    clipped 0–30 % (p. 246 top example; user, Dec 2026: „jeżeli ten limit przeszkadza to zdejmij” — no cap gave TGTX 413 %, INTC 92 % „bardzo tanio”). Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
-7. **Sprzedaż** (row `sz` = statuses): 3+ of the last 4 quarters with revenue or NI y/y < 0 (`nie_dowozi`); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
+7. **Sprzedaż** (row `sz` = statuses): 3+ of the last 4 quarters with revenue or EBIT y/y < 0 (`nie_dowozi`; EBIT not net income — p. 259–260 „zysk netto spadł, to sprzedaję” mógłby być błędem; NI only when no quarterly EBIT; hist.q[6] = quarterly EBIT: SEC `op`, biznesradar `qIncomeEBIT` br cache v6, 40 quarters); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
 (p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
 list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; card box

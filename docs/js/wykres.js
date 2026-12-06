@@ -5,6 +5,12 @@
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
     const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+    // na telefonie węższy układ współrzędnych, żeby tekst osi nie malał przy skalowaniu SVG do ekranu
+    const szerokosc = (o) => {
+        const w = o.szer || 560;
+        return typeof root.matchMedia === "function" && root.matchMedia("(max-width: 760px)").matches ? Math.min(w, 400) : w;
+    };
+
     // ładne podziałki osi
     function podzialki(min, max, n = 4) {
         if (min === max) { max = min + 1; }
@@ -23,10 +29,11 @@
         return `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 - r}V${y0}Z`;
     }
 
-    /** Słupki: o = {etykiety, wartosci, kolor:'var(--s1)', kolory:[per słupek], fmt, tytul, wys, podpis:[indeksy z etykietą], poziom:{v,nazwa}} */
+    /** Słupki: o = {etykiety, wartosci, kolor:'var(--s1)', kolory:[per słupek], fmt, tytul, wys, podpis:[indeksy z etykietą], poziom:{v,nazwa}, limit:[min,max] — wartości poza zakresem przycięte, z podpisem prawdziwej wartości} */
     function slupki(o) {
-        const W = o.szer || 560, H = o.wys || 220, L = 52, R = 10, T = 22, B = 26;
-        const v = o.wartosci.map((x) => ok(x) ? x : null), dane = v.filter(ok);
+        const W = szerokosc(o), H = o.wys || 220, L = 52, R = 10, T = 22, B = 26;
+        const lim = o.limit || [-Infinity, Infinity], tnij = (x) => Math.max(lim[0], Math.min(lim[1], x));
+        const v = o.wartosci.map((x) => ok(x) ? x : null), dane = v.filter(ok).map(tnij);
         if (!dane.length) return '<p class="mut">Brak danych do wykresu.</p>';
         const zakres = o.poziom && ok(o.poziom.v) ? dane.concat([o.poziom.v]) : dane;
         const ticks = podzialki(Math.min(0, ...zakres), Math.max(0, ...zakres));
@@ -34,16 +41,17 @@
         const n = v.length, pas = (W - L - R) / n, bw = Math.min(24 * 1.6, pas * 0.6), y0 = sy(0);
         const fmt = o.fmt || ((x) => String(x));
         const etyk = new Set(o.podpis || [n - 1]);
+        const dl = Math.max(...o.etykiety.map((e) => String(e).length)) * 6.2 + 6, co = Math.max(1, Math.ceil(dl / pas));
         let s = `<svg class="wyk" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.tytul || "wykres słupkowy")}">`;
         ticks.forEach((t) => { s += `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" class="siatka"/><text x="${L - 8}" y="${sy(t) + 4}" class="os-t" text-anchor="end">${esc(fmt(t, true))}</text>`; });
         v.forEach((x, i) => {
             const cx = L + pas * i + pas / 2;
-            s += `<text x="${cx}" y="${H - 8}" class="os-t" text-anchor="middle">${esc(o.etykiety[i])}</text>`;
+            if ((n - 1 - i) % co === 0) s += `<text x="${cx}" y="${H - 8}" class="os-t" text-anchor="middle">${esc(o.etykiety[i])}</text>`;
             if (x == null) return;
-            const y1 = sy(x), kol = x < 0 ? "var(--strata)" : ((o.kolory && o.kolory[i]) || o.kolor || "var(--s1)");
+            const y1 = sy(tnij(x)), przyc = tnij(x) !== x, kol = x < 0 ? "var(--strata)" : ((o.kolory && o.kolory[i]) || o.kolor || "var(--s1)");
             s += `<g class="cel" data-tip="${esc(o.etykiety[i] + ": " + fmt(x))}"><rect x="${L + pas * i}" y="${T}" width="${pas}" height="${H - T - B}" fill="transparent"/>`;
             s += `<path d="${slupekPath(cx - bw / 2, y0, y1, bw)}" fill="${kol}"/></g>`;
-            if (etyk.has(i)) s += `<text x="${cx}" y="${x < 0 ? y1 + 14 : y1 - 6}" class="wart" text-anchor="middle">${esc(fmt(x))}</text>`;
+            if (etyk.has(i) || przyc) s += `<text x="${cx}" y="${x < 0 ? y1 + 14 : y1 - 6}" class="wart" text-anchor="middle">${przyc ? (x < 0 ? "↓ " : "↑ ") : ""}${esc(fmt(x))}</text>`;
         });
         if (o.poziom && ok(o.poziom.v)) s += `<line x1="${L}" x2="${W - R}" y1="${sy(o.poziom.v)}" y2="${sy(o.poziom.v)}" class="poziom"/><text x="${L + 4}" y="${sy(o.poziom.v) - 6}" class="os-t">${esc(o.poziom.nazwa)}</text>`;
         s += `<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" class="baza"/></svg>`;
@@ -52,7 +60,7 @@
 
     /** Linia: o = {x:[etykiety], serie:[{v, kolor, nazwa, przer}], pasmo:{dol,gora}, poziomy:[{v, nazwa}], fmt, tytul, wys, xfmt} */
     function linia(o) {
-        const W = o.szer || 560, H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
+        const W = szerokosc(o), H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
         const wszystkie = [];
         o.serie.forEach((s) => s.v.forEach((x) => ok(x) && wszystkie.push(x)));
         if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
@@ -65,7 +73,12 @@
         const sciezka = (arr) => { let d = "", pen = false; arr.forEach((x, i) => { if (ok(x)) { d += (pen ? "L" : "M") + sx(i).toFixed(1) + "," + sy(x).toFixed(1); pen = true; } else pen = false; }); return d; };
         let s = `<svg class="wyk" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.tytul || "wykres liniowy")}">`;
         ticks.forEach((t) => { s += `<line x1="${L}" x2="${W - R}" y1="${sy(t)}" y2="${sy(t)}" class="siatka"/><text x="${L - 8}" y="${sy(t) + 4}" class="os-t" text-anchor="end">${esc(fmt(t, true))}</text>`; });
-        const xs = o.xTicks || [0, Math.round((n - 1) / 2), n - 1];
+        const xs0 = o.xTicks || [0, Math.round((n - 1) / 2), n - 1], xs = [];
+        // przerzedź podpisy osi x, które by na siebie nachodziły (zawsze zostaje ostatni)
+        for (let j = xs0.length - 1; j >= 0; j--) {
+            const i = xs0[j], d = String((o.xfmt || String)(o.x[i])).length * 6.2 + 8;
+            if (!xs.length || sx(xs[xs.length - 1]) - sx(i) >= d) xs.push(i);
+        }
         xs.forEach((i) => { s += `<text x="${sx(i)}" y="${H - 8}" class="os-t" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${esc((o.xfmt || String)(o.x[i]))}</text>`; });
         if (o.pasmo) {
             const g = o.pasmo.gora, d = o.pasmo.dol;

@@ -45,7 +45,7 @@
             const v = p[w.k], pokaz = w.proc ? +(v * 100).toFixed(2) : w.mln ? +(v / 1e6).toFixed(0) : v;
             const jedn = w.proc ? "%" : w.mln ? "mln " + (wal === "USD" ? "USD" : "zł") : "lat";
             const nazwa = w.k === "lata_wyplat" && rynek === "USA" ? "Lata z dywidendą lub skupem" : w.n;
-            return `<div class="warunek"><small>${esc(nazwa)}</small><div class="wej">≥ <input type="number" step="${w.proc ? 0.5 : 1}" min="0" data-w="${w.k}" value="${pokaz}" aria-label="${esc(nazwa)}"> ${jedn}</div></div>`;
+            return `<div class="warunek"><small>${esc(nazwa)}</small><div class="wej">≥ <input type="number" step="${w.proc ? 0.5 : 1}" min="0" data-w="${w.k}" value="${pokaz}" aria-label="${esc(nazwa)}"> <span class="jedn">${jedn}</span></div></div>`;
         }).join("");
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"

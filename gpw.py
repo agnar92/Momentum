@@ -72,7 +72,7 @@ def _koniec(rok, mies):
     nast = dt.date(rok + (m == 12), m % 12 + 1, 1)
     return (nast - dt.timedelta(days=1)).isoformat()
 
-BR_KWARTALY = ("IncomeRevenues", "IncomeShareholderNetProfit", "IncomeNetProfit")
+BR_KWARTALY = ("IncomeRevenues", "IncomeEBIT", "IncomeShareholderNetProfit", "IncomeNetProfit")
 
 
 def br_tabela(h, pola):
@@ -109,9 +109,9 @@ def pobierz_br(t, slug, cache=None):
     p = os.path.join(cache, f"{t}.br.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
-        if d.get("_v", 1) >= 5:                  # v5: kwartały (sygnał sprzedaży „wyniki gorsze niż rok wcześniej”, s. 236 i 249)
+        if d.get("_v", 1) >= 6:                  # v6: kwartały z EBIT (sygnał sprzedaży s. 236 / 259–260, skaner z 4 kwartałów jak MyFund)
             return d
-    out = {"_v": 5}
+    out = {"_v": 6}
     for strona, pola in BR_STRONY.items():
         try:
             h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-{strona}/{slug}", headers=UA, timeout=30).text
@@ -202,10 +202,12 @@ def scal_br(d, br):
     # kwartały z biznesradar.pl (ostatnie 12) zamiast ~5 z yfinance — do porównań kwartał do kwartału sprzed roku
     q_rev = {k: v for k, v in (br.get("qIncomeRevenues") or {}).items() if not k.startswith("ttm:")}
     q_ni = {k: v for k, v in (br.get("qIncomeShareholderNetProfit") or br.get("qIncomeNetProfit") or {}).items() if not k.startswith("ttm:")}
+    q_op = {k: v for k, v in (br.get("qIncomeEBIT") or {}).items() if not k.startswith("ttm:")}
     if len(q_rev) >= max(5, len(d.get("q_rev") or {})):
-        ost = sorted(q_rev)[-12:]
+        ost = sorted(q_rev)[-40:]                # 10 lat: skaner porównuje 4 ostatnie kwartały z 4 kwartałami sprzed 5 lat
         d["q_rev"] = {e: q_rev[e] for e in ost}
         d["q_ni"] = {e: q_ni[e] for e in ost if e in q_ni}
+        d["q_op"] = {e: q_op[e] for e in ost if e in q_op}
     d["ttm"] = {k: ttm(p_) for k, p_ in (("rev", "IncomeRevenues"), ("ni", "IncomeShareholderNetProfit"), ("op", "IncomeEBIT"), ("ebitda", "IncomeEBITDA"), ("interest", "IncomeInterestExpense"), ("fcf", "CashflowFCM"),
                                           ("dyw", "CashflowDividend"), ("skup", "CashflowStockBuyback"), ("emisja", "CashflowShareCapitalCash"))}
     if d["ttm"]["ni"][1] is None:
@@ -449,7 +451,7 @@ def karty(rows, katalog, dane):
     for r in rows:
         m, d = r["m"], dane.get(r["t"]) or {}
         hist = dict(
-            q=[[e, v, (d.get("q_ni") or {}).get(e), None, None, None]
+            q=[[e, v, (d.get("q_ni") or {}).get(e), None, None, None, (d.get("q_op") or {}).get(e)]
                for e, v in sorted((d.get("q_rev") or {}).items())],
             y=[[e, v, (d.get("ni") or {}).get(e), (d.get("fcf") or {}).get(e), None,
                 (d.get("op") or {}).get(e), (d.get("skup_r") or {}).get(e, 0.0 if d.get("br") else None),

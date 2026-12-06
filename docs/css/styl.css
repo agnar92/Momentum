@@ -202,6 +202,9 @@ textarea.notatki { width: 100%; min-height: 110px; resize: vertical; margin-top:
 .skala .tor i:nth-child(1) { background: var(--zly-tlo); } .skala .tor i:nth-child(2) { background: var(--uwaga-tlo); } .skala .tor i:nth-child(3) { background: var(--neutr-tlo); }
 .skala .tor i:nth-child(4), .skala .tor i:nth-child(5) { background: var(--dobry-tlo); }
 .skala .opisy { display: grid; grid-template-columns: 50fr 30fr 30fr 40fr 100fr; font-size: 12px; color: var(--tekst2); margin-top: 4px; }
+.skala .opisy span { white-space: nowrap; }
+.skala .opisy span.akt { color: var(--tekst); font-weight: 600; }
+@media (max-width: 760px) { .skala .opisy span:not(.akt):not(:first-child):not(:last-child) { visibility: hidden; } .skala .opisy span:last-child { text-align: right; } }
 .skala .wsk { position: relative; height: 22px; }
 .skala .wsk b { position: absolute; transform: translateX(-50%); top: 0; font-size: 12px; white-space: nowrap; }
 .skala .wsk b::after { content: ""; display: block; width: 2px; height: 10px; background: var(--tekst); margin: 2px auto 0; }
@@ -272,7 +275,8 @@ textarea.ai { min-height: 220px; }
   .warunki { gap: 8px; }
   .warunek { padding: 10px; min-width: 0; }
   .warunek .wej { font-size: 15px; }
-  .warunek input { width: auto; flex: 1; min-width: 0; }
+  .warunek input { width: auto; flex: 1; min-width: 0; padding: 5px 4px; }
+  .warunek .jedn { font-size: 12px; white-space: nowrap; }
   .main { padding: 16px 12px 40px; }
 }
 @media (max-width: 560px) {
@@ -292,10 +296,13 @@ textarea.ai { min-height: 220px; }
 .bilans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 8px 0; }
 .bilans > div { min-width: 0; }
 .pasek-b { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-top: 6px; gap: 2px; background: var(--karta); }
-.pasek-b i { display: flex; align-items: center; justify-content: center; min-width: 0; flex: 0 1 auto; overflow: hidden; font-style: normal; }
+.pasek-b i { display: flex; align-items: center; justify-content: center; min-width: 0; flex: 0 1 auto; overflow: hidden; font-style: normal; color: var(--tekst); }
+.pasek-b i.pelny { color: #fff; }
+:root[data-motyw="ciemny"] .pasek-b i.pelny { color: #111; }
+@media (prefers-color-scheme: dark) { :root:not([data-motyw="jasny"]) .pasek-b i.pelny { color: #111; } }
 .leg-b { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--tekst2); margin-top: 5px; }
 .leg-b span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--k); margin-right: 5px; vertical-align: -1px; }
-.pasek-b i span { font-size: 11px; font-weight: 600; color: var(--tekst); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.pasek-b i span { font-size: 11px; font-weight: 600; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
 @media (max-width: 760px) {
   .kaskada-w { grid-template-columns: minmax(0, 1fr) minmax(0, 110px); }
   .kaskada-w .k-tor { grid-column: 1 / -1; grid-row: 2; }
