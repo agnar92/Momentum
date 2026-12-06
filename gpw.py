@@ -14,6 +14,8 @@ import time
 
 import requests
 
+from momentum import strategia as strategia_model
+
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw.json")
@@ -357,6 +359,7 @@ def metryki(d):
         if len(s) >= 3 and s[-1] < s[-2] < s[-3]:
             sp.append(nm_)
     m["spadek_2l"] = sp or None
+    m["dividend_years"] = m.get("dywidenda_lata")
     # pola karty spółki (te same nazwy co w USA)
     m["fcf_ttm"], m["cash"], m["debt"], m["roe_sec"] = fcf, cash, debt, m.get("roe")
     m["shares"] = (m["mcap"] / m["price"]) if m["mcap"] and m["price"] else inf.get("sharesOutstanding")
@@ -533,11 +536,13 @@ def karty(rows, katalog, dane):
             dcf = None
         m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
+        m["pe_med5"] = ocena.pe_mediana(hist, ( [x[0] for x in (d.get("ceny") or [])], [x[1] for x in (d.get("ceny") or [])] ), m.get("shares"))
+        m["strategia"] = strategia_model.evaluate(m, "GPW", hist)
         typ = typy[0][0] if typy else None
         n_ = sum(1 for p in NAZWY if p in (r.get("pct") or {}))
         ceny = d.get("ceny") or []
         karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska", www=r.get("www"), rank=nr, m=m, pct=r.get("pct") or {}, oceny=r["oceny"],
-                     typy=typy, strategie=r["st"], peg=ocena.peg_scenariusze(m.get("pe"), m.get("ni_cagr3")), dcf=dcf, etykieta=r["et"], hist=hist,
+                     typy=typy, strategie=r["st"], strategia=m.get("strategia"), peg=ocena.peg_scenariusze(m.get("pe"), m.get("ni_cagr3")), dcf=dcf, etykieta=r["et"], hist=hist,
                      zw=m.get("zw") or {}, kompletnosc=dict(liczone=n_, wszystkie=len(NAZWY), niepelne=n_ < 0.75 * len(NAZWY), kategorie=[]), med500=med,
                      ostrzezenia=([f"Fundamenty słabną 2 lata z rzędu: {' i '.join(m['spadek_2l'])}."] if m.get("spadek_2l") else []),
                      zdarzenia=None, lynch=ocena.lynch(m, typ, None), ceny={"d": [x[0] for x in ceny], "c": [x[1] for x in ceny]} if ceny else None,
