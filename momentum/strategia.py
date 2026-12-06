@@ -83,9 +83,9 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     cycle = m.get("cyclical")
     s2 = [
         _check("gross_margin_trend5", "Marża brutto: trend 5Y", gm_trend,
-               None if gm_trend is None else gm_trend >= -0.01, _pct(gm_trend)),
+               None if gm_trend is None else gm_trend >= -0.01, _pct(gm_trend), required=False),
         _check("oper_margin_trend5", "Marża operacyjna: trend 5Y", om_trend,
-               None if om_trend is None else om_trend >= -0.01, _pct(om_trend)),
+               None if om_trend is None else om_trend >= -0.01, _pct(om_trend), required=False),
         _check("eps_cagr5", "EPS: wzrost i stabilność 5Y", eps_cagr,
                None if eps_cagr is None else eps_cagr > 0, _pct(eps_cagr)),
         _check("cyclical", "Ryzyko cykliczności — wymaga oceny szczytu cyklu", cycle,
@@ -148,11 +148,13 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     failed = any(x["status"] == "fail" for x in hard_stages)
     unknown = any(x["status"] == "unknown" for x in hard_stages)
     expensive = peg is not None and peg > 2.0
+    margin_warning = any(x["status"] == "fail" for x in s2[:2])
+    cycle_warning = cycle is True
     if failed:
         decision = "reject"
     elif unknown:
         decision = "incomplete"
-    elif expensive:
+    elif expensive or margin_warning or cycle_warning:
         decision = "watch"
     else:
         decision = "qualified"
@@ -163,7 +165,8 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
             "passed": sum(x["status"] == "pass" for x in hard_stages),
             "failed": sum(x["status"] == "fail" for x in hard_stages),
             "unknown": sum(x["status"] == "unknown" for x in hard_stages),
-            "cycle_warning": cycle is True,
+            "cycle_warning": cycle_warning,
+            "margin_warning": margin_warning,
             "valuation_expensive": expensive,
         },
     }
