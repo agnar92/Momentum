@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, ocena, strategia as strategia_model
+from momentum import fundamenty, ocena, strategia as strategia_model, zdarzenia
 
 OUT = os.path.join("docs", "data")
 URL = "https://finviz.com/screener/stocks"
