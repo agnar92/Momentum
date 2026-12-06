@@ -56,7 +56,7 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     mcap = m.get("mcap")
     rev = m.get("rev_cagr5")
     ebitda_ps = m.get("ebitda_ps_cagr5")
-    div_years = m.get("dywidenda_lata")
+    div_years = m.get("dividend_years", m.get("dywidenda_lata"))
     avg_dollar = m.get("avg_dollar_volume")
 
     s1 = [
