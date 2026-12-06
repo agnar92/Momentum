@@ -45,7 +45,7 @@ Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `m
 list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; card box
 `.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW.
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
-godziwej wyceny”): column „Warunki” = JS `M.punkty` (ours, the book gives no ranking; ✓ 1, ◐ ½: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
+godziwej wyceny”): column „Warunki” = JS `M.punkty` (simple count of the book's conditions, 0 / 1 — user: „jeżeli spełnia to jest zero jedynkowe”; ✓ 1, ◐ / ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
 2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
 Werdykt: `spelnia` = scanner 4/4 + both regularity ok + price trend not `nie`; `obserwuj` = scanner ≥ 3 and no `nie` / `brak` in regularity; else `odrzuc`.
 `metoda.przelicz` (called at the end of `spolki.py` and `gpw.py`, or `python -m momentum.metoda docs/data`) writes `k["metoda"]` into every card and rewrites
