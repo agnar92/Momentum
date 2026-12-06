@@ -67,16 +67,16 @@ def test_strategie_i_typy():
 
 def test_wybor_bez_wykluczonych_sektorow():
     import spolki
-    fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=3000 - i, sector="Energy" if i % 2 else "Technology") for i in range(10)}
+    fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=9000 - i, sector="Energy" if i % 2 else "Technology") for i in range(10)}
     w = spolki.wybierz(fv, 3)
     assert [r["ticker"] for r in w] == ["T0", "T2", "T4"]
 
 
 def test_universe_midcap_plus_bez_limitu():
     import spolki
-    fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=3000 + i, sector="Technology") for i in range(540)}
-    fv["SMALL"] = dict(ticker="SMALL", marketCap=1999, sector="Technology")
-    fv["MID"] = dict(ticker="MID", marketCap=2000, sector="Technology")
+    fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=9000 + i, sector="Technology") for i in range(540)}
+    fv["SMALL"] = dict(ticker="SMALL", marketCap=7999, sector="Technology")
+    fv["MID"] = dict(ticker="MID", marketCap=8000, sector="Technology")
     fv["ENERGY"] = dict(ticker="ENERGY", marketCap=5000, sector="Energy")
     rows = spolki.wybierz(fv)
     assert len(rows) == 541
