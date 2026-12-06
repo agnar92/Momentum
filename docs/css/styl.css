@@ -124,7 +124,7 @@ textarea.teza { min-width: 220px; }
 .liczba { background: var(--karta2); border-radius: 12px; padding: 10px 14px; }
 .liczba small { display: block; color: var(--tekst2); font-size: 12px; }
 .liczba b { font-size: 19px; }
-.mapa { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 20px; }
+.mapa { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-top: 20px; }
 .mapa a { display: block; text-align: center; padding: 10px 6px; border-radius: 12px; background: var(--karta2); border: 1px solid var(--linia); color: var(--tekst); font-size: 13px; line-height: 1.25; }
 .mapa a:hover { text-decoration: none; border-color: var(--akcent); }
 .mapa .nr { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-weight: 800; margin-bottom: 4px; font-size: 13px; }
@@ -232,7 +232,7 @@ textarea.teza { width: 100%; min-height: 60px; font-size: 13px; }
 @media (max-width: 560px) {
   .gora .w { flex-wrap: wrap; gap: 10px; }
   .gora .szukaj { margin-left: 0; width: 100%; } .gora .szukaj input { width: 100%; }
-  .mapa { grid-template-columns: repeat(3, 1fr); }
+  .mapa { grid-template-columns: repeat(4, 1fr); }
   h1, .hero h1, .hero-sk h1 { font-size: 24px; }
   .karta { padding: 18px 16px; }
 }
@@ -275,4 +275,21 @@ textarea.ai { min-height: 220px; }
   .lejek .etap { min-width: 80px; padding: 8px 10px; }
   .lejek .etap b { font-size: 18px; }
   .lejek .etap span { font-size: 11px; }
+}
+
+/* Sprawozdania finansowe: kaskada rachunku zysków i strat, pasek bilansu */
+.kaskada { display: grid; gap: 6px; margin: 8px 0; }
+.kaskada-w { display: grid; grid-template-columns: minmax(0, 230px) minmax(0, 1fr) minmax(0, 150px); gap: 12px; align-items: center; font-size: 14px; }
+.kaskada-w .k-naz small, .kaskada-w .k-wart small { display: block; color: var(--tekst2); font-size: 12px; font-weight: 400; }
+.kaskada-w.gruby .k-naz, .kaskada-w.gruby .k-wart { font-weight: 700; }
+.kaskada-w .k-wart { text-align: right; font-variant-numeric: tabular-nums; }
+.k-tor { position: relative; height: 22px; background: var(--karta2); border-radius: 6px; }
+.k-tor i { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; }
+.bilans { display: grid; gap: 12px; margin: 8px 0; }
+.pasek-b { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-top: 6px; gap: 2px; background: var(--karta); }
+.pasek-b i { display: flex; align-items: center; justify-content: center; min-width: 2px; font-style: normal; }
+.pasek-b i span { font-size: 11px; font-weight: 600; color: var(--tekst); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+@media (max-width: 760px) {
+  .kaskada-w { grid-template-columns: minmax(0, 1fr) minmax(0, 110px); }
+  .kaskada-w .k-tor { grid-column: 1 / -1; grid-row: 2; }
 }

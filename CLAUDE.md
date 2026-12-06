@@ -13,11 +13,17 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 
 ## Method (`momentum/metoda.py` = JS `docs/js/metoda.js`, keep both in sync; tests `tests/test_metoda.py`, `tests/js/metoda.test.js`)
 
-7 steps exactly as in the book:
+8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”):
 1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. `PROGI`: GPW = book (7 % / 7 % /
    300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback). Thresholds editable in the scanner (localStorage
    `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged.
 2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
+2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za
+   inwestora”): income-statement cascade of the last FY (revenue → EBIT → net income), CFO vs net income (5-year sum ÷ ≥ 1 ok, ≥ 0.8 część — our thresholds),
+   CFO up ≥ 4 of 5 years, FCF = CFO − CapEx (negative = „do sprawdzenia”, not bad), liabilities ÷ equity (< 1 ok, ≥ 2 nie — book „dwa–trzy razy”),
+   current ratio > 1. Data `hist.fin` rows [end, ocf, capex, assets, eq, aobr, lc, nal, cash, zob] built by `metoda.wiersze_fin` in `ocena.metryki`
+   (SEC tags AssetsCurrent / AccountsReceivableNetCurrent, IFRS CurrentAssets / CurrentTradeReceivables, SEC cache v11) and `gpw.karty`
+   (biznesradar BalanceCurrentAssets / BalanceCurrentReceivables, br cache v4); fallbacks m.ocf_net_income, m.de, m.cr; list row `fz` = statuses.
 3. **Kurs**: 1 / 3 / 5-year return, drawdown from 52-week high (−30 % `SPADEK_MAX`), 40-week SMA, market median 12 m (`rynek_r1`) — a fall with the whole market is ok.
 4. **Biznes** (user ticks, `fundamenta_analiza_v1`): growing market, monopoly / oligopoly, foreign expansion / far ceiling, recurring revenue, moat, room to grow,
    operating leverage (auto), understanding, management delivers, not cyclical; ONE combined LLM prompt (user: „pytania do AI w jeden prompt”; book questions + data facts) with a copy button and a textarea for the AI answer saved per company (`ai`, `ai_data`; user: „zapisać co zwróciło AI”); source links; promise journal.

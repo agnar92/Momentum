@@ -89,3 +89,42 @@ def test_nie_dowozi_trzy_kwartaly():
          ["2026-03-31", 90, 9], ["2026-06-30", 95, 11], ["2026-09-30", 80, 8], ["2026-12-31", 120, 12]]
     k = M.ocena(dict(m=dict(mcap=1), hist=dict(y=[], q=q)), "GPW")
     assert k["sprzedaz"][0]["s"] == "nie" and k["sprzedaz"][0]["v"] == [3, 4]
+
+
+# ---- rozdział „Jak czytać raporty finansowe” (s. 255–266) ----
+def _fin_karta(eq, zob_lub_aktywa=None, aobr=None, lc=None, cfo=None, capex=None, zysk=None):
+    lata = [f"{2020 + i}-12-31" for i in range(6)]
+    y = [[e, 100 + 10 * i, (zysk or [10] * 6)[i], None, None, 15 + i] for i, e in enumerate(lata)]
+    serie = dict(ocf=dict(zip(lata, cfo or [12] * 6)), capex=dict(zip(lata, capex or [-2] * 6)),
+                 assets={lata[-1]: zob_lub_aktywa}, eq={lata[-1]: eq}, aobr={lata[-1]: aobr}, lc={lata[-1]: lc})
+    return dict(m={}, hist=dict(y=y, q=[], fin=M.wiersze_fin(lata, serie)))
+
+
+def _kontrole(karta):
+    return {c["k"]: c for c in M.sprawozdania(karta)["kontrole"]}
+
+
+def test_bilans_przyklad_s265():
+    bezpieczna = _kontrole(_fin_karta(eq=80_000, zob_lub_aktywa=100_000))["dlug_kapital"]
+    ryzykowna = _kontrole(_fin_karta(eq=20_000, zob_lub_aktywa=100_000))["dlug_kapital"]
+    assert abs(bezpieczna["v"] - 0.25) < 1e-9 and bezpieczna["s"] == "ok"
+    assert abs(ryzykowna["v"] - 4.0) < 1e-9 and ryzykowna["s"] == "nie"
+
+
+def test_plynnosc_biezaca_s266():
+    c = _kontrole(_fin_karta(eq=1, zob_lub_aktywa=2, aobr=100_000, lc=80_000))["plynnosc"]
+    assert abs(c["v"] - 1.25) < 1e-9 and c["s"] == "ok"
+
+
+def test_zysk_bez_gotowki_i_fcf():
+    k = _kontrole(_fin_karta(eq=1, cfo=[3, 4, 5, 6, 5, 6], capex=[-8] * 6))
+    assert k["zysk_gotowka"]["s"] == "nie"                     # CFO ≈ połowa zysku netto
+    assert k["fcf"]["s"] == "czesc" and k["fcf"]["v"] == -2     # ujemny FCF — „nie musi oznaczać problemów”
+    k = _kontrole(_fin_karta(eq=1, cfo=[10, 12, 14, 16, 18, 20]))
+    assert k["zysk_gotowka"]["s"] == "ok" and k["cfo_rosnie"]["s"] == "ok" and k["fcf"]["s"] == "ok"
+
+
+def test_rachunek_zyskow_ostatni_rok():
+    r = M.sprawozdania(_fin_karta(eq=1))["rzis"]
+    assert r["przychody"] == 150 and r["ebit"] == 20 and r["zysk"] == 10
+    assert r["koszty"] == 130 and r["finanse_podatek"] == 10
