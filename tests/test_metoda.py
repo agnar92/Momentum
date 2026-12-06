@@ -128,3 +128,20 @@ def test_rachunek_zyskow_ostatni_rok():
     r = M.sprawozdania(_fin_karta(eq=1))["rzis"]
     assert r["przychody"] == 150 and r["ebit"] == 20 and r["zysk"] == 10
     assert r["koszty"] == 130 and r["finanse_podatek"] == 10
+
+
+def test_krotka_lista_synektik_s238():
+    # przychody Synektiku 2020–2025 (s. 238): 125,4 → 681,6 — rosły rok po roku
+    w = dict(wd="spelnia", wr=[125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h=["ok", "ok", "ok", "ok"], et="atrakcyjnie", sp=0)
+    assert all(M.krotka(w).values())
+    assert not M.krotka(dict(w, wr=[134.8, 125.4, 128.6, 166.9, 446.9, 624.1]))["rok_po_roku"]   # spadek 2019→2020
+    assert not M.krotka(dict(w, et="raczej_drogo"))["wycena"]
+    assert not M.krotka(dict(w, sp=1))["bez_sygnalu"]
+    assert not M.krotka(dict(w, wr=[446.9, 624.1, 681.6]))["rok_po_roku"]   # za krótka historia
+
+
+def test_krotka_lista_jedna_klasa_akcji():
+    w = dict(wd="spelnia", wr=[1, 2, 3, 4, 5, 6], h=["ok", "ok", "ok", "ok"], et="odpowiednio", sp=0)
+    rows = [dict(w, t="GOOG", n="Alphabet Inc", mc=1), dict(w, t="GOOGL", n="Alphabet Inc", mc=2), dict(w, t="X", n="X", mc=3, sp=1)]
+    assert M.oznacz_krotka(rows) == 1
+    assert [r["t"] for r in rows if r["kl"]] == ["GOOGL"]

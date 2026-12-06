@@ -36,6 +36,10 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
    clipped 0–25 %. Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
 7. **Sprzedaż**: 3+ of the last 4 quarters with revenue or NI y/y < 0 (`nie_dowozi`); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
+Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
+(p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
+list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`, sort by growth ÷ C/Z (`st`); card box
+`.krotka` (uses the user's own valuation inputs). ~18 USA / 4 GPW.
 Werdykt: `spelnia` = scanner 4/4 + both regularity ok + price trend not `nie`; `obserwuj` = scanner ≥ 3 and no `nie` / `brak` in regularity; else `odrzuc`.
 `metoda.przelicz` (called at the end of `spolki.py` and `gpw.py`, or `python -m momentum.metoda docs/data`) writes `k["metoda"]` into every card and rewrites
 `lista.json` / `gpw.json` rows (`t, n, s, i, ind, mc, cena, wd, sk[], h[], rev, ebit, wyp, cz, wz, et, sp, r1, wr[], we[]`).

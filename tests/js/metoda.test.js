@@ -34,3 +34,14 @@ test("formatowanie po polsku", () => {
     assert.strictEqual(M.kwota(3.3e12, "USD"), "$3,3 bln");
     assert.strictEqual(M.pct(0.07), "+7,0%");
 });
+
+test("krótka lista: Synektik s. 238, te same warunki co w Pythonie", () => {
+    const w = { wd: "spelnia", wr: [125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h: ["ok", "ok", "ok", "ok"], et: "atrakcyjnie", sp: 0 };
+    assert.ok(M.naKrotkiej(w));
+    assert.strictEqual(M.krotka({ ...w, wr: [134.8, 125.4, 128.6, 166.9, 446.9, 624.1] }).rok_po_roku, false);
+    assert.strictEqual(M.krotka({ ...w, et: "raczej_drogo" }).wycena, false);
+    assert.strictEqual(M.krotka({ ...w, sp: 1 }).bez_sygnalu, false);
+    assert.strictEqual(M.krotka({ ...w, wd: "obserwuj" }).spelnia, false);
+    assert.strictEqual(M.krotka(w, "obserwuj").spelnia, false);
+    assert.deepStrictEqual(M.KROTKA.map((x) => x.k), ["spelnia", "rok_po_roku", "dzwignia", "wycena", "bez_sygnalu"]);
+});
