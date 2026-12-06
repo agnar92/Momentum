@@ -14,7 +14,7 @@ import time
 
 import requests
 
-from momentum import strategia as strategia_model
+from momentum import ocena as valuation_model, strategia as strategia_model
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -398,82 +398,6 @@ def metryki(d):
     return m
 
 
-def _gt(x, p):
-    return x is not None and x > p
-
-
-def strategie(m):
-    """Listy kontrolne z obniżonymi progami wzrostu (GPW): {nazwa: [(kryterium, wartość, spełnione)]}."""
-    P = GPW_PROGI
-    de_ok = m.get("de") is not None and 0 <= m["de"] < 1
-    return {
-        "Jakość (7 kryteriów, GPW)": [
-            (f"Przychody 3 lata > {100 * P['rev_cagr3']:.0f} % rocznie", m.get("rev_cagr3"), _gt(m.get("rev_cagr3"), P["rev_cagr3"])),
-            ("Dług / kapitał 0–1", m.get("de"), de_ok), ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_margin"), 0)),
-            ("ROE > 15 %", m.get("roe"), _gt(m.get("roe"), 0.15)), ("ROA > 10 %", m.get("roa"), _gt(m.get("roa"), 0.10)),
-            ("ROE wyższe niż 3 lata temu", m.get("roe_wcz"), m.get("roe") is not None and m.get("roe_wcz") is not None and m["roe"] >= m["roe_wcz"]),
-            ("ROCE > 15 %", m.get("roce"), _gt(m.get("roce"), 0.15))],
-        "7/7 (niskie ryzyko, GPW)": [
-            (f"Przychody 3 lata > +{100 * P['rev_3y']:.0f} %", m.get("rev_3y"), _gt(m.get("rev_3y"), P["rev_3y"])),
-            (f"Przychody 1 rok > {100 * P['rok']:.0f} %", m.get("rev_1y"), _gt(m.get("rev_1y"), P["rok"])),
-            (f"Zysk 1 rok > {100 * P['rok']:.0f} %", m.get("ni_1y"), _gt(m.get("ni_1y"), P["rok"])),
-            ("ROE > 15 %", m.get("roe"), _gt(m.get("roe"), 0.15)), ("Dług / kapitał 0–1", m.get("de"), de_ok),
-            ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_margin"), 0)),
-            ("PEG 0–2 (z przeszłego wzrostu zysku)", m.get("peg"), m.get("peg") is not None and 0 < m["peg"] < 2)],
-        "Konsekwentny wzrost (GPW)": [
-            (f"Przychody > {100 * P['lata_wzrostu']:.0f} % w ≥ 2 z 3 lat", m.get("lata_wzrostu"), m.get("lata_wzrostu") is not None and m["lata_wzrostu"] >= 2),
-            ("Dług / kapitał < 1", m.get("de"), m.get("de") is not None and m["de"] < 1), ("FCF > 0", m.get("fcf_ttm"), _gt(m.get("fcf_margin"), 0))],
-    }
-
-
-GRUPY = {"wzrost": [("rev_1y", 1), ("rev_cagr3", 1), ("ni_1y", 1), ("ni_cagr3", 1), ("lata_wzrostu", 1)],
-         "sila": [("gm", 1), ("om", 1), ("nm", 1), ("roe", 1), ("roa", 1), ("roce", 1), ("fcf_margin", 1), ("de", -1), ("net_cash_mc", 1)],
-         "wycena": [("pe", -1), ("peg", -1), ("ps", -1), ("pfcf", -1)]}
-DOD = {"pe", "peg", "ps", "pfcf"}
-# ocena ogólna = jakość (etap 118, jak ocena.OGOLNA): Siła + SG&A ÷ zysk brutto i capex ÷ zysk netto (mniej = lepiej)
-OGOLNA = GRUPY["sila"] + [("bf_sga_gp", -1), ("bf_capex_ni", -1)]
-
-
-def oceny(rows):
-    """Percentyl każdego wskaźnika wśród spółek GPW z listy; ocena grupy = średnia × 10 (brak = 0,5); ogólna 0,4 / 0,35 / 0,25 (jak w USA)."""
-    for gr, pola in list(GRUPY.items()) + [("ogolna", OGOLNA[-2:])]:
-        for p, kier in pola:
-            v = [(r, r["m"].get(p)) for r in rows]
-            ok = [(r, x) for r, x in v if x is not None and (p not in DOD or x > 0) and (p != "de" or x >= 0)]
-            s = sorted(x for _, x in ok)
-            for r, x in ok:
-                lo, eq = sum(1 for y in s if y < x), sum(1 for y in s if y == x)
-                pc = (lo + eq / 2) / len(s)
-                r.setdefault("pct", {})[p] = pc if kier > 0 else 1 - pc
-    # strata / spadek zysku / ujemny FCF to nie „brak danych”: P/E, PEG, P/FCF nie istnieją, bo jest źle — najgorszy percentyl (0), nie neutralne 0,5
-    # (użytkownik: „brakuje dużo danych … ranking jest przekłamany”)
-    for r in rows:
-        m, pc = r["m"], r.setdefault("pct", {})
-        zl = m.get("ni_ttm") is not None and m["ni_ttm"] <= 0
-        if "pe" not in pc and zl:
-            pc["pe"] = 0.0
-        if "peg" not in pc and (zl or (m.get("ni_cagr3") is not None and m["ni_cagr3"] <= 0)):
-            pc["peg"] = 0.0
-        if "pfcf" not in pc and m.get("fcf_ttm") is not None and m["fcf_ttm"] <= 0:
-            pc["pfcf"] = 0.0
-    for r in rows:
-        pc, o = r.get("pct", {}), {}
-        for gr, pola in GRUPY.items():
-            vals = [pc.get(p, 0.5) for p, _ in pola]
-            n_ = sum(1 for p, _ in pola if p in pc)
-            o[gr] = round(10 * sum(vals) / len(vals), 1) if n_ >= 2 else None
-        # ocena ogólna = jakość (etap 118): Siła + reguły Buffetta (SG&A, capex); spółki bez wariantu kalkulacyjnego — SG&A brak = 0,5
-        v_ = [pc.get(p, 0.5) for p, _ in OGOLNA]
-        o["ogolna"] = round(10 * sum(v_) / len(v_), 1) if sum(1 for p, _ in OGOLNA if p in pc) >= 2 else None
-        r["oceny"] = o
-
-
-def etykieta(peg):
-    if peg is None or peg <= 0:
-        return None
-    return "Bardzo tania" if peg < 0.5 else "Niedowartościowana" if peg < 1 else "Wyceniona uczciwie" if peg < 2 else "Droga" if peg < 3 else "Bardzo droga"
-
-
 def _czysc(x):
     if isinstance(x, float):
         return round(x, 6) if x == x and abs(x) != float("inf") else None
@@ -499,56 +423,38 @@ def _akcje_na(d, e):
 
 
 def karty(rows, katalog, dane):
-    """Karty spółek GPW w formacie karty USA (spolka.html?r=gpw): oceny, typ Lyncha (progi GPW), PEG z przeszłego wzrostu zysku, DCF, sprawozdania, ceny."""
+    """Generuje kartę spółki GPW zgodną z pięcioetapową strategią USA/GPW."""
     from momentum import ocena
     os.makedirs(katalog, exist_ok=True)
-    for f in os.listdir(katalog):
-        os.remove(os.path.join(katalog, f))
-    med = {}
-    for gr, pola in GRUPY.items():
-        for p, _ in pola:
-            v = sorted(r["m"][p] for r in rows if r["m"].get(p) is not None)
-            if v:
-                med[p] = v[len(v) // 2]
-    for nr, r in enumerate(rows, 1):
+    for filename in os.listdir(katalog):
+        os.remove(os.path.join(katalog, filename))
+    for r in rows:
         m, d = r["m"], dane.get(r["t"]) or {}
-        # typ Lyncha: wzrost z 3 lat (zamiast 5), progi obniżone o 3 pp, „duża spółka” ≥ 5 mld zł (zamiast 20 mld USD)
-        mt = dict(m, rev_cagr5=m.get("rev_cagr3"), eps_next5=None)
-        typy = ocena.typy(mt, r["s"], duza=5e9, g_off=0.03)
-        zam = (("≥ 20 % rocznie", "≥ 17 % rocznie (próg GPW)"), ("duża spółka, przychody +8–18 % rocznie", "duża jak na GPW (≥ 5 mld zł), przychody +5–15 % rocznie"),
-               ("przychody < 8 % rocznie", "przychody < 5 % rocznie (próg GPW)"))
-        def _opis(c):
-            for o, n in zam:
-                c = c.replace(o, n)
-            return c
-        typy = [(a_, b_, _opis(c_)) for a_, b_, c_ in typy]
-        hist = dict(q=[[e, v, (d.get("q_ni") or {}).get(e), None, None, None] for e, v in sorted((d.get("q_rev") or {}).items())],
-                    y=[[e, v, (d.get("ni") or {}).get(e), (d.get("fcf") or {}).get(e), None, (d.get("op") or {}).get(e),
-                        (d.get("skup_r") or {}).get(e, 0.0 if d.get("br") else None), (d.get("dyw_r") or {}).get(e, 0.0 if d.get("br") else None),
-                        _akcje_na(d, e)] for e, v in sorted((d.get("rev") or {}).items())][-12:])
+        hist = dict(
+            q=[[e, v, (d.get("q_ni") or {}).get(e), None, None, None]
+               for e, v in sorted((d.get("q_rev") or {}).items())],
+            y=[[e, v, (d.get("ni") or {}).get(e), (d.get("fcf") or {}).get(e), None,
+                (d.get("op") or {}).get(e), (d.get("skup_r") or {}).get(e, 0.0 if d.get("br") else None),
+                (d.get("dyw_r") or {}).get(e, 0.0 if d.get("br") else None), _akcje_na(d, e)]
+               for e, v in sorted((d.get("rev") or {}).items())][-12:])
         tt = d.get("ttm") or {}
         if (tt.get("rev") or (None, None))[0] and hist["y"] and tt["rev"][0] > hist["y"][-1][0]:
-            hist["ltm"] = [tt["rev"][0], tt["rev"][1], (tt.get("op") or (None, None))[1], abs((tt.get("skup") or (None, 0))[1] or 0),
+            hist["ltm"] = [tt["rev"][0], tt["rev"][1], (tt.get("op") or (None, None))[1],
+                           abs((tt.get("skup") or (None, 0))[1] or 0),
                            abs((tt.get("dyw") or (None, 0))[1] or 0), m.get("shares")]
-        try:
-            dcf = ocena.dcf_scenariusze(m, hist, r["s"])
-        except Exception:  # noqa: BLE001
-            dcf = None
+        prices = d.get("ceny") or []
+        price_series = ([x[0] for x in prices], [x[1] for x in prices])
+        dcf = ocena.dcf_scenariusze(m, hist, r["s"])
         m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
-        m["pe_med5"] = ocena.pe_mediana(hist, ( [x[0] for x in (d.get("ceny") or [])], [x[1] for x in (d.get("ceny") or [])] ), m.get("shares"))
+        m["pe_med5"] = ocena.pe_mediana(hist, price_series, m.get("shares"))
         m["strategia"] = strategia_model.evaluate(m, "GPW", hist)
-        typ = typy[0][0] if typy else None
-        n_ = sum(1 for p in NAZWY if p in (r.get("pct") or {}))
-        ceny = d.get("ceny") or []
-        karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska", www=r.get("www"), rank=nr, m=m, pct=r.get("pct") or {}, oceny=r["oceny"],
-                     typy=typy, strategie=r["st"], strategia=m.get("strategia"), peg=ocena.peg_scenariusze(m.get("pe"), m.get("ni_cagr3")), dcf=dcf, etykieta=r["et"], hist=hist,
-                     zw=m.get("zw") or {}, kompletnosc=dict(liczone=n_, wszystkie=len(NAZWY), niepelne=n_ < 0.75 * len(NAZWY), kategorie=[]), med500=med,
-                     ostrzezenia=([f"Fundamenty słabną 2 lata z rzędu: {' i '.join(m['spadek_2l'])}."] if m.get("spadek_2l") else []),
-                     zdarzenia=None, lynch=ocena.lynch(m, typ, None), ceny={"d": [x[0] for x in ceny], "c": [x[1] for x in ceny]} if ceny else None,
-                     grupy={g: [[p, NAZWY[p]] for p, _ in pola] for g, pola in list(GRUPY.items()) + [("ogolna", OGOLNA)]}, generated_at=dt.date.today().isoformat(), dcf_param=ocena.DCF, gpw=True)
-        r["typ"] = typ
-        json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"), ensure_ascii=False, separators=(",", ":"))
+        karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska",
+                     www=r.get("www"), m=m, hist=hist, dcf=dcf, strategia=m["strategia"],
+                     ceny={"d": price_series[0], "c": price_series[1]} if prices else None,
+                     generated_at=dt.date.today().isoformat(), dcf_param=ocena.DCF, gpw=True)
+        json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"),
+                  ensure_ascii=False, separators=(",", ":"))
 
 
 def main(argv=None):
@@ -587,7 +493,7 @@ def main(argv=None):
         m = metryki(d)
         DANE[t] = d
         rows.append(dict(t=t, n=inf.get("longName") or inf.get("shortName") or t, s=inf.get("sector"), i=inf.get("industry"), ind=ind[t], www=inf.get("website"),
-                         m=m, st=strategie(m), et=etykieta(m.get("peg")), ceny=d.get("ceny")[-260:] if d.get("ceny") else None))
+                         m=m, ceny=d.get("ceny")[-260:] if d.get("ceny") else None))
         if (n + 1) % 20 == 0:
             print(f"GPW: {n + 1}/{len(ind)}", flush=True)
         if not a.cache or not os.path.exists(os.path.join(a.cache, f"{t}.json")):
@@ -595,7 +501,6 @@ def main(argv=None):
     if len(rows) < 40:
         print(f"Za mało spółek z danymi ({len(rows)}) — nic nie zapisuję.")
         return 1
-    oceny(rows)
     rows.sort(key=lambda r: -(r["m"].get("mcap") or 0))
     karty(rows, os.path.join(os.path.dirname(a.out), "gpw", "spolki"), DANE)
     out = dict(generated_at=dt.date.today().isoformat(), progi=GPW_PROGI, wykluczone=wykl, bez_danych=bledy, rows=rows)
