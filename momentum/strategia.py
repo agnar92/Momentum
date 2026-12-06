@@ -110,7 +110,7 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
         _check("fcf_net_income", "FCF wspiera zysk netto", fcf_ni,
                None if fcf_ni is None else fcf_ni >= 0.6, _num(fcf_ni, "×")),
         _check("fcf_dividend_payout", "Dywidenda pokryta FCF (< 75%)", payout,
-               None if payout is None else payout < 0.75, _pct(payout), required=bool(m.get("div", 0) > 0)),
+               None if payout is None else payout < 0.75, _pct(payout), required=bool((m.get("div") or 0) > 0)),
     ]
 
     peg = m.get("peg_h") if m.get("peg_h") is not None else m.get("peg")
