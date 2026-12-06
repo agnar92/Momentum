@@ -81,14 +81,15 @@
             wycena: WYCENA_OK.includes(r.et), bez_sygnalu: !r.sp };
     }
     const naKrotkiej = (r, wd) => Object.values(krotka(r, wd)).every(Boolean);
-    // Ile warunków metody spółka spełnia — do kolejności „od najlepszej do najgorszej”: zero-jedynkowo, jak inwestor
-    // odhaczający warunki z książki — spełniony (✓) = 1, niespełniony lub tylko częściowo (◐, ✕) = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
-    // + sprawozdania (6) + brak sygnałów sprzedaży (2). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
+    // Ile warunków metody spółka spełnia — do kolejności „od najlepszej do najgorszej”: liczymy warunki z książki
+    // jak inwestor, który je odhacza — spełniony (✓) = 1, częściowo (◐) = ½, niespełniony / brak danych = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
+    // + sprawozdania (6) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
     const PUNKTY_MAX = 17;
-    const pkt = (s) => s === "ok" ? 1 : 0;
+    const pkt = (s) => s === "ok" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
-        return suma(sk || r.sk) + suma(r.h) + ((kl || krotka(r)).rok_po_roku ? 1 : 0) + suma((r.fz || []).slice(0, 6)) + Math.max(0, 2 - (r.sp || 0));
+        return suma(sk || r.sk) + suma(r.h) + ((kl || krotka(r)).rok_po_roku ? 1 : 0) + suma((r.fz || []).slice(0, 6))
+            + (r.sz ? suma(r.sz) : Math.max(0, 2 - (r.sp || 0)));   // sygnały sprzedaży: „nie dotyczy” (ok) = 1, sygnał lub brak danych = 0
     }
 
     // --- słowniki etykiet ---

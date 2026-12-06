@@ -22,7 +22,8 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
    (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
    GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
-   `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged.
+   `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged. Payout years also count the current, not yet closed year from
+   `hist.ltm` when it ends ≥ 270 days after the last FY and had a payout (`_z_biezacym_rokiem`; MyFund in the book counts it — DIG / VRC 4 years on p. 229).
 2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
 2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za
    inwestora”): income-statement cascade of the last FY (revenue → EBIT → net income), CFO vs net income (5-year sum ÷ ≥ 1 ok, ≥ 0.8 część — our thresholds),
@@ -39,13 +40,13 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
    clipped 0–25 %. Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
-7. **Sprzedaż**: 3+ of the last 4 quarters with revenue or NI y/y < 0 (`nie_dowozi`); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
+7. **Sprzedaż** (row `sz` = statuses): 3+ of the last 4 quarters with revenue or NI y/y < 0 (`nie_dowozi`); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
 (p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
 list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; card box
 `.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW.
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
-godziwej wyceny”): column „Warunki” = JS `M.punkty` (simple count of the book's conditions, 0 / 1 — user: „jeżeli spełnia to jest zero jedynkowe”; ✓ 1, ◐ / ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
+godziwej wyceny”): column „Warunki” = JS `M.punkty` (count of the book's conditions; user tried 0 / 1, then: „jednak twoje jest lepsze” → ✓ 1, ◐ ½, ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
 2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
 Werdykt: `spelnia` = scanner 4/4 + both regularity ok + price trend not `nie`; `obserwuj` = scanner ≥ 3 and no `nie` / `brak` in regularity; else `odrzuc`.
 `metoda.przelicz` (called at the end of `spolki.py` and `gpw.py`, or `python -m momentum.metoda docs/data`) writes `k["metoda"]` into every card and rewrites
@@ -125,7 +126,8 @@ prices in zł (`W.WALUTA`), texts „spółek GPW”, USA-only rows without data
 Data sources since Nov 2026 (user: „brakuje dużo danych odnośnie dywidendy … ranking jest przekłamany”): annual statements from biznesradar.pl
 (`pobierz_br` → `br_tabela`: income statement, cash flow, balance sheet pages, values in thousand zł × 1000, columns 2007… plus „O4K” = last 4 quarters as
 `ttm:<end>`; company URL slug captured by `sklad` from the index pages into `gpw_sklad.json` `slug`; cache `<T>.br.json` 6 days, 1 s between requests) merged by
-`scal_br` (replaces yfinance's 4–5 years: rev, net income to shareholders, EBIT, OCF, capex, FCF, equity, assets, current liabilities, cash, debt = borrowings +
+`scal_br` (quarterly income statement `…,Q` page → last 12 quarters `q_rev` / `q_ni`, br cache v5 — yfinance had only ~5 quarters, so the
+`nie_dowozi` sell check was „brak” for every GPW stock; replaces yfinance's 4–5 years: rev, net income to shareholders, EBIT, OCF, capex, FCF, equity, assets, current liabilities, cash, debt = borrowings +
 bonds, leasing separate; adds dividends paid `dyw_r`, buybacks `skup_r`, share issues `emisja_r`, 12 m values). yfinance (cache v2) keeps price, market cap,
 dividends per share (`dps`, yield fallback), share count (`akcje` → `akcje_3l`) and quarters. New GPW metrics as in USA: `rev_cagr5`, `dywidenda_lata`,
 `dywidenda_stabilna` (💰 badge + list filter `#dyw`), `dyw_rosnie_5`, `skup_netto_mc` (no buyback row in biznesradar cash flow = 0), P/E fallback mcap ÷ net

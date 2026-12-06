@@ -72,6 +72,8 @@ def _koniec(rok, mies):
     nast = dt.date(rok + (m == 12), m % 12 + 1, 1)
     return (nast - dt.timedelta(days=1)).isoformat()
 
+BR_KWARTALY = ("IncomeRevenues", "IncomeShareholderNetProfit", "IncomeNetProfit")
+
 
 def br_tabela(h, pola):
     """Tabela raportu biznesradar.pl → {pole: {koniec okresu: wartość w zł}}; kolumna „O4K” (ostatnie 4 kwartały) pod kluczem "ttm:<koniec>"."""
@@ -107,9 +109,9 @@ def pobierz_br(t, slug, cache=None):
     p = os.path.join(cache, f"{t}.br.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
-        if d.get("_v", 1) >= 4:                  # v4: aktywa obrotowe i należności (rozdział „Jak czytać raporty finansowe”)
+        if d.get("_v", 1) >= 5:                  # v5: kwartały (sygnał sprzedaży „wyniki gorsze niż rok wcześniej”, s. 236 i 249)
             return d
-    out = {"_v": 4}
+    out = {"_v": 5}
     for strona, pola in BR_STRONY.items():
         try:
             h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-{strona}/{slug}", headers=UA, timeout=30).text
@@ -117,6 +119,13 @@ def pobierz_br(t, slug, cache=None):
         except requests.RequestException:
             pass
         time.sleep(1.0)
+    # kwartalny rachunek zysków — yfinance daje tylko ~5 kwartałów, za mało do porównań rok do roku
+    try:
+        h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/{slug},Q", headers=UA, timeout=30).text
+        out.update({"q" + k: v for k, v in br_tabela(h, BR_KWARTALY).items()})
+    except requests.RequestException:
+        pass
+    time.sleep(1.0)
     if p and len(out) > 1:
         json.dump(out, open(p, "w"))
     return out
@@ -190,6 +199,13 @@ def scal_br(d, br):
     d["dyw_r"] = {e: abs(v) for e, v in rok("CashflowDividend").items()}
     d["skup_r"] = {e: abs(v) for e, v in rok("CashflowStockBuyback").items()}
     d["emisja_r"] = {e: max(0.0, v) for e, v in rok("CashflowShareCapitalCash").items()}
+    # kwartały z biznesradar.pl (ostatnie 12) zamiast ~5 z yfinance — do porównań kwartał do kwartału sprzed roku
+    q_rev = {k: v for k, v in (br.get("qIncomeRevenues") or {}).items() if not k.startswith("ttm:")}
+    q_ni = {k: v for k, v in (br.get("qIncomeShareholderNetProfit") or br.get("qIncomeNetProfit") or {}).items() if not k.startswith("ttm:")}
+    if len(q_rev) >= max(5, len(d.get("q_rev") or {})):
+        ost = sorted(q_rev)[-12:]
+        d["q_rev"] = {e: q_rev[e] for e in ost}
+        d["q_ni"] = {e: q_ni[e] for e in ost if e in q_ni}
     d["ttm"] = {k: ttm(p_) for k, p_ in (("rev", "IncomeRevenues"), ("ni", "IncomeShareholderNetProfit"), ("op", "IncomeEBIT"), ("ebitda", "IncomeEBITDA"), ("interest", "IncomeInterestExpense"), ("fcf", "CashflowFCM"),
                                           ("dyw", "CashflowDividend"), ("skup", "CashflowStockBuyback"), ("emisja", "CashflowShareCapitalCash"))}
     if d["ttm"]["ni"][1] is None:

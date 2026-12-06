@@ -304,6 +304,24 @@ def lata_wyplat(lata, rynek):
     return _lata_wyplat(lata, rynek)[0]
 
 
+def _z_biezacym_rokiem(lata, hist):
+    """Lata obrotowe + bieżący rok z ostatnich 12 miesięcy (hist.ltm), gdy kończą się ≥ 9 miesięcy po ostatnim roku
+    obrotowym i była w nich wypłata. Skaner MyFund z książki (s. 228–229) liczy też dywidendę wypłaconą w bieżącym roku —
+    bez tego spółka, która właśnie wypłaciła 4. dywidendę z rzędu, miałaby u nas 3 lata (np. DIG, VRC)."""
+    ltm = (hist or {}).get("ltm")
+    if not lata or not ltm or len(ltm) < 5 or not ltm[0] or not lata[-1].get("rok"):
+        return lata
+    from datetime import date
+    try:
+        dni = (date.fromisoformat(ltm[0][:10]) - date.fromisoformat(lata[-1]["rok"][:10])).days
+    except ValueError:
+        return lata
+    if dni < 270 or not ((ltm[4] or 0) > 0 or (ltm[3] or 0) > 0):
+        return lata
+    akcje = ltm[5] if len(ltm) > 5 else None
+    return lata + [dict(rok=ltm[0], skup=ltm[3] or 0, dywidenda=ltm[4] or 0, akcje=akcje or lata[-1].get("akcje"))]
+
+
 def _lata_wyplat(lata, rynek):
     """(liczba lat, ile lat ze skupem odrzucono przez rosnącą liczbę akcji)."""
     n, odrz = 0, 0
@@ -398,7 +416,8 @@ def ocena(karta, rynek, rynek_r1=None):
     # 1. Skaner
     rev_c, rev_ps = _na_akcje(lata, "przychody")
     ebit_c, ebit_ps = _na_akcje(lata, "ebit")
-    wyp, wyp_odrz = _lata_wyplat(lata, rynek) if lata else (None, 0)
+    lata_w = _z_biezacym_rokiem(lata, karta.get("hist"))
+    wyp, wyp_odrz = _lata_wyplat(lata_w, rynek) if lata_w else (None, 0)
     akcje_zm = None
     if wyp_odrz and lata[-1].get("akcje"):
         przed = lata[-1 - min(len(lata) - 1, wyp + 1)].get("akcje")
@@ -515,7 +534,7 @@ def wiersz_listy(karta, o, rynek):
                 mc=m.get("mcap"), cena=m.get("price"), wd=o["werdykt"],
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
-                cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"],
+                cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata])
 

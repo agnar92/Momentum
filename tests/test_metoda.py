@@ -179,3 +179,15 @@ def test_usa_skup_przy_rosnacej_liczbie_akcji_nie_liczy_sie():
     # dywidenda liczy się zawsze; bez liczby akcji sam skup wystarcza
     assert M.lata_wyplat([dict(dywidenda=1, skup=0, akcje=a) for a in (100, 120, 140)], "USA") == 3
     assert M.lata_wyplat([dict(dywidenda=0, skup=5)] * 4, "USA") == 4
+
+
+def test_dywidenda_z_biezacego_roku_jak_myfund_s229():
+    # DIG / VRC: dywidendy w latach 2023–2025 i w 2026 (jeszcze bez zamkniętego roku obrotowego) — MyFund liczy 4 lata
+    y = [[f"{2020 + i}-12-31", 100 + i, 10, None, None, 12, 0, d, None] for i, d in enumerate([0, 0, 0, 5, 6, 7])]
+    ltm = ["2026-09-30", 110, 13, 0, 8, None]
+    k = dict(m=dict(mcap=1e9), hist=dict(y=y, q=[], ltm=ltm))
+    assert M.ocena(k, "GPW")["skaner"][3]["v"] == 4
+    k["hist"]["ltm"] = ["2026-03-31", 110, 13, 0, 8, None]          # tylko 3 miesiące po roku obrotowym — nie liczymy
+    assert M.ocena(k, "GPW")["skaner"][3]["v"] == 3
+    k["hist"]["ltm"] = ["2026-09-30", 110, 13, 0, 0, None]          # bez wypłaty w ostatnich 12 mies. — seria się nie przerywa
+    assert M.ocena(k, "GPW")["skaner"][3]["v"] == 3
