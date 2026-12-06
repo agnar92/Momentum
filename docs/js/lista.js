@@ -1,64 +1,41 @@
-// Lista spółek: ranking wyłącznie po wyniku fundamentalnym Quality + Growth.
+// Jedyna lista USA: wyniki pięcioetapowej strategii Fundamenta.
 "use strict";
-(function () {
-    const $ = (id) => document.getElementById(id);
-    const KLUCZ = "fundamenta_lista_fundamental_v2", OBS = "momentum_obserwowane";
-    const czytaj = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
-    const zapisz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* tryb prywatny */ } };
-    let D = null, st = czytaj(KLUCZ, { sort: "fundamental", kier: -1 }), obs = czytaj(OBS, []);
-    const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const oc = (x) => `<span class="ocena ${W.klasaOceny(x)}">${W.ok(x) ? W.fmtNum(x, 1) : "–"}</span>`;
-    const stl = (v) => v ? `${v[0]}/${v[1]}` : "–";
-    let MIEJSCA = {};
-    function rysuj() {
-        const [strat, min] = ($("strategia").value || "|").split("|");
-        const f = { q: $("q").value, sektor: $("sektor").value, typ: $("typ").value, strategia: strat, min: +min,
-            obserwowane: $("obs").checked, lista: obs, jakosc: $("jak").checked, duzy: $("duz").checked,
-            dyw: $("dyw").checked, insiderzy: $("ins").checked };
-        const filtered = W.filtruj(D.rows, f);
-        const wynikMin = $("wynik").checked ? filtered.filter((r) => W.ok(r.fundamental) && r.fundamental >= 7) : filtered;
-        const rows = W.sortuj(wynikMin, st.sort, st.kier);
-        $("ile").textContent = `${rows.length} z ${D.rows.length} spółek`;
-        $("lista").innerHTML = rows.map((r) => `<tr data-t="${esc(r.t)}">
-            <td><span class="gw ${obs.includes(r.t) ? "" : "off"}" data-gw="${esc(r.t)}" title="Obserwuj">★</span></td>
-            <td class="n mut">${MIEJSCA[r.t] || "–"}</td>
-            <td class="firma"><b>${esc(r.n)}</b>${r.sp ? ` <span class="spadek" title="Fundamenty słabną 2 lata z rzędu">⬇</span>` : ""}${r.moje ? ' <span class="moje" title="Ocena z Twoimi danymi">✎</span>' : ""}${r.kp && r.kp[2] ? ' <span class="uwaga" title="Niepełne dane fundamentalne">⚠</span>' : ""}${W.jakosc77(r) ? ' <span class="jakosc" title="Spełnia 7 kryteriów jakości">✔ Jakość 7/7</span>' : ""}${W.duzy(r) ? ' <span class="jakosc duzy-z">🏛 Duży zwycięzca</span>' : ""}${r.dw ? ' <span class="dyw" title="Stabilna dywidenda">💰</span>' : ""}${r.ik ? ' <span class="dyw" title="Zakupy insiderów">👤</span>' : ""}
-              <small>${esc(r.t)} · ${esc(r.s || "")} · ${esc(r.i || "")}</small></td>
-            <td class="typ">${esc(r.typ || "–")}</td>
-            <td class="n ${r.zw && r.zw["1r"] > 0 ? "plus" : "minus"}">${W.fmtPct(r.zw && r.zw["1r"], 0, true)}</td>
-            <td class="n">${stl(r.st["7/7 (niskie ryzyko)"])}</td><td class="n">${stl(r.st["Jakość (7 kryteriów)"])}</td>
-            <td class="n">${oc(r.fundamental)}</td><td class="n">${W.fmtUsd(r.mc, 0)}</td></tr>`).join("");
-        document.querySelectorAll("th[data-k]").forEach((th) => {
-            th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.k === st.sort ? (st.kier > 0 ? " ▲" : " ▼") : "");
-        });
-    }
-    function opcje(id, values) { $(id).insertAdjacentHTML("beforeend", values.map((v) => `<option>${esc(v)}</option>`).join("")); }
-    function podlacz() {
-        ["q", "sektor", "typ", "strategia", "obs", "jak", "duz", "dyw", "ins", "wynik"].forEach((id) => $(id).addEventListener("input", rysuj));
-        document.querySelectorAll("th[data-k]").forEach((th) => th.addEventListener("click", () => {
-            const k = th.dataset.k; st = { sort: k, kier: st.sort === k ? -st.kier : (k === "nazwa" ? 1 : -1) }; zapisz(KLUCZ, st); rysuj();
-        }));
-        $("lista").addEventListener("click", (e) => {
-            const g = e.target.closest("[data-gw]");
-            if (g) { const t = g.dataset.gw; obs = obs.includes(t) ? obs.filter((x) => x !== t) : [...obs, t]; zapisz(OBS, obs); rysuj(); return; }
-            const tr = e.target.closest("tr[data-t]"); if (tr) location.href = "spolka.html?t=" + encodeURIComponent(tr.dataset.t);
-        });
-    }
-    fetch("data/lista.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then((d) => {
-        D = d;
-        const wl = czytaj("fundamenta_wlasne", {});
-        d.rows.forEach((r) => {
-            if (wl[r.t] && wl[r.t].o) {
-                r.o = wl[r.t].o; r.moje = Object.keys(wl[r.t].w || {}).length;
-                r.fundamental = r.o.fundamental ?? r.o.ogolna;
-            }
-        });
-        const ranked = W.sortuj(d.rows, "fundamental", -1).filter((r) => W.ok(r.fundamental));
-        ranked.forEach((r, i) => { MIEJSCA[r.t] = i + 1; });
-        const pl = (x) => { const [y, m, dd] = x.split("-"); return `${dd}.${m}.${y}`; };
-        $("asof").textContent = pl(d.generated_at) + (d.fv_data && d.fv_data < d.generated_at ? ` (wskaźniki Finviz z ${pl(d.fv_data)})` : "");
-        opcje("sektor", d.sektory);
-        opcje("typ", [...new Set(d.rows.map((r) => r.typ).filter(Boolean))].sort());
-        podlacz(); rysuj();
-    }).catch((e) => { const el = $("err"); el.hidden = false; el.textContent = `Nie udało się wczytać data/lista.json (${e.message}). Uruchom workflow „Dane spółek” w GitHub Actions.`; });
+(() => {
+  const $ = id => document.getElementById(id);
+  const WATCH = "fundamenta_obserwowane_v2";
+  const read = () => { try { return JSON.parse(localStorage.getItem(WATCH)) || []; } catch { return []; } };
+  const write = value => { try { localStorage.setItem(WATCH, JSON.stringify(value)); } catch {} };
+  const esc = value => String(value ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const money = value => value == null ? "–" : value >= 1e12 ? "$" + (value/1e12).toFixed(1) + " bln" : "$" + (value/1e9).toFixed(1) + " mld";
+  const pct = value => value == null ? "–" : (value >= 0 ? "+" : "") + (value*100).toFixed(1).replace(".", ",") + "%";
+  const names = {qualified:["Kwalifikuje się","good"],watch:["Obserwuj · cena","watch"],incomplete:["Brak danych","unknown"],reject:["Nie przeszła sita","bad"]};
+  let rows=[], watched=read();
+  function render(){
+    const q=$("q").value.trim().toLowerCase(), status=$("status").value, sector=$("sektor").value;
+    let visible=rows.filter(r=>(!q || (r.n+" "+r.t).toLowerCase().includes(q)) && (!status || (r.strategia||{}).decision===status) && (!sector || r.s===sector) && (!$("obs").checked || watched.includes(r.t)));
+    const order={qualified:0,watch:1,incomplete:2,reject:3};
+    visible.sort((a,b)=>(order[(a.strategia||{}).decision]??4)-(order[(b.strategia||{}).decision]??4) || (b.rev_cagr5??-99)-(a.rev_cagr5??-99));
+    $("ile").textContent=visible.length+" z "+rows.length+" spółek";
+    $("lista").innerHTML=visible.map(r=>{
+      const s=r.strategia||{}, d=names[s.decision]||names.incomplete, p=s.summary||{};
+      return `<tr data-t="${esc(r.t)}">
+        <td><button class="gw ${watched.includes(r.t)?"":"off"}" data-watch="${esc(r.t)}" aria-label="Obserwuj spółkę">★</button></td>
+        <td class="firma"><b>${esc(r.n)}</b><small>${esc(r.t)} · ${esc(r.s||"")} · ${esc(r.i||"")}</small></td>
+        <td><span class="strategy-status ${d[1]}">${d[0]}</span><small>${p.passed??0}/3 etapów zaliczonych · ${p.unknown??0} braków danych</small></td>
+        <td class="n">${pct(r.rev_cagr5)}</td><td class="n">${pct(r.ebitda_ps_cagr5)}</td>
+        <td class="n">${r.dividend_years==null?"–":r.dividend_years+" lat"}</td><td class="n">${money(r.mc)}</td>
+      </tr>`;
+    }).join("") || '<tr><td colspan="7" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
+  }
+  $("lista").addEventListener("click",e=>{
+    const button=e.target.closest("[data-watch]");
+    if(button){const t=button.dataset.watch;watched=watched.includes(t)?watched.filter(x=>x!==t):[...watched,t];write(watched);render();return;}
+    const tr=e.target.closest("tr[data-t]");if(tr)location.href="spolka.html?t="+encodeURIComponent(tr.dataset.t);
+  });
+  ["q","status","sektor","obs"].forEach(id=>$(id).addEventListener("input",render));
+  fetch("data/lista.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json();}).then(data=>{
+    rows=data.rows||[];$("asof").textContent=data.generated_at||"–";
+    $("sektor").insertAdjacentHTML("beforeend",[...new Set(rows.map(r=>r.s).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join(""));
+    render();
+  }).catch(e=>{$("err").hidden=false;$("err").textContent="Nie udało się wczytać listy spółek: "+e.message+". Uruchom workflow „Dane spółek”.";});
 })();
