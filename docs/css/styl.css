@@ -147,7 +147,7 @@ textarea.teza { min-width: 220px; }
 .miernik { height: 8px; border-radius: 4px; background: var(--siatka); position: relative; margin-top: 6px; max-width: 320px; }
 .miernik i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
 .miernik .prog { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--tekst); }
-.dwa { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.dwa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
 .wyk-box h3 { margin-bottom: 2px; }
 .wyk-box .mut { font-size: 13px; margin-bottom: 4px; }
 svg.wyk { width: 100%; height: auto; display: block; overflow: visible; }
@@ -223,7 +223,7 @@ textarea.teza { width: 100%; min-height: 60px; font-size: 13px; }
 
 @media (max-width: 900px) {
   .warunki { grid-template-columns: 1fr 1fr; }
-  .dwa, .pytania, .wyc-wej { grid-template-columns: 1fr; }
+  .dwa, .pytania, .wyc-wej { grid-template-columns: minmax(0, 1fr); }
   .mapa { grid-template-columns: repeat(4, 1fr); }
   .hero { grid-template-columns: 1fr; }
   .pf-dodaj { grid-template-columns: 1fr 1fr; }
@@ -235,4 +235,44 @@ textarea.teza { width: 100%; min-height: 60px; font-size: 13px; }
   .mapa { grid-template-columns: repeat(3, 1fr); }
   h1, .hero h1, .hero-sk h1 { font-size: 24px; }
   .karta { padding: 18px 16px; }
+}
+
+/* Prompt AI */
+.prompt-box { position: relative; background: var(--karta2); border: 1px dashed var(--linia); border-radius: 12px; padding: 12px 14px; margin-top: 8px; }
+.prompt-box pre { white-space: pre-wrap; word-break: break-word; font: 13px/1.5 inherit; font-family: inherit; margin: 0 0 10px; max-height: 260px; overflow: auto; }
+textarea.ai { min-height: 220px; }
+
+/* Telefon: tabele skanera i portfela jako karty, bez przewijania w bok */
+@media (max-width: 760px) {
+  table.mob-karty, table.mob-karty tbody { display: block; }
+  table.mob-karty thead { display: none; }
+  table.mob-karty tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; padding: 12px 0; border-bottom: 1px solid var(--linia); }
+  table.mob-karty td { display: block; border: 0; padding: 0; text-align: left; min-width: 0; }
+  table.mob-karty td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--tekst2); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 2px; }
+  table.mob-karty td.c-firma { grid-column: 1 / 3; grid-row: 1; min-width: 0; }
+  table.mob-karty td.c-gw { grid-column: 3; grid-row: 1; justify-self: end; }
+  table.mob-karty td.c-wd { grid-column: 1 / -1; }
+  table.mob-karty td.c-szer { grid-column: 1 / -1; }
+  table.mob-karty td input { width: 100% !important; }
+  table.mob-karty textarea.teza { min-width: 0; }
+  td.firma { min-width: 0; }
+  .tabela-wrap { -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 560px) {
+  .gora { position: static; }
+  .gora .w { padding: 10px 14px; }
+  .gora .logo { order: 0; }
+  .gora .motyw { order: 1; margin-left: auto; }
+  .gora nav { order: 2; width: 100%; }
+  .gora .szukaj { order: 3; }
+  .warunki { gap: 8px; }
+  .warunek { padding: 10px; min-width: 0; }
+  .warunek .wej { font-size: 15px; }
+  .warunek input { width: auto; flex: 1; min-width: 0; }
+  .main { padding: 16px 12px 40px; }
+}
+@media (max-width: 560px) {
+  .lejek .etap { min-width: 80px; padding: 8px 10px; }
+  .lejek .etap b { font-size: 18px; }
+  .lejek .etap span { font-size: 11px; }
 }

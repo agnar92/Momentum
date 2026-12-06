@@ -34,7 +34,7 @@
           <div class="liczba"><small>Spółki z sygnałem sprzedaży</small><b class="${sygn ? "minus" : ""}">${sygn}</b></div>`;
         if (!n) { $("pozycje").innerHTML = '<p class="mut">Nie masz jeszcze pozycji. Otwórz spółkę ze skanera i kliknij „＋ Do portfela”.</p>'; return; }
         const rowna = 1 / Math.max(n, CEL[0]);
-        $("pozycje").innerHTML = `<div class="tabela-wrap"><table><thead><tr><th>Spółka</th><th>Werdykt</th><th>Wycena</th><th class="n">Akcje</th><th class="n">Śr. cena</th><th class="n">Kurs</th><th class="n">Wynik</th><th>Waga</th><th>Na co uważać</th><th></th></tr></thead><tbody>${wiersze.map((r, i) => {
+        $("pozycje").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Werdykt</th><th>Wycena</th><th class="n">Akcje</th><th class="n">Śr. cena</th><th class="n">Kurs</th><th class="n">Wynik</th><th>Waga</th><th>Na co uważać</th><th></th></tr></thead><tbody>${wiersze.map((r, i) => {
             const o = r.k && r.k.metoda, w = o && o.wycena, waga = suma && r.wartPLN ? r.wartPLN / suma : null;
             const uwagi = [];
             if (!r.k) uwagi.push("brak danych spółki");
@@ -42,17 +42,17 @@
             if (waga && waga > 2 * rowna && w && ["drogo", "raczej_drogo"].includes(w.etykieta)) uwagi.push("duża waga przy wysokiej wycenie — rozważ stopniowe zmniejszanie");
             const wd = o ? o.werdykt : null;
             return `<tr>
-              <td class="firma"><a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc((r.k && r.k.n) || r.p.t)}</b></a><small>${esc(r.p.t)} · ${r.p.market}</small></td>
-              <td>${wd ? pill(WERDYKT, wd) : "–"}</td>
-              <td>${w && w.etykieta ? pill(WYCENA, w.etykieta, WYCENA[w.etykieta].t) : "–"}</td>
-              <td class="n"><input type="number" min="0" step="any" value="${r.p.shares || ""}" data-i="${i}" data-pole="shares" style="width:90px" aria-label="Liczba akcji"></td>
-              <td class="n"><input type="number" min="0" step="any" value="${r.p.cost || ""}" data-i="${i}" data-pole="cost" style="width:90px" aria-label="Średnia cena"></td>
-              <td class="n">${cena(r.m.price, r.wal)}</td>
-              <td class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}">${pct(r.wynik)}</td>
-              <td>${waga ? `<div class="waga ${waga > 2 * rowna ? "duza" : ""}" title="${pct(waga, 1, false)}"><i style="width:${Math.min(100, waga / (3 * rowna) * 100)}%"></i></div><small class="mut">${pct(waga, 1, false)}</small>` : '<span class="mut">–</span>'}</td>
-              <td class="male">${uwagi.length ? uwagi.map(esc).join("<br>") : '<span class="mut">teza aktualna?</span>'}
+              <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc((r.k && r.k.n) || r.p.t)}</b></a><small>${esc(r.p.t)} · ${r.p.market}</small></td>
+              <td class="c-wd">${wd ? pill(WERDYKT, wd) : "–"}</td>
+              <td data-l="Wycena">${w && w.etykieta ? pill(WYCENA, w.etykieta, WYCENA[w.etykieta].t) : "–"}</td>
+              <td class="n" data-l="Akcje"><input type="number" min="0" step="any" value="${r.p.shares || ""}" data-i="${i}" data-pole="shares" style="width:90px" aria-label="Liczba akcji"></td>
+              <td class="n" data-l="Śr. cena"><input type="number" min="0" step="any" value="${r.p.cost || ""}" data-i="${i}" data-pole="cost" style="width:90px" aria-label="Średnia cena"></td>
+              <td class="n" data-l="Kurs">${cena(r.m.price, r.wal)}</td>
+              <td data-l="Wynik" class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}">${pct(r.wynik)}</td>
+              <td data-l="Waga">${waga ? `<div class="waga ${waga > 2 * rowna ? "duza" : ""}" title="${pct(waga, 1, false)}"><i style="width:${Math.min(100, waga / (3 * rowna) * 100)}%"></i></div><small class="mut">${pct(waga, 1, false)}</small>` : '<span class="mut">–</span>'}</td>
+              <td class="male c-szer" data-l="Na co uważać">${uwagi.length ? uwagi.map(esc).join("<br>") : '<span class="mut">teza aktualna?</span>'}
                 <textarea class="teza" data-i="${i}" placeholder="Teza inwestycyjna: dlaczego ta spółka, co ma dowieźć…">${esc(r.p.thesis)}</textarea></td>
-              <td><button data-usun="${i}" aria-label="Usuń ${esc(r.p.t)}">✕</button></td></tr>`;
+              <td class="c-gw"><button data-usun="${i}" aria-label="Usuń ${esc(r.p.t)}">✕</button></td></tr>`;
         }).join("")}</tbody></table></div>`;
     }
 

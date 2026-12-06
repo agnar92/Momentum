@@ -116,12 +116,28 @@
         const my = moje(), wsz = PYTANIA.flatMap((g) => g[1]), zazn = wsz.filter((p) => my.t[p[0]]).length;
         const dzw = O.historia[2];
         const n = K.n || T;
-        const prompty = [
-            `Na czym polega model biznesowy spółki ${n}? Jakie są szanse i ryzyka z punktu widzenia inwestora?`,
-            `Czy spółka ${n} ma konkretną fosę konkurencyjną?`,
-            `Wciel się w rolę analityka giełdowego i wykonaj kompleksową analizę SWOT spółki ${n}.`,
-            `Wyjaśnij, na czym zarabia ${n} i skąd wziął się wzrost wyników w ostatnich latach. Czy dalszy wzrost jest możliwy do utrzymania?`,
-        ];
+        const W = O.skaner || [], wart = (i) => W[i] && W[i].v != null ? W[i].v : null, wyc = O.wycena || {};
+        const fakty = [
+            ok(wart(0)) ? `przychody na akcję rosły średnio ${pct(wart(0))} rocznie przez 5 lat` : null,
+            ok(wart(1)) ? `EBIT na akcję ${pct(wart(1))} rocznie` : null,
+            ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
+        ].filter(Boolean).join(", ");
+        const prompt = `Jesteś doświadczonym analitykiem giełdowym. Przeanalizuj spółkę ${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}
+
+Odpowiedz konkretnie, w punktach, osobno na każde pytanie:
+1. Model biznesowy: na czym spółka zarabia, kto jest klientem, jakie segmenty dają większość przychodów i zysku?
+2. Rynek: czy rynek, na którym działa, rośnie i jakie są długoterminowe prognozy jego wzrostu?
+3. Pozycja: czy rdzeń biznesu to monopol lub oligopol? Kto jest głównym konkurentem i jaki ma udział?
+4. Fosa: czy spółka ma konkretną przewagę konkurencyjną (wyłączność, efekt sieciowy, marka, koszty zmiany dostawcy)? Na ile trwałą?
+5. Przychody powtarzalne: jaka część przychodów się powtarza (serwis, materiały zużywalne, abonamenty)?
+6. Pole do wzrostu: czy ekspansja zagraniczna się udaje albo jak daleko jest sufit wzrostu na obecnym rynku?
+7. Zarząd: jakie cele i prognozy zarząd ogłaszał w ostatnich latach i czy je dowiózł?
+8. Ryzyka: wejście silnego zagranicznego konkurenta, zmiany regulacyjne, kursy walut, afery wizerunkowe — co z tego realnie dotyczy spółki i czy byłoby przejściowe, czy trwałe?
+9. Cykliczność: czy wyniki zależą od cyklu koniunkturalnego lub chwilowo dobrych warunków?
+10. Analiza SWOT.
+11. Podsumowanie: czy dalszy wzrost przychodów i zysku operacyjnego jest możliwy do utrzymania przez kolejne 3–5 lat? Jakie wskaźniki warto śledzić w raportach kwartalnych?
+
+Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost — nie zmyślaj liczb.`;
         const q = encodeURIComponent;
         const linki = RYNEK === "GPW"
             ? [["Biznesradar — raporty", `https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/${q(T)}`], ["Biznesradar — rekomendacje", `https://www.biznesradar.pl/rekomendacje-spolki/${q(T)}`], ["Bankier — profil", `https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=${q(T)}`], ["Prezentacja wynikowa", `https://www.google.com/search?q=${q(n + " prezentacja wynikowa")}`], ["YouTube — wywiady i konferencje", `https://www.youtube.com/results?search_query=${q(n + " prezes wywiad wyniki")}`]]
@@ -133,8 +149,11 @@
         return krok(4, "k4", "Biznes i przyszłość — Twoja ocena", null,
             `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie da się policzyć — zaznacz to, co potwierdzisz w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${zazn} z ${wsz.length}</span></p>${grupy}
-             <h3 style="margin-top:18px">Pytania do modelu językowego (lepsza wyszukiwarka — uważaj na zmyślone liczby)</h3>
-             <div class="prompty">${prompty.map((p, i) => `<div class="prompt"><span>${esc(p)}</span><button data-kopiuj="${i}">Kopiuj</button></div>`).join("")}</div>
+             <h3 style="margin-top:18px">Zapytaj AI (ChatGPT, Claude, Gemini…)</h3>
+             <p class="mut male">Jeden gotowy prompt: model biznesowy, rynek, przewaga, ryzyka i SWOT. Skopiuj, wklej do AI, a odpowiedź wklej niżej — zostanie zapisana przy spółce. Traktuj AI jak lepszą wyszukiwarkę: sprawdzaj liczby.</p>
+             <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
+             <h3 style="margin-top:14px">Odpowiedź AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
+             <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI — zapisze się automatycznie w tej przeglądarce.">${esc(my.ai || "")}</textarea>
              <h3 style="margin-top:18px">Gdzie szukać informacji</h3><div class="linki">${linki.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>
              <h3 style="margin-top:18px">Dziennik: prognozy i obietnice zarządu</h3>
              <p class="mut male">Notuj konkretne liczby i deklaracje z konferencji i wywiadów (z datą) — po kilku kwartałach sprawdzisz, czy zarząd je dowiózł. Zapis tylko w tej przeglądarce.</p>
@@ -205,7 +224,7 @@
         const eps = s.p / w.cz, tab = M.tabelaZwrotu(s.p, eps, w.wzrost, 10), rokZ = tab.findIndex((r) => r.zwrot);
         $("w-zwrot").innerHTML = WY.slupki({ etykiety: tab.map((r) => "rok " + r.rok), wartosci: tab.map((r) => r.suma), kolor: "var(--s1)", fmt: (x) => cena(x, WAL), podpis: rokZ >= 0 ? [rokZ] : [9], poziom: { v: s.p, nazwa: "dzisiejsza cena " + cena(s.p, WAL) }, tytul: "Skumulowany zysk na akcję" })
             + `<p class="male">${rokZ >= 0 ? `Spółka „zwraca się” z zysku netto w trakcie <b>${rokZ + 1}. roku</b> — po 10 latach skumulowany zysk to ${num(tab[9].suma / s.p, 1)}× dzisiejszej ceny.` : `W 10 lat skumulowany zysk pokrywa tylko ${pct(tab[9].suma / s.p, 0, false)} ceny — wycena zakłada bardzo długi wzrost.`} Dla porównania: mieszkanie na wynajem z 10% rentownością zwraca się w 10 lat.</p>`;
-        $("w-tabela").innerHTML = `<table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk na akcję</th><th class="n">Skumulowany zysk</th><th class="n">% ceny</th></tr></thead><tbody>${tab.map((r) => `<tr><td>${r.rok}</td><td class="n">${cena(r.eps, WAL)}</td><td class="n">${cena(r.suma, WAL)}</td><td class="n ${r.zwrot ? "plus" : ""}">${pct(r.suma / s.p, 0, false)}</td></tr>`).join("")}</tbody></table>`;
+        $("w-tabela").innerHTML = `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk na akcję</th><th class="n">Skumulowany zysk</th><th class="n">% ceny</th></tr></thead><tbody>${tab.map((r) => `<tr><td>${r.rok}</td><td class="n">${cena(r.eps, WAL)}</td><td class="n">${cena(r.suma, WAL)}</td><td class="n ${r.zwrot ? "plus" : ""}">${pct(r.suma / s.p, 0, false)}</td></tr>`).join("")}</tbody></table></div>`;
         const k = w.kanal;
         if (k) {
             const mies_ = Array.from({ length: 61 }, (_, i) => i), wart = mies_.map((i) => k.wartosc * Math.pow(1 + w.wzrost, i / 12));
@@ -277,10 +296,12 @@
             $("licznik").textContent = Object.values(my.t).filter(Boolean).length + " z " + PYTANIA.flatMap((g) => g[1]).length;
         }));
         $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
-        document.querySelectorAll("[data-kopiuj]").forEach((b) => b.addEventListener("click", () => {
-            const t = b.parentElement.querySelector("span").textContent;
-            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj"; }, 1500); }).catch(() => { b.textContent = "Zaznacz i skopiuj"; });
-        }));
+        $("ai").addEventListener("input", (e) => { const d = new Date().toISOString().slice(0, 10); zapiszMoje({ ai: e.target.value, ai_data: d }); $("ai-data").textContent = e.target.value ? "zapisano " + d : ""; });
+        $("kopiuj").addEventListener("click", () => {
+            const b = $("kopiuj"), t = $("prompt").textContent;
+            const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
+        });
         const wyc = () => {
             const z = parseFloat($("w-zysk").value), g = parseFloat($("w-wzrost").value), my = moje().wycena || {};
             const d = O.wycena || {};

@@ -20,7 +20,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
 3. **Kurs**: 1 / 3 / 5-year return, drawdown from 52-week high (−30 % `SPADEK_MAX`), 40-week SMA, market median 12 m (`rynek_r1`) — a fall with the whole market is ok.
 4. **Biznes** (user ticks, `fundamenta_analiza_v1`): growing market, monopoly / oligopoly, foreign expansion / far ceiling, recurring revenue, moat, room to grow,
-   operating leverage (auto), understanding, management delivers, not cyclical; LLM prompts from the book; source links; promise journal.
+   operating leverage (auto), understanding, management delivers, not cyclical; ONE combined LLM prompt (user: „pytania do AI w jeden prompt”; book questions + data facts) with a copy button and a textarea for the AI answer saved per company (`ai`, `ai_data`; user: „zapisać co zwróciło AI”); source links; promise journal.
 5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
@@ -121,6 +121,7 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 - `portfel.html` + `js/portfel.js`: positions (`fundamenta_portfel`: t, market, shares, cost, thesis), weights in PLN (`usdpln`), current verdict / valuation /
   sell signals from the card, target 12–15 companies, warning on a large weight with an expensive valuation.
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
+- Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
 - Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.
 
 ## CI (`.github/workflows/`)
