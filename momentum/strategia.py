@@ -65,7 +65,7 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     ]
     if p["min_avg_dollar_volume"] is not None:
         s1.append(_check("avg_dollar_volume", "Średni dzienny obrót ≥ 10 mln USD", avg_dollar,
-                         None if avg_dollar is None else avg_dollar >= p["min_avg_dollar_volume"], avg_dollar))
+                         None if avg_dollar is None else avg_dollar >= p["min_avg_dollar_volume"], avg_dollar, required=False))
     s1.extend([
         _check("revenue_cagr5", f"Przychody CAGR 5Y > {p['revenue_cagr5']:.0%}", rev,
                None if rev is None else rev > p["revenue_cagr5"], _pct(rev)),
@@ -149,12 +149,13 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     unknown = any(x["status"] == "unknown" for x in hard_stages)
     expensive = peg is not None and peg > 2.0
     margin_warning = any(x["status"] == "fail" for x in s2[:2])
+    liquidity_warning = avg_dollar is not None and p["min_avg_dollar_volume"] is not None and avg_dollar < p["min_avg_dollar_volume"]
     cycle_warning = cycle is True
     if failed:
         decision = "reject"
     elif unknown:
         decision = "incomplete"
-    elif expensive or margin_warning or cycle_warning:
+    elif expensive or margin_warning or cycle_warning or liquidity_warning:
         decision = "watch"
     else:
         decision = "qualified"
@@ -167,6 +168,7 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
             "unknown": sum(x["status"] == "unknown" for x in hard_stages),
             "cycle_warning": cycle_warning,
             "margin_warning": margin_warning,
+            "liquidity_warning": liquidity_warning,
             "valuation_expensive": expensive,
         },
     }
