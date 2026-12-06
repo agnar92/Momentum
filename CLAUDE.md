@@ -43,7 +43,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 7. **Sprzedaż** (row `sz` = statuses): 3+ of the last 4 quarters with revenue or EBIT y/y < 0 (`nie_dowozi`; EBIT not net income — p. 259–260 „zysk netto spadł, to sprzedaję” mógłby być błędem; NI only when no quarterly EBIT; hist.q[6] = quarterly EBIT: SEC `op`, biznesradar `qIncomeEBIT` br cache v6, 40 quarters); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
 (p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
-list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; card box
+list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; every funnel tile is a button that filters the table to that stage (`wybierzKafel`, `KAFLE`; user: „daj mi wybierać te kafelki”); card box
 `.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW.
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
 godziwej wyceny”): column „Warunki” = JS `M.punkty` (count of the book's conditions; user tried 0 / 1, then: „jednak twoje jest lepsze” → ✓ 1, ◐ ½, ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
