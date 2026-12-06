@@ -83,9 +83,9 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     cycle = m.get("cyclical")
     s2 = [
         _check("gross_margin_trend5", "Marża brutto: trend 5Y", gm_trend,
-               None if gm_trend is None else gm_trend >= -0.01, _pct(gm_trend), required=False),
+               None if gm_trend is None else gm_trend >= -0.01, _pct(gm_trend)),
         _check("oper_margin_trend5", "Marża operacyjna: trend 5Y", om_trend,
-               None if om_trend is None else om_trend >= -0.01, _pct(om_trend), required=False),
+               None if om_trend is None else om_trend >= -0.01, _pct(om_trend)),
         _check("eps_cagr5", "EPS: wzrost i stabilność 5Y", eps_cagr,
                None if eps_cagr is None else eps_cagr > 0, _pct(eps_cagr)),
         _check("cyclical", "Ryzyko cykliczności — wymaga oceny szczytu cyklu", cycle,
@@ -101,9 +101,9 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
     payout = m.get("fcf_dividend_payout")
     s3 = [
         _check("net_debt_ebitda", "Dług netto / EBITDA < 2×", nd_ebitda,
-               None if nd_ebitda is None else nd_ebitda < 2, _num(nd_ebitda, "×")),
+               None if nd_ebitda is None else nd_ebitda < 2, _num(nd_ebitda, "×"), required=bool(m.get("debt") or nd_ebitda is not None)),
         _check("interest_coverage", "Pokrycie odsetek > 5×", interest,
-               None if interest is None else interest > 5, _num(interest, "×")),
+               None if interest is None else interest > 5, _num(interest, "×"), required=bool(m.get("debt") or nd_ebitda is not None)),
         _check("fcf_positive_years5", "Dodatni FCF w min. 4 z 5 lat", fcf_years,
                None if fcf_years is None else fcf_years >= 4, None if fcf_years is None else f"{fcf_years}/5"),
         _check("ocf_net_income", "OCF / zysk netto ≥ 0,8", ocf_ni,
@@ -145,7 +145,8 @@ def evaluate(metrics: dict, market: str, history: dict | None = None) -> dict:
         _stage("Zarządzanie pozycją", portfolio),
     ]
     hard_stages = stages[:3]
-    failed = any(x["status"] == "fail" for x in hard_stages)
+    eps_check_failed = next(x for x in s2 if x["key"] == "eps_cagr5")["status"] == "fail"
+    failed = hard_stages[0]["status"] == "fail" or hard_stages[2]["status"] == "fail" or eps_check_failed
     unknown = any(x["status"] == "unknown" for x in hard_stages)
     expensive = peg is not None and peg > 2.0
     margin_warning = any(x["status"] == "fail" for x in s2[:2])
