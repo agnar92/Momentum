@@ -3,12 +3,12 @@
 (() => {
     const $ = (id) => document.getElementById(id);
     const { esc, pct, kwota, num, pill, WERDYKT, WYCENA, PROGI } = M;
-    const KEY_PROGI = "fundamenta_progi_v3", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v3", KEY_WD = "fundamenta_filtr_wd";
+    const KEY_PROGI = "fundamenta_progi_v3", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v4", KEY_WD = "fundamenta_filtr_wd";
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
     let rynek = (params.get("r") || load("fundamenta_rynek", "GPW")).toUpperCase() === "USA" ? "USA" : "GPW";
-    let rows = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "et", d: 1 });
+    let rows = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "pk", d: 1 });
 
     const progi = () => Object.assign({}, PROGI[rynek], (load(KEY_PROGI, {})[rynek]) || {});
     const WARUNKI = [
@@ -27,6 +27,7 @@
         r.wdU = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU);
+        r.pk = M.punkty(r, r.skU, r.klW);
         r.st = r.cz > 0 && r.wz != null ? r.wz * 100 / r.cz : null;   // wzrost zysku ÷ C/Z — im wyżej, tym lepsza okazja (s. 246)
     }
     // krótka lista: wszystkie warunki; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa
@@ -89,6 +90,8 @@
     function klucz(r, k) {
         if (k === "wd") return [ORD[r.wdU], -(r.rev ?? -9)];
         if (k === "et") return [ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
+        // od najlepszej: najwięcej spełnionych warunków, przy remisie tańsza wycena, potem wzrost ÷ C/Z
+        if (k === "pk") return [-r.pk, ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
         if (k === "st") return [r.st == null ? Infinity : -r.st];
         if (k === "h") return [-r.h.filter((s) => s === "ok").length];
         if (k === "n") return [r.n || r.t];
@@ -115,6 +118,7 @@
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}</td>
+              <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży (✓ = 1, ◐ = ½)"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
               <td class="n" data-l="${rynek === "USA" ? "Lata wypłat" : "Lata dywidendy"}">${kom(r.skU[3], r.wyp == null ? "–" : r.wyp)}</td>
@@ -124,7 +128,7 @@
               <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>` : '<span class="mut">–</span>'}</td>
               <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
             </tr>`;
-        }).join("") || '<tr><td colspan="11" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
+        }).join("") || '<tr><td colspan="12" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
     }
@@ -159,7 +163,7 @@
     });
     ["q", "sektor", "ind", "obs"].forEach((id) => $(id).addEventListener("input", render));
     // krótka lista domyślnie od najlepszej okazji: wycena (wzrost ÷ C/Z) od najwyższej
-    $("wd").addEventListener("input", () => { save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "et", d: 1 }; save(KEY_SORT, sort); } render(); });
+    $("wd").addEventListener("input", () => { save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });
     $("wd").value = load(KEY_WD, "krotka");
     start();
 })();
