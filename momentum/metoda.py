@@ -30,7 +30,7 @@ LATA = 5                 # okno historii (5 lat)
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
 SPADEK_MAX = -0.30       # „kilkudziesięcioprocentowy spadek” od szczytu 52 tyg. (s. 222)
-WZROST_MAX = 0.25        # domyślny wzrost długoterminowy obcinamy do 0–25 % (autor dla Synektiku przyjął 20–25 %)
+WZROST_MAX = 0.30        # domyślny wzrost długoterminowy obcinamy do 0–30 % (s. 246: najwyższy przykład autora — „bardzo tanio, jeżeli z dużym prawdopodobieństwem firma będzie rosła o 30 % rocznie”; prognozy analityków 40–400 % to zwykle odbicie z niskiej bazy)
 SKUP_TOLERANCJA = 0.01   # skup akcji liczy się, gdy dziś akcji jest najwyżej o 1 % więcej niż przed danym rokiem (nasz próg)
 LATA_WYPRZEDZENIA = 3    # sprzedaż: wycena wyprzedza wartość o ≥ 3 lata nawet w optymistycznym scenariuszu (s. 250)
 OPTYMIZM = 1.25          # scenariusz optymistyczny = wzrost × 1,25

@@ -39,7 +39,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
-   clipped 0–25 %. Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
+   clipped 0–30 % (p. 246 top example; user, Dec 2026: „jeżeli ten limit przeszkadza to zdejmij” — no cap gave TGTX 413 %, INTC 92 % „bardzo tanio”). Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
 7. **Sprzedaż** (row `sz` = statuses): 3+ of the last 4 quarters with revenue or NI y/y < 0 (`nie_dowozi`); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
 (p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
