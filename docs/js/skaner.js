@@ -39,7 +39,7 @@
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"
             ? "Progi GPW dokładnie jak w książce (skaner MyFund, s. 226–228)."
-            : "Progi USA dopasowane do większego i szybciej rosnącego rynku: wzrost ≥ 10% zamiast 7%, kapitalizacja ≥ 8 mld USD (najmniejsze spółki z listy 500), a zamiast samej dywidendy — dywidenda lub skup akcji (w USA główna forma wypłaty).")
+            : "Progi USA dopasowane do większego i szybciej rosnącego rynku: wzrost ≥ 10% zamiast 7%, kapitalizacja ≥ 8 mld USD (tyle obejmują dane: wszystkie spółki z giełd USA powyżej tego progu, notowane co najmniej 5 lat, bez finansów, surowców, energii, użyteczności publicznej i nieruchomości), a zamiast samej dywidendy — dywidenda lub skup akcji (w USA główna forma wypłaty).")
             + (zm ? ' <button id="reset" class="male" style="padding:3px 10px">Przywróć domyślne progi</button>' : "");
         if ($("reset")) $("reset").onclick = () => { const all = load(KEY_PROGI, {}); delete all[rynek]; save(KEY_PROGI, all); start(); };
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {

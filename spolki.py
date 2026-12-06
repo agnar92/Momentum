@@ -327,6 +327,104 @@ def finviz_z_kart(out=OUT):
     return fv
 
 
+# Nasdaq (api.nasdaq.com) — pełna lista spółek z giełd USA z kapitalizacją; zastępuje screener Finviz, który blokuje serwery (403).
+NASDAQ_SEKTORY = {"Finance": "Financial", "Health Care": "Healthcare", "Consumer Discretionary": "Consumer Cyclical",
+                  "Consumer Staples": "Consumer Defensive", "Telecommunications": "Communication Services", "Technology": "Technology",
+                  "Industrials": "Industrials", "Energy": "Energy", "Utilities": "Utilities", "Real Estate": "Real Estate",
+                  "Basic Materials": "Basic Materials"}
+
+
+def nasdaq_lista():
+    """Wszystkie spółki z giełd USA (NYSE, Nasdaq, AMEX) z kapitalizacją, w formacie wierszy Finviz (kapitalizacja w mln USD).
+    Spółki z sektorem „Miscellaneous” lub bez sektora dostają sektor z kart / yfinance później; tu zostają bez wykluczenia."""
+    r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&download=true", headers=HEADERS, timeout=60)
+    r.raise_for_status()
+    out = {}
+    for x in (r.json().get("data") or {}).get("rows") or []:
+        t = (x.get("symbol") or "").strip().upper().replace("/", "-")
+        if not t or "^" in t or " " in t:
+            continue
+        try:
+            mc, cena = float(x.get("marketCap") or 0), float(str(x.get("lastsale") or "").replace("$", "").replace(",", "") or 0)
+        except ValueError:
+            continue
+        if mc <= 0 or cena <= 0:
+            continue
+        out[t] = dict(ticker=t, company=(x.get("name") or t).replace(" Common Stock", "").replace(" Class A", "").strip(),
+                      sector=NASDAQ_SEKTORY.get(x.get("sector") or ""), industry=x.get("industry") or None, country=x.get("country") or None,
+                      price=cena, marketCap=mc / 1e6, fv_data=None, zrodlo="Nasdaq")
+    return out
+
+
+YF_SEKTORY = {"Financial Services": "Financial"}   # Yahoo = nazwy sektorów jak w Finviz, poza tym jednym
+
+
+def profil_yf(tickers, cache=None, log=print, watki=8):
+    """Sektor, branża i prognozowane C/Z z yfinance dla spółek spoza Finviz (sektory z Nasdaq bywają inne: Visa = „Consumer Discretionary”)."""
+    import yfinance as yf
+    zad, out, lock = list(tickers), {}, threading.Lock()
+    def praca():
+        while True:
+            with lock:
+                if not zad:
+                    return
+                t = zad.pop()
+            p = os.path.join(cache, f"{t}.pr.json") if cache else None
+            d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400 else None
+            if d is None:
+                try:
+                    i = yf.Ticker(t).info or {}
+                    d = {k: i.get(k) for k in ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice")}
+                except Exception:  # noqa: BLE001 — pojedyncza spółka bez danych nie przerywa pobierania
+                    d = {}
+                if p and d:
+                    json.dump(d, open(p, "w"))
+            with lock:
+                out[t] = d
+    th = [threading.Thread(target=praca) for _ in range(watki)]
+    [x.start() for x in th]
+    [x.join() for x in th]
+    log(f"yfinance profil: {sum(1 for v in out.values() if v.get('sector'))} z {len(out)} nowych spółek z sektorem")
+    return out
+
+
+def dolacz_nasdaq(fv, nq, mapa=None, profil=None, log=print):
+    """Uzupełnia wiersze (Finviz lub zapas z kart) o spółki z listy Nasdaq z kapitalizacją ≥ progu, których brakuje —
+    lista USA nie jest już zamrożona na 500 spółkach z ostatnich kart (użytkownik: „po kapitalizacji jak w filtrze”).
+    Jedna spółka = jeden ticker: przy kilku klasach akcji (GOOGL / GOOG) zostaje ta z kart albo większa z listy.
+    `profil(tickery)` → {t: info yfinance}: sektor do wykluczeń i prognozowane C/Z (zamiast sektora Nasdaq)."""
+    if len(nq) < 3000:
+        return fv
+    fv = dict(fv)
+    ciki = {mapa.get(t) for t in fv if mapa and mapa.get(t)}
+    nowe = []
+    for t, r in sorted(nq.items(), key=lambda kv: -kv[1]["marketCap"]):
+        if t in fv or r["marketCap"] < MIN_MCAP_M:
+            continue
+        cik = mapa.get(t) if mapa else None
+        if mapa is not None and not cik:
+            continue                                   # bez raportów SEC (jednostki, akcje uprzywilejowane, część ADR) — metoda wymaga sprawozdań
+        if cik in ciki:
+            continue
+        ciki.add(cik)
+        nowe.append(dict(r))
+    info = profil([r["ticker"] for r in nowe]) if profil and nowe else {}
+    for r in nowe:
+        i = info.get(r["ticker"]) or {}
+        if i.get("sector"):
+            r["sector"] = YF_SEKTORY.get(i["sector"], i["sector"])
+            r["industry"] = i.get("industry") or r.get("industry")
+        r["country"] = i.get("country") or r.get("country")
+        r["www"] = i.get("website")
+        if i.get("longName"):
+            r["company"] = i["longName"]
+        if i.get("forwardPE") and i.get("currentPrice"):
+            r["forwardPE"] = i["forwardPE"] * r["price"] / i["currentPrice"]   # C/Z przeliczone na cenę z listy (potem aktualizuj_ceny)
+        fv[r["ticker"]] = r
+    log(f"Nasdaq: {len(nq)} spółek na liście; dołączono {len(nowe)} spółek ≥ {MIN_MCAP_M / 1000:.0f} mld USD spoza dotychczasowej listy.")
+    return fv
+
+
 def aktualizuj_ceny(fv, px):
     """Wiersze z kart: cena z ostatniego notowania tygodniowego, wskaźniki cena / X i kapitalizacja przeliczone proporcjonalnie, stopa dywidendy odwrotnie."""
     for t, r in fv.items():
@@ -459,11 +557,15 @@ def main(argv=None):
         if len(fv) < 400:
             print("Za mało spółek w zapasie — nic nie zapisuję.")
             return 1
+    mapa = cik_mapa()
+    try:
+        fv = dolacz_nasdaq(fv, nasdaq_lista(), mapa, profil=lambda ts: profil_yf(ts, a.cache))
+    except (requests.RequestException, ValueError) as e:
+        print(f"Lista Nasdaq niedostępna ({e}) — zostaje lista z Finviz / kart.")
     kandydaci = wybierz(fv, a.top + 200 if a.top is not None else None)
     tickers = [r["ticker"] for r in kandydaci]
     if a.cache:
         os.makedirs(a.cache, exist_ok=True)
-    mapa = cik_mapa()
     ex = sec_wyciagi(tickers, a.cache, mapa=mapa)
     if sum(1 for v in ex.values() if v.get("rev")) < 0.7 * len(tickers):
         print("Za mało danych SEC — nic nie zapisuję.")

@@ -285,9 +285,12 @@ textarea.ai { min-height: 220px; }
 .kaskada-w .k-wart { text-align: right; font-variant-numeric: tabular-nums; }
 .k-tor { position: relative; height: 22px; background: var(--karta2); border-radius: 6px; }
 .k-tor i { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; }
-.bilans { display: grid; gap: 12px; margin: 8px 0; }
+.bilans { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 8px 0; }
+.bilans > div { min-width: 0; }
 .pasek-b { display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-top: 6px; gap: 2px; background: var(--karta); }
-.pasek-b i { display: flex; align-items: center; justify-content: center; min-width: 2px; font-style: normal; }
+.pasek-b i { display: flex; align-items: center; justify-content: center; min-width: 0; flex: 0 1 auto; overflow: hidden; font-style: normal; }
+.leg-b { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--tekst2); margin-top: 5px; }
+.leg-b span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--k); margin-right: 5px; vertical-align: -1px; }
 .pasek-b i span { font-size: 11px; font-weight: 600; color: var(--tekst); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
 @media (max-width: 760px) {
   .kaskada-w { grid-template-columns: minmax(0, 1fr) minmax(0, 110px); }
