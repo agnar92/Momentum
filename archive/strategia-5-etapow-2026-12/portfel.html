@@ -1,0 +1,14 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Portfel · Fundamenta</title><link rel="stylesheet" href="css/styl.css"><script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script></head>
+<body><header class="gora"><div class="w"><a class="logo" href="index.html">Funda<span>menta</span></a><nav><a href="index.html">USA</a><a href="gpw.html">GPW</a><a href="porownaj.html">Porównaj</a><a class="akt" href="portfel.html">Portfel</a><a href="metoda.html">Strategia</a></nav></div></header>
+<main class="main"><section class="karta"><h1>Portfel · zarządzanie pozycją</h1><p class="pod">Rejestruj wielkość pozycji, cenę zakupu i tezę inwestycyjną. Strategia zakłada zwykle 5–10% portfela na spółkę, wejście w 1–2 transzach i przegląd po każdym raporcie.</p>
+<div class="portfolio-guides"><div><small>Standardowa pozycja</small><b>5–10%</b></div><div><small>Wejście</small><b>1–2 transze</b></div><div><small>Przegląd</small><b>Po raporcie</b></div></div>
+<label>Wartość całego portfela (PLN)<input id="account-value" type="number" min="0" step="100" placeholder="np. 100000" style="display:block;width:100%;max-width:260px;margin-top:5px"></label>
+</section>
+<section class="karta"><h2>Dodaj pozycję</h2><div class="portfolio-add">
+<label>Rynek<select id="market"><option value="USA">USA</option><option value="GPW">GPW</option></select></label>
+<label>Ticker<input id="ticker" type="text" placeholder="np. MSFT lub DNP"></label>
+<label>Liczba akcji<input id="shares" type="number" min="0" step="any" placeholder="0"></label>
+<label>Średnia cena zakupu<input id="cost" type="number" min="0" step="any" placeholder="0"></label>
+<button id="add-position">Dodaj do portfela</button></div><p id="portfolio-error" class="blad" hidden></p></section>
+<section class="karta"><div class="section-title"><h2>Moje pozycje</h2><span id="position-count" class="mut"></span></div><div id="positions"></div></section>
+</main><script src="js/portfel.js"></script><script src="js/theme.js"></script></body></html>

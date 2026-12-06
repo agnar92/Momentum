@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, ocena, strategia as strategia_model, zdarzenia
+from momentum import fundamenty, metoda, ocena, zdarzenia
 
 OUT = os.path.join("docs", "data")
 URL = "https://finviz.com/screener/stocks"
@@ -377,10 +377,9 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
         m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
         m["pe_med5"] = ocena.pe_mediana(hist, px.get(t), m.get("shares"))
-        strategy = strategia_model.evaluate(m, "USA", hist)
         rows.append(dict(t=t, fv_data=r.get("fv_data"), n=r.get("company", t), sector=r.get("sector"),
                          industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
-                         m=m, hist=hist, dcf=dcf, strategia=strategy, ceny=px.get(t),
+                         m=m, hist=hist, dcf=dcf, ceny=px.get(t),
                          zw=zwroty(px.get(t))))
     log(f"Pominięte (krócej niż 5 lat na rynku): {len(pominiete)} — {', '.join(pominiete[:40])}")
     return rows
@@ -428,8 +427,8 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
         lista.append(dict(t=r["t"], n=r["n"], s=r["sector"], i=r["industry"], mc=m.get("mcap"),
                           rev_cagr5=m.get("rev_cagr5"), ebitda_ps_cagr5=m.get("ebitda_ps_cagr5"),
                           dividend_years=m.get("dividend_years"), avg_dollar_volume=m.get("avg_dollar_volume"),
-                          fundamental=None, strategia=r["strategia"]))
-        karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist", "dcf", "strategia")}
+                          fundamental=None))
+        karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist", "dcf")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r.get("ceny") else None
         karta["generated_at"] = today.isoformat()
         karta["dcf_param"] = ocena.DCF
@@ -475,6 +474,7 @@ def main(argv=None):
     rows = buduj(fv, ex, px, a.top, kandydaci=tickers)
     pln = kursy(["PLN"]).get("PLN")
     zapisz(rows, a.out, usdpln=1 / pln if pln else None)
+    metoda.przelicz(os.path.join(a.out, "spolki"), os.path.join(a.out, "lista.json"), "USA")
     print(f"Zapisano {len(rows)} spółek USA dla strategii; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")
     return 0
 

@@ -4,13 +4,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-**Fundamenta — jakość vs wycena** (renamed from „Momentum”, user, Nov 2026: „zmień nazwę aplikacji, bo to już nie momentum”; repo and the Python package `momentum/` keep the old name; user, Nov 2026: „usuń wszystko co tam jest … strona porównująca jakość spółki do wyceny pod kątem PEG i DCF … znalezienie
-jakościowo wzrostowych spółek, które są na tle rynku znacznie lepsze”; layout inspired by screenshots of a commercial stock-analysis site the user follows,
-built with our own name, design, Polish texts and no AI-generated text). A static site (`docs/`, GitHub Pages) covering the **500 largest US-listed
-stocks by market cap EXCLUDING Financial, Basic Materials, Energy, Utilities and Real Estate** (user, Nov 2026: „wyklucz sektory, które autor mówi, że ciężko przewidzieć”; `spolki.wybierz`), refreshed weekly. The old app (CEM10 momentum lists, GLB charts, Wycena / Quality / FLIP pages, desktop gist sync …) was removed at
-the user's request; it is in git history (last version: the commit before „Nowa strona: jakość vs wycena”). The desktop app (agnar92/MomentumDesktop) is
-no longer mirrored here. `research/` (backtests, `protokol.md`, `rejestr.csv`) stays — the strategy criteria on the site come from it.
+**Fundamenta — the user's own investment method** (user, Dec 2026, scanned pp. 221–252 of the book chapter „Inwestowanie aktywne w praktyce”, pp. 224–225 missing:
+„to czym się kieruje ja sam … analiza spółek ma być dokładnie jak w pdf … Przepisz całkowicie aplikację … z pełną wizualizacją każdego kroku”; „nasz święty
+gral” — do NOT replace it with backtest-driven rules or other authors' methods). A static site (`docs/`, GitHub Pages) for GPW (WIG20 + mWIG40 + sWIG80) and the
+500 largest US stocks (excluded sectors as before), refreshed weekly. The earlier apps (Buffett/Lynch verdict, 5-stage `strategia.py`) are in git history and
+`archive/strategia-5-etapow-2026-12/`. The repo and the Python package `momentum/` keep the old name. `research/` stays (old backtests, not used by the method).
 Informational only, not investment advice. Code comments, UI and CLI messages are in Polish; keep that convention.
+
+## Method (`momentum/metoda.py` = JS `docs/js/metoda.js`, keep both in sync; tests `tests/test_metoda.py`, `tests/js/metoda.test.js`)
+
+7 steps exactly as in the book:
+1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. `PROGI`: GPW = book (7 % / 7 % /
+   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback). Thresholds editable in the scanner (localStorage
+   `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged.
+2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
+3. **Kurs**: 1 / 3 / 5-year return, drawdown from 52-week high (−30 % `SPADEK_MAX`), 40-week SMA, market median 12 m (`rynek_r1`) — a fall with the whole market is ok.
+4. **Biznes** (user ticks, `fundamenta_analiza_v1`): growing market, monopoly / oligopoly, foreign expansion / far ceiling, recurring revenue, moat, room to grow,
+   operating leverage (auto), understanding, management delivers, not cyclical; LLM prompts from the book; source links; promise journal.
+5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
+6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
+   else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
+   clipped 0–25 %. Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
+7. **Sprzedaż**: 3+ of the last 4 quarters with revenue or NI y/y < 0 (`nie_dowozi`); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
+Werdykt: `spelnia` = scanner 4/4 + both regularity ok + price trend not `nie`; `obserwuj` = scanner ≥ 3 and no `nie` / `brak` in regularity; else `odrzuc`.
+`metoda.przelicz` (called at the end of `spolki.py` and `gpw.py`, or `python -m momentum.metoda docs/data`) writes `k["metoda"]` into every card and rewrites
+`lista.json` / `gpw.json` rows (`t, n, s, i, ind, mc, cena, wd, sk[], h[], rev, ebit, wyp, cz, wz, et, sp, r1, wr[], we[]`).
 
 ## Data (`spolki.py`, `momentum/fundamenty.py`, `momentum/ocena.py`)
 
@@ -95,41 +113,15 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 
 ## Frontend (`docs/`, plain HTML/CSS/JS, no build)
 
-- `portfel.html` + `js/portfel.js` (user, Nov 2026: „metoda budowania pozycji w portfelu … average costing, bez time the market”, then „dokupować, kiedy PEG
-  0–2, im niższy tym większa waga, nie więcej niż 10 % portfela” and „włóż w to score i market cap”): positions (ticker, shares, average cost) and monthly amount
-  in localStorage `fundamenta_portfel` — stocks are added with the „＋ Dodaj do portfela” button on the card (`przyciskPortfela` in spolka.js; user: „zamiast wpisywać daj
-  przycisk dodaj do portfela w widoku spółki”), shares / average cost edited in the portfel table; `W.dokup` = the USER'S position-building rule (user: „na spółkę max 10 % … pierwszy raz 20 % z tych 10 %,
-  potem za każdym razem, kiedy robi się tania, raz w miesiącu kolejne 10 % z tych 10 % … najlepiej ruch kursu o 7 % na plus lub minus”): target = 10 % of the
-  account value IN PLN (IKE; user: „waluta na IKE jest w PLN, więc tam też sizing”; `konto` input: shares + cash; fallback = value of shares; amounts in PLN,
-  shares = PLN ÷ (USD price × USD/PLN), rate `usdpln` in lista.json from yfinance PLNUSD=X weekly, editable `kurs` input; prices / average cost stay in USD), first purchase 20 % of target, every next one 10 % of target, at most once per calendar
-  month (`ost` = {c, d} saved by „Kupiłem”), only when PEG 0–2 and the price moved ≥ ±7 % since the last purchase (reference: `ost.c`, else average cost);
-  FIRST purchase without the PEG condition when fundamentals are very good (`W.bardzoDobre`: ✔ Jakość 7/7 or Siła ≥ 7; user, Nov 2026: „nie wymagaj PEG 0–2 do
-  pierwszego zakupu, jeżeli fundamenty są bardzo dobre, PEG 0–2 to dodatek, nie wymóg” — after stages 114–115; its budget priority then uses ocena + size only);
-  otherwise wait; none for ⬇ `sp`; optional monthly budget — priority by `W.punkty` (10 × mean of tanio (2 − PEG) ÷ 2, overall ÷ 10, size 1 − (rank − 1) ÷ 500).
-  The USER picks the stocks (user: „tylko ja wybieram spółki, nie automat”), no automatic additions or filters. Do not tune to backtests; do NOT suggest ETFs,
-  more stocks or changing the rules (user: „rób to co mówię … ja decyduję co, gdzie i jak … muszę zarządzać emocjami”; retirement account, prefers
-  stability over max return). Stage 89 (r114): DCA 20.1 %; waiting for cheap prices not better.
-
-- `js/wspolne.js` (window.W / module.exports): formatting (Polish decimals), `dcf`, `prognoza`, `implikowane`, `scenariusze`, `pegScen`, `etykieta`, `pozycjaWyceny`, `klasaOceny`,
-  `miejsce`, `sma` and the VERDICT (below). The old step-by-step / score helpers (phases, projection, „ile zarobi akcjonariusz”, `ocenyZ`, `filtruj`, `sortuj` …) were removed in the Nov 2026 refactor.
-- `js/wykresy.js` (window.WY): SVG bars (`slupki`) and line (`linia`, optional extra series) with hover tooltips.
-- VERDICT (user, Nov 2026 refactor: „zredukuj do minimum które działa … ma być jasne, którą spółkę wybrać … tylko metody Buffetta i Lyncha”): `W.werdykt(row)` works on a lista row (`bf`, `st["Buffett (8 reguł)"]`, `typ`, `peg`, `dcf_pot`)
-  and on the card (`wiersz()` in spolka.js) — ✅ „Warta zakupu” = 3 key Buffett rules (`bf`: net margin > 20 %, LT debt ≤ 4× net income, SG&A < 30 % of gross profit) AND Lynch type in `W.TYPY_LYNCH` (stabilnie rosnąca,
-  szybko rosnąca, wychodząca z kłopotów) AND ≥ 3 of the other 5 Buffett rules (`W.buffettReszta`, `REST_MIN`) AND fair price (PEG 1–2 = `dobraWycena` „dobra”; turnaround: DCF potential ≥ 0); 👀 „Obserwuj” = filter + type pass but price / score do not
-  (PEG < 1 tania, < 0.5 „haczyk?”, > 2 droga); ⛔ „Pomiń” otherwise. DCF is shown as an extra line in the reasons (not a hard condition: our conservative DCF is mostly below price). PEG 1–2 and „≥ 3 z 5” are the user's / our assumptions, not backtested;
-  the 3 key rules come from stages 111 / 117. `W.WERDYKT` has the labels.
-- `index.html` + `js/lista.js`: ONE table sorted by verdict (default view „Do zakupu i obserwacji”; options „Tylko warte zakupu” / „Wszystkie”), filters sector, Lynch type (3 tracked), watchlist ★ (`momentum_obserwowane`), search; columns Spółka, Werdykt (pill, tooltip =
-  reasons), Typ (Lynch), Buffett („🏰 3/3 · +k/5”), PEG, DCF, 1 rok, Kapit.; sort state in `fundamenta_lista_v2`, verdict filter in `fundamenta_wd`.
-- `spolka.html` + `js/spolka.js` (one vertical report, no steps): top card (facts, „＋ Dodaj do portfela”) → `#werdykt` (big verdict + reasons + Buffett / Lynch / Wycena strip) → `#cena` (5-year price line + SMA 40 weeks ≈ SMA 200 days, `W.sma`) →
-  `#buffett` (3 key rules = filter, 5 other rules = score) → `#lynch` (type + fit, whether to look at PEG, when to sell (`LYNCH` texts), warnings from data `K.ostrzezenia` / ⬇, data checklist from `K.lynch.lista` and `.zakup`) → `#wycena` (PEG / DCF panel with editable
-  assumptions: `wycena()`, `peg()`, `dcfWidok()`). Cyclical stocks (`cykliczna()`) get type „Cykliczna” first (so they are skipped). GPW cards (`?r=gpw`) have no Buffett data → verdict note „brak danych”.
-  Removed in the refactor: the 8-step `#krok`, the „Szczegóły” section (scores, metrics vs 500, strategies, 8-K / normalized earnings, statements), phases, projections, own-values editing, notes, Lynch tick boxes, the ⭐ „Co działa” page, 3 lights and Q2 ranking
-  (all remain in git history and in `research/`).
-- `porownaj.html` / `portfel.html` / `gpw.html` are unchanged by the refactor (portfel keeps the USER'S dokup rule with PEG 0–2).
-- `metoda.html`: how the verdict is computed + Buffett 8 rules + Lynch types + PEG / DCF (keep in sync with `W.werdykt` and `momentum/ocena.py`).
-- Dark theme (user, Nov 2026): colors are CSS variables in `css/styl.css`; `:root[data-motyw="ciemny"]` and `prefers-color-scheme: dark` (unless
-  `data-motyw="jasny"`) override them; toggle button ☀/🌙 injected into the header by `wspolne.js` (localStorage `fundamenta_motyw`; an inline script in
-  every page head applies it before paint). New colors: use variables (`--tlo2`, `--pole`, `--siatka`, `--czerwony-t` …), not hard-coded light hex.
+- `js/metoda.js` (window.M): thresholds, formatting, valuation math, label dictionaries, `pill`. `js/wykres.js` (window.WY): `slupki`, `linia` (option `szer`
+  for full-width charts so text does not scale up), `mini`, global tooltip `#dymek`. `js/theme.js`: ☀/🌙 toggle (`fundamenta_motyw`).
+- `index.html` + `js/skaner.js`: GPW / USA switch (`?r=`, `fundamenta_rynek`), editable thresholds, 7-stage funnel, sortable table, watchlist
+  (`fundamenta_obserwowane_v3`); `gpw.html` redirects here.
+- `spolka.html` + `js/analiza.js` (`?t=X&r=gpw|usa`): header with verdict + key numbers + step map, then the 7 steps above with charts.
+- `portfel.html` + `js/portfel.js`: positions (`fundamenta_portfel`: t, market, shares, cost, thesis), weights in PLN (`usdpln`), current verdict / valuation /
+  sell signals from the card, target 12–15 companies, warning on a large weight with an expensive valuation.
+- `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
+- Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.
 
 ## CI (`.github/workflows/`)
 

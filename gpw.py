@@ -12,7 +12,7 @@ import time
 
 import requests
 
-from momentum import strategia as strategia_model
+from momentum import metoda
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -450,9 +450,8 @@ def karty(rows, katalog, dane):
         m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
         m["pe_med5"] = ocena.pe_mediana(hist, price_series, m.get("shares"))
-        m["strategia"] = strategia_model.evaluate(m, "GPW", hist)
         karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska",
-                     www=r.get("www"), m=m, hist=hist, dcf=dcf, strategia=m["strategia"],
+                     www=r.get("www"), ind=r.get("ind"), m=m, hist=hist, dcf=dcf,
                      ceny={"d": price_series[0], "c": price_series[1]} if prices else None,
                      generated_at=dt.date.today().isoformat(), dcf_param=ocena.DCF, gpw=True)
         json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"),
@@ -507,6 +506,7 @@ def main(argv=None):
     karty(rows, os.path.join(os.path.dirname(a.out), "gpw", "spolki"), DANE)
     out = dict(generated_at=dt.date.today().isoformat(), progi=GPW_PROGI, wykluczone=wykl, bez_danych=bledy, rows=rows)
     json.dump(_czysc(out), open(a.out, "w"), ensure_ascii=False, separators=(",", ":"))
+    metoda.przelicz(os.path.join(os.path.dirname(a.out), "gpw", "spolki"), a.out, "GPW")
     print(f"Zapisano {len(rows)} spółek GPW; wykluczone sektory: {len(wykl)}; bez danych: {len(bledy)} ({', '.join(bledy[:20])}).")
     return 0
 
