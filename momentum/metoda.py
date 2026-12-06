@@ -198,9 +198,9 @@ def sprawozdania(karta):
         st1 = "ok" if s_cfo > 0 else "nie"
 
     # 2. CFO regularnie rośnie
-    cfo = [r["cfo"] for r in ost]
+    cfo = [r["cfo"] for r in lata[-(LATA + 1):]]           # 5 przejść rok do roku, jak w kroku „Historia”
     cw, cn = _lata_wzrostu(cfo)
-    ujemne = sum(1 for v in cfo if v is not None and v <= 0)
+    ujemne = sum(1 for v in cfo[-LATA:] if v is not None and v <= 0)
     st2 = "brak" if cn < 3 else ("nie" if ujemne or cw < cn - 2 else "ok" if cw >= min(REGULARNY, cn - 1) else "czesc")
 
     # 3. FCF = CFO − CapEx

@@ -116,11 +116,16 @@
             const reszta = ok(B.aobr) ? Math.max(0, B.aobr - got - nal) : 0, trwaly = Math.max(0, B.aktywa - (ok(B.aobr) ? B.aobr : got));
             const zobKr = Math.min(B.zob_kr || 0, B.zobowiazania || 0), zobDl = Math.max(0, (B.zobowiazania || 0) - zobKr);
             const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}" data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
+            const A = [[trwaly, "var(--s1)", "majątek trwały"], [reszta, "color-mix(in srgb, var(--s1) 60%, var(--karta))", "zapasy i inne obrotowe"],
+                [nal, "color-mix(in srgb, var(--s1) 40%, var(--karta))", "należności"], [got, "color-mix(in srgb, var(--s1) 22%, var(--karta))", "gotówka"]];
+            const P = [[B.kapital, "var(--dobry)", "kapitał własny"], [zobDl, "color-mix(in srgb, var(--s2) 70%, var(--karta))", "zobowiązania długoterminowe"],
+                [zobKr, "color-mix(in srgb, var(--s2) 40%, var(--karta))", "zobowiązania krótkoterminowe"]];
+            const leg = (lista) => `<div class="leg-b">${lista.filter(([v]) => v > 0).map(([v, k, n]) => `<span style="--k:${k}">${esc(n)} ${kwota(v, WAL)} · ${pct(v / B.aktywa, 0, false)}</span>`).join("")}</div>`;
             bilans = `<div class="bilans">
               <div><b>Aktywa</b> <small class="mut">co firma posiada · ${kwota(B.aktywa, WAL)}</small>
-                <div class="pasek-b">${seg(trwaly, "var(--s1)", "majątek trwały")}${seg(reszta, "color-mix(in srgb, var(--s1) 60%, var(--karta))", "zapasy i inne")}${seg(nal, "color-mix(in srgb, var(--s1) 40%, var(--karta))", "należności")}${seg(got, "color-mix(in srgb, var(--s1) 22%, var(--karta))", "gotówka")}</div></div>
+                <div class="pasek-b">${A.map(([v, k, n]) => seg(v, k, n)).join("")}</div>${leg(A)}</div>
               <div><b>Pasywa</b> <small class="mut">za czyje pieniądze to kupiono</small>
-                <div class="pasek-b">${seg(B.kapital, "var(--dobry)", "kapitał własny")}${seg(zobDl, "color-mix(in srgb, var(--s2) 70%, var(--karta))", "zobowiązania długoterm.")}${seg(zobKr, "color-mix(in srgb, var(--s2) 40%, var(--karta))", "zobowiązania krótkoterm.")}</div></div>
+                <div class="pasek-b">${P.map(([v, k, n]) => seg(v, k, n)).join("")}</div>${leg(P)}</div>
             </div><p class="mut male">Bilans na koniec roku ${esc(B.rok)}. Suma aktywów zawsze równa się sumie pasywów.</p>`;
         }
         const [c1, c2, c3, c4, c5] = ["zysk_gotowka", "cfo_rosnie", "fcf", "dlug_kapital", "plynnosc"].map((k) => C[k]);
