@@ -62,7 +62,7 @@ BR_STRONY = {"rachunek-zyskow-i-strat": ("IncomeRevenues", "IncomeEBIT", "Income
                                      "CashflowShareCapitalCash"),
              "bilans": ("BalanceCapital", "BalanceTotalAssets", "BalanceCurrentLiabilities", "BalanceCash", "BalanceNoncurrentBorrowings",
                         "BalanceNoncurrentObligations", "BalanceCurrentBorrowings", "BalanceCurrentObligations", "BalanceNoncurrentLeasing",
-                        "BalanceCurrentLeasing", "BalanceInventory")}
+                        "BalanceCurrentLeasing", "BalanceInventory", "BalanceCurrentAssets", "BalanceCurrentReceivables")}
 
 
 def _koniec(rok, mies):
@@ -107,9 +107,9 @@ def pobierz_br(t, slug, cache=None):
     p = os.path.join(cache, f"{t}.br.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
-        if d.get("_v", 1) >= 3:                  # v2: koszty sprzedaży i zarządu, koszt wytworzenia (reguły Buffetta, etap 118)
+        if d.get("_v", 1) >= 4:                  # v4: aktywa obrotowe i należności (rozdział „Jak czytać raporty finansowe”)
             return d
-    out = {"_v": 3}
+    out = {"_v": 4}
     for strona, pola in BR_STRONY.items():
         try:
             h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-{strona}/{slug}", headers=UA, timeout=30).text
@@ -165,7 +165,7 @@ def scal_br(d, br):
     ni = rok("IncomeShareholderNetProfit") or rok("IncomeNetProfit")
     zam = {"rev": rok("IncomeRevenues"), "ni": ni, "op": rok("IncomeEBIT"), "ebitda": rok("IncomeEBITDA"), "interest": rok("IncomeInterestExpense"), "ocf": rok("CashflowOperatingCashflow"), "capex": rok("CashflowCapex"),
            "fcf": rok("CashflowFCM"), "eq": rok("BalanceCapital"), "assets": rok("BalanceTotalAssets"), "lc": rok("BalanceCurrentLiabilities"),
-           "cash": rok("BalanceCash")}
+           "cash": rok("BalanceCash"), "aobr": rok("BalanceCurrentAssets"), "nal": rok("BalanceCurrentReceivables")}
     if len(zam["rev"]) >= max(3, len(d.get("rev") or {})):
         for k, v in zam.items():
             if v:
@@ -439,6 +439,10 @@ def karty(rows, katalog, dane):
                 (d.get("op") or {}).get(e), (d.get("skup_r") or {}).get(e, 0.0 if d.get("br") else None),
                 (d.get("dyw_r") or {}).get(e, 0.0 if d.get("br") else None), _akcje_na(d, e)]
                for e, v in sorted((d.get("rev") or {}).items())][-12:])
+        # sprawozdania roczne (krok „Sprawozdania finansowe”): przepływy operacyjne, CapEx, bilans
+        hist["fin"] = metoda.wiersze_fin(
+            [e for e, _ in sorted((d.get("rev") or {}).items())][-12:],
+            {k: d.get(k) or {} for k in ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash")})
         tt = d.get("ttm") or {}
         if (tt.get("rev") or (None, None))[0] and hist["y"] and tt["rev"][0] > hist["y"][-1][0]:
             hist["ltm"] = [tt["rev"][0], tt["rev"][1], (tt.get("op") or (None, None))[1],

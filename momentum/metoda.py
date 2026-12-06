@@ -34,6 +34,11 @@ WZROST_MAX = 0.25        # domyślny wzrost długoterminowy obcinamy do 0–25 %
 LATA_WYPRZEDZENIA = 3    # sprzedaż: wycena wyprzedza wartość o ≥ 3 lata nawet w optymistycznym scenariuszu (s. 250)
 OPTYMIZM = 1.25          # scenariusz optymistyczny = wzrost × 1,25
 PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
+# Rozdział „Jak czytać raporty finansowe” (s. 255–266). Liczby tylko potwierdzają lub obalają scenariusz — nie zmieniają werdyktu.
+DLUG_KAPITAL = (1.0, 2.0)  # zobowiązania ÷ kapitał własny: < 1 bezpiecznie; ≥ 2 („dwa–trzy razy większy”) = rozwój mocno na długu
+PLYNNOSC_MIN = 1.0       # aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 = firma ma czym spłacić bieżące zobowiązania
+GOTOWKA_ZYSK = (1.0, 0.8)  # nasze progi: CFO ÷ zysk netto (5 lat) ≥ 1 potwierdza zysk, < 0,8 — sprawdź należności
+FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
 
 
 def cagr(a, b, lata):
@@ -126,6 +131,112 @@ def historia(hist):
     y = [r for r in (hist or {}).get("y") or [] if r and r[1] is not None][-8:]
     return [dict(rok=r[0], przychody=r[1], zysk=_rok(r, 2), ebit=_rok(r, 5), skup=_rok(r, 6), dywidenda=_rok(r, 7),
                  akcje=_rok(r, 8), marza=(_rok(r, 5) / r[1] if _rok(r, 5) is not None and r[1] else None)) for r in y]
+
+
+def _blisko(serie, e, tol=45):
+    """Wartość z serii {data: wartość} najbliższa dacie końca roku `e` (± `tol` dni)."""
+    if not serie or not e:
+        return None
+    if e in serie:
+        return serie[e]
+    import datetime as _dt
+    d0 = _dt.date.fromisoformat(e[:10])
+    best = min(((abs((_dt.date.fromisoformat(d[:10]) - d0).days), v) for d, v in serie.items() if v is not None), default=None)
+    return best[1] if best and best[0] <= tol else None
+
+
+def wiersze_fin(lata, serie):
+    """Wiersze hist.fin: [koniec roku, CFO, CapEx (dodatni), aktywa, kapitał własny, aktywa obrotowe,
+    zobowiązania krótkoterminowe, należności, gotówka, zobowiązania ogółem]."""
+    out = []
+    for e in lata:
+        w = {k: _blisko(serie.get(k) or {}, e) for k in FIN_POLA}
+        if w["capex"] is not None:
+            w["capex"] = abs(w["capex"])
+        if w["zob"] is None and w["assets"] is not None and w["eq"] is not None:
+            w["zob"] = w["assets"] - w["eq"]
+        if any(v is not None for v in w.values()):
+            out.append([e] + [None if w[k] is None else round(float(w[k]), 0) for k in FIN_POLA])
+    return out
+
+
+def sprawozdania(karta):
+    """Krok „Sprawozdania finansowe”: rachunek zysków i strat (ostatni rok), CFO vs zysk netto, FCF, bilans.
+    Informacyjnie — autor: „żaden wskaźnik finansowy nie myśli za inwestora”."""
+    m = karta.get("m") or {}
+    hist = karta.get("hist") or {}
+    fin = {r[0]: dict(zip(FIN_POLA, r[1:])) for r in hist.get("fin") or [] if r}
+    lata = []
+    for r in [r for r in hist.get("y") or [] if r and r[1] is not None][-8:]:
+        f = fin.get(r[0]) or {}
+        ocf, capex = f.get("ocf"), f.get("capex")
+        fcf = ocf - capex if ocf is not None and capex is not None else _rok(r, 3)
+        zob, eq = f.get("zob"), f.get("eq")
+        lata.append(dict(rok=r[0], przychody=r[1], ebit=_rok(r, 5), zysk=_rok(r, 2), cfo=ocf, capex=capex, fcf=fcf,
+                         aktywa=f.get("assets"), kapital=eq, zobowiazania=zob, aobr=f.get("aobr"), zob_kr=f.get("lc"),
+                         naleznosci=f.get("nal"), gotowka=f.get("cash"),
+                         dlug_kapital=zob / eq if zob is not None and eq and eq > 0 else None,
+                         plynnosc=f["aobr"] / f["lc"] if f.get("aobr") is not None and f.get("lc") else None))
+    ost = lata[-LATA:]
+
+    # rachunek zysków i strat — ostatni rok obrotowy (przychody → EBIT → zysk netto)
+    rzis = None
+    if lata and lata[-1]["ebit"] is not None and lata[-1]["zysk"] is not None and lata[-1]["przychody"]:
+        x = lata[-1]
+        rzis = dict(rok=x["rok"], przychody=x["przychody"], koszty=x["przychody"] - x["ebit"], ebit=x["ebit"],
+                    finanse_podatek=x["ebit"] - x["zysk"], zysk=x["zysk"])
+
+    # 1. zysk netto znajduje potwierdzenie w gotówce (CFO)
+    pary = [(r["cfo"], r["zysk"]) for r in ost if r["cfo"] is not None and r["zysk"] is not None]
+    s_cfo, s_ni = sum(a for a, _ in pary), sum(b for _, b in pary)
+    konw = s_cfo / s_ni if len(pary) >= 3 and s_ni > 0 else None
+    zrodlo = "suma 5 lat"
+    if konw is None and m.get("ocf_net_income") is not None:
+        konw, zrodlo = m["ocf_net_income"], "mediana 5 lat"
+    st1 = "brak" if konw is None else ("ok" if konw >= GOTOWKA_ZYSK[0] else "czesc" if konw >= GOTOWKA_ZYSK[1] else "nie")
+    if s_ni <= 0 and len(pary) >= 3:
+        st1 = "ok" if s_cfo > 0 else "nie"
+
+    # 2. CFO regularnie rośnie
+    cfo = [r["cfo"] for r in ost]
+    cw, cn = _lata_wzrostu(cfo)
+    ujemne = sum(1 for v in cfo if v is not None and v <= 0)
+    st2 = "brak" if cn < 3 else ("nie" if ujemne or cw < cn - 2 else "ok" if cw >= min(REGULARNY, cn - 1) else "czesc")
+
+    # 3. FCF = CFO − CapEx
+    fcf = [r["fcf"] for r in ost if r["fcf"] is not None]
+    fw, fn = _lata_wzrostu(fcf)
+    if len(fcf) < 3:
+        st3, op3 = "brak", None
+    elif fcf[-1] <= 0:
+        st3, op3 = "czesc", "ujemny — nie musi oznaczać problemów, jeśli spółka inwestuje w rozwój; sprawdź, czy inwestycje mają realną szansę się zwrócić"
+    elif fcf[-1] > fcf[0] and fw >= fn - 1:
+        st3, op3 = "ok", "rośnie — działalność przynosi coraz więcej gotówki po inwestycjach"
+    else:
+        st3, op3 = "czesc", "dodatni, ale nie rośnie regularnie — sprawdź, skąd zmiany"
+
+    # 4. zobowiązania ÷ kapitał własny
+    dk = next((r["dlug_kapital"] for r in reversed(lata) if r["dlug_kapital"] is not None), None)
+    ujemny_kap = bool(lata) and lata[-1]["kapital"] is not None and lata[-1]["kapital"] <= 0
+    op4 = "zobowiązania ogółem (kredyty, obligacje, faktury) ÷ kapitał własny"
+    if dk is None and not ujemny_kap and m.get("de") is not None:
+        dk, op4 = m["de"], "dług finansowy ÷ kapitał własny (brak bilansu w danych rocznych)"
+    st4 = "nie" if ujemny_kap else ("brak" if dk is None else "ok" if dk < DLUG_KAPITAL[0] else "czesc" if dk < DLUG_KAPITAL[1] else "nie")
+
+    # 5. płynność bieżąca
+    pl = next((r["plynnosc"] for r in reversed(lata) if r["plynnosc"] is not None), None)
+    if pl is None and m.get("cr") is not None:
+        pl = m["cr"]
+    st5 = "brak" if pl is None else ("ok" if pl > PLYNNOSC_MIN else "nie")
+
+    kontrole = [
+        _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
+        _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
+        _chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf[-1] if fcf else None, op3),
+        _chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, "ujemny kapitał własny" if ujemny_kap else op4),
+        _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl),
+    ]
+    return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
 
 
 def _na_akcje(lata, klucz):
@@ -308,7 +419,7 @@ def ocena(karta, rynek, rynek_r1=None):
         werdykt = "odrzuc"
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1)
+                sprawozdania=sprawozdania(karta), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1)
 
 
 def wiersz_listy(karta, o, rynek):
@@ -322,7 +433,7 @@ def wiersz_listy(karta, o, rynek):
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"],
-                r1=(o["kurs"] or {}).get("r1"),
+                r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata])
 
 

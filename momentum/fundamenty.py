@@ -45,6 +45,8 @@ CHWILE = {
     "lease": ["OperatingLeaseLiability"],
     "lease_nc": ["OperatingLeaseLiabilityNoncurrent"],
     "lease_c": ["OperatingLeaseLiabilityCurrent"],
+    "aobr": ["AssetsCurrent"],                         # krok „Sprawozdania”: wskaźnik płynności bieżącej
+    "nal": ["AccountsReceivableNetCurrent"],
     "zapasy": ["InventoryNet"],                        # Lynch: zapasy rosnące szybciej niż sprzedaż = ostrzeżenie
     # Buffett (etap 111): zobowiązania ogółem, akcje własne, dług długoterminowy
     "zob": ["Liabilities"],
@@ -83,6 +85,8 @@ CHWILE_IFRS = {
     "eq": ["EquityAttributableToOwnersOfParent", "Equity"],
     "assets": ["Assets"],
     "lc": ["CurrentLiabilities"],
+    "aobr": ["CurrentAssets"],
+    "nal": ["CurrentTradeReceivables", "TradeAndOtherCurrentReceivables"],
     "lease": ["LeaseLiabilities"],
     "zapasy": ["Inventories"],
     "zob": ["Liabilities"],
@@ -211,7 +215,7 @@ def wyciag(facts):
     # zapas dla spółek z kilkoma klasami akcji (META, PLTR: brak dei): średnia rozwodniona liczba akcji z rachunku zysków
     out["sh_dil"] = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get("WeightedAverageNumberOfDilutedSharesOutstanding") or {}).get("units", {}).get("shares", [])
                      if "start" in x and x["val"]]
-    out["v"] = 10
+    out["v"] = 11
     return out
 
 

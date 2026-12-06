@@ -76,7 +76,74 @@
              ${tab}`);
     }
 
-    // ---------- 3. Trend kursu ----------
+    // ---------- 3. Sprawozdania finansowe (rozdział „Jak czytać raporty finansowe”) ----------
+    function krokFin() {
+        const S = O.sprawozdania;
+        if (!S) return "";
+        const L = S.lata, et = L.map((r) => rokEt(r.rok)), C = Object.fromEntries(S.kontrole.map((c) => [c.k, c]));
+        const fmt = (x, os) => kwota(x, WAL, os ? 0 : 1);
+        const x = (v, d = 2) => ok(v) ? num(v, d) + "×" : "–";
+        // rachunek zysków i strat: kaskada przychody → EBIT → zysk netto
+        let rzis = '<p class="mut">Brak danych rachunku zysków i strat.</p>';
+        const R = S.rzis;
+        if (R && R.przychody > 0) {
+            const max = Math.max(R.przychody, R.ebit, R.zysk), poz = (v) => Math.max(0, Math.min(100, v / max * 100));
+            const wiersz = (nazwa, od, doo, kol, wart, opis, gruby) => {
+                const a = poz(Math.min(od, doo)), b = poz(Math.max(od, doo));
+                return `<div class="kaskada-w${gruby ? " gruby" : ""}"><div class="k-naz">${nazwa}<small>${opis}</small></div>
+                  <div class="k-tor"><i style="left:${a}%;width:${Math.max(b - a, 0.4)}%;background:${kol}" data-tip="${esc(nazwa + ": " + kwota(wart, WAL))}"></i></div>
+                  <div class="k-wart">${kwota(wart, WAL)}<small>${pct(wart / R.przychody, 0, false)} przychodów</small></div></div>`;
+            };
+            rzis = `<div class="kaskada">
+              ${wiersz("Przychody ze sprzedaży", 0, R.przychody, "var(--s1)", R.przychody, "suma wystawionych faktur", true)}
+              ${wiersz("− koszty działalności", R.ebit, R.przychody, "var(--os)", -R.koszty, "wytworzenie, sprzedaż, zarząd, pozostałe operacyjne")}
+              ${wiersz("= EBIT (zysk operacyjny)", 0, R.ebit, R.ebit >= 0 ? "var(--s2)" : "var(--strata)", R.ebit, "wynik podstawowej działalności", true)}
+              ${wiersz("− odsetki, inne finansowe i podatek", R.zysk, R.ebit, "var(--os)", -R.finanse_podatek, R.finanse_podatek < 0 ? "tu na plus — zysk netto wyższy niż EBIT: sprawdź jednorazowe pozycje" : "koszty niezwiązane bezpośrednio z działalnością")}
+              ${wiersz("= Zysk netto", 0, R.zysk, R.zysk >= 0 ? "var(--dobry)" : "var(--strata)", R.zysk, "przypada akcjonariuszom (dywidenda lub zatrzymanie w spółce)", true)}
+            </div><p class="mut male">Rok obrotowy ${esc(R.rok)}. Do śledzenia rozwoju biznesu lepiej nadaje się EBIT niż zysk netto — np. po przejęciu na kredyt odsetki obniżają zysk netto, a EBIT rośnie.</p>`;
+        }
+        const ma = (k) => L.some((r) => ok(r[k]));
+        const wykCF = ma("cfo") ? `<div class="legenda"><span style="--k:var(--s1)">przepływy operacyjne (CFO)</span><span class="przer" style="--k:var(--s2)">zysk netto</span></div>`
+            + WY.linia({ x: et, xTicks: L.map((_, i) => i), serie: [{ v: L.map((r) => r.cfo), kolor: "var(--s1)", nazwa: "CFO" }, { v: L.map((r) => r.zysk), kolor: "var(--s2)", nazwa: "zysk netto", przer: true }], fmt: (v) => fmt(v, true), wys: 220, tytul: "CFO i zysk netto" })
+            : '<p class="mut">Brak rocznych przepływów operacyjnych w danych.</p>';
+        const wykFCF = ma("fcf") ? WY.slupki({ etykiety: et, wartosci: L.map((r) => r.fcf), kolor: "var(--s1)", fmt, podpis: [0, L.length - 1], tytul: "Wolne przepływy pieniężne (FCF)" }) : '<p class="mut">Brak danych FCF.</p>';
+        // bilans: ostatni rok z danymi bilansowymi
+        const B = [...L].reverse().find((r) => ok(r.aktywa) && ok(r.kapital));
+        let bilans = '<p class="mut">Brak bilansu w danych rocznych — poniżej wskaźniki z ostatnich danych.</p>';
+        if (B && B.aktywa > 0) {
+            const proc = (v) => ok(v) && v > 0 ? v / B.aktywa * 100 : 0;
+            const got = Math.min(B.gotowka || 0, B.aobr || B.gotowka || 0), nal = Math.min(B.naleznosci || 0, Math.max(0, (B.aobr || 0) - got));
+            const reszta = ok(B.aobr) ? Math.max(0, B.aobr - got - nal) : 0, trwaly = Math.max(0, B.aktywa - (ok(B.aobr) ? B.aobr : got));
+            const zobKr = Math.min(B.zob_kr || 0, B.zobowiazania || 0), zobDl = Math.max(0, (B.zobowiazania || 0) - zobKr);
+            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}" data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
+            bilans = `<div class="bilans">
+              <div><b>Aktywa</b> <small class="mut">co firma posiada · ${kwota(B.aktywa, WAL)}</small>
+                <div class="pasek-b">${seg(trwaly, "var(--s1)", "majątek trwały")}${seg(reszta, "color-mix(in srgb, var(--s1) 60%, var(--karta))", "zapasy i inne")}${seg(nal, "color-mix(in srgb, var(--s1) 40%, var(--karta))", "należności")}${seg(got, "color-mix(in srgb, var(--s1) 22%, var(--karta))", "gotówka")}</div></div>
+              <div><b>Pasywa</b> <small class="mut">za czyje pieniądze to kupiono</small>
+                <div class="pasek-b">${seg(B.kapital, "var(--dobry)", "kapitał własny")}${seg(zobDl, "color-mix(in srgb, var(--s2) 70%, var(--karta))", "zobowiązania długoterm.")}${seg(zobKr, "color-mix(in srgb, var(--s2) 40%, var(--karta))", "zobowiązania krótkoterm.")}</div></div>
+            </div><p class="mut male">Bilans na koniec roku ${esc(B.rok)}. Suma aktywów zawsze równa się sumie pasywów.</p>`;
+        }
+        const [c1, c2, c3, c4, c5] = ["zysk_gotowka", "cfo_rosnie", "fcf", "dlug_kapital", "plynnosc"].map((k) => C[k]);
+        const wz = (c) => Array.isArray(c.v) && c.v[1] ? `${c.v[0]} z ${c.v[1]} lat` : "–";
+        const tab = `<details class="tabela"><summary>Tabela danych rocznych</summary><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk netto</th><th class="n">CFO</th><th class="n">CapEx</th><th class="n">FCF</th><th class="n">Kapitał własny</th><th class="n">Zobowiązania</th><th class="n">Zob. ÷ kapitał</th><th class="n">Płynność</th></tr></thead><tbody>${L.map((r) =>
+            `<tr><td>${esc(r.rok)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n">${kwota(r.cfo, WAL)}</td><td class="n">${kwota(r.capex, WAL)}</td><td class="n ${ok(r.fcf) && r.fcf < 0 ? "minus" : ""}">${kwota(r.fcf, WAL)}</td><td class="n">${kwota(r.kapital, WAL)}</td><td class="n">${kwota(r.zobowiazania, WAL)}</td><td class="n">${x(r.dlug_kapital)}</td><td class="n">${x(r.plynnosc)}</td></tr>`).join("")}</tbody></table></div></details>`;
+        return krok(3, "kfin", "Sprawozdania finansowe — czy liczby potwierdzają historię?", zbiorczy(S.kontrole.map((c) => c.s)),
+            `<b>Zasada:</b> raporty to odbicie przeszłości — mają potwierdzić albo obalić Twój scenariusz, a nie myśleć za Ciebie. Zysk netto mówi, ile <i>teoretycznie</i> zarobiono według reguł księgowych; przepływy operacyjne (CFO) — ile <b>realnych</b> pieniędzy wpłynęło na konto. Z czasem zysk powinien znajdować potwierdzenie w gotówce.`,
+            `<h3>Rachunek zysków i strat — z czego zostaje zysk</h3>${rzis}
+             <div class="dwa" style="margin-top:14px"><div class="wyk-box"><h3>Gotówka vs zysk</h3><p class="mut">CFO rosnące razem z zyskiem = twarde potwierdzenie rozwoju</p>${wykCF}</div>
+               <div class="wyk-box"><h3>FCF = CFO − nakłady inwestycyjne (CapEx)</h3><p class="mut">ile gotówki zostaje po inwestycjach; ujemne na czerwono</p>${wykFCF}</div></div>
+             ${check(c1, x(c1.v), (c1.o ? esc(c1.o) + " · " : "") + "CFO ÷ zysk netto; poniżej 1 sprawdź, czy rosną należności od klientów (sprzedaż z odroczoną płatnością)")}
+             ${check(c2, wz(c2), (c2.o ? esc(c2.o) + " · " : "") + "rok do roku w ostatnich 5 latach")}
+             ${check(c3, kwota(c3.v, WAL), esc(c3.o || "ostatni rok obrotowy"))}
+             <div class="zasada" style="margin-top:12px">Przy FCF zadaj sobie dwa pytania: <b>„Czy firma generuje coraz więcej gotówki dzięki swojej działalności?”</b> oraz <b>„Czy poziom inwestycji wystarcza, aby utrzymać konkurencyjność i rozwijać się w przyszłości?”</b> Liczy się nie samo tempo wzrostu FCF, ale skąd się bierze.</div>
+             <h3 style="margin-top:16px">Bilans — czy firma jest stabilna finansowo?</h3>${bilans}
+             ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
+             ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
+             <p class="mut male" style="margin-top:10px">Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze.</p>
+             ${tab}`);
+    }
+
+    // ---------- 4. Trend kursu ----------
     function krok3() {
         const c = (K.ceny && K.ceny.c) || [], d = (K.ceny && K.ceny.d) || [];
         const sma = c.map((_, i) => i >= 39 ? c.slice(i - 39, i + 1).reduce((a, b) => a + b, 0) / 40 : null);
@@ -87,7 +154,7 @@
         let opis = "kurs wyżej niż 3 i 5 lat temu, bez spadku o 30% i więcej od szczytu";
         if (tr.s === "czesc") opis = ok(k.od_szczytu) && k.od_szczytu <= -0.3 ? "mocny spadek od szczytu — sprawdź, czy nie oznacza konkretnych problemów" : "spółka słabsza od rynku albo poniżej długiego trendu — zachowaj ostrożność";
         if (tr.s === "nie") opis = "kurs niżej niż 3 lata temu — brak długoterminowego trendu wzrostowego";
-        return krok(3, "k3", "Długoterminowy trend kursu", tr.s,
+        return krok(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; spadek przy rosnącym rynku — powód do ostrożności.`,
             `<div class="legenda"><span style="--k:var(--s1)">kurs (tygodniowo)</span><span class="przer" style="--k:var(--tekst2)">średnia 40 tygodni</span></div>${wyk}
              <div class="liczby">${fakty}</div>${check(tr, "", opis)}`);
@@ -116,12 +183,28 @@
         const my = moje(), wsz = PYTANIA.flatMap((g) => g[1]), zazn = wsz.filter((p) => my.t[p[0]]).length;
         const dzw = O.historia[2];
         const n = K.n || T;
-        const prompty = [
-            `Na czym polega model biznesowy spółki ${n}? Jakie są szanse i ryzyka z punktu widzenia inwestora?`,
-            `Czy spółka ${n} ma konkretną fosę konkurencyjną?`,
-            `Wciel się w rolę analityka giełdowego i wykonaj kompleksową analizę SWOT spółki ${n}.`,
-            `Wyjaśnij, na czym zarabia ${n} i skąd wziął się wzrost wyników w ostatnich latach. Czy dalszy wzrost jest możliwy do utrzymania?`,
-        ];
+        const W = O.skaner || [], wart = (i) => W[i] && W[i].v != null ? W[i].v : null, wyc = O.wycena || {};
+        const fakty = [
+            ok(wart(0)) ? `przychody na akcję rosły średnio ${pct(wart(0))} rocznie przez 5 lat` : null,
+            ok(wart(1)) ? `EBIT na akcję ${pct(wart(1))} rocznie` : null,
+            ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
+        ].filter(Boolean).join(", ");
+        const prompt = `Jesteś doświadczonym analitykiem giełdowym. Przeanalizuj spółkę ${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}
+
+Odpowiedz konkretnie, w punktach, osobno na każde pytanie:
+1. Model biznesowy: na czym spółka zarabia, kto jest klientem, jakie segmenty dają większość przychodów i zysku?
+2. Rynek: czy rynek, na którym działa, rośnie i jakie są długoterminowe prognozy jego wzrostu?
+3. Pozycja: czy rdzeń biznesu to monopol lub oligopol? Kto jest głównym konkurentem i jaki ma udział?
+4. Fosa: czy spółka ma konkretną przewagę konkurencyjną (wyłączność, efekt sieciowy, marka, koszty zmiany dostawcy)? Na ile trwałą?
+5. Przychody powtarzalne: jaka część przychodów się powtarza (serwis, materiały zużywalne, abonamenty)?
+6. Pole do wzrostu: czy ekspansja zagraniczna się udaje albo jak daleko jest sufit wzrostu na obecnym rynku?
+7. Zarząd: jakie cele i prognozy zarząd ogłaszał w ostatnich latach i czy je dowiózł?
+8. Ryzyka: wejście silnego zagranicznego konkurenta, zmiany regulacyjne, kursy walut, afery wizerunkowe — co z tego realnie dotyczy spółki i czy byłoby przejściowe, czy trwałe?
+9. Cykliczność: czy wyniki zależą od cyklu koniunkturalnego lub chwilowo dobrych warunków?
+10. Analiza SWOT.
+11. Podsumowanie: czy dalszy wzrost przychodów i zysku operacyjnego jest możliwy do utrzymania przez kolejne 3–5 lat? Jakie wskaźniki warto śledzić w raportach kwartalnych?
+
+Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost — nie zmyślaj liczb.`;
         const q = encodeURIComponent;
         const linki = RYNEK === "GPW"
             ? [["Biznesradar — raporty", `https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/${q(T)}`], ["Biznesradar — rekomendacje", `https://www.biznesradar.pl/rekomendacje-spolki/${q(T)}`], ["Bankier — profil", `https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=${q(T)}`], ["Prezentacja wynikowa", `https://www.google.com/search?q=${q(n + " prezentacja wynikowa")}`], ["YouTube — wywiady i konferencje", `https://www.youtube.com/results?search_query=${q(n + " prezes wywiad wyniki")}`]]
@@ -130,11 +213,14 @@
             `<label class="tick"><input type="checkbox" data-tick="${k}" ${my.t[k] ? "checked" : ""}><span><b>${esc(t)}</b><small>${esc(o)}</small></span></label>`).join("")}
             ${g === "Właściwości biznesu" ? `<div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych (krok 2): ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>` : ""}
             ${g === "Zrozumienie i zarząd" && K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`).join("");
-        return krok(4, "k4", "Biznes i przyszłość — Twoja ocena", null,
+        return krok(5, "k4", "Biznes i przyszłość — Twoja ocena", null,
             `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie da się policzyć — zaznacz to, co potwierdzisz w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${zazn} z ${wsz.length}</span></p>${grupy}
-             <h3 style="margin-top:18px">Pytania do modelu językowego (lepsza wyszukiwarka — uważaj na zmyślone liczby)</h3>
-             <div class="prompty">${prompty.map((p, i) => `<div class="prompt"><span>${esc(p)}</span><button data-kopiuj="${i}">Kopiuj</button></div>`).join("")}</div>
+             <h3 style="margin-top:18px">Zapytaj AI (ChatGPT, Claude, Gemini…)</h3>
+             <p class="mut male">Jeden gotowy prompt: model biznesowy, rynek, przewaga, ryzyka i SWOT. Skopiuj, wklej do AI, a odpowiedź wklej niżej — zostanie zapisana przy spółce. Traktuj AI jak lepszą wyszukiwarkę: sprawdzaj liczby.</p>
+             <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
+             <h3 style="margin-top:14px">Odpowiedź AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
+             <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI — zapisze się automatycznie w tej przeglądarce.">${esc(my.ai || "")}</textarea>
              <h3 style="margin-top:18px">Gdzie szukać informacji</h3><div class="linki">${linki.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>
              <h3 style="margin-top:18px">Dziennik: prognozy i obietnice zarządu</h3>
              <p class="mut male">Notuj konkretne liczby i deklaracje z konferencji i wywiadów (z datą) — po kilku kwartałach sprawdzisz, czy zarząd je dowiózł. Zapis tylko w tej przeglądarce.</p>
@@ -152,7 +238,7 @@
         const my = moje();
         const stany = Object.values(my.r || {});
         const st = stany.includes("trwale") ? "nie" : stany.includes("przejsciowe") ? "czesc" : stany.length ? "ok" : null;
-        return krok(5, "k5", "Ryzyka — przejściowe czy trwałe?", st,
+        return krok(6, "k5", "Ryzyka — przejściowe czy trwałe?", st,
             `<b>Zasada:</b> niepokój powinny budzić tylko informacje, które mają <b>realny</b> potencjał do <b>trwałego</b> obniżenia przychodów, zysków lub tempa rozwoju. Wszystko inne to typowe przeszkody, które napotyka każdy biznes. Zrozumienie spółki pozwala odróżnić spadek kursu z gorszego sentymentu od trwałego problemu.`,
             RYZYKA.map(([k, t, o]) => `<div class="check"><span class="ik ${my.r[k] === "trwale" ? "zly" : my.r[k] === "przejsciowe" ? "uwaga" : my.r[k] ? "dobry" : "brak"}" aria-hidden="true">${my.r[k] === "trwale" ? "!" : my.r[k] === "przejsciowe" ? "◐" : my.r[k] ? "✓" : "?"}</span>
               <div class="opis">${esc(t)}${o ? `<small>${esc(o)}</small>` : ""}</div>
@@ -168,7 +254,7 @@
     }
     function krok6() {
         const w = O.wycena || {};
-        return krok(6, "k6", "Wycena — C/Z do prognozowanego zysku", null,
+        return krok(7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
             `<b>Zasada:</b> wskaźniki same w sobie niewiele mówią — dopiero odniesienie do dynamiki przyszłego rozwoju nadaje im sens. Dzielimy kapitalizację przez <b>prognozowany</b> zysk netto (najlepiej rok do przodu). Jeżeli spółka ma szansę utrzymywać wzrost zysku wyższy niż C/Z — wycena jest atrakcyjna. Przy C/Z 20: wzrost 10% = drogo, 20% = odpowiednio, 30% = bardzo tanio.`,
             `<div class="wyc-wej">
                <label>Prognozowany zysk netto (rok do przodu), mln ${WAL === "USD" ? "USD" : "zł"}<input id="w-zysk" type="number" step="0.1"><span class="zr mut">${esc(w.zysk_zrodlo || "brak danych — wpisz prognozę")}</span></label>
@@ -205,7 +291,7 @@
         const eps = s.p / w.cz, tab = M.tabelaZwrotu(s.p, eps, w.wzrost, 10), rokZ = tab.findIndex((r) => r.zwrot);
         $("w-zwrot").innerHTML = WY.slupki({ etykiety: tab.map((r) => "rok " + r.rok), wartosci: tab.map((r) => r.suma), kolor: "var(--s1)", fmt: (x) => cena(x, WAL), podpis: rokZ >= 0 ? [rokZ] : [9], poziom: { v: s.p, nazwa: "dzisiejsza cena " + cena(s.p, WAL) }, tytul: "Skumulowany zysk na akcję" })
             + `<p class="male">${rokZ >= 0 ? `Spółka „zwraca się” z zysku netto w trakcie <b>${rokZ + 1}. roku</b> — po 10 latach skumulowany zysk to ${num(tab[9].suma / s.p, 1)}× dzisiejszej ceny.` : `W 10 lat skumulowany zysk pokrywa tylko ${pct(tab[9].suma / s.p, 0, false)} ceny — wycena zakłada bardzo długi wzrost.`} Dla porównania: mieszkanie na wynajem z 10% rentownością zwraca się w 10 lat.</p>`;
-        $("w-tabela").innerHTML = `<table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk na akcję</th><th class="n">Skumulowany zysk</th><th class="n">% ceny</th></tr></thead><tbody>${tab.map((r) => `<tr><td>${r.rok}</td><td class="n">${cena(r.eps, WAL)}</td><td class="n">${cena(r.suma, WAL)}</td><td class="n ${r.zwrot ? "plus" : ""}">${pct(r.suma / s.p, 0, false)}</td></tr>`).join("")}</tbody></table>`;
+        $("w-tabela").innerHTML = `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk na akcję</th><th class="n">Skumulowany zysk</th><th class="n">% ceny</th></tr></thead><tbody>${tab.map((r) => `<tr><td>${r.rok}</td><td class="n">${cena(r.eps, WAL)}</td><td class="n">${cena(r.suma, WAL)}</td><td class="n ${r.zwrot ? "plus" : ""}">${pct(r.suma / s.p, 0, false)}</td></tr>`).join("")}</tbody></table></div>`;
         const k = w.kanal;
         if (k) {
             const mies_ = Array.from({ length: 61 }, (_, i) => i), wart = mies_.map((i) => k.wartosc * Math.pow(1 + w.wzrost, i / 12));
@@ -226,14 +312,14 @@
             `<tr><td>${mies(r.kw)}</td><td class="n">${kwota(r.przychody, WAL)}</td><td class="n ${k(r.przychody_rr)}">${pct(r.przychody_rr)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n ${k(r.zysk_rr)}">${pct(r.zysk_rr)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mut">Brak danych kwartalnych.</p>';
         const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 180 }) : "";
         const nde = Array.isArray(nd.v) ? `${nd.v[0]} z ${nd.v[1]}` : "–";
-        return krok(7, "k7", "Kiedy sprzedawać", null,
+        return krok(8, "k7", "Kiedy sprzedawać", null,
             `<b>Zasada:</b> nie sprzedajemy <b>tylko</b> dlatego, że kurs urósł albo spadł — wahania są naturalne. Sprzedaż rozważamy, gdy od 3–4 kwartałów spółka zdecydowanie nie dowozi tego, co obiecywała, albo stało się coś, co trwale przekreśla dotychczasowy wzrost. Drugi przypadek: wycena, której nie uzasadnia nawet optymistyczny scenariusz — wtedy stopniowo zmniejszamy pozycję.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymuje trend wzrostu wyników?</p>${wykQ}</div><div>${tab}</div></div>
              ${check(nd, nde, "kwartały z ostatnich 4, w których przychody lub zysk netto były niższe niż rok wcześniej (3+ = sygnał; dane cykliczne mogą być po prostu gorsze — sprawdź obietnice zarządu)", SPRZEDAZ)}
              <div id="k7-wycena"></div>
              <div class="uwagi"><b>Pamiętaj</b><ul>
                <li>Jeśli rdzeń biznesu pozostaje zdrowy (np. rośnie liczba otwieranych sklepów), można przymknąć oko na 3–4 kwartały gorszych wyników.</li>
-               <li>O sprzedaży najczęściej decyduje to, że wyniki wyraźnie różnią się od zeszłorocznych zapowiedzi zarządu — porównaj z dziennikiem w kroku 4.</li>
+               <li>O sprzedaży najczęściej decyduje to, że wyniki wyraźnie różnią się od zeszłorocznych zapowiedzi zarządu — porównaj z dziennikiem w kroku 5.</li>
                <li>Sam wzrost udziału spółki w portfelu to za mało — ale jeśli towarzyszy mu mocne przewartościowanie, zmniejszaj pozycję stopniowo.</li>
                <li>W portfelu 12–15 spółek jedna często odpowiada za większość zysku i rekompensuje nieudane inwestycje.</li></ul></div>`);
     }
@@ -248,12 +334,13 @@
     function naglowek() {
         const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik;
         const kroki = [["Skaner", O.skaner_ok === 4 ? "dobry" : O.skaner_ok === 3 ? "uwaga" : "zly"],
-            ["Historia", ikona(zbiorczy(O.historia.slice(0, 3).map((c) => c.s))).k], ["Kurs", ikona(O.historia[3].s).k],
+            ["Historia", ikona(zbiorczy(O.historia.slice(0, 3).map((c) => c.s))).k],
+            ["Sprawozdania", O.sprawozdania ? ikona(zbiorczy(O.sprawozdania.kontrole.map((c) => c.s))).k : "brak"], ["Kurs", ikona(O.historia[3].s).k],
             ["Biznes", "neutr"], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
         const pf = load(KEY_PF, { pozycje: [] }), wPf = (pf.pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
         const obs = load(KEY_OBS, []), wObs = obs.includes(ID);
         let zdanie = wd.o;
-        if (O.werdykt === "spelnia" && w) zdanie = `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 4) i ryzyka (krok 5).`;
+        if (O.werdykt === "spelnia" && w) zdanie = `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).`;
         return `<section class="karta">
           <div class="hero"><div><small>${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small><h1>${esc(K.n || T)}</h1>
             <div class="mut">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · dane z ${esc(K.generated_at || "–")}</div></div>
@@ -267,7 +354,7 @@
             <div class="liczba"><small>Wzrost zysku (założenie)</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
             <div class="liczba"><small>Zwrot z zysków</small><b>${w && w.zwrot_lat ? w.zwrot_lat + ". rok" : "–"}</b></div>
           </div>
-          <nav class="mapa" aria-label="Kroki analizy">${kroki.map(([n, k], i) => `<a href="#k${i + 1}"><span class="nr ${k}">${i + 1}</span><br>${n}</a>`).join("")}</nav>
+          <nav class="mapa" aria-label="Kroki analizy">${kroki.map(([n, k], i) => `<a href="#${["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]}"><span class="nr ${k}">${i + 1}</span><br>${n}</a>`).join("")}</nav>
         </section>`;
     }
 
@@ -277,10 +364,12 @@
             $("licznik").textContent = Object.values(my.t).filter(Boolean).length + " z " + PYTANIA.flatMap((g) => g[1]).length;
         }));
         $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
-        document.querySelectorAll("[data-kopiuj]").forEach((b) => b.addEventListener("click", () => {
-            const t = b.parentElement.querySelector("span").textContent;
-            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj"; }, 1500); }).catch(() => { b.textContent = "Zaznacz i skopiuj"; });
-        }));
+        $("ai").addEventListener("input", (e) => { const d = new Date().toISOString().slice(0, 10); zapiszMoje({ ai: e.target.value, ai_data: d }); $("ai-data").textContent = e.target.value ? "zapisano " + d : ""; });
+        $("kopiuj").addEventListener("click", () => {
+            const b = $("kopiuj"), t = $("prompt").textContent;
+            const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
+        });
         const wyc = () => {
             const z = parseFloat($("w-zysk").value), g = parseFloat($("w-wzrost").value), my = moje().wycena || {};
             const d = O.wycena || {};
@@ -313,7 +402,7 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = naglowek() + krok1() + krok2() + krok3() + krok4() + krok5() + krok6() + krok7()
+        $("analiza").innerHTML = naglowek() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div>';
         podlacz(); rysujWycene();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });

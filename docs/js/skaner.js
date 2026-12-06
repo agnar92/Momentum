@@ -92,17 +92,17 @@
         $("lista").innerHTML = v.map((r) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
-              <td><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
-              <td class="firma"><b>${esc(r.n)}</b><small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
-              <td>${pill(WERDYKT, r.wdU, w.t)}</td>
-              <td class="n">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
-              <td class="n">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
-              <td class="n">${kom(r.skU[3], r.wyp == null ? "–" : r.wyp)}</td>
-              <td class="n">${kom(r.skU[2], kwota(r.mc, wal))}</td>
-              <td><span class="kropki" title="przychody · EBIT · dźwignia · kurs">${r.h.map((s) => `<i class="${s}"></i>`).join("")}</span></td>
-              <td class="n">${r.cz ? num(r.cz, 1) : "–"}</td>
-              <td>${et ? pill(WYCENA, r.et, et.k2 || et.t) : '<span class="mut">–</span>'}</td>
-              <td class="n">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
+              <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b><small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}</td>
+              <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
+              <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
+              <td class="n" data-l="${rynek === "USA" ? "Lata wypłat" : "Lata dywidendy"}">${kom(r.skU[3], r.wyp == null ? "–" : r.wyp)}</td>
+              <td class="n" data-l="Kapitalizacja">${kom(r.skU[2], kwota(r.mc, wal))}</td>
+              <td data-l="Historia"><span class="kropki" title="przychody · EBIT · dźwignia · kurs">${r.h.map((s) => `<i class="${s}"></i>`).join("")}</span></td>
+              <td class="n" data-l="C/Z">${r.cz ? num(r.cz, 1) : "–"}</td>
+              <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) : '<span class="mut">–</span>'}</td>
+              <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
             </tr>`;
         }).join("") || '<tr><td colspan="11" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
