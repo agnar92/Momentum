@@ -57,7 +57,7 @@ def _wiersz(df, nazwy):
 
 MIES = {"sty": 1, "lut": 2, "mar": 3, "kwi": 4, "maj": 5, "cze": 6, "lip": 7, "sie": 8, "wrz": 9, "paź": 10, "lis": 11, "gru": 12}
 BR_STRONY = {"rachunek-zyskow-i-strat": ("IncomeRevenues", "IncomeEBIT", "IncomeNetProfit", "IncomeShareholderNetProfit", "IncomeGrossProfit",
-                                         "IncomeCostOfSales", "IncomeDistributionExpenses", "IncomeAdministrativExpenses"),
+                                         "IncomeCostOfSales", "IncomeDistributionExpenses", "IncomeAdministrativExpenses", "IncomeEBITDA", "IncomeInterestExpense"),
              "przeplywy-pieniezne": ("CashflowOperatingCashflow", "CashflowCapex", "CashflowFCM", "CashflowDividend", "CashflowStockBuyback",
                                      "CashflowShareCapitalCash"),
              "bilans": ("BalanceCapital", "BalanceTotalAssets", "BalanceCurrentLiabilities", "BalanceCash", "BalanceNoncurrentBorrowings",
@@ -107,9 +107,9 @@ def pobierz_br(t, slug, cache=None):
     p = os.path.join(cache, f"{t}.br.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
-        if d.get("_v", 1) >= 2:                  # v2: koszty sprzedaży i zarządu, koszt wytworzenia (reguły Buffetta, etap 118)
+        if d.get("_v", 1) >= 3:                  # v2: koszty sprzedaży i zarządu, koszt wytworzenia (reguły Buffetta, etap 118)
             return d
-    out = {"_v": 2}
+    out = {"_v": 3}
     for strona, pola in BR_STRONY.items():
         try:
             h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-{strona}/{slug}", headers=UA, timeout=30).text
@@ -138,7 +138,7 @@ def pobierz(t, cache=None):
         info={k: inf.get(k) for k in ("longName", "shortName", "sector", "industry", "marketCap", "currentPrice", "trailingPE", "dividendYield",
                                        "sharesOutstanding", "currency", "financialCurrency", "website")},
         rev=_wiersz(f, ["Total Revenue", "Operating Revenue"]), ni=_wiersz(f, ["Net Income Common Stockholders", "Net Income"]),
-        op=_wiersz(f, ["Operating Income", "EBIT"]), gp=_wiersz(f, ["Gross Profit"]), norm=_wiersz(f, ["Normalized Income"]),
+        op=_wiersz(f, ["Operating Income", "EBIT"]), gp=_wiersz(f, ["Gross Profit"]), ebitda=_wiersz(f, ["EBITDA", "Normalized EBITDA"]), interest=_wiersz(f, ["Interest Expense Non Operating", "Interest Expense"]), norm=_wiersz(f, ["Normalized Income"]),
         eq=_wiersz(b, ["Stockholders Equity", "Common Stock Equity"]), assets=_wiersz(b, ["Total Assets"]), lc=_wiersz(b, ["Current Liabilities"]),
         debt=_wiersz(b, ["Total Debt"]), cash=_wiersz(b, ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"]),
         ocf=_wiersz(c, ["Operating Cash Flow"]), capex=_wiersz(c, ["Capital Expenditure"]), fcf=_wiersz(c, ["Free Cash Flow"]),
@@ -163,7 +163,7 @@ def scal_br(d, br):
         return next(((k[4:], v) for k, v in (br.get(pole) or {}).items() if k.startswith("ttm:")), (None, None))
     d = dict(d)
     ni = rok("IncomeShareholderNetProfit") or rok("IncomeNetProfit")
-    zam = {"rev": rok("IncomeRevenues"), "ni": ni, "op": rok("IncomeEBIT"), "ocf": rok("CashflowOperatingCashflow"), "capex": rok("CashflowCapex"),
+    zam = {"rev": rok("IncomeRevenues"), "ni": ni, "op": rok("IncomeEBIT"), "ebitda": rok("IncomeEBITDA"), "interest": rok("IncomeInterestExpense"), "ocf": rok("CashflowOperatingCashflow"), "capex": rok("CashflowCapex"),
            "fcf": rok("CashflowFCM"), "eq": rok("BalanceCapital"), "assets": rok("BalanceTotalAssets"), "lc": rok("BalanceCurrentLiabilities"),
            "cash": rok("BalanceCash")}
     if len(zam["rev"]) >= max(3, len(d.get("rev") or {})):
@@ -231,8 +231,59 @@ def metryki(d):
     if len(rev) >= 6 and rev[-6] and rev[-6] > 0 and rev[-1] > 0:
         m["rev_5y"] = rev[-1] / rev[-6] - 1
         m["rev_cagr5"] = (rev[-1] / rev[-6]) ** (1 / 5) - 1
+
     if len(ni) >= 6 and ni[-6] and ni[-6] > 0 and ni[-1] > 0:
         m["ni_5y"] = ni[-1] / ni[-6] - 1
+    ebitda = _lata(d.get("ebitda") or {})
+    ebitda_dates = sorted((d.get("ebitda") or {}).keys())
+    if len(ebitda_dates) >= 6:
+        e0, e1 = ebitda_dates[-6], ebitda_dates[-1]
+        sh0, sh1 = _akcje_na(d, e0), _akcje_na(d, e1)
+        if ebitda[-6] > 0 and ebitda[-1] > 0 and sh0 and sh1 and sh0 > 0 and sh1 > 0:
+            m["ebitda_ps_cagr5"] = ((ebitda[-1] / sh1) / (ebitda[-6] / sh0)) ** (1 / 5) - 1
+    ni_dates = sorted((d.get("ni") or {}).keys())
+    if len(ni_dates) >= 6:
+        sh0, sh1 = _akcje_na(d, ni_dates[-6]), _akcje_na(d, ni_dates[-1])
+        if sh0 and sh1 and sh0 > 0 and sh1 > 0 and d["ni"][ni_dates[-6]] > 0 and d["ni"][ni_dates[-1]] > 0:
+            m["eps_cagr5"] = ((d["ni"][ni_dates[-1]] / sh1) / (d["ni"][ni_dates[-6]] / sh0)) ** (1 / 5) - 1
+    def trend(series):
+        vals = [v for v in series if v is not None]
+        if len(vals) < 3:
+            return None
+        xs = list(range(len(vals)))
+        xm, ym = sum(xs) / len(xs), sum(vals) / len(vals)
+        den = sum((x - xm) ** 2 for x in xs)
+        return sum((x - xm) * (y - ym) for x, y in zip(xs, vals)) / den if den else None
+    gm_series = [d["gp"][e] / d["rev"][e] for e in sorted(d.get("rev", {}))[-5:]
+                 if e in (d.get("gp") or {}) and d["rev"][e] > 0]
+    om_series = [d["op"][e] / d["rev"][e] for e in sorted(d.get("rev", {}))[-5:]
+                 if e in (d.get("op") or {}) and d["rev"][e] > 0]
+    m["gross_margin_trend5"], m["oper_margin_trend5"] = trend(gm_series), trend(om_series)
+    years = sorted(d.get("ni", {}))[-5:]
+    fcf_vals = [d.get("fcf", {}).get(e) for e in years]
+    m["fcf_positive_years5"] = sum(v > 0 for v in fcf_vals if v is not None) if sum(v is not None for v in fcf_vals) >= 3 else None
+    ocf_ni = [d["ocf"][e] / d["ni"][e] for e in years if e in d.get("ocf", {}) and e in d.get("ni", {}) and d["ni"][e] > 0]
+    fcf_ni = [d["fcf"][e] / d["ni"][e] for e in years if e in d.get("fcf", {}) and e in d.get("ni", {}) and d["ni"][e] > 0]
+    m["ocf_net_income"] = sorted(ocf_ni)[len(ocf_ni)//2] if len(ocf_ni) >= 3 else None
+    m["fcf_net_income"] = sorted(fcf_ni)[len(fcf_ni)//2] if len(fcf_ni) >= 3 else None
+    fcf_sum = sum(v for v in fcf_vals if v is not None and v > 0)
+    div_sum = sum(abs(d.get("dyw_r", {}).get(e, 0)) for e in years)
+    m["fcf_dividend_payout"] = div_sum / fcf_sum if fcf_sum > 0 and div_sum > 0 else (0.0 if fcf_sum > 0 else None)
+    if ebitda:
+        ebitda_ttm = (tt.get("ebitda") or (None, None))[1] or ebitda[-1]
+        m["ebitda_ttm"] = ebitda_ttm
+        if ebitda_ttm > 0:
+            m["net_debt_ebitda"] = ((debt or 0) - (cash or 0)) / ebitda_ttm
+            if m.get("mcap") is not None:
+                m["ev_ebitda"] = (m["mcap"] + (debt or 0) - (cash or 0)) / ebitda_ttm
+    if op is not None:
+        interest = last("interest")
+        m["interest_coverage"] = op / abs(interest) if interest and interest != 0 else None
+    cykle = 0
+    for i in range(1, min(len(rev), len(ni), 11)):
+        if rev[-i] < rev[-i-1] and ni[-i] < ni[-i-1]:
+            cykle += 1
+    m["cyclical"] = cykle >= 2
     # dywidendy (wypłaty z przepływów, biznesradar.pl): lata z wypłatą z 5 ostatnich, stabilna (bez cięcia > 20 %, jak w USA), rośnie 5 lat
     dv = _lata(d.get("dyw_r") or {})
     if len(dv) >= 5:
