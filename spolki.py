@@ -234,7 +234,7 @@ def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.json") if cache else None
             ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
-            if ex is None or ex.get("v", 1) < 9 and ex.get("rev"):    # stary format cache (bez waluty / akcji rozwodnionych / SBC, leasingu, skupu akcji, dywidend, SG&A i zobowiązań) -> pobierz ponownie
+            if ex is None or ex.get("v", 1) < 10 and ex.get("rev"):    # odśwież cache, aby dołączyć historię amortyzacji do EBITDA/akcję
                 d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{mapa[t]:010d}.json")
                 ex = fundamenty.wyciag(d["facts"]) if d and "facts" in d else {"waluta": None}
                 if p:
