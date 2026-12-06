@@ -283,7 +283,6 @@ def metryki(ex, fv, dzis=None, splity=()):
         if dv and rt and abs((F.D(dv[-1][0]) - F.D(rt[-1][0])).days) <= 400:
             d5 = [abs(v) for _, v in dv[-5:]]
             m["dywidenda_lata"] = sum(v > 0 for v in d5) if len(d5) == 5 else None
-    m["dividend_years"] = m["dywidenda_lata"]
             # lata z dywidendą specjalną (> 1,5 × mediana, np. Costco) pomijamy przy sprawdzaniu cięć
             med_ = sorted(d5)[2] if len(d5) == 5 else None
             reg = [v for v in d5 if med_ and v <= 1.5 * med_]
