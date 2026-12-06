@@ -14,6 +14,7 @@ TAGI = {
                     "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet", "SalesRevenueServicesNet"]),
     "ni": ("USD", ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]),
     "op": ("USD", ["OperatingIncomeLoss"]),
+    "da": ("USD", ["DepreciationDepletionAndAmortization", "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "DepreciationAmortizationAndAccretionNet"]),
     "gp": ("USD", ["GrossProfit"]),
     "ocf": ("USD", ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"]),
     "capex": ("USD", ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"]),
@@ -60,6 +61,7 @@ TAGI_IFRS = {
     "rev": ["Revenue", "RevenueFromContractsWithCustomers", "RevenueFromSaleOfGoods"],
     "ni": ["ProfitLossAttributableToOwnersOfParent", "ProfitLoss"],
     "op": ["ProfitLossFromOperatingActivities"],
+    "da": ["DepreciationAndAmortisationExpense", "DepreciationDepletionAndAmortisationExpense", "DepreciationAmortisationAndImpairmentExpense"],
     "gp": ["GrossProfit"],
     "ocf": ["CashFlowsFromUsedInOperatingActivities"],
     "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"],
@@ -209,7 +211,7 @@ def wyciag(facts):
     # zapas dla spółek z kilkoma klasami akcji (META, PLTR: brak dei): średnia rozwodniona liczba akcji z rachunku zysków
     out["sh_dil"] = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get("WeightedAverageNumberOfDilutedSharesOutstanding") or {}).get("units", {}).get("shares", [])
                      if "start" in x and x["val"]]
-    out["v"] = 9
+    out["v"] = 10
     return out
 
 
