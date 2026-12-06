@@ -124,6 +124,25 @@ def test_zysk_bez_gotowki_i_fcf():
     assert k["zysk_gotowka"]["s"] == "ok" and k["cfo_rosnie"]["s"] == "ok" and k["fcf"]["s"] == "ok"
 
 
+def _wyplaty_karta(skup, dlug):
+    k = _fin_karta(eq=1)
+    for r, sk in zip(k["hist"]["y"], skup):
+        r += [sk, 1]                                        # kolumny 6 (skup) i 7 (dywidendy)
+    k["hist"]["q"] = [[r[0], None, None, None, None, d] for r, d in zip(k["hist"]["y"], dlug)]
+    return _kontrole(k)["wyplaty_fcf"]
+
+
+def test_wyplaty_z_fcf_czy_z_kredytu_s263():
+    fcf = _kontrole(_fin_karta(eq=1))["fcf"]["v"]
+    c = _wyplaty_karta([fcf - 2] * 6, [50] * 6)              # wypłaty < FCF → z wolnej gotówki
+    assert c["s"] == "ok" and c["v"][0] < c["v"][1]
+    c = _wyplaty_karta([fcf * 3] * 6, [50, 60, 80, 100, 120, 150])   # wypłaty 3× FCF, dług +100
+    assert c["s"] == "nie" and c["v"][2] == 100
+    c = _wyplaty_karta([fcf * 3] * 6, [50] * 6)              # wypłaty > FCF, dług bez zmian → z kasy
+    assert c["s"] == "czesc"
+    assert _kontrole(_fin_karta(eq=1))["wyplaty_fcf"]["s"] == "brak"   # brak danych o wypłatach
+
+
 def test_rachunek_zyskow_ostatni_rok():
     r = M.sprawozdania(_fin_karta(eq=1))["rzis"]
     assert r["przychody"] == 150 and r["ebit"] == 20 and r["zysk"] == 10

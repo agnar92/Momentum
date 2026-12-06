@@ -230,14 +230,57 @@ def sprawozdania(karta):
         pl = m["cr"]
     st5 = "brak" if pl is None else ("ok" if pl > PLYNNOSC_MIN else "nie")
 
+    # 6. skąd pieniądze na wypłaty (skup + dywidendy): z wolnej gotówki czy z długu (s. 263: FCF można przeznaczyć m.in. na skup lub dywidendę)
+    st6, w6, op6 = _wyplaty_z_fcf(lata, hist)
+
     kontrole = [
         _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
         _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
         _chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf[-1] if fcf else None, op3),
         _chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, "ujemny kapitał własny" if ujemny_kap else op4),
         _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl),
+        _chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
+
+
+def _dlug_na(hist, data, fin_lata):
+    """Dług finansowy na koniec roku `data` (kwartały hist.q[5], ±100 dni); bez nich — zobowiązania ogółem z bilansu."""
+    from datetime import date
+    d0 = date.fromisoformat(data[:10])
+    kw = [(abs((date.fromisoformat(q[0][:10]) - d0).days), q[5]) for q in hist.get("q") or [] if q and len(q) > 5 and q[5] is not None]
+    kw = [x for x in kw if x[0] <= 100]
+    if kw:
+        return min(kw)[1], "dług finansowy"
+    r = next((x for x in fin_lata if x["rok"] == data), None)
+    return (r["zobowiazania"], "zobowiązania ogółem") if r and r.get("zobowiazania") is not None else (None, None)
+
+
+def _wyplaty_z_fcf(lata, hist):
+    """Suma wypłat (skup + dywidendy) i FCF z 5 lat oraz zmiana długu w tym czasie → (status, [wypłaty, FCF, zmiana długu], opis).
+    Nasze progi: wypłaty ≤ FCF = z wolnej gotówki; większe, a dług urósł o co najmniej połowę różnicy = część na kredyt."""
+    y = {r[0]: r for r in hist.get("y") or [] if r}
+    okno = lata[-LATA:]
+    wyp = [(_rok(y.get(r["rok"], []), 6), _rok(y.get(r["rok"], []), 7)) for r in okno]
+    if len(okno) < 3 or all(s is None and d is None for s, d in wyp):
+        return "brak", None, None
+    W = sum((s or 0) + (d or 0) for s, d in wyp)
+    fcf = [r["fcf"] for r in okno if r["fcf"] is not None]
+    if W <= 0:
+        return "brak", [0, sum(fcf) if fcf else None, None], "spółka nie wypłacała gotówki akcjonariuszom"
+    if len(fcf) < 3:
+        return "brak", [W, None, None], None
+    F = sum(fcf)
+    start = lata[-LATA - 1]["rok"] if len(lata) > LATA else okno[0]["rok"]
+    (d0, rodzaj), (d1, _) = _dlug_na(hist, start, lata), _dlug_na(hist, okno[-1]["rok"], lata)
+    dD = d1 - d0 if d0 is not None and d1 is not None else None
+    jaki = rodzaj or "dług"
+    if W <= F:
+        return "ok", [W, F, dD], f"wypłaty z 5 lat to {W / F * 100:.0f}% wolnej gotówki" if F > 0 else None
+    luka = W - F
+    if dD is not None and dD >= 0.5 * luka:
+        return "nie", [W, F, dD], f"wypłaty większe niż FCF, a {jaki} wzrósł — część skupu i dywidend sfinansowana kredytem"
+    return "czesc", [W, F, dD], "wypłaty większe niż FCF — różnica z gotówki w kasie" + ("" if dD is not None else " lub z długu (brak danych o długu)")
 
 
 def _na_akcje(lata, klucz):

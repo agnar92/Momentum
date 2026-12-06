@@ -27,7 +27,9 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za
    inwestora”): income-statement cascade of the last FY (revenue → EBIT → net income), CFO vs net income (5-year sum ÷ ≥ 1 ok, ≥ 0.8 część — our thresholds),
    CFO up ≥ 4 of 5 years, FCF = CFO − CapEx (negative = „do sprawdzenia”, not bad), liabilities ÷ equity (< 1 ok, ≥ 2 nie — book „dwa–trzy razy”),
-   current ratio > 1. Data `hist.fin` rows [end, ocf, capex, assets, eq, aobr, lc, nal, cash, zob] built by `metoda.wiersze_fin` in `ocena.metryki`
+   current ratio > 1, payouts vs FCF (`wyplaty_fcf`, user: „wiedzieć czy skup jest za fcf czy za kredyt”: 5-year buybacks + dividends
+   (hist.y cols 6 / 7) ≤ 5-year FCF ok; larger and debt (hist.q[5] at FY ends ±100 days, else total liabilities) up ≥ half the gap nie; else czesc;
+   value [W, F, Δdebt]). Data `hist.fin` rows [end, ocf, capex, assets, eq, aobr, lc, nal, cash, zob] built by `metoda.wiersze_fin` in `ocena.metryki`
    (SEC tags AssetsCurrent / AccountsReceivableNetCurrent, IFRS CurrentAssets / CurrentTradeReceivables, SEC cache v11) and `gpw.karty`
    (biznesradar BalanceCurrentAssets / BalanceCurrentReceivables, br cache v4); fallbacks m.ocf_net_income, m.de, m.cr; list row `fz` = statuses.
 3. **Kurs**: 1 / 3 / 5-year return, drawdown from 52-week high (−30 % `SPADEK_MAX`), 40-week SMA, market median 12 m (`rynek_r1`) — a fall with the whole market is ok.
