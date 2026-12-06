@@ -218,3 +218,38 @@ def test_sprzedaz_patrzy_na_ebit_nie_zysk_netto_s259():
     assert nd["s"] == "ok" and "EBIT" in nd["o"]
     q = _kwartaly(12, lambda k: 100 + k, lambda k: 10 - k)
     assert M.ocena({"m": {"mcap": 1e9}, "hist": {"q": q}}, "GPW")["sprzedaz"][0]["s"] == "nie"
+
+
+def _kurs_seria(n, krok, start=100.0, wahanie=0.02):
+    """Tygodniowy kurs: stały wzrost `krok` na tydzień z naprzemiennym wahaniem ±`wahanie`."""
+    c, x = [], start
+    for i in range(n):
+        x *= 1 + krok + (wahanie if i % 2 else -wahanie)
+        c.append(x)
+    return {"c": c}
+
+
+def test_trend_spadek_mierzony_zmiennoscia_i_rynkiem_s222():
+    # spółka rośnie 4 lata, potem 12 tygodni spada o ~3 %/tydz. (≈ −30 %); spokojna spółka (zmienność ~14 %) → nienormalny spadek
+    up = _kurs_seria(248, 0.01, wahanie=0.01)["c"]
+    c = up + [up[-1] * (0.97 ** (i + 1)) for i in range(12)]
+    rynek_spokoj = _kurs_seria(260, 0.002, wahanie=0.005)
+    k = M.kurs({"c": c}, rynek_spokoj, "S&P 500")
+    s, cz = M.trend_kursu(k)
+    assert k["spada"] and k["od_szczytu"] < cz["prog_spadku"] and cz["spadek"] == "nie" and s == "nie"
+    # ta sama spółka, ale rynek w bessie (−25 % od ponad 2 miesięcy) i spada mniej niż spółka (w jednostkach zmienności) → częściowo
+    r = _kurs_seria(240, 0.002, wahanie=0.005)["c"]
+    bessa = r + [r[-1] * (0.985 ** (i + 1)) for i in range(20)]
+    k2 = M.kurs({"c": c}, {"c": bessa}, "S&P 500")
+    assert k2["rynek"]["stan"] == "bessa" and M.trend_kursu(k2)[1]["spadek"] in ("ok", "czesc")
+    # spółka zmienna (wahania ±12 %/tydz.): taki sam spadek mieści się w jej normie
+    zm = _kurs_seria(248, 0.01, wahanie=0.12)["c"]
+    c3 = zm + [zm[-1] * (0.97 ** (i + 1)) for i in range(12)]
+    assert M.trend_kursu(M.kurs({"c": c3}, rynek_spokoj, "S&P 500"))[1]["spadek"] == "ok"
+
+
+def test_trend_dlugi_3_i_5_lat():
+    # kurs niżej niż 5 lat temu, choć wyżej niż 3 lata temu → brak długiego trendu
+    c = [100 - i * 0.3 for i in range(150)] + [55 + i * 0.1 for i in range(110)]
+    s, cz = M.trend_kursu(M.kurs({"c": c}))
+    assert cz["dlugi"] == "nie" and s == "nie"

@@ -11,6 +11,14 @@
         return typeof root.matchMedia === "function" && root.matchMedia("(max-width: 760px)").matches ? Math.min(w, 400) : w;
     };
 
+    // podziałki osi logarytmicznej: 1, 2, 5 × 10^n w zakresie (najwyżej ~6)
+    function podzialkiLog(min, max) {
+        let out = [];
+        for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) [1, 2, 5].forEach((m) => { const v = m * Math.pow(10, e); if (v >= min * 0.8 && v <= max * 1.25) out.push(v); });
+        while (out.length > 6) out = out.filter((_, i) => i % 2 === 0);
+        return out.length >= 2 ? out : [min, max];
+    }
+
     // ładne podziałki osi
     function podzialki(min, max, n = 4) {
         if (min === max) { max = min + 1; }
@@ -66,9 +74,13 @@
         if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         (o.poziomy || []).forEach((p) => ok(p.v) && wszystkie.push(p.v));
         if (wszystkie.length < 2) return '<p class="mut">Brak danych do wykresu.</p>';
-        const ticks = podzialki(Math.min(...wszystkie), Math.max(...wszystkie));
-        const lo = ticks[0], hi = ticks[ticks.length - 1], n = o.x.length;
-        const sx = (i) => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0.5), sy = (y) => T + (H - T - B) * (1 - (y - lo) / (hi - lo));
+        const mn = Math.min(...wszystkie), mx = Math.max(...wszystkie);
+        // o.log: skala logarytmiczna (np. kurs, który urósł kilkadziesiąt razy) — podziałki 1-2-5 × 10^n
+        const log = o.log && mn > 0;
+        const ticks = log ? podzialkiLog(mn, mx) : podzialki(mn, mx);
+        const tr = log ? Math.log10 : (y) => y, n = o.x.length;
+        const lo = log ? tr(Math.min(mn, ticks[0])) : ticks[0], hi = log ? tr(Math.max(mx, ticks[ticks.length - 1])) : ticks[ticks.length - 1];
+        const sx = (i) => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0.5), sy = (y) => T + (H - T - B) * (1 - (tr(y) - lo) / (hi - lo));
         const fmt = o.fmt || ((x) => String(x));
         const sciezka = (arr) => { let d = "", pen = false; arr.forEach((x, i) => { if (ok(x)) { d += (pen ? "L" : "M") + sx(i).toFixed(1) + "," + sy(x).toFixed(1); pen = true; } else pen = false; }); return d; };
         let s = `<svg class="wyk" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.tytul || "wykres liniowy")}">`;

@@ -12,7 +12,7 @@ import time
 
 import requests
 
-from momentum import metoda
+from momentum import indeksy, metoda
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -528,6 +528,7 @@ def main(argv=None):
     karty(rows, os.path.join(os.path.dirname(a.out), "gpw", "spolki"), DANE)
     out = dict(generated_at=dt.date.today().isoformat(), progi=GPW_PROGI, wykluczone=wykl, bez_danych=bledy, rows=rows)
     json.dump(_czysc(out), open(a.out, "w"), ensure_ascii=False, separators=(",", ":"))
+    indeksy.pobierz(os.path.dirname(a.out) or ".")
     metoda.przelicz(os.path.join(os.path.dirname(a.out), "gpw", "spolki"), a.out, "GPW")
     print(f"Zapisano {len(rows)} spółek GPW; wykluczone sektory: {len(wykl)}; bez danych: {len(bledy)} ({', '.join(bledy[:20])}).")
     return 0

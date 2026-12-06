@@ -29,7 +29,13 @@ PROGI = {
 LATA = 5                 # okno historii (5 lat)
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
-SPADEK_MAX = -0.30       # „kilkudziesięcioprocentowy spadek” od szczytu 52 tyg. (s. 222)
+# Trend kursu (s. 222–223) wg ustaleń z użytkownikiem (grudzień 2026): porównanie z indeksem, spadki mierzone zmiennością spółki.
+ZM_OKNO = 26             # zmienność = odchylenie standardowe tygodniowych zmian z 26 tygodni, w skali roku (× √52)
+SPADEK_SIGMA = 1.0       # spadek od szczytu 52 tyg. większy niż 1 × mediana rocznej zmienności spółki = nienormalny
+SPADEK_TYG = 9           # „od wielu miesięcy spada” = kurs niżej niż ponad 2 miesiące (9 tygodni) temu
+ZM_ODSTAJE = 1.5         # zmienność teraz > 1,5 × mediana z ostatnich lat = „coś jest nie tak”
+KOREKTA = -0.10          # indeks −10…−20 % od szczytu = zwykła korekta
+BESSA = -0.20            # indeks poniżej −20 % od szczytu i dłużej niż 2 miesiące (9 tyg.) poniżej −10 % = bessa
 WZROST_MAX = 0.30        # domyślny wzrost długoterminowy obcinamy do 0–30 % (s. 246: najwyższy przykład autora — „bardzo tanio, jeżeli z dużym prawdopodobieństwem firma będzie rosła o 30 % rocznie”; prognozy analityków 40–400 % to zwykle odbicie z niskiej bazy)
 SKUP_TOLERANCJA = 0.01   # skup akcji liczy się, gdy dziś akcji jest najwyżej o 1 % więcej niż przed danym rokiem (nasz próg)
 LATA_WYPRZEDZENIA = 3    # sprzedaż: wycena wyprzedza wartość o ≥ 3 lata nawet w optymistycznym scenariuszu (s. 250)
@@ -398,17 +404,97 @@ def _lata_wyplat(lata, rynek):
     return n, odrz
 
 
-def kurs(ceny):
-    """Trend kursu z tygodniowych notowań: zmiana 1 / 3 / 5 lat, spadek od szczytu 52 tyg., średnia 40 tyg."""
-    c = [x for x in ((ceny or {}).get("c") or []) if x]
+def zmiennosc(c, okno=ZM_OKNO):
+    """Roczna zmienność kroczącą: odchylenie standardowe tygodniowych zmian z `okno` tygodni × √52 (None na początku)."""
+    zw = [c[i] / c[i - 1] - 1 if c[i - 1] else 0.0 for i in range(1, len(c))]
+    out = [None] * len(c)
+    for i in range(okno, len(c)):
+        out[i] = statistics.pstdev(zw[i - okno:i]) * math.sqrt(52)
+    return out
+
+
+def _seria(ceny):
+    return [x for x in ((ceny or {}).get("c") or []) if x]
+
+
+def stan_rynku(c):
+    """Stan indeksu: spadek od szczytu 52 tyg., od ilu tygodni jest ≥ 10 % pod szczytem i stan: spokój / korekta / bessa."""
+    if len(c) < 60:
+        return None
+    dd = [c[i] / max(c[max(0, i - 51):i + 1]) - 1 for i in range(len(c))]
+    tyg = 0
+    while tyg < len(dd) and dd[-1 - tyg] <= KOREKTA:
+        tyg += 1
+    teraz = dd[-1]
+    stan = "bessa" if teraz <= BESSA and tyg > SPADEK_TYG else "korekta" if teraz <= KOREKTA else "spokoj"
+    zm = [x for x in zmiennosc(c) if x is not None]
+    return dict(od_szczytu=teraz, tyg_pod=tyg, stan=stan, zm=zm[-1] if zm else None,
+                zm_med=statistics.median(zm) if zm else None)
+
+
+def kurs(ceny, indeks=None, nazwa_indeksu=None):
+    """Trend kursu z tygodniowych notowań (s. 222–223): zmiana 1 / 3 / 5 lat, spadek od szczytu 52 tyg. względem własnej
+    zmienności spółki, zmienność teraz vs mediana z ostatnich lat, porównanie z indeksem (spadek z rynkiem = okazja)."""
+    c = _seria(ceny)
     if len(c) < 60:
         return None
 
     def zm(k):
         return c[-1] / c[-1 - k] - 1 if len(c) > k and c[-1 - k] > 0 else None
-    sma = sum(c[-40:]) / 40
+    zs = [x for x in zmiennosc(c) if x is not None]
+    zm_teraz, zm_med = (zs[-1], statistics.median(zs)) if zs else (None, None)
+    i = stan_rynku(_seria(indeks)) if indeks else None
     return dict(r1=zm(52), r3=zm(156), r5=c[-1] / c[0] - 1 if len(c) >= 250 else None,
-                od_szczytu=c[-1] / max(c[-52:]) - 1, nad_sma=c[-1] >= sma)
+                od_szczytu=c[-1] / max(c[-52:]) - 1, spada=len(c) > SPADEK_TYG and c[-1] < c[-1 - SPADEK_TYG],
+                zm=zm_teraz, zm_med=zm_med, indeks=nazwa_indeksu if i else None, rynek=i)
+
+
+_GORSZY = {"ok": 0, "czesc": 1, "nie": 2, "brak": 1}
+
+
+def indeks_spolki(karta, rynek):
+    """USA — S&P 500; GPW — indeks, do którego należy spółka (WIG20 / mWIG40 / sWIG80)."""
+    return "S&P 500" if rynek == "USA" else karta.get("ind") if karta.get("ind") in ("WIG20", "mWIG40", "sWIG80") else None
+
+
+def _opis_trendu(k):
+    if not k:
+        return None
+    rn = k.get("rynek")
+    if not rn:
+        return "brak notowań indeksu"
+    st = {"spokoj": "rynek spokojny", "korekta": "rynek w korekcie", "bessa": "bessa"}[rn["stan"]]
+    return f"{k['indeks']}: {rn['od_szczytu'] * 100:+.1f}% od szczytu 52 tyg. ({st})"
+
+
+def trend_kursu(k):
+    """Ocena trendu (s. 222–223), trzy części — wynik = najgorsza:
+    1. długi trend: kurs wyżej niż 3 i 5 lat temu;
+    2. spadek: kurs niżej niż ponad 2 miesiące temu i spadek od szczytu > 1 × mediana zmienności spółki — przy spokojnym
+       rynku „nie”; w korekcie / bessie liczy się, czy spółka (w jednostkach swojej zmienności) spada mniej niż indeks —
+       tak „ok”, nie „częściowo” (rynek musi odbić, żeby było wiadomo, jak spółka zareaguje);
+    3. zmienność teraz > 1,5 × mediana z ostatnich lat = „częściowo”, chyba że tak samo zmienny jest cały rynek."""
+    if not k or k["r3"] is None:
+        return "brak", {}
+    dl = "nie" if k["r3"] < 0 or (k["r5"] is not None and k["r5"] < 0) else "ok"
+    rn = k.get("rynek") or {}
+    sp = "ok"
+    prog = -SPADEK_SIGMA * k["zm_med"] if k.get("zm_med") else None
+    if prog is not None and k["spada"] and k["od_szczytu"] < prog:
+        if not rn:
+            sp = "czesc"
+        elif rn["stan"] == "spokoj":
+            sp = "nie"
+        else:
+            wzg_s = k["od_szczytu"] / k["zm_med"]
+            wzg_i = rn["od_szczytu"] / rn["zm_med"] if rn.get("zm_med") else None
+            sp = "ok" if wzg_i is not None and wzg_s >= wzg_i else "czesc"
+    zmn = "ok"
+    if k.get("zm") and k.get("zm_med") and k["zm"] > ZM_ODSTAJE * k["zm_med"]:
+        rynek_zmienny = bool(rn.get("zm") and rn.get("zm_med") and rn["zm"] > ZM_ODSTAJE * rn["zm_med"])
+        zmn = "ok" if rynek_zmienny else "czesc"
+    czesci = dict(dlugi=dl, spadek=sp, zmiennosc=zmn, prog_spadku=prog)
+    return max((dl, sp, zmn), key=lambda x: _GORSZY[x]), czesci
 
 
 def kwartaly(hist, n=8):
@@ -470,8 +556,9 @@ def domyslna_prognoza(m, lata, rynek):
     return zysk, zrodlo, wz, wz_zrodlo
 
 
-def ocena(karta, rynek, rynek_r1=None):
-    """Pełna ocena spółki według metody. `rynek_r1` = mediana zmiany kursu 12 m spółek z tego rynku."""
+def ocena(karta, rynek, rynek_r1=None, indeksy=None):
+    """Pełna ocena spółki według metody. `rynek_r1` = mediana zmiany kursu 12 m spółek z tego rynku (tylko informacyjnie),
+    `indeksy` = {nazwa: {d, c}} z momentum.indeksy — trend kursu porównujemy z indeksem spółki."""
     rynek = "GPW" if str(rynek).upper() == "GPW" else "USA"
     p = PROGI[rynek]
     m = karta.get("m") or {}
@@ -515,22 +602,17 @@ def ocena(karta, rynek, rynek_r1=None):
     m0 = next((r["marza"] for r in ost if r.get("marza") is not None), None)
     m1 = ost[-1]["marza"] if ost and ost[-1].get("marza") is not None else None
     dzw = None if m0 is None or m1 is None or len(ost) < 3 else ("ok" if m1 > m0 + 0.005 else "czesc" if m1 >= m0 - 0.005 else "nie")
-    k = kurs(karta.get("ceny"))
-    if not k or k["r3"] is None:
-        trend = "brak"
-    elif k["r3"] < 0:
-        trend = "nie"
-    elif (k["r5"] is not None and k["r5"] < 0) or k["od_szczytu"] <= SPADEK_MAX or (
-            rynek_r1 is not None and rynek_r1 > 0 and k["r1"] is not None and k["r1"] < 0 and not k["nad_sma"]):
-        trend = "czesc"
-    else:
-        trend = "ok"
+    ni = indeks_spolki(karta, rynek)
+    k = kurs(karta.get("ceny"), (indeksy or {}).get(ni), ni)
+    trend, czesci = trend_kursu(k)
+    if k:
+        k.update(czesci)
     historia_chk = [
         _chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, rev_c, p["przychody"]), [rw, rn]),
         _chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebit_c, p["ebit"], straty), [ew, en],
              f"strata operacyjna w {straty} z {len(ost)} lat" if straty else None),
         _chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw or "brak", [m0, m1]),
-        _chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, None if rynek_r1 is None else f"mediana rynku 12 m: {rynek_r1 * 100:+.1f}%"),
+        _chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, _opis_trendu(k)),
     ]
 
     # 3. Wycena (domyślne założenia — na karcie można je zmienić)
@@ -650,11 +732,13 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
     for r in stara.get("rows") or []:
         if r.get("ind"):
             ind.setdefault(r["t"], r["ind"])
+    from momentum import indeksy as _ix
+    idx = _ix.wczytaj(os.path.dirname(plik_listy) or ".")
     rows = []
     for f, k in karty:
         if ind.get(k.get("t")):
             k["ind"] = ind[k["t"]]
-        o = ocena(k, rynek, rynek_r1)
+        o = ocena(k, rynek, rynek_r1, idx)
         k["metoda"] = o
         k.pop("strategia", None)
         (k.get("m") or {}).pop("strategia", None)
