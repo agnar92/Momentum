@@ -344,7 +344,7 @@ def aktualizuj_ceny(fv, px):
 
 
 def wybierz(fv, top=None):
-    """Wszystkie spółki mid-cap i większe (≥ 2 mld USD), bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
+    """Spółki USA z kapitalizacją ≥ 8 mld USD, bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
     rows = sorted((r for r in fv.values() if r.get("marketCap") and r["marketCap"] >= MIN_MCAP_M
                    and r.get("sector") not in ocena.SEKTORY_WYKL), key=lambda r: -r["marketCap"])
     return rows if top is None else rows[:top]
