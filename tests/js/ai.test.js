@@ -92,3 +92,9 @@ test("ryzykaWpisu: Twoja ocena ma pierwszeństwo, brak oceny = odpowiedź AI; zn
     assert.match(AI.znacznikRyzyk(rz, esc), /⚠ ryzyko trwałe/);
     assert.strictEqual(AI.znacznikRyzyk(AI.ryzykaWpisu(null), esc), "");
 });
+
+test("znajdzJSON: analiza miękka wklejona jako markdown z ChatGPT", () => {
+    const d = AI.znajdzJSON("{\\\n&#x20; \"oceny\": {\\\n&#x20;   \"rynek\": {\"ocena\": \"tak\", \"zrodla\": [\"https\\://www\\.x.com\"]}\\\n&#x20; }\\\n}");
+    assert.ok(d);
+    assert.strictEqual(d.dane.oceny.rynek.zrodla[0], "https://www.x.com");
+});

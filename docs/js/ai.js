@@ -46,6 +46,17 @@
     }
     const pewnosc = (v) => { const s = bezOgonkow(v); return /^wys|^high|^100/.test(s) ? "wysoka" : /^sre|^med/.test(s) ? "srednia" : /^nis|^low/.test(s) ? "niska" : ""; };
 
+    /** Czyści JSON skopiowany jako sformatowany tekst (np. z ChatGPT): encje HTML (&#x20; &nbsp;), „\\” na końcu linii (twardy podział
+        w markdown) i ucieczki markdown typu https\\://www\\.sec.gov albo do\\_sledzenia — w JSON to błędne sekwencje, więc JSON.parse odrzucał całość. */
+    function oczysc(t) {
+        return String(t || "")
+            .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+            .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+            .replace(/&nbsp;/g, " ").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+            .replace(/\u00a0/g, " ")
+            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c);
+    }
+
     // pierwszy pełny obiekt { … } zaczynający się od pozycji i (z uwzględnieniem napisów)
     function obiektOd(t, i) {
         let gl = 0, nap = false, esc = false;
@@ -60,7 +71,7 @@
     }
 
     /** Znajduje JSON z polem "oceny" (blok ```json albo surowy obiekt, ostatni pasujący). Zwraca {dane, start, koniec} albo null. */
-    function znajdzJSON(tekst) {
+    function znajdzJSON(tekst, czysty) {
         const t = String(tekst || "");
         const kandydaci = [];
         const re = /```(?:json)?\s*([\s\S]*?)```/g;
@@ -76,7 +87,7 @@
                 if (d && typeof d === "object" && d.oceny) return { dane: d, start: k.start, koniec: k.koniec };
             } catch { /* to nie był poprawny JSON */ }
         }
-        return null;
+        return czysty ? null : znajdzJSON(oczysc(t), true);
     }
 
     const liczba = (x) => x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x);
@@ -223,7 +234,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
             + (rz.przejsciowe.length ? ` <span class="ryz-zn przejsciowe" title="${esc("Ryzyko przejściowe (krok 6): " + rz.przejsciowe.join("; "))}">⏳ ryzyko przejściowe${rz.przejsciowe.length > 1 ? " ×" + rz.przejsciowe.length : ""}</span>` : "");
     }
 
-    const API = { ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

@@ -67,3 +67,29 @@ test("prompt: pozycja, zasady sprzedaży z książki, SEC dla USA, sam JSON", ()
     assert.match(g, /spełnia metodę/);
     assert.match(g, /Przychody: spełnione \(\+12,0%\)/);
 });
+
+test("znajdzJSON: JSON skopiowany z ChatGPT jako markdown (\\ na końcu linii, &#x20;, https\\://) też się wczytuje", () => {
+    const wklejone = [
+        "{\\",
+        "&#x20; \"model\": \"GPT (OpenAI)\",\\",
+        "&#x20; \"decyzja\": \"sprzedaj część\",\\",
+        "&#x20; \"sygnaly_sprzedazy\": {\\",
+        "&#x20;   \"nie_dowozi\": {\\",
+        "&#x20;     \"wystepuje\": \"true\",\\",
+        "&#x20;     \"uzasadnienie\": \"GAAP EBIT niższy r/r\"\\",
+        "&#x20;   }\\",
+        "&#x20; },\\",
+        "&#x20; \"cena_docelowa\": {\"srednia\": null},\\",
+        "&#x20; \"zrodla\": [\\",
+        "&#x20;   \"SEC 10-Q — https\\://www\\.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1327567\"\\",
+        "&#x20; ]\\",
+        "}",
+    ].join("\n");
+    const d = P.znajdzJSON(wklejone);
+    assert.ok(d);
+    const n = P.normalizuj(d);
+    assert.strictEqual(n.decyzja, "czesc");
+    assert.strictEqual(n.sygnaly.nie_dowozi.jest, true);
+    assert.strictEqual(n.zrodla[0], "SEC 10-Q — https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1327567");
+    assert.strictEqual(P.oczysc('{"a": "x\\"y \\\\ z"}'), '{"a": "x\\"y \\\\ z"}');   // poprawne ucieczki JSON zostają
+});

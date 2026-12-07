@@ -43,6 +43,17 @@
     }
     const takNie = (v) => v === true || /^(tak|yes|true|wystepuje)/.test(bez(v)) ? true : v === false || /^(nie|no|false)/.test(bez(v)) ? false : null;
 
+    /** Czyści JSON skopiowany jako sformatowany tekst (np. z ChatGPT): encje HTML (&#x20; &nbsp;), „\\” na końcu linii (twardy podział
+        w markdown) i ucieczki markdown typu https\\://www\\.sec.gov albo do\\_sledzenia — w JSON to błędne sekwencje, więc JSON.parse odrzucał całość. */
+    function oczysc(t) {
+        return String(t || "")
+            .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+            .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+            .replace(/&nbsp;/g, " ").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+            .replace(/\u00a0/g, " ")
+            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c);
+    }
+
     // pierwszy pełny obiekt { … } od pozycji i (z uwzględnieniem napisów)
     function obiektOd(t, i) {
         let gl = 0, nap = false, e = false;
@@ -56,7 +67,7 @@
         return null;
     }
     /** JSON z polem "decyzja" (blok ```json albo surowy obiekt); null, gdy go nie ma. */
-    function znajdzJSON(tekst) {
+    function znajdzJSON(tekst, czysty) {
         const t = String(tekst || ""), kand = [];
         const re = /```(?:json)?\s*([\s\S]*?)```/g;
         let m;
@@ -68,7 +79,7 @@
         for (const s of kand.reverse()) {
             try { const d = JSON.parse(s.trim()); if (d && typeof d === "object" && "decyzja" in d) return d; } catch { /* niepoprawny JSON */ }
         }
-        return null;
+        return czysty ? null : znajdzJSON(oczysc(t), true);
     }
 
     /** Ujednolica odpowiedź jednego modelu. */
@@ -241,7 +252,7 @@ ${SYGNALY.map(([k, n]) => `    "${k}": {"wystepuje": "true | false", "uzasadnien
 }`;
     }
 
-    const API = { DECYZJA, TEZA, SYGNALY, WAGA, DNI_WAZNOSCI, decyzja, teza, pewnosc, znajdzJSON, normalizuj, agreguj, scal, mediana, stan, fakty, prompt };
+    const API = { oczysc, DECYZJA, TEZA, SYGNALY, WAGA, DNI_WAZNOSCI, decyzja, teza, pewnosc, znajdzJSON, normalizuj, agreguj, scal, mediana, stan, fakty, prompt };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.PRZ = API;
 })(typeof window !== "undefined" ? window : this);
