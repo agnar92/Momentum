@@ -39,7 +39,9 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
    `#potw` / `#lista-ai` = stocks with a current soft analysis (`AI.stan` ok), ignoring the verdict filter, ranked by `razem` = `M.punkty` (max 17) + soft
    score `AI.punkty(n, my)` (max 10; decided questions count as decided — ✓ 1, ✕ 0 — the rest by the AI answer: tak 1, częściowo ½), ties by valuation; the
-   main table shows the rest (no analysis or stale).
+   main table shows the rest (no analysis or stale). Step-6 risks are MARKERS ONLY, never points / ranking (user: „same znaczniki bez ingerencji w ranking …
+   może trzeba poczekać z zakupem do wyjaśnienia sprawy”): `AI.ryzykaWpisu` (the user's / auto risk rating, else the AI answer) → `AI.znacznikRyzyk`
+   ⚠ ryzyko trwałe / ⏳ ryzyko przejściowe in both scanner lists and the card header (`#ryzyka-nag`).
 5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),

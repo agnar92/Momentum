@@ -350,3 +350,6 @@ a:has(> .miekka) { text-decoration: none; }
 .ai-dec button { font-size: 13px; padding: 4px 12px; }
 .ai-dec button[data-dec$=":tak"] { border-color: var(--dobry); color: var(--dobry); }
 .ai-dec button[data-dec$=":nie"] { border-color: var(--zly); color: var(--zly); }
+.ryz-zn { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; margin-top: 4px; white-space: nowrap; }
+.ryz-zn.trwale { color: var(--zly); background: var(--zly-tlo); } .ryz-zn.przejsciowe { color: var(--uwaga); background: var(--uwaga-tlo); }
+a:has(> .ryz-zn) { text-decoration: none; }
