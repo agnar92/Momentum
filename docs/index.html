@@ -54,6 +54,19 @@
     </table></div>
     <h3 style="margin:18px 0 8px">Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   </div>
+  <div id="spoza" hidden>
+    <h3 style="margin:6px 0 0">Spoza listy — raporty z AI <span class="ai-zn">dane z AI</span></h3>
+    <p class="mut male" style="max-width:760px;margin:4px 0 8px">Spółki, których nie ma w naszych danych, przeanalizowane w zakładce <a href="przeglad.html">Analiza</a>: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
+    <div class="tabela-wrap"><table class="mob-karty">
+      <thead><tr>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
+        <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n">Lata wypłat</th><th class="n">Kapitalizacja</th>
+        <th>Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th>
+      </tr></thead>
+      <tbody id="lista-spoza"></tbody>
+    </table></div>
+    <h3 style="margin:18px 0 8px">Spółki z naszej listy</h3>
+  </div>
   <div class="tabela-wrap"><table class="mob-karty">
     <thead><tr>
       <th></th><th data-sort="n">Spółka</th><th data-sort="wd">Werdykt</th><th data-sort="pk" class="n" title="Liczba spełnionych warunków metody — od najlepszej do najgorszej">Warunki</th>
@@ -67,5 +80,5 @@
 </section>
 <div class="stopka">Źródła: GPW — biznesradar.pl i Yahoo Finance; USA — SEC EDGAR, Finviz i Yahoo Finance. Narzędzie analityczne, nie rekomendacja.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/skaner.js"></script><script src="js/theme.js"></script>
+<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/skaner.js"></script><script src="js/theme.js"></script>
 </body></html>

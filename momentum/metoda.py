@@ -9,6 +9,8 @@ Automatyzujemy tylko to, co da się policzyć z danych:
 Ocena biznesu (rynek, monopol, ekspansja, zarząd, ryzyka) zostaje po stronie użytkownika — karta pokazuje pytania.
 
 Liczby z tej metody liczy też docs/js/metoda.js (te same wzory, testy w obu językach).
+Całą `ocena` przenosi 1:1 docs/js/silnik.js (raporty z AI dla spółek spoza listy) — zmiana tutaj = zmiana tam;
+tests/js/silnik.test.js porównuje oba na wszystkich kartach.
 `python -m momentum.metoda [docs/data]` przelicza karty i listy bez pobierania danych.
 """
 from __future__ import annotations

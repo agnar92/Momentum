@@ -166,3 +166,16 @@ test("dodajOdpowiedz / usunModel: wspólny zapis odpowiedzi z karty i zakładki 
     assert.strictEqual(w.ai, "");
     assert.strictEqual(AI.stan(w, "2026-12-31").s, "brak");
 });
+
+test("resetuj: usuwa odpowiedzi i automatyczne oceny, decyzje użytkownika zostają (albo znikają na życzenie)", () => {
+    const w = { ai: "{}", ai_model: "X", ai_data: "2026-12-01", ai_kw: "2026-09-30", ai_inne: [{ model: "Y" }], notatki: "n", wycena: { zysk: 1 },
+        t: { rynek: true, moat: false, cykl: 0.5 }, d: { rynek: "ja", moat: "auto", cykl: "ja" }, r: { fx: "nie", skandal: "trwale" }, rd: { fx: "auto", skandal: "ja" } };
+    const a = AI.resetuj(w, false);
+    assert.equal(a.ai, undefined); assert.equal(a.ai_inne, undefined); assert.equal(a.notatki, "n"); assert.deepEqual(a.wycena, { zysk: 1 });
+    assert.deepEqual(a.d, { rynek: "ja", cykl: "ja" }); assert.deepEqual(a.t, { rynek: true, cykl: 0.5 });
+    assert.deepEqual(a.r, { skandal: "trwale" }); assert.deepEqual(a.rd, { skandal: "ja" });
+    assert.equal(AI.stan(a, "2026-09-30").s, "brak");
+    const b = AI.resetuj(w, true);
+    assert.deepEqual(b.d, {}); assert.deepEqual(b.t, {}); assert.deepEqual(b.r, {});
+    assert.equal(w.ai, "{}");   // bez zmiany oryginału
+});

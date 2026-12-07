@@ -165,6 +165,27 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   (first / newer quarter / same model as the first → `ai`, other models → `ai_inne`, then `zastosuj`), removal via `AI.usunModel` in both places; on the card,
   an answer with „decyzja” goes to `fundamenta_przeglad_v1` (`doPrzegladu`). The Analiza list and detail show the soft score + risk markers (decisions are
   still made on the card, step 5).
+  FULL AI REPORT for stocks NOT in our data (user, Dec 2026: „jeżeli nie ma tej spółki na liście … zrób dla niej raport jak z SEC, ale bazując na AI …
+  twarde dowody z raportów”; „AI może ci podać ATR lub ADR do zmienności”; „takie raporty trafiają jako pełen raport, ale zaznaczone, że pochodzą od AI”):
+  `docs/js/silnik.js` (window.SILNIK) = exact JS port of `metoda.ocena` and helpers (skaner TTM / FY CAGR, payout years, historia, sprawozdania,
+  kurs / stan_rynku / trend_kursu, kwartaly, domyslna_prognoza, sprzedaż, werdykt; `wierszListy`) — KEEP IN SYNC with metoda.py; `tests/js/silnik.test.js`
+  recomputes every card in docs/data and must match `k.metoda` (statuses, numbers ±2e-6, texts). `docs/js/raport.js` (window.RAPORT): `czescDane(rynek)`
+  = prompt part asking for `dane_finansowe` (amounts in millions of the trading currency, one current FX rate; 6–7 FY rows with 16 fields, quarters (24 ideal,
+  ≥ 8; 3-month values), ostatnie_12m, notowania (price now / 9 weeks / 1 / 3 / 5 years ago, 52-week high, ADR % 20 sessions + typical 5 years, or ATR(14) ÷ price),
+  prognoza (consensus NI next year, EPS 5Y growth), `zrodlo` per row); `normalizuj` (numbers like „1 234,5”), `agreguj` (median per number, periods matched
+  ± 20 days, `rozbieznosci` when max − min > 5 % of the median), `kontrole` (4 quarters ≈ FY ±3 %, EBIT ≤ revenue, assets ≈ liabilities + equity ±5 %,
+  mcap ≈ price × shares ±10 %, consecutive years, sources), `kursZAI` (kurs in SILNIK.kurs shape: r1 / r3 / r5, od_szczytu, spada, zm / zm_med = ADR ÷ 100 ÷
+  √(8/π) × √252 — Parkinson, our approximation; index state from indeksy.json; `z_ai`), `karta` (card in the SEC format: hist.y / q / fin / ltm, m with
+  fpe / eps_next5 for USA, `zrodlo: "AI"`, `ai` {modele, kontrole, rozbieznosci, zrodla_lat / _kw}, `metoda` via SILNIK.ocena), `zOdpowiedzi(odp, meta, PRZ.znajdzJSON)`.
+  Stored nowhere new: built on the fly from `fundamenta_przeglad_v1[ID].odp` answers that contain `dane_finansowe`. `PRZ.prompt(p, karta, x, miekka, dane)`
+  adds the data part when the stock has no card; `p.obs` = not owned (buy decision intro). Analiza tab: section „Inne spółki do analizy (spoza portfela)”
+  (`fundamenta_przeglad_obs_v1` [{t, market, n, added}]). Card (`spolka.html`): 404 → AI card with header badge „dane z AI” and section „Raport z AI —
+  sprawdź źródła” (checks, model differences, sources); our data always wins when the file exists. Portfel: verdict from the AI card with the badge.
+  Scanner: separate table `#spoza` / `#lista-spoza` („Spoza listy — raporty z AI”, ranked by razem), never in the funnels or krótka lista.
+  RESET of the soft analysis (user, Dec 2026: „chciałem dodać nową odpowiedź z nowym promptem i nie mogę”): `AI.resetuj(wpis, decyzje)` removes ai /
+  ai_model / ai_data / ai_kw / ai_inne and auto decisions (with `decyzje` also the user's ✓ / ✕ and risk ratings; notes and valuation stay); card button
+  `#ai-reset` next to the counter (visible even with the prompt collapsed, two confirms), Analiza button `#prz-reset` (also deletes that stock's
+  `fundamenta_przeglad_v1` answers).
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
 - Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
 - Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.

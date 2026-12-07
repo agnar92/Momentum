@@ -252,6 +252,20 @@ ${c.pola}
         return n ? Object.assign(w, zastosuj(n, w)) : w;
     }
 
+    /** Reset analizy miękkiej (użytkownik, grudzień 2026: „daj możliwość zresetowania analizy miękkiej … chciałem dodać nową odpowiedź
+        z nowym promptem i nie mogę”): usuwa odpowiedzi wszystkich modeli i automatycznie przyjęte oceny; `decyzje` = true usuwa też Twoje ✓ / ✕
+        i oceny ryzyk. Notatki i założenia wyceny zostają. */
+    function resetuj(wpis, decyzje) {
+        const w = Object.assign({}, wpis || {});
+        ["ai", "ai_model", "ai_data", "ai_kw", "ai_inne"].forEach((k) => delete w[k]);
+        const t = Object.assign({}, w.t), d = Object.assign({}, w.d), r = Object.assign({}, w.r), rd = Object.assign({}, w.rd);
+        Object.keys(d).forEach((k) => { if (decyzje || d[k] !== "ja") { delete d[k]; delete t[k]; } });
+        Object.keys(t).forEach((k) => { if (!d[k]) delete t[k]; });
+        Object.keys(rd).forEach((k) => { if (decyzje || rd[k] !== "ja") { delete rd[k]; delete r[k]; } });
+        Object.keys(r).forEach((k) => { if (!rd[k]) delete r[k]; });
+        return Object.assign(w, { t, d, r, rd });
+    }
+
     /** Stan analizy miękkiej spółki (wpis z localStorage, kw = koniec ostatniego kwartału w danych).
         Użytkownik, grudzień 2026: bez analizy miękkiej ocena jest niepotwierdzona; „ocena miękka resetuje się co kwartał,
         kiedy są konferencje zarządu” → po raporcie za kwartał nowszy niż ten, który był w danych przy zapisie, analiza jest nieaktualna.
@@ -372,7 +386,7 @@ ${c.pola}
     /** Analiza miękka spółki z wpisu (jeden model albo konsensus kilku) albo null. */
     const dane = (wpis) => agreguj(odpowiedzi(wpis));
 
-    const API = { czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

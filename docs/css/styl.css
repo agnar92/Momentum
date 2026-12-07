@@ -355,3 +355,10 @@ a:has(> .miekka) { text-decoration: none; }
 a:has(> .ryz-zn) { text-decoration: none; }
 .ai-dec button[data-dec$=":czesc"] { border-color: var(--uwaga); color: var(--uwaga); }
 .ai-dec button.sugestia { font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
+
+/* raport z AI (spółki spoza naszej listy) */
+.ai-zn { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; vertical-align: middle;
+  background: color-mix(in srgb, var(--s2) 18%, var(--karta)); color: var(--tekst); border: 1px solid color-mix(in srgb, var(--s2) 55%, var(--karta)); }
+.ai-zn.duzy { font-size: 13px; padding: 2px 9px; }
+.ai-raport { border-left: 4px solid var(--s2); }
+.prz-obs-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 8px 0 12px; }
