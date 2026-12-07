@@ -132,16 +132,19 @@
             for (let i = 0; i < ka.length; i++) { if (ka[i] < kb[i]) return -sort.d; if (ka[i] > kb[i]) return sort.d; }
             return (b.mc || 0) - (a.mc || 0);
         });
-        $("ile").textContent = v.length + " z " + rows.length + " spółek";
         const wal = PROGI[rynek].waluta;
         const kom = (s, wartoscTxt) => `<span class="${s === "ok" ? "plus" : s === "nie" ? "minus" : "mut"}">${wartoscTxt}</span>`;
         const analizy = load("fundamenta_analiza_v1", {});
-        $("lista").innerHTML = v.map((r) => {
+        // użytkownik, grudzień 2026: „zrób dwie osobne listy: potwierdzone po AI i niepotwierdzone … wybrać najlepsze z sumarycznych punktów
+        // fundamentalnych + AI” → potwierdzone = aktualna analiza miękka (z tego kwartału); ranking = warunki metody + ocena miękka (AI + Twoje decyzje)
+        const wiersz = (r, potw) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}</td>
+              ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
+              <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
@@ -152,7 +155,23 @@
               <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>` : '<span class="mut">–</span>'}</td>
               <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
             </tr>`;
-        }).join("") || '<tr><td colspan="12" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
+        };
+        // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
+        rows.forEach((r) => {
+            const st = AI.stan(analizy[rynek + ":" + r.t], r.kw);
+            r.potw = st.s === "ok" && !!st.pk;
+            r.ms = st.pk || { suma: 0, max: AI.PYT_AI.length };
+            r.czeka = st.czeka;
+            r.razem = r.pk + r.ms.suma;
+        });
+        const potw = rows.filter((r) => r.potw && (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!sek || r.s === sek) && (!ind || r.ind === ind)
+            && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
+            .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9) || (b.st ?? -9) - (a.st ?? -9));
+        $("potw").hidden = !potw.length;
+        $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
+        v = v.filter((r) => !r.potw);
+        $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
+        $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="12" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
     }
@@ -179,12 +198,12 @@
     document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();
     }));
-    $("lista").addEventListener("click", (e) => {
+    ["lista", "lista-ai"].forEach((el) => $(el).addEventListener("click", (e) => {
         const b = e.target.closest("[data-obs]");
         if (b) { const id = b.dataset.obs; obs = obs.includes(id) ? obs.filter((x) => x !== id) : [...obs, id]; save(KEY_OBS, obs); render(); return; }
         const tr = e.target.closest("tr[data-t]");
         if (tr) location.href = "spolka.html?t=" + encodeURIComponent(tr.dataset.t) + "&r=" + rynek.toLowerCase();
-    });
+    }));
     ["q", "sektor", "ind", "obs"].forEach((id) => $(id).addEventListener("input", render));
     // krótka lista domyślnie od najlepszej okazji: wycena (wzrost ÷ C/Z) od najwyższej
     ["lejek", "lejek2"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
