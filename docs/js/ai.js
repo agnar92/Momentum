@@ -317,9 +317,11 @@ Moje twarde dane (notowania tygodniowe i sprawozdania, stan na ostatnie notowani
 - oceń nastawienie rynku, czy newsy są już w cenie i jak długo sentyment może się utrzymać; oddziel fakty potwierdzone w dokumentach od plotek i oczekiwań.`;
         const sentPola = `"sentyment": {"nastawienie": "bardzo pozytywne | pozytywne | neutralne | negatywne | bardzo negatywne", "newsy": [{"data": "RRRR-MM-DD", "news": "jedno zdanie", "znaczenie": "przełomowe | istotne | marginalne", "wplyw_na_przychody": "o ile i od kiedy", "potwierdzone": "tak | nie", "zrodlo": "…"}], "czy_w_cenie": "tak | częściowo | nie", "jak_dlugo": "tygodnie | miesiące | lata", "podsumowanie": "1–2 zdania", "pewnosc": "wysoka | średnia | niska"}`;
         // analiza miękka już aktualna → tylko pytanie „co widzi rynek” (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana”)
-        if (tylkoKurs) return rz ? { zasady: kursZasady + "\n\n" + sentZasady, pola: "  " + kursPola + ",\n  " + sentPola, tylkoKurs: true } : null;
+        // części osobno (plik zadania dla AI: zasady i pola raz na cały plik, spółka wskazuje, które części ma dostać)
+        const czesci = { kurs: rz ? { zasady: kursZasady, pola: kursPola } : null, sentyment: { zasady: sentZasady, pola: sentPola } };
+        if (tylkoKurs) return rz ? { zasady: kursZasady + "\n\n" + sentZasady, pola: "  " + kursPola + ",\n  " + sentPola, tylkoKurs: true, czesci } : null;
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
-        const zasady = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
+        const zasadyMiekkie = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
 
 Oceniaj surowo — to ma odsiać przeciętne spółki, nie potwierdzić, że znana spółka jest dobra:
 - "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
@@ -334,10 +336,11 @@ Pytania (klucze w "oceny"):
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
 Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
-${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}`;
+        const zasady = `${zasadyMiekkie}
 
 ${sentZasady}${rz ? "\n\n" + kursZasady : ""}`;
-        const pola = `  "oceny": {
+        const polaMiekkie = `  "oceny": {
 ${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   },
   "ryzyka": {
@@ -350,9 +353,11 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "kpi": ["co śledzić w raportach kwartalnych"],
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "czy_dowiezione": "tak | nie | w toku"}],
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"},
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}`;
+        const pola = `${polaMiekkie},
   ${sentPola}${rz ? ",\n  " + kursPola : ""}`;
-        return { zasady, pola };
+        czesci.miekka = { zasady: zasadyMiekkie, pola: polaMiekkie };
+        return { zasady, pola, czesci };
     }
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
