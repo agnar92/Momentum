@@ -31,6 +31,7 @@
         if (v === true) return "tak";
         if (v === false) return "nie";
         const s = bezOgonkow(v);
+        if (s.includes("|")) return "nie_wiem";              // model przepisał szablon („tak | częściowo | nie | nie wiem”) — to nie jest odpowiedź
         if (/^(tak|yes|ok|spelnia)/.test(s)) return "tak";
         if (/^(czesc|partial|srednio|umiarkowan)/.test(s)) return "czesciowo";
         if (/^nie ?wiem|brak danych|unknown/.test(s)) return "nie_wiem";
@@ -44,7 +45,7 @@
         if (/nie ?dotyczy|^nie\b|brak|none/.test(s)) return "nie";
         return "";
     }
-    const pewnosc = (v) => { const s = bezOgonkow(v); return /^wys|^high|^100/.test(s) ? "wysoka" : /^sre|^med/.test(s) ? "srednia" : /^nis|^low/.test(s) ? "niska" : ""; };
+    const pewnosc = (v) => { const s = bezOgonkow(v); if (s.includes("|")) return ""; return /^wys|^high|^100/.test(s) ? "wysoka" : /^sre|^med/.test(s) ? "srednia" : /^nis|^low/.test(s) ? "niska" : ""; };
 
     /** Czyści JSON skopiowany jako sformatowany tekst (np. z ChatGPT): encje HTML (&#x20; &nbsp;), „\\” na końcu linii (twardy podział
         w markdown) i ucieczki markdown typu https\\://www\\.sec.gov albo do\\_sledzenia — w JSON to błędne sekwencje, więc JSON.parse odrzucał całość. */
@@ -123,8 +124,19 @@
             kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost, prognoza };
     }
 
-    /** Pewna odpowiedź = przyjmowana automatycznie: pewność wysoka i jednoznaczne tak / nie (ryzyko: dowolna ocena); bez pytań o zrozumienie. */
-    const pewna = (k, o) => !!o && !RECZNE.has(k) && o.pewnosc === "wysoka" && (o.ocena === "tak" || o.ocena === "nie");
+    /** Pewna odpowiedź = przyjmowana automatycznie: pewność wysoka i jednoznaczne „nie” (ryzyko: dowolna ocena); bez pytań o zrozumienie.
+        Użytkownik, grudzień 2026 (NVDA i Alphabet z 10/10): modele są zbyt łaskawe dla znanych spółek → „tak” nigdy nie przyjmuje się samo,
+        zawsze czeka na Twoje ✓; samo przyjmuje się tylko pewne „nie” (to obniża ocenę, więc optymizm modelu nie wchodzi do punktów bez czytania). */
+    const pewna = (k, o) => !!o && !RECZNE.has(k) && o.pewnosc === "wysoka" && o.ocena === "nie";
+
+    /** Rozstrzygnięcie pytania k w zapisie użytkownika: "tak" / "czesciowo" / "nie" / "" (czeka). Twoje ◐ Częściowo zapisuje t[k] = 0.5.
+        Dawne automatyczne „tak” (przed zmianą reguły) = czeka. */
+    function rozstrzygniecie(my, k) {
+        const t = (my && my.t) || {}, d = (my && my.d) || {};
+        if (d[k] === "ja") return t[k] === 0.5 ? "czesciowo" : t[k] ? "tak" : "nie";
+        if (d[k] === "auto") return t[k] ? "" : "nie";
+        return "";
+    }
     const pewneRyzyko = (r) => !!r && r.pewnosc === "wysoka" && !!r.ocena;
 
     /** Nakłada odpowiedź AI na zapis użytkownika {t, d, r, rd}: pewne → przyjęte automatycznie (d / rd = "auto"),
@@ -144,16 +156,15 @@
         return { t, d, r, rd };
     }
 
-    /** Ocena miękka: tak = 1, częściowo = ½, nie / nie wiem = 0, z 10 pytań. Z zapisem użytkownika `my` ({t, d}) pytania już rozstrzygnięte
-        (przyjęte automatycznie lub Twoja decyzja ✓ / ✕) liczą się wg rozstrzygnięcia: potwierdzone = 1, odrzucone = 0; reszta wg odpowiedzi AI. */
+    /** Ocena miękka z 10 pytań. Bez zapisu użytkownika: sama propozycja AI (tak = 1, częściowo = ½). Z zapisem `my` ({t, d}): liczą się
+        TYLKO rozstrzygnięcia — Twoje ✓ = 1, ◐ = ½, ✕ i pewne „nie” AI = 0; pytania czekające na decyzję = 0 (użytkownik, grudzień 2026: optymizm modelu
+        nie wchodzi do punktów bez Twojego przeczytania). `ai` = propozycja AI do porównania, `czeka` = pytania bez rozstrzygnięcia. */
     function punkty(n, my) {
-        const t = (my && my.t) || {}, d = (my && my.d) || {};
-        let suma = 0, ocenione = 0;
-        PYT_AI.forEach(([k]) => {
-            const o = n.oceny[k];
-            if (d[k]) { suma += t[k] ? 1 : 0; ocenione++; } else if (o) { suma += PUNKT[o.ocena] || 0; ocenione++; }
-        });
-        return { suma, max: PYT_AI.length, ocenione };
+        const lista = Object.values(n.oceny), ai = lista.reduce((a, o) => a + (PUNKT[o.ocena] || 0), 0);
+        if (!my) return { suma: ai, max: PYT_AI.length, ocenione: lista.length, ai, czeka: 0 };
+        let suma = 0, czeka = 0;
+        PYT_AI.forEach(([k]) => { const r = rozstrzygniecie(my, k); if (r) suma += PUNKT[r] || 0; else czeka++; });
+        return { suma, max: PYT_AI.length, ocenione: PYT_AI.length - czeka, ai, czeka };
     }
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
@@ -164,7 +175,16 @@
 Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych i rekomendacji — z możliwie najnowszych.
 
 Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Opis zbuduje aplikacja.
-"pewnosc": "wysoka" wpisz tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach — takie odpowiedzi przyjmę bez czytania. Jeśli czegoś nie wiesz, wpisz "nie wiem" i pewność niską — nie zgaduj i nie zmyślaj liczb.
+W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
+
+Oceniaj surowo — to ma odsiać przeciętne spółki, nie potwierdzić, że znana spółka jest dobra:
+- "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
+- przy każdym pytaniu rozważ najmocniejszy argument przeciw i wpisz go w uzasadnieniu („Przeciw: …”);
+- typowa dobra spółka ma 5–7 odpowiedzi "tak" na 10; 10 na 10 to rzadki wyjątek — jeśli tak Ci wychodzi, sprawdź każdą odpowiedź jeszcze raz;
+- niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna (półprzewodniki, surowce, chemia, motoryzacja, reklama, budownictwo, banki) — wtedy "nie" albo "częściowo";
+- pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;
+- lepiej "nie wiem" niż zgadywanie.
+"pewnosc": "wysoka" wpisz tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam). Jeśli czegoś nie wiesz, wpisz "nie wiem" i pewność niską — nie zgaduj i nie zmyślaj liczb.
 
 Pytania (klucze w "oceny"):
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
@@ -198,7 +218,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
     function stan(wpis, kw) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
         const z = znajdzJSON(wpis.ai), n = z ? normalizuj(z.dane) : null, pk = n ? punkty(n, wpis) : null;
-        const czeka = n ? PYT_AI.filter(([k]) => !(wpis.d || {})[k]).length : 0;
+        const czeka = n ? PYT_AI.filter(([k]) => !rozstrzygniecie(wpis, k)).length : 0;
         const granica = wpis.ai_kw || wpis.ai_data || "";
         return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null, czeka };
     }
@@ -212,8 +232,8 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
     function znacznik(st, esc) {
         const d = STAN[st.s];
         const pk = st.pk ? ` ${String(st.pk.suma).replace(".", ",")}/${st.pk.max}` : "";
-        const tytul = d.o + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka AI ${pk.trim()}` : "") + (st.czeka ? `; ${st.czeka} pytań czeka na Twoją decyzję` : "");
-        return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "AI" + pk : d.t}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
+        const tytul = d.o + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka (Twoje ✓) ${pk.trim()}, propozycja AI ${String(st.pk.ai).replace(".", ",")}/${st.pk.max}` : "") + (st.czeka ? `; ${st.czeka} pytań czeka na Twoją decyzję — liczą się dopiero po potwierdzeniu` : "");
+        return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "Miękka" + pk : d.t}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
     }
 
     /** Ryzyka z kroku 6 do znacznika (użytkownik, grudzień 2026: „same znaczniki bez ingerencji w ranking … może trzeba poczekać z zakupem
@@ -234,7 +254,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
             + (rz.przejsciowe.length ? ` <span class="ryz-zn przejsciowe" title="${esc("Ryzyko przejściowe (krok 6): " + rz.przejsciowe.join("; "))}">⏳ ryzyko przejściowe${rz.przejsciowe.length > 1 ? " ×" + rz.przejsciowe.length : ""}</span>` : "");
     }
 
-    const API = { oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
