@@ -105,7 +105,7 @@
         const s = $("prz-szczegoly"), p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
         const nazwa = (r.kk && r.kk.n !== p.t && r.kk.n) || p.n || p.t;
         // spoza naszej listy → prompt prosi też o twarde liczby z raportów (pełny raport z AI)
-        const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(), r.k ? null : RAPORT.czescDane(p.market));
+        const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(AI.rozjazd(o)), r.k ? null : RAPORT.czescDane(p.market));
         const uwagi = [];
         if (ag && o) {
             const sm = o.sprzedaz.filter((c) => c.s === "nie");

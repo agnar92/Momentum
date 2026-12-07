@@ -375,3 +375,6 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .ai-karta .ai-zr { display: block; margin-top: 4px; }
 .check .opis { min-width: 0; overflow-wrap: anywhere; }
 .prz-blok, .ai-raport li, .uzup li { overflow-wrap: anywhere; }
+.ai-kurs { margin-top: 14px; display: grid; gap: 8px; }
+.ai-kurs h3, .ai-kurs > p { margin: 0; }
+.ai-kurs ul { margin: 2px 0 6px; padding-left: 18px; }
