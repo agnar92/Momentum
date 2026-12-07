@@ -46,12 +46,24 @@
     /** Czyści JSON skopiowany jako sformatowany tekst (np. z ChatGPT): encje HTML (&#x20; &nbsp;), „\\” na końcu linii (twardy podział
         w markdown) i ucieczki markdown typu https\\://www\\.sec.gov albo do\\_sledzenia — w JSON to błędne sekwencje, więc JSON.parse odrzucał całość. */
     function oczysc(t) {
-        return String(t || "")
+        return bezPrzecinkow(String(t || "")
             .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
             .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
             .replace(/&nbsp;/g, " ").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
             .replace(/\u00a0/g, " ")
-            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c);
+            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c));
+    }
+    // przecinek przed } albo ] (np. "…",\n  }) — JSON go nie dopuszcza, a modele często tak piszą; usuwamy tylko poza napisami
+    function bezPrzecinkow(t) {
+        let w = "", nap = false, esc = false;
+        for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (nap) { w += c; if (esc) esc = false; else if (c === "\\") esc = true; else if (c === "\"") nap = false; continue; }
+            if (c === "\"") nap = true;
+            else if (c === ",") { let j = i + 1; while (j < t.length && /\s/.test(t[j])) j++; if (t[j] === "}" || t[j] === "]") continue; }
+            w += c;
+        }
+        return w;
     }
 
     // pierwszy pełny obiekt { … } od pozycji i (z uwzględnieniem napisów)
