@@ -342,6 +342,13 @@ a:has(> .miekka) { text-decoration: none; }
 /* zakładka Analiza (przeglad.html) */
 .prz-modele { margin-top: 12px; } .prz-modele summary, .prz-prompt summary { cursor: pointer; color: var(--akcent-t); font-weight: 600; }
 .prz-modele ul { max-width: 820px; }
+.prz-zamknij { display: none; }
+@media (max-width: 760px) {
+  body.prz-panel { overflow: hidden; }
+  body.prz-panel #prz-szczegoly { position: fixed; inset: 0; z-index: 40; margin: 0; border-radius: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: 0; }
+  .prz-zamknij { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 1; margin: 0 -16px 10px; padding: 10px 16px; background: var(--karta); border-bottom: 1px solid var(--linia); }
+  .prz-zamknij button.link { font-size: 16px; padding: 4px 0; }
+}
 .prz-nag { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .prz-nag h2 { margin: 0; }
 .prz-wynik { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin: 16px 0; }
 .prz-wynik .liczba small:last-child { margin-top: 4px; }

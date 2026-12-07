@@ -246,7 +246,7 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   `.teza` and `data-bez-czysc`.
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
 - Wide pages (user, Dec 2026: „na PC możesz dać szerzej, po co mam przewijać w prawo”): `<body class="szeroki">` on index / portfel / przeglad → `.main` max 1880 px; 761–1700 px tighter cell padding so the scanner tables fit without horizontal scrolling from ~1536 px.
-- Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
+- Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”). Analiza detail `#prz-szczegoly` on phones = full-screen panel (`body.prz-panel`, sticky „← Wróć do listy” `#prz-zamknij` = history.back, list scroll kept; user, Dec 2026: „panel na samym dole … muszę scrollować ciągle do góry”); desktop unchanged.
 - Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.
 
 ## CI (`.github/workflows/`)

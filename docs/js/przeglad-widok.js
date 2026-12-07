@@ -103,6 +103,8 @@
           <div class="liczba"><small>Spoza listy skanera</small><b>${w.filter((r) => !r.k).length}</b></div>`;
         const wybr = decodeURIComponent(location.hash.slice(1)), r = wsz.find((x) => id(x.p) === wybr);
         if (r) szczegoly(r); else $("prz-szczegoly").hidden = true;
+        // telefon: szczegóły jako pełny ekran nad listą (bez przewijania strony w górę i w dół), zamykane „← Wróć do listy” lub wstecz
+        document.body.classList.toggle("prz-panel", !!r);
         if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>'; return; }
         $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map(wierszHTML).join("")}</tbody></table></div>`;
     }
@@ -210,6 +212,7 @@
             <td class="c-gw"><button data-usun-odp="${x._i}" aria-label="Usuń odpowiedź">✕</button></td></tr>`).join("");
         s.hidden = false;
         s.innerHTML = `
+          <div class="prz-zamknij"><button type="button" class="link" id="prz-zamknij">← Wróć do listy</button> <b>${esc(p.t)}</b></div>
           <div class="prz-nag"><h2>${esc(nazwa)} <small class="mut">${esc(p.t)} · ${p.market}</small></h2>${lp(STAN, r.st)}
             ${r.kk ? `<a href="${link(r)}">karta spółki${r.ai ? " (dane z AI)" : ""} →</a>` : ""}
             ${r.odp.length || (miekkie()[id(p)] || {}).ai ? '<button class="link" id="prz-reset" title="Usuwa odpowiedzi wszystkich modeli tej spółki — tu i w analizie miękkiej na karcie">↺ Resetuj analizę AI</button>' : ""}
@@ -244,6 +247,8 @@
         s.dataset.kw = ostKw(r.k);
     }
 
+    const telefon = () => window.matchMedia("(max-width: 760px)").matches;
+    let zKlikniecia = false;          // panel otwarty kliknięciem → „Wróć” = wstecz w historii (ten sam stan co przycisk telefonu)
     const otworz = (e) => {
         const u = e.target.closest("[data-usun-obs]");
         if (u) {
@@ -252,8 +257,9 @@
         }
         const b = e.target.closest("[data-otworz]");
         if (!b) return;
+        zKlikniecia = true;
         location.hash = encodeURIComponent(b.dataset.otworz);
-        setTimeout(() => $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }), 50);
+        setTimeout(() => { if (telefon()) $("prz-szczegoly").scrollTop = 0; else $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }); }, 50);
     };
     $("prz-lista").addEventListener("click", otworz);
     $("prz-obs").addEventListener("click", otworz);
@@ -296,7 +302,9 @@
     });
     $("prz-szczegoly").addEventListener("click", (e) => {
         const s = $("prz-szczegoly"), k = s.dataset.id;
-        if (e.target.id === "prz-kopiuj") {
+        if (e.target.id === "prz-zamknij") {
+            if (zKlikniecia) { zKlikniecia = false; history.back(); } else location.hash = "";
+        } else if (e.target.id === "prz-kopiuj") {
             const t = $("prz-prompt");
             (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => { t.select(); document.execCommand("copy"); })
                 .finally(() => { $("prz-kop").textContent = "skopiowano"; });
