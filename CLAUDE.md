@@ -143,6 +143,16 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 - `spolka.html` + `js/analiza.js` (`?t=X&r=gpw|usa`): header with verdict + key numbers + step map, then the 7 steps above with charts.
 - `portfel.html` + `js/portfel.js`: positions (`fundamenta_portfel`: t, market, shares, cost, thesis), weights in PLN (`usdpln`), current verdict / valuation /
   sell signals from the card, target 12–15 companies, warning on a large weight with an expensive valuation.
+- `przeglad.html` („Analiza”) + `js/przeglad.js` (window.PRZ, logic, tests `tests/js/przeglad.test.js`) + `js/przeglad-widok.js`: OUR improvement, NOT the PDF
+  method (user, Dec 2026: „dla spółek, które mam w portfelu … osobną analizę … AI plus raportów SEC … trzymać, sprzedać czy dokupić”, „parę spółek nie jest na liście”,
+  „możemy nawet agregować kilka [modeli]”; separate PR). Per portfolio position `PRZ.prompt` (position, thesis, weight, the card's method results via `fakty`, or
+  „nie ma w moich danych”; sources: SEC EDGAR 10-K / 10-Q / 8-K + earnings call for USA, periodic reports + ESPI for GPW; the book's sell rules) asks for JSON ONLY
+  (decyzja trzymaj / dokup / sprzedaj część / sprzedaj, pewnosc, teza, wyniki, prognozy, wycena, bilans, sygnaly_sprzedazy nie_dowozi / przewartosciowanie /
+  teza_zlamana, za / przeciw / ryzyka / katalizatory / do_sledzenia, cena_docelowa, zrodla). Several models' answers per position (localStorage
+  `fundamenta_przeglad_v1` {"USA:T": {odp: [{model, data, kw, ai}]}}, same model replaces its answer) → `PRZ.agreguj`: decision vote weighted by pewnosc
+  (3 / 2 / 1), spór when < 60 % agreement, sell signals counted per model next to the method's step-7 statuses, median target price, merged lists (×n).
+  Stale (`PRZ.stan`) after a newer quarter in the card or 92 days for stocks off the list. Never changes the verdict. Portfel accepts tickers without a card
+  (confirm) and links each row to the analysis.
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
 - Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
 - Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.
