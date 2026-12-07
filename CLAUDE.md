@@ -58,7 +58,12 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    the Analiza detail asks only about the price — `AI.czescMiekka(rz, true)` (kurs part only, `tylkoKurs`) in the full prompt and the short `AI.promptKurs(opis, rz)`
    (box `.prz-miekka` „Analiza miękka i co widzi rynek”, `#prz-kurs-*`, default for mom rows; the full „czy kupić” prompt collapsed); a kurs-only answer (no
    „oceny”, `AI.znajdzJSON(t, false, "kurs_vs_fundamenty")`) goes to `wpis.ai_kurs` [{model, data, kw, ai}] via `AI.dodajOdpowiedz` without touching ai / decisions;
-   `AI.kursy(wpis)` = main answers + ai_kurs, newest per model (also `AI.dane().kurs`); shared renderer `AI.kursKarty` (card + Analiza); usunModel / resetuj clear ai_kurs.
+   `AI.kursy(wpis)` = main answers + ai_kurs, newest per model (also `AI.dane().kurs`); shared renderer `AI.kursKarty(l, esc, zrodla, kurs, dzis)` (card + Analiza); usunModel / resetuj clear ai_kurs.
+   Clearer answer (user, Dec 2026: „jaśniej pokazać powody wzrostu … kiedy sprawdzić raporty … gdzie rynek daje cel”): the kurs part also asks
+   `powody_wzrostu` [{powod, data, wplyw, widac_w_wynikach}], `cel_rynku` {srednia, niska, wysoka, waluta, liczba_analitykow, data, zrodlo, co_zaklada_cena}
+   and `kiedy_sprawdzic` [{data, zdarzenie, na_co_patrzec, data_pewna}] → `n.kurs[i].powody / cel / terminy`; the card shows three boxes „Dlaczego rośnie” /
+   „Gdzie rynek daje cel” (% vs price) / „Kiedy sprawdzić” (past dates greyed, nearest marked); `AI.kursSkrot` → the top-10 table shows the first reason,
+   target and the next date.
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
    `#potw` / `#lista-ai` = stocks with a current soft analysis (`AI.stan` ok), ignoring the verdict filter, ranked by `razem` = `M.punkty` (max 17) + soft
    score `AI.punkty(n, my)` (max 10; only the user's decisions count, see step 4), ties by valuation; the

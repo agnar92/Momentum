@@ -201,7 +201,7 @@
         if (!l.length) return rz ? '<p class="male prz-uwaga" style="margin-top:12px">Kurs mocno rośnie przy słabych fundamentach, a ta odpowiedź AI nie wyjaśnia dlaczego — prompt powyżej ma już to pytanie, uruchom go ponownie.</p>' : "";
         return `<div class="ai-kurs" id="ai-kurs"><h3>Dlaczego kurs tak rośnie? Co widzi rynek?</h3>
           <p class="mut male">Wyjaśnienie AI — to nie zmienia werdyktu metody. Sam wzrost kursu nie dowodzi, że biznes się poprawił: sprawdź, czy zdarzenia są potwierdzone i czy wyniki je dogonią.</p>
-          ${AI.kursKarty(l, esc, zrodla)}</div>`;
+          ${AI.kursKarty(l, esc, zrodla, K.m && K.m.price)}</div>`;
     }
 
     function krok3() {
