@@ -326,11 +326,11 @@
         if (!ltm || ltm.length < 6 || !ltm[5] || !ltm[0]) return null;
         let best = null;
         for (const r of (hist || {}).y || []) {
-            if (!r || !r[0] || r.length < 9 || !r[8]) continue;
-            const o = Math.abs(dni(ltm[0], r[0]) - 365);
-            if (o <= 120 && (best === null || o < best[0])) best = [o, r];
+            if (!r || !r[0] || r.length < 9 || !r[8] || r[8] <= 0) continue;
+            const d = dni(ltm[0], r[0]);
+            if (d >= 180 && d <= 550 && (best === null || Math.abs(d - 365) < Math.abs(best[0] - 365))) best = [d, r];
         }
-        return best ? ltm[5] / best[1][8] - 1 : null;
+        return best && ltm[5] > 0 ? (ltm[5] / best[1][8]) ** (365 / best[0]) - 1 : null;
     }
     function ruch(karta, k, kw) {
         const c = seria(karta.ceny);

@@ -250,7 +250,7 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 
 `metoda.ruch(karta, kurs, kwartaly)` = JS `SILNIK.ruch` (in `k.metoda.ruch`, covered by the silnik test): returns 1 / 3 / 6 / 12 m, `przyspiesza`
 ((1 + r3m)² > 1 + r6), SMA10 (10 weeks) + its 4-week slope, distance from SMA40, from the 52-week low / high, volatility ÷ median, `akcje_rr` (`metoda.akcje_rr`:
-hist.ltm[5] vs hist.y[8] of the FY end nearest one year earlier ±120 days) and `kap_rr`, fundamentals joining (last quarter revenue y/y > 0 and above the
+hist.ltm[5] vs hist.y[8] of the FY end nearest one year earlier, 180–550 days back, annualized — fiscal years often end in another month) and `kap_rr`, fundamentals joining (last quarter revenue y/y > 0 and above the
 previous 3 quarters' mean, EBIT TTM up vs a year earlier, EBIT margin TTM up; ≥ 2 of 3 = ok, 1 = czesc, 0 = nie, < 2 known = brak), late-phase signals
 `pozne` [[kod, value]] (≥ +200 % from the low `RUCH_PARABOLA`, ≥ 60 % above SMA40 `RUCH_NAD_SMA40`, volatility ≥ 1.5× median, shares > +2 % y/y
 `RUCH_EMISJA` (user: share count rising with market cap = trend fading), price under SMA10 or SMA10 falling) and `faza` (only when r6 > 0): pozna ≥ 2

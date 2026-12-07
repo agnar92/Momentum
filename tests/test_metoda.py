@@ -274,7 +274,7 @@ def test_ruch_faza_i_akcje():
     k = M.kurs({"d": d, "c": spokojny})
     hist = {"ltm": ["2026-09-30", 1, 1, None, None, 103], "y": [["2025-09-30", 1, 1, 1, 1, 1, 0, 0, 100]], "q": []}
     r = M.ruch({"ceny": {"d": d, "c": spokojny}, "hist": hist}, k, [])
-    assert abs(r["akcje_rr"] - 0.03) < 1e-9
+    assert abs(r["akcje_rr"] - 0.03) < 1e-9   # 365 dni — bez przeliczania
     assert r["faza"] == "srodkowa" and r["pozne"] == [["emisja", r["akcje_rr"]]]
     hist["ltm"][5] = 100
     r = M.ruch({"ceny": {"d": d, "c": spokojny}, "hist": hist}, k, [])
@@ -283,4 +283,7 @@ def test_ruch_faza_i_akcje():
     k = M.kurs({"d": d, "c": parabola})
     r = M.ruch({"ceny": {"d": d, "c": parabola}, "hist": hist}, k, [])
     assert r["faza"] == "pozna" and {p[0] for p in r["pozne"]} >= {"od_dolka", "nad_sma40"}
-    assert M.akcje_rr({"ltm": ["2026-09-30", 1, 1, None, None, 103], "y": [["2024-03-31", 1, 1, 1, 1, 1, 0, 0, 100]]}) is None
+    assert M.akcje_rr({"ltm": ["2026-09-30", 1, 1, None, None, 103], "y": [["2024-12-31", 1, 1, 1, 1, 1, 0, 0, 100]]}) is None
+    # rok obrotowy kończy się w marcu: 6 miesięcy wstecz, zmiana przeliczona na 12 miesięcy
+    v = M.akcje_rr({"ltm": ["2026-09-30", 1, 1, None, None, 102], "y": [["2026-03-31", 1, 1, 1, 1, 1, 0, 0, 100]]})
+    assert abs(v - (1.02 ** (365 / 183) - 1)) < 1e-9

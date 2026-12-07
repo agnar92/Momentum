@@ -588,7 +588,8 @@ RUCH_EMISJA = 0.02       # liczba akcji r/r > +2 % = kapitalizacja rośnie takż
 
 
 def akcje_rr(hist):
-    """Zmiana liczby akcji w ok. rok: hist.ltm[5] (teraz) vs hist.y[8] z końca roku obrotowego najbliższego dacie sprzed roku (±120 dni)."""
+    """Roczna zmiana liczby akcji: hist.ltm[5] (teraz) vs hist.y[8] z końca roku obrotowego najbliższego dacie sprzed roku
+    (6–18 miesięcy wcześniej — rok obrotowy często kończy się w innym miesiącu niż ostatni kwartał), przeliczona na 12 miesięcy."""
     from datetime import date
     ltm = (hist or {}).get("ltm")
     if not ltm or len(ltm) < 6 or not ltm[5] or not ltm[0]:
@@ -596,12 +597,12 @@ def akcje_rr(hist):
     d0 = date.fromisoformat(ltm[0][:10])
     best = None
     for r in (hist or {}).get("y") or []:
-        if not r or not r[0] or len(r) < 9 or not r[8]:
+        if not r or not r[0] or len(r) < 9 or not r[8] or r[8] <= 0:
             continue
-        o = abs((d0 - date.fromisoformat(r[0][:10])).days - 365)
-        if o <= 120 and (best is None or o < best[0]):
-            best = (o, r)
-    return ltm[5] / best[1][8] - 1 if best else None
+        dni = (d0 - date.fromisoformat(r[0][:10])).days
+        if 180 <= dni <= 550 and (best is None or abs(dni - 365) < abs(best[0] - 365)):
+            best = (dni, r)
+    return (ltm[5] / best[1][8]) ** (365 / best[0]) - 1 if best and ltm[5] > 0 else None
 
 
 def ruch(karta, k, kw):
