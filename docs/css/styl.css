@@ -487,3 +487,14 @@ table.kor td.kor-d { background: var(--karta2); color: var(--tekst2); }
 .kw-wiecej { list-style: none; margin-left: -20px; } .kw-wiecej summary { cursor: pointer; color: var(--akcent); }
 .kw-zrobione td { opacity: .78; }
 .kw-tab .c-gw button { white-space: nowrap; }
+/* skaner: dlaczego tyle punktów */
+.pk-dl > summary { cursor: pointer; list-style: none; white-space: nowrap; }
+.pk-dl > summary::-webkit-details-marker { display: none; }
+.pk-dl > summary::after { content: " ▾"; color: var(--mut, #888); font-size: 11px; }
+.pk-dl[open] > summary::after { content: " ▴"; }
+.pk-why { text-align: left; white-space: normal; min-width: 240px; max-width: 320px; font-size: 12px; padding: 6px 0; }
+.pk-why ul { margin: 2px 0 6px; padding-left: 16px; }
+.pk-why p { margin: 4px 0; }
+.pk-krotko { display: block; text-align: right; font-size: 11px; line-height: 1.3; white-space: normal; max-width: 170px; margin-left: auto; }
+.pk-dl[open] + .pk-krotko { display: none; }
+.pk-why { margin-left: auto; }

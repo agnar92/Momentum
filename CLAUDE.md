@@ -94,7 +94,7 @@ list field `kl`); scanner default filter „Krótka lista do analizy” (`fundam
 `.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW.
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
 godziwej wyceny”): column „Warunki” = JS `M.punkty` (count of the book's conditions; user tried 0 / 1, then: „jednak twoje jest lepsze” → ✓ 1, ◐ ½, ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
-2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
+2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`). Why this order (user, Dec 2026: „nie ufam kolejności” — chose to keep the order and show why): `M.punktyStraty` (lost points with names, `PUNKTY_N`) shown under the number in „Warunki” (first 2) and in a `<details class="pk-dl">` (all + `M.dlaczegoWyzej(prev, r)` = one sentence why the row above is higher: points and what this one loses, or equal points → valuation, or growth ÷ C/Z; only with the default sort); clicks inside do not open the card.
 Werdykt: `spelnia` = scanner 4/4 + both regularity ok + price trend not `nie`; `obserwuj` = scanner ≥ 3 and no `nie` / `brak` in regularity; else `odrzuc`.
 `metoda.przelicz` (called at the end of `spolki.py` and `gpw.py`, or `python -m momentum.metoda docs/data`) writes `k["metoda"]` into every card and rewrites
 `lista.json` / `gpw.json` rows (`t, n, s, i, ind, mc, cena, wd, sk[], h[], rev, ebit, wyp, cz, wz, et, sp, r1, wr[], we[]`).

@@ -60,6 +60,7 @@
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU);
         r.pk = M.punkty(r, r.skU, r.klW);
+        r.straty = M.punktyStraty(r, r.skU, r.klW);
         r.st = r.cz > 0 && r.wz != null ? r.wz * 100 / r.cz : null;   // wzrost zysku ÷ C/Z — im wyżej, tym lepsza okazja (s. 246)
     }
     // krótka lista: wszystkie warunki; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa
@@ -174,6 +175,17 @@
             <a href="przeglad.html"><b>Przygotuj plik zadania w Analizie →</b></a> <button class="link" id="skan-zad-czysc">wyczyść</button>` : "";
         // użytkownik, grudzień 2026: „zrób dwie osobne listy: potwierdzone po AI i niepotwierdzone … wybrać najlepsze z sumarycznych punktów
         // fundamentalnych + AI” → potwierdzone = aktualna analiza miękka (z tego kwartału); ranking = warunki metody + ocena miękka (AI + Twoje decyzje)
+        // „Warunki”: liczba punktów + po rozwinięciu, za co spółka je straciła i dlaczego stoi niżej niż spółka nad nią
+        const warunkiHTML = (r) => {
+            const pk = `<b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small>`;
+            const st = r.straty || [], ile = (x) => x.ile === 1 ? "−1" : "−½";
+            const krotko = st.length ? st.slice(0, 2).map((x) => `${ile(x)} ${esc(x.n)}`).join("<br>") + (st.length > 2 ? `<br>+${st.length - 2} więcej` : "") : "komplet";
+            return `<details class="pk-dl"><summary title="Kliknij: za co spółka straciła punkty">${pk}</summary><div class="pk-why">
+              ${st.length ? `<b>Brakuje:</b><ul>${st.map((x) => `<li>${ile(x)} ${esc(x.n)}${x.s === "brak" ? " (brak danych)" : x.s === "czesc" ? " (częściowo)" : ""}</li>`).join("")}</ul>` : "<b>Wszystkie warunki spełnione.</b>"}
+              ${r.wyzej ? `<p><b>Dlaczego niżej niż spółka nad nią:</b> ${esc(r.wyzej)}</p>` : ""}
+              <p class="mut">Punkty: skaner 4 + historia 4 + rok po roku 1 + sprawozdania 6 + brak sygnałów sprzedaży 2 (✓ = 1, ◐ = ½). Przy remisie decyduje wycena.</p></div></details>
+              <small class="mut pk-krotko">${krotko}</small>`;
+        };
         const wiersz = (r, potw) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
@@ -182,7 +194,7 @@
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
-              <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
+              <td class="n" data-l="Warunki">${warunkiHTML(r)}</td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
               <td class="n" data-l="${rynek === "USA" ? "Lata wypłat" : "Lata dywidendy"}">${kom(r.skU[3], r.wyp == null ? "–" : r.wyp)}</td>
@@ -213,6 +225,9 @@
         $("potw").hidden = !potw.length;
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         v = v.filter((r) => !r.potw);
+        // przy kolejności „od najlepszej”: jedno zdanie, dlaczego spółka stoi niżej niż poprzednia
+        rows.concat(rowsAI).forEach((r) => { r.wyzej = ""; });
+        if (sort.k === "pk" && sort.d === 1) v.forEach((r, i) => { r.wyzej = i ? M.dlaczegoWyzej(v[i - 1], r) : ""; });
         $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
@@ -249,6 +264,7 @@
         if (z) { ZAD.przelacz(localStorage, z.dataset.zad); render(); return; }
         const b = e.target.closest("[data-obs]");
         if (b) { const id = b.dataset.obs; obs = obs.includes(id) ? obs.filter((x) => x !== id) : [...obs, id]; save(KEY_OBS, obs); render(); return; }
+        if (e.target.closest(".pk-dl")) return;   // rozwinięcie „za co punkty” nie otwiera karty
         const tr = e.target.closest("tr[data-t]");
         if (tr) location.href = "spolka.html?t=" + encodeURIComponent(tr.dataset.t) + "&r=" + rynek.toLowerCase();
     }));
