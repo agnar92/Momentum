@@ -306,19 +306,38 @@
         $("prog-wynik").innerHTML = `Zapisano prognozy ${w.spolki.length} spółek (${esc(model)}).${brak.length ? ` Bez odpowiedzi: ${esc(brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""}`;
     });
 
-    // porównanie potwierdzonych (użytkownik, grudzień 2026: „daj mi prompt do oceny tych wybranych w celach sugestii tylko … zbieranie danych,
-    // których nie możemy analizować przez raporty”) — jedna odpowiedź na rynek w fundamenta_porownanie_v1 {USA: {tekst, tickery, zapisano}}
+    // rekomendacja dla potwierdzonych (użytkownik, grudzień 2026: „proste na podstawie korelacji i danych jakie mamy … tylko rekomendacja, a nie
+    // przymus”) — nasze liczby + korelacja tygodniowych zmian kursu (2 lata, z cen w kartach) → jeden prompt; odpowiedź na rynek w
+    // fundamenta_porownanie_v1 {USA: {tekst, tickery, zapisano}}. Nie zmienia werdyktu, punktów ani kolejności listy.
     const KEY_POROW = "fundamenta_porownanie_v1";
+    const cenyKart = {};          // "USA:T" → Promise<{d, c} | null>
     let potwTeraz = [];
+    function cenyPotw(potw) {
+        return Promise.all(potw.map((r) => {
+            const k = rynek + ":" + r.t;
+            if (!cenyKart[k]) cenyKart[k] = fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(r.t) + ".json")
+                .then((x) => x.ok ? x.json() : null).then((j) => j && j.ceny ? j.ceny : null).catch(() => null);
+            return cenyKart[k].then((c) => [r.t, c]);
+        })).then((l) => Object.fromEntries(l.filter(([, c]) => c)));
+    }
     function porownanie(potw, analizy) {
         potwTeraz = potw;
         const spolki = potw.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, wd: WERDYKT[r.wdU].t, pk: r.pk, pkMax: M.PUNKTY_MAX, ms: r.ms.suma, msMax: r.ms.max,
             et: r.et && WYCENA[r.et] ? WYCENA[r.et].t : "", cz: r.cz, st: r.st, rev: r.rev, ebit: r.ebit, r6: r.r6, r1: r.r1, sp: r.sp, ryz: AI.ryzykaWpisu(analizy[rynek + ":" + r.t]) }));
-        $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, new Date().toISOString().slice(0, 10));
+        const dzis = new Date().toISOString().slice(0, 10);
+        $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, dzis);
+        $("porow-kor").textContent = potw.length > 1 ? "Liczę korelację kursów…" : "";
+        if (potw.length > 1) cenyPotw(potw).then((ceny) => {
+            if (potwTeraz !== potw) return;          // lista zmieniła się w międzyczasie
+            const kor = AI.korelacje(ceny);
+            $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, dzis, kor);
+            const mocne = kor.pary.filter((x) => x[2] >= 0.7);
+            $("porow-kor").innerHTML = kor.pary.length ? `Korelacja kursów (2 lata): ${mocne.length ? `mocno skorelowane pary — ${mocne.slice(0, 8).map(([a, b, r]) => `<b>${esc(a)}–${esc(b)}</b> ${num(r, 2)}`).join(", ")}` : "żadna para nie ma korelacji ≥ 0,7"}. Dane są w prompcie.` : "";
+        });
         const zap = load(KEY_POROW, {})[rynek];
         const p = zap ? AI.porownanie(zap.tekst) : null;
         const nasze = {};
-        potw.forEach((r, i) => { nasze[r.t.toUpperCase()] = `#${i + 1} · razem ${num(r.razem, r.razem % 1 ? 1 : 0)}`; });
+        potw.forEach((r, i) => { nasze[r.t.toUpperCase()] = `#${i + 1}`; });
         const teraz = potw.map((r) => r.t).sort().join(","), zmiana = zap && zap.tickery !== teraz;
         $("porow-stan").innerHTML = p ? `<span class="ai-zn">${esc(p.model || "AI")}${p.data ? " · " + esc(p.data) : ""}</span>${zmiana ? ' <small class="ostrz">lista się zmieniła — odśwież</small>' : ""}` : "";
         $("porow-wynik").innerHTML = p ? (zmiana ? '<p class="uwagi">Lista potwierdzonych zmieniła się od zapisu tej odpowiedzi — skopiuj prompt ponownie, gdy chcesz porównać aktualny skład.</p>' : "") + AI.porownanieHTML(p, esc, nasze) : "";
@@ -333,7 +352,7 @@
         const t = $("porow-odp").value;
         const ok = AI.porownanie(t);
         $("porow-blad").hidden = !!ok;
-        if (!ok) { $("porow-blad").textContent = "Nie znalazłem JSON-a z polem „sugestia_kolejnosci”. Dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”."; return; }
+        if (!ok) { $("porow-blad").textContent = "Nie znalazłem JSON-a z polem „rekomendacja”. Dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”."; return; }
         const w = load(KEY_POROW, {});
         w[rynek] = { tekst: t, tickery: potwTeraz.map((r) => r.t).sort().join(","), zapisano: new Date().toISOString().slice(0, 10) };
         save(KEY_POROW, w); $("porow-odp").value = ""; render();
