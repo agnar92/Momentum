@@ -120,7 +120,7 @@
         }
         const ea = ORD_WYC[a.et] ?? 9, eb = ORD_WYC[b.et] ?? 9;
         if (ea !== eb) return `tyle samo punktów (${fmt(a.pk)}) — ${a.t} ma lepszą wycenę (${(WYCENA[a.et] || {}).t || "–"} vs ${(WYCENA[b.et] || {}).t || "brak"})`;
-        return `tyle samo punktów i ta sama wycena — ${a.t} ma wyższy wzrost zysku ÷ C/Z (${a.st != null ? a.st.toFixed(2) : "–"} vs ${b.st != null ? b.st.toFixed(2) : "–"})`;
+        return `tyle samo punktów i ta sama wycena — ${a.t} ma wyższy wzrost zysku ÷ C/Z (${a.st != null ? fmt(a.st.toFixed(2)) : "–"} vs ${b.st != null ? fmt(b.st.toFixed(2)) : "–"})`;
     }
 
     // --- słowniki etykiet ---

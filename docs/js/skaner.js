@@ -186,13 +186,29 @@
               <p class="mut">Punkty: skaner 4 + historia 4 + rok po roku 1 + sprawozdania 6 + brak sygnałów sprzedaży 2 (✓ = 1, ◐ = ½). Przy remisie decyduje wycena.</p></div></details>
               <small class="mut pk-krotko">${krotko}</small>`;
         };
+        // „Razem” w tabeli potwierdzonych: punkty metody + Twoje ✓ z 10 pytań z książki; po rozwinięciu — za co straciła i dlaczego niżej
+        const razemHTML = (r, wpis) => {
+            const sm = AI.stratyMiekkie(wpis), ile = (x) => x.ile === 1 ? "−1" : "−½";
+            const S = { nie: "✕ nie", czesciowo: "½ częściowo", czeka: "czeka na Twoje ✓" };
+            return `<details class="pk-dl"><summary title="Kliknij: za co spółka straciła punkty"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></summary><div class="pk-why">
+              <b>Metoda (${num(r.pk, r.pk % 1 ? 1 : 0)} / ${M.PUNKTY_MAX}):</b>${(r.straty || []).length ? `<ul>${r.straty.map((x) => `<li>${ile(x)} ${esc(x.n)}</li>`).join("")}</ul>` : " komplet<br>"}
+              <b>Pytania z książki — Twoje ✓ (${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)} / ${r.ms.max}):</b>${sm.length ? `<ul>${sm.map((x) => `<li>${ile(x)} ${esc(x.n)} <small class="mut">(${S[x.s]})</small></li>`).join("")}</ul>` : " komplet<br>"}
+              ${r.wyzej ? `<p><b>Dlaczego niżej niż spółka nad nią:</b> ${esc(r.wyzej)}</p>` : ""}
+              <p class="mut">Odpowiedź AI liczy się dopiero po Twoim ✓ (karta spółki, krok 5). Przy remisie decyduje wycena.</p></div></details>
+              ${r.czeka ? `<small class="mut pk-krotko">${r.czeka} pyt. czeka na Twoje ✓</small>` : ""}`;
+        };
+        const dlaczegoRazem = (a, b) => {
+            const f = (x) => String(x).replace(".", ",");
+            if (a.razem !== b.razem) return `${a.t} ma razem ${f(a.razem)} pkt, ${b.t} ${f(b.razem)} (metoda ${f(a.pk)} vs ${f(b.pk)}, Twoje ✓ ${f(a.ms.suma)} vs ${f(b.ms.suma)})`;
+            return M.dlaczegoWyzej(Object.assign({}, a, { pk: a.razem, straty: [] }), Object.assign({}, b, { pk: b.razem, straty: [] }));
+        };
         const wiersz = (r, potw) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button><button class="zad-btn ${zad.includes(id) ? "wl" : ""}" data-zad="${esc(id)}" aria-pressed="${zad.includes(id)}" title="Dodaj do zadania zbiorczego dla AI (plik w zakładce Analiza)">AI</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
-              ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
+              ${potw ? `<td class="n" data-l="Razem">${razemHTML(r, analizy[id])}</td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               <td class="n" data-l="Warunki">${warunkiHTML(r)}</td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
@@ -222,11 +238,13 @@
             .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9));
         $("spoza").hidden = !spoza.length;
         $("lista-spoza").innerHTML = spoza.map((r) => wiersz(r, true)).join("");
+        rows.concat(rowsAI).forEach((r) => { r.wyzej = ""; });
+        potw.forEach((r, i) => { r.wyzej = i ? dlaczegoRazem(potw[i - 1], r) : ""; });
         $("potw").hidden = !potw.length;
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         v = v.filter((r) => !r.potw);
         // przy kolejności „od najlepszej”: jedno zdanie, dlaczego spółka stoi niżej niż poprzednia
-        rows.concat(rowsAI).forEach((r) => { r.wyzej = ""; });
+        v.forEach((r) => { r.wyzej = ""; });
         if (sort.k === "pk" && sort.d === 1) v.forEach((r, i) => { r.wyzej = i ? M.dlaczegoWyzej(v[i - 1], r) : ""; });
         $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';

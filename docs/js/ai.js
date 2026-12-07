@@ -285,6 +285,14 @@
         return { suma, max: PYT_AI.length, ocenione: PYT_AI.length - czeka, ai, czeka };
     }
 
+    /** Za co ocena miękka straciła punkty (liczą się tylko Twoje decyzje): [{k, n, ile, s: "nie" | "czesciowo" | "czeka"}]. */
+    function stratyMiekkie(my) {
+        return PYT_AI.map(([k, n]) => {
+            const r = rozstrzygniecie(my, k), ile = 1 - (PUNKT[r] || 0);
+            return ile > 0 ? { k, n, ile, s: r || "czeka" } : null;
+        }).filter(Boolean);
+    }
+
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
     /** Część miękka promptu (wspólna dla karty spółki i zakładki Analiza): {zasady, pola} — zasady oceny i pola JSON (bez nawiasów). */
     function czescMiekka(rz, tylkoKurs) {
@@ -731,7 +739,7 @@ ${c.pola}
             obserwuj: obs.length ? obs.filter((d) => d === "obserwuj").length : null, modeli: obs.length, faza: (l.find((x) => x.faza) || {}).faza || null };
     }
 
-    const API = { promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { stratyMiekkie, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
