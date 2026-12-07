@@ -334,3 +334,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--akcent); cur
 .miekka.brak { color: var(--tekst2); border-style: dashed; }
 a:has(> .miekka) { text-decoration: none; }
 .prompt-zw summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+.ai-dec { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.ai-dec button { font-size: 13px; padding: 4px 12px; }
+.ai-dec button[data-dec$=":tak"] { border-color: var(--dobry); color: var(--dobry); }
+.ai-dec button[data-dec$=":nie"] { border-color: var(--zly); color: var(--zly); }

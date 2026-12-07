@@ -1,23 +1,35 @@
-/* Odpowiedź AI z kroku „Biznes”: wyciąga blok JSON z ocenami, o który prompt prosi na końcu odpowiedzi.
-   Oceny AI są tylko podpowiedzią — o biznesie i ryzykach decyduje użytkownik (s. 249–251: „kluczowe będzie zrozumienie biznesu”). */
+/* Analiza miękka przez AI (krok „Biznes” i „Ryzyka”): prompt prosi wyłącznie o JSON z odpowiedziami na pytania, których nie ma
+   w sprawozdaniach finansowych; aplikacja zamienia go w kafelki do akceptacji.
+   Użytkownik, grudzień 2026: „poproś go o samego jsona … te, które są na 100% do potwierdzenia, automatycznie po prostu akceptuj od razu”
+   → pewność „wysoka” i jednoznaczna odpowiedź = przyjęte automatycznie; reszta czeka na decyzję. Werdyktu metody to nie zmienia. */
 "use strict";
 (function (root) {
-    // pytania z kroku 5, które AI może ocenić (bez „rozumiem model” i „znam czynniki” — to ocena samego użytkownika)
+    // wszystkie pytania z kroku 5 (s. 249–251); „model” i „czynniki” to zrozumienie użytkownika — AI je opisuje, ale nigdy nie przyjmuje samo
     const PYT_AI = [
-        ["rynek", "Rosnący, perspektywiczny rynek"],
-        ["monopol", "Monopol lub oligopol"],
-        ["ekspansja", "Ekspansja zagraniczna / daleki sufit"],
-        ["powtarzalne", "Przychody powtarzalne"],
-        ["fosa", "Przewaga konkurencyjna (fosa)"],
-        ["pole", "Duże pole do rozwoju"],
-        ["zarzad", "Zarząd spełnia obietnice"],
-        ["niecykliczna", "Wyniki niezależne od cyklu"],
+        ["rynek", "Rosnący, perspektywiczny rynek", "Czy rynek, na którym działa spółka, rośnie i ma długoterminowe prognozy wzrostu (a nie zwija się jak wydobycie węgla)? Podaj prognozę tempa wzrostu rynku i jej źródło."],
+        ["monopol", "Rdzeń biznesu: monopol lub oligopol", "Czy rdzeń biznesu to monopol lub oligopol — bardzo silna pozycja albo biznes ekstremalnie trudny do skopiowania? Kto jest głównym konkurentem i jaki ma udział?"],
+        ["ekspansja", "Udana ekspansja zagraniczna lub daleki sufit", "Czy ekspansja zagraniczna się udaje albo czy sufit rozwoju na rodzimym rynku jest jeszcze daleko?"],
+        ["powtarzalne", "Przychody powtarzalne", "Jaka część przychodów się powtarza (serwis, materiały zużywalne, abonamenty — model „żyletki i ostrza”)? tak = istotna część."],
+        ["fosa", "Przewaga konkurencyjna (fosa)", "Czy spółka ma konkretną, trwałą przewagę konkurencyjną (wyłączność, efekt sieciowy, marka, koszty zmiany dostawcy)?"],
+        ["pole", "Duże pole do rozwoju", "Czy przed spółką są na lata nowi klienci, produkty i rynki?"],
+        ["model", "Rozumiem, na czym spółka zarabia", "Na czym spółka zarabia, kto jest klientem, które segmenty dają większość przychodów i zysku? tak = model da się prosto opisać w 2–3 zdaniach."],
+        ["czynniki", "Wiem, od czego zależą przyszłe wyniki", "Od jakich mierzalnych wskaźników zależą przyszłe wyniki (np. liczba urządzeń, zabiegów, sklepów, klientów)? tak = da się je wskazać."],
+        ["zarzad", "Zarząd spełnia obietnice", "Jakie cele i prognozy zarząd ogłaszał w ostatnich latach (konferencje, wywiady, strategia) i czy je dowiózł?"],
+        ["niecykliczna", "Wyniki nie zależą głównie od cyklu", "Czy wzrost jest organiczny, a wyniki NIE zależą głównie od cyklu koniunkturalnego lub chwilowo dobrych warunków (np. banki przy wysokich stopach)? tak = niecykliczna."],
     ];
-    const RYZ_AI = ["konkurent", "regulacje", "waluty", "wizerunek"];
+    const RECZNE = new Set(["model", "czynniki"]);          // zawsze do przeczytania i akceptacji przez użytkownika
+    const RYZ_AI = [
+        ["konkurent", "Wejście na rynek silnego, zagranicznego konkurenta"],
+        ["regulacje", "Odgórne zmiany regulacyjne"],
+        ["waluty", "Mocne wahania kursów walut"],
+        ["wizerunek", "Wtopa wizerunkowa"],
+    ];
     const PUNKT = { tak: 1, czesciowo: 0.5, nie: 0 };
 
     const bezOgonkow = (s) => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").trim();
     function ocena(v) {
+        if (v === true) return "tak";
+        if (v === false) return "nie";
         const s = bezOgonkow(v);
         if (/^(tak|yes|ok|spelnia)/.test(s)) return "tak";
         if (/^(czesc|partial|srednio|umiarkowan)/.test(s)) return "czesciowo";
@@ -32,6 +44,7 @@
         if (/nie ?dotyczy|^nie\b|brak|none/.test(s)) return "nie";
         return "";
     }
+    const pewnosc = (v) => { const s = bezOgonkow(v); return /^wys|^high|^100/.test(s) ? "wysoka" : /^sre|^med/.test(s) ? "srednia" : /^nis|^low/.test(s) ? "niska" : ""; };
 
     // pierwszy pełny obiekt { … } zaczynający się od pozycji i (z uwzględnieniem napisów)
     function obiektOd(t, i) {
@@ -46,7 +59,7 @@
         return null;
     }
 
-    /** Znajduje JSON z polem "oceny" (ostatni blok ```json albo surowy obiekt). Zwraca {dane, start, koniec} albo null. */
+    /** Znajduje JSON z polem "oceny" (blok ```json albo surowy obiekt, ostatni pasujący). Zwraca {dane, start, koniec} albo null. */
     function znajdzJSON(tekst) {
         const t = String(tekst || "");
         const kandydaci = [];
@@ -66,7 +79,9 @@
         return null;
     }
 
-    /** Ujednolica dane z JSON: oceny 8 pytań, ryzyka, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat. */
+    const liczba = (x) => x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x);
+
+    /** Ujednolica dane z JSON: oceny 10 pytań, ryzyka, opis modelu, czynniki, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat, prognoza zysku. */
     function normalizuj(d) {
         const tab = (x) => Array.isArray(x) ? x : [];
         const txt = (x) => x == null ? "" : String(x);
@@ -75,14 +90,14 @@
             const o = (d.oceny || {})[k];
             if (o == null) return;
             const obj = typeof o === "object" ? o : { ocena: o };
-            oceny[k] = { ocena: ocena(obj.ocena), uzasadnienie: txt(obj.uzasadnienie), pewnosc: bezOgonkow(obj.pewnosc) };
+            oceny[k] = { ocena: ocena(obj.ocena), uzasadnienie: txt(obj.uzasadnienie), pewnosc: pewnosc(obj.pewnosc), zrodla: tab(obj.zrodla).map(txt).filter(Boolean) };
         });
         const ryzyka = {};
-        RYZ_AI.forEach((k) => {
+        RYZ_AI.forEach(([k]) => {
             const o = (d.ryzyka || {})[k];
             if (o == null) return;
             const obj = typeof o === "object" ? o : { ocena: o };
-            ryzyka[k] = { ocena: ryzyko(obj.ocena), uzasadnienie: txt(obj.uzasadnienie) };
+            ryzyka[k] = { ocena: ryzyko(obj.ocena), uzasadnienie: txt(obj.uzasadnienie), pewnosc: pewnosc(obj.pewnosc) };
         });
         const segmenty = tab(d.segmenty).map((s) => ({ nazwa: txt(s.nazwa), udzial: Number(s.udzial_proc) })).filter((s) => s.nazwa && Number.isFinite(s.udzial) && s.udzial > 0);
         const sw = d.swot || {};
@@ -90,45 +105,85 @@
         const obietnice = tab(d.prognozy_zarzadu).map((p) => ({ data: txt(p.data), obietnica: txt(p.obietnica), wynik: bezOgonkow(p.czy_dowiezione) }))
             .map((p) => Object.assign(p, { wynik: /^tak/.test(p.wynik) ? "tak" : /^nie/.test(p.wynik) ? "nie" : "w_toku" })).filter((p) => p.obietnica);
         const w = d.wzrost_3_5_lat || {};
-        const wzrost = { ocena: ocena(w.ocena), przychody: Number.isFinite(Number(w.przychody_proc_rocznie)) && w.przychody_proc_rocznie !== null ? Number(w.przychody_proc_rocznie) : null, uzasadnienie: txt(w.uzasadnienie) };
-        return { oceny, ryzyka, segmenty, swot, kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost };
+        const wzrost = { ocena: ocena(w.ocena), przychody: liczba(w.przychody_proc_rocznie), uzasadnienie: txt(w.uzasadnienie) };
+        const p = d.prognoza_zysku || {};
+        const prognoza = { zysk: liczba(p.zysk_netto_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie), zrodlo: txt(p.zrodlo) };
+        return { oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
+            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost, prognoza };
     }
 
-    /** Ocena miękka AI: tak = 1, częściowo = ½, nie / nie wiem = 0, z pytań, na które AI odpowiedziało. */
+    /** Pewna odpowiedź = przyjmowana automatycznie: pewność wysoka i jednoznaczne tak / nie (ryzyko: dowolna ocena); bez pytań o zrozumienie. */
+    const pewna = (k, o) => !!o && !RECZNE.has(k) && o.pewnosc === "wysoka" && (o.ocena === "tak" || o.ocena === "nie");
+    const pewneRyzyko = (r) => !!r && r.pewnosc === "wysoka" && !!r.ocena;
+
+    /** Nakłada odpowiedź AI na zapis użytkownika {t, d, r, rd}: pewne → przyjęte automatycznie (d / rd = "auto"),
+        decyzji użytkownika ("ja") nie rusza, dawne „auto”, które teraz nie są pewne, wracają do decyzji. Zwraca nowy zapis. */
+    function zastosuj(n, my) {
+        const t = Object.assign({}, my.t), d = Object.assign({}, my.d), r = Object.assign({}, my.r), rd = Object.assign({}, my.rd);
+        PYT_AI.forEach(([k]) => {
+            if (d[k] === "ja") return;
+            const o = n.oceny[k];
+            if (pewna(k, o)) { t[k] = o.ocena === "tak"; d[k] = "auto"; } else if (d[k] === "auto") { delete d[k]; t[k] = false; }
+        });
+        RYZ_AI.forEach(([k]) => {
+            if (rd[k] === "ja") return;
+            const o = n.ryzyka[k];
+            if (pewneRyzyko(o)) { r[k] = o.ocena; rd[k] = "auto"; } else if (rd[k] === "auto") { delete rd[k]; delete r[k]; }
+        });
+        return { t, d, r, rd };
+    }
+
+    /** Ocena miękka AI: tak = 1, częściowo = ½, nie / nie wiem = 0, z 10 pytań. */
     function punkty(n) {
         const lista = Object.values(n.oceny);
         return { suma: lista.reduce((a, o) => a + (PUNKT[o.ocena] || 0), 0), max: PYT_AI.length, ocenione: lista.length };
     }
 
-    const SCHEMAT = `{
+    /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
+    function prompt(opis) {
+        const o = (k) => `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
+        return `Jesteś doświadczonym analitykiem giełdowym. Oceń spółkę ${opis}
+
+Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych i rekomendacji — z możliwie najnowszych.
+
+Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Opis zbuduje aplikacja.
+"pewnosc": "wysoka" wpisz tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach — takie odpowiedzi przyjmę bez czytania. Jeśli czegoś nie wiesz, wpisz "nie wiem" i pewność niską — nie zgaduj i nie zmyślaj liczb.
+
+Pytania (klucze w "oceny"):
+${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
+
+Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
+
+Format:
+{
   "oceny": {
-    "rynek": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z liczbami", "pewnosc": "wysoka | średnia | niska"},
-    "monopol": {…}, "ekspansja": {…}, "powtarzalne": {…}, "fosa": {…}, "pole": {…}, "zarzad": {…}, "niecykliczna": {…}
+${PYT_AI.map(([k]) => `    "${k}": ${o(k)}`).join(",\n")}
   },
   "ryzyka": {
-    "konkurent": {"ocena": "nie dotyczy | przejściowe | trwałe", "uzasadnienie": "…"},
-    "regulacje": {…}, "waluty": {…}, "wizerunek": {…}
+${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwałe", "uzasadnienie": "…", "pewnosc": "wysoka | średnia | niska"}`).join(",\n")}
   },
+  "model_biznesowy": "2–3 zdania: na czym zarabia, kto jest klientem",
+  "czynniki": ["mierzalne wskaźniki, od których zależą wyniki"],
   "segmenty": [{"nazwa": "…", "udzial_proc": 70}],
   "swot": {"mocne": ["…"], "slabe": ["…"], "szanse": ["…"], "zagrozenia": ["…"]},
-  "kpi": ["…"],
-  "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "…", "czy_dowiezione": "tak | nie | w toku"}],
-  "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "…"}
+  "kpi": ["co śledzić w raportach kwartalnych"],
+  "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "czy_dowiezione": "tak | nie | w toku"}],
+  "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}
 }`;
-    const OPIS_KLUCZY = "rynek = rynek rośnie i ma długoterminowe prognozy wzrostu; monopol = rdzeń biznesu to monopol lub oligopol; ekspansja = udana ekspansja zagraniczna lub daleki sufit na rodzimym rynku; powtarzalne = istotna część przychodów się powtarza; fosa = trwała przewaga konkurencyjna; pole = duże pole do rozwoju na lata; zarzad = zarząd dowozi ogłaszane cele; niecykliczna = wyniki NIE zależą głównie od cyklu koniunkturalnego (tak = niecykliczna)";
-    const instrukcjaJSON = () => `Na samym końcu odpowiedzi dodaj blok \`\`\`json z podsumowaniem dokładnie w tym formacie (klucze bez zmian, ocena jednym ze słów podanych po „|”; segmenty = udział w przychodach w %):
-${SCHEMAT}
-Znaczenie kluczy w "oceny": ${OPIS_KLUCZY}. Jeśli czegoś nie wiesz, wpisz "nie wiem" — nie zgaduj.`;
+    }
 
     /** Stan analizy miękkiej spółki (wpis z localStorage, kw = koniec ostatniego kwartału w danych).
         Użytkownik, grudzień 2026: bez analizy miękkiej ocena jest niepotwierdzona; „ocena miękka resetuje się co kwartał,
         kiedy są konferencje zarządu” → po raporcie za kwartał nowszy niż ten, który był w danych przy zapisie, analiza jest nieaktualna.
-        Zwraca {s: "brak" | "stara" | "ok", pk: {suma, max} | null, data}. */
+        Zwraca {s: "brak" | "stara" | "ok", pk: {suma, max} | null, data, czeka: liczba pytań do decyzji}. */
     function stan(wpis, kw) {
-        if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null };
-        const z = znajdzJSON(wpis.ai), pk = z ? punkty(normalizuj(z.dane)) : null;
+        if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
+        const z = znajdzJSON(wpis.ai), n = z ? normalizuj(z.dane) : null, pk = n ? punkty(n) : null;
+        const czeka = n ? PYT_AI.filter(([k]) => !(wpis.d || {})[k]).length : 0;
         const granica = wpis.ai_kw || wpis.ai_data || "";
-        return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null };
+        return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null, czeka };
     }
     const STAN = {
         brak: { i: "❔", t: "Niepotwierdzona", o: "brak analizy miękkiej — uruchom prompt AI w kroku 5 karty i sprawdź, czy spółka ma przewagę nie tylko w liczbach" },
@@ -140,11 +195,11 @@ Znaczenie kluczy w "oceny": ${OPIS_KLUCZY}. Jeśli czegoś nie wiesz, wpisz "nie
     function znacznik(st, esc) {
         const d = STAN[st.s];
         const pk = st.pk ? ` ${String(st.pk.suma).replace(".", ",")}/${st.pk.max}` : "";
-        const tytul = d.o + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka AI ${pk.trim()}` : "");
-        return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "AI" + pk : d.t}</span>`;
+        const tytul = d.o + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka AI ${pk.trim()}` : "") + (st.czeka ? `; ${st.czeka} pytań czeka na Twoją decyzję` : "");
+        return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "AI" + pk : d.t}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
     }
 
-    const API = { PYT_AI, RYZ_AI, PUNKT, znajdzJSON, normalizuj, punkty, instrukcjaJSON, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
