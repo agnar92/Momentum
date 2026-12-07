@@ -458,3 +458,26 @@ def test_cyclical_company_is_not_scored_by_peg_h():
     assert "peg_h" not in rows[-1]["pct"]
     assert "pe_norm_score" not in rows[-1]["pct"]
 
+
+
+def test_ebit_zastepczy():
+    rev = {f"{r}-12-31": 100.0 for r in range(2019, 2026)}
+    op = {f"{r}-12-31": 10.0 for r in range(2019, 2026)}
+    przed = {f"{r}-12-31": 8.0 for r in range(2019, 2026)}
+    ods = {f"{r}-12-31": 3.0 for r in range(2019, 2026)}
+    # pełny zysk operacyjny — bez zmian
+    s, z = O.ebit_zastepczy(op, przed, ods, rev, False)
+    assert z is None and s == op
+    # brak linii „zysk operacyjny” w jednym z 6 ostatnich lat → cała seria z zysku przed opodatkowaniem + odsetki
+    op2 = dict(op)
+    del op2["2022-12-31"]
+    s, z = O.ebit_zastepczy(op2, przed, ods, rev, False)
+    assert z == "przed_pod_odsetki" and s["2022-12-31"] == 11.0 and s["2019-12-31"] == 11.0
+    # bank / ubezpieczyciel: sam zysk przed opodatkowaniem
+    s, z = O.ebit_zastepczy({}, przed, ods, rev, True)
+    assert z == "przed_pod" and s["2025-12-31"] == 8.0
+    # zastępczego też brakuje → bez zmian (brak danych zostaje)
+    przed2 = dict(przed)
+    del przed2["2023-12-31"]
+    s, z = O.ebit_zastepczy(op2, przed2, ods, rev, False)
+    assert z is None and s == op2

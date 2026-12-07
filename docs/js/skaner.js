@@ -25,6 +25,23 @@
         }).filter(Boolean);
     }
 
+    // karty z brakami uzupełnionymi z AI na karcie spółki (fundamenta_uzupelnienia_v1): wiersz liczony od nowa tym samym kodem metody
+    function uzupelnijWiersze(ix) {
+        const uz = load("fundamenta_uzupelnienia_v1", {}), r0 = rynek;
+        const ids = Object.keys(uz).filter((id) => id.startsWith(rynek + ":") && (uz[id].odp || []).length);
+        return Promise.all(ids.map((id) => {
+            const t = id.slice(rynek.length + 1), r = rows.find((x) => x.t === t);
+            if (!r) return null;
+            return fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(t) + ".json", { cache: "no-cache" }).then((x) => x.ok ? x.json() : null).then((k) => {
+                if (!k || !k.metoda || r0 !== rynek) return;
+                const k2 = RAPORT.uzupelnij(k, rynek, uz[id].odp, ix, k.metoda.rynek_r1);
+                if (k2 === k || !(k2.uzupelnienia_ai || {}).wpisane.length) return;
+                Object.assign(r, SILNIK.wierszListy(k2, k2.metoda), { uz: true });
+                przelicz(r);
+            }).catch(() => {});
+        })).then(() => { if (r0 === rynek && ids.length) { oznacz(); render(); } });
+    }
+
     const progi = () => Object.assign({}, PROGI[rynek], (load(KEY_PROGI, {})[rynek]) || {});
     const WARUNKI = [
         { k: "przychody", n: "Przychody na akcję 5Y CAGR", proc: true },
@@ -156,7 +173,7 @@
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
-              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
@@ -211,6 +228,7 @@
             $("asof").textContent = d.generated_at || "–";
             $("sektor").innerHTML = '<option value="">Wszystkie sektory</option>' + [...new Set(rows.map((r) => r.s).filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("");
             render();
+            indeksy.then(uzupelnijWiersze);
         }).catch((e) => { rows = []; render(); $("err").hidden = false; $("err").textContent = "Nie udało się wczytać danych: " + e.message + ". Uruchom workflow „Dane spółek”."; });
     }
 

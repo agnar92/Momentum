@@ -87,3 +87,40 @@ test("dwa modele różniące się o 8 % → rozbieżność (rozrzut, nie odległ
     assert.equal(d.rozbieznosci.length, 1);
     assert.equal(R.agreguj([baza(100, "A"), baza(104, "B")].map(R.normalizuj)).rozbieznosci.length, 0);
 });
+
+test("uzupełnianie braków: AI wpisuje tylko puste komórki, dopisuje starsze lata, metoda liczona od nowa", () => {
+    const k = JSON.parse(fs.readFileSync(path.join(DANE, "spolki/AAPL.json"), "utf8"));
+    const y = k.hist.y.filter((r) => r[1] != null), pelna = JSON.parse(JSON.stringify(k));
+    // „dziura” w EBIT i ucięta historia: zostają tylko 4 ostatnie lata, w jednym brak EBIT
+    const ost = y.slice(-4), usuniete = y.slice(-6, -4);
+    const dziura = ost[1][0], ebitPrawdziwy = ost[1][5];
+    k.hist.y = k.hist.y.filter((r) => ost.includes(r)).map((r) => r.slice());
+    k.hist.y.find((r) => r[0] === dziura)[5] = null;
+    const b = R.braki(k);
+    assert.deepStrictEqual(b.puste.map((x) => [x.rok, x.k]), [[dziura, "ebit"]]);
+    assert.strictEqual(b.wczesniej, 2);
+    const p = R.promptUzupelnienia(k, "USA");
+    assert.match(p, /BRAK/);
+    assert.match(p, /Potrzebuję też 2 lat/);
+    const rok = (r, zmiana) => ({ koniec: r[0], przychody: mln(r[1]) * (zmiana || 1), ebit: mln(r[5]), zysk_netto: mln(r[2]), skup_akcji: mln(r[6]), dywidendy: mln(r[7]), akcje_mln: mln(r[8]), zrodlo: "10-K " + r[0].slice(0, 4) });
+    const lata = usuniete.map((r) => rok(r)).concat([Object.assign(rok(ost[1]), { ebit: mln(ebitPrawdziwy) }), rok(ost[2], 1.2)]);
+    const odp = "Proszę:\n```json\n" + JSON.stringify({ model: "test-1", dane_finansowe: { waluta: "USD", lata } }) + "\n```";
+    assert.strictEqual(R.znajdzDane(odp).model, "test-1");
+    assert.strictEqual(R.znajdzDane('{"decyzja": "x"}'), null);
+    const k2 = R.uzupelnij(k, "USA", [{ model: "test-1", data: "2026-12-07", ai: odp }], {}, k.metoda.rynek_r1);
+    assert.notStrictEqual(k2, k);
+    assert.strictEqual(k.hist.y.length, 4);                       // wejście nie zmienione
+    assert.strictEqual(k2.hist.y.length, 6);
+    assert.ok(Math.abs(k2.hist.y.find((r) => r[0] === dziura)[5] - ebitPrawdziwy) < 1);
+    assert.strictEqual(k2.hist.y[2][1], ost[0][1]);        // nasze przychody zostają
+    assert.strictEqual(k2.uzupelnienia_ai.niezgodne.length, 1);       // przychody +20 % → niezgodne, zostają nasze
+    assert.strictEqual(k2.uzupelnienia_ai.niezgodne[0][1], "przychody");
+    assert.ok(k2.uzupelnienia_ai.wpisane.some(([r, n]) => r === dziura && n === "EBIT"));
+    // po uzupełnieniu skaner ma wartości CAGR jak z pełnych danych (te same lata → ten sam wynik co karta z naszych danych)
+    const sk = Object.fromEntries(k2.metoda.skaner.map((c) => [c.k, c]));
+    const skP = Object.fromEntries(pelna.metoda.skaner.map((c) => [c.k, c]));
+    assert.ok(sk.ebit.v != null);
+    assert.ok(Math.abs(sk.ebit.v - skP.ebit.v) < 1e-6);
+    // odpowiedź bez nowych liczb → ta sama karta
+    assert.strictEqual(R.uzupelnij(pelna, "USA", [{ model: "x", ai: "brak" }], {}, null), pelna);
+});

@@ -18,7 +18,14 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 ## Method (`momentum/metoda.py` = JS `docs/js/metoda.js`, keep both in sync; tests `tests/test_metoda.py`, `tests/js/metoda.test.js`)
 
 8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”; the author's split, user Dec 2026: PDFs 3–4 = how to pick and sell stocks (verdict), PDF 5 = how to read statements (step 3, informational)):
-1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. CAGR „Okres: ostatni kwartał” like MyFund: sum of the last 4 quarters vs 4 quarters 5 years earlier (`metoda.skaner_cagr` / `_na_akcje_ttm`, hist.q[1] revenue, hist.q[6] EBIT; per share with hist.ltm[5] / hist.y[8]); fiscal years only when quarters 5 years back are missing (user, Dec 2026: „autor … jego musimy się trzymać co do słowa”; TTM matched the book's p. 229 table better: MNC 17.4 = 17.4, ATR 32.6 = 32.6). `PROGI`: GPW = book (7 % / 7 % /
+1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. CAGR „Okres: ostatni kwartał” like MyFund: sum of the last 4 quarters vs 4 quarters 5 years earlier (`metoda.skaner_cagr` / `_na_akcje_ttm`, hist.q[1] revenue, hist.q[6] EBIT; per share with hist.ltm[5] / hist.y[8]); fiscal years only when quarters 5 years back are missing (user, Dec 2026: „autor … jego musimy się trzymać co do słowa”; TTM matched the book's p. 229 table better: MNC 17.4 = 17.4, ATR 32.6 = 32.6). Loss 5 years ago and profit now → CAGR from the first profitable year after the last loss (≥ 2 years,
+   `_od_zysku`, source „od_zysku:N”; user, Dec 2026: „liczyć od pierwszego zysku”); missing value → `powod_braku` text (too short history / no EBIT for years /
+   loss) „możesz uzupełnić z AI”. EBIT gaps: `ocena.ebit_zastepczy` — no operating-income line in the last 6 periods → whole series = pretax (Financial sector;
+   user: banks „zysk przed opodatkowaniem”) or pretax + |interest| (others), `m.ebit_zr`, noted in the check (takes effect after the „Dane spółek” run). „Uzupełnij
+   z AI” (card step 1 box `#uzup`, `RAPORT.braki` / `promptUzupelnienia` / `znajdzDane` / `uzupelnij`; localStorage `fundamenta_uzupelnienia_v1` {ID: {odp:
+   [{model, data, ai}]}}): AI fills ONLY empty hist.y cells (rev, EBIT, NI, buybacks, dividends, shares; rows ± 20 days) and prepends missing earlier years,
+   multi-model median, our values win (> 5 % differences listed), `k.uzupelnienia_ai`, method recomputed with SILNIK; the scanner recomputes those rows
+   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. `PROGI`: GPW = book (7 % / 7 % /
    300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 2 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
    (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
    GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
@@ -149,6 +156,11 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 - `spolka.html` + `js/analiza.js` (`?t=X&r=gpw|usa`): header with verdict + key numbers + step map, then the 7 steps above with charts.
 - `portfel.html` + `js/portfel.js`: positions (`fundamenta_portfel`: t, market, shares, cost, thesis), weights in PLN (`usdpln`), current verdict / valuation /
   sell signals from the card, target 12–15 companies, warning on a large weight with an expensive valuation.
+- Portfel import from XTB (user, Dec 2026: „dodaj możliwość dodania akcji z mojego konta na XTB … raport jaki generuje XTB”): `js/xtb.js` (window.XTB, tests
+  `tests/js/xtb.test.js`) reads the xStation account xlsx IN THE BROWSER (own zip reader with DecompressionStream deflate-raw + regex XML parser, no library;
+  never uploaded), sheet „Open Positions”: BUY rows summed per ticker, volume-weighted open price (summary rows when no BUY rows; English / Polish headers);
+  `mapuj`: .US → USA, .PL → GPW, „BRK.B.US” → „BRK-B”, other exchanges (e.g. CSPX.UK ETF) skipped; `plan` (nowe / zmiany / bez / pominiete / brak) preview →
+  `zastosuj` keeps thesis and date, optional removal of positions missing from the report. Never commit the user's report.
 - `przeglad.html` („Analiza”) + `js/przeglad.js` (window.PRZ, logic, tests `tests/js/przeglad.test.js`) + `js/przeglad-widok.js`: OUR improvement, NOT the PDF
   method (user, Dec 2026: „dla spółek, które mam w portfelu … osobną analizę … AI plus raportów SEC … trzymać, sprzedać czy dokupić”, „parę spółek nie jest na liście”,
   „możemy nawet agregować kilka [modeli]”; separate PR). Per portfolio position `PRZ.prompt` (position, thesis, weight, the card's method results via `fakty`, or

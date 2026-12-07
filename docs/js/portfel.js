@@ -83,5 +83,43 @@
         if (!(await karta(p)) && !window.confirm(`Spółki ${p.t} nie ma w danych rynku ${p.market}. Dodać ją mimo to? W zakładce Analiza AI przepisze liczby z raportów, a aplikacja policzy z nich metodę (karta oznaczona „dane z AI”).`)) return;
         stan.pozycje.push(p); zapisz(); ["ticker", "shares", "cost"].forEach((id) => { $(id).value = ""; }); render();
     });
+    // import z raportu XTB: podgląd zmian, potem „Zastosuj”
+    let xtbPlan = null;
+    const lista = (tyt, el, f) => el.length ? `<p class="male" style="margin:10px 0 4px"><b>${tyt}</b> (${el.length})</p><ul class="male xtb-lista">${el.map((x) => `<li>${f(x)}</li>`).join("")}</ul>` : "";
+    const ile = (x) => (+x).toLocaleString("pl-PL", { maximumFractionDigits: 6 });
+    const pokazPlan = () => {
+        const pl = xtbPlan, w = (x) => x.market === "GPW" ? "zł" : "USD";
+        const zmian = pl.nowe.length + pl.zmiany.length;
+        $("xtb-podglad").innerHTML = lista("Nowe pozycje", pl.nowe, (x) => `<b>${esc(x.t)}</b> · ${x.market} ${x.nazwa ? `· ${esc(x.nazwa)}` : ""} — ${ile(x.shares)} szt. po ${ile(x.cost)} ${w(x)}`)
+            + lista("Zmiana liczby akcji lub średniej ceny", pl.zmiany, (x) => `<b>${esc(x.t)}</b> · ${x.market} — ${ile(x.przed.shares)} → ${ile(x.shares)} szt., ${ile(x.przed.cost)} → ${ile(x.cost)} ${w(x)}`)
+            + lista("Bez zmian", pl.bez, (x) => `${esc(x.t)} · ${x.market}`)
+            + lista("Pominięte — poza GPW i USA (np. ETF na giełdzie w Londynie)", pl.pominiete, (x) => `${esc(x.symbol)} ${x.nazwa ? `· ${esc(x.nazwa)}` : ""} ${x.kat ? `(${esc(x.kat)})` : ""} — ${ile(x.shares)} szt.`)
+            + lista("W portfelu, a nie ma ich w raporcie", pl.brak, (x) => `${esc(x.t)} · ${x.market}`)
+            + (pl.brak.length ? `<label class="male" style="display:block;margin-top:8px"><input type="checkbox" id="xtb-usun"> usuń z portfela pozycje, których nie ma w raporcie (np. sprzedane albo na innym koncie)</label>` : "")
+            + `<p style="margin-top:12px">${zmian || pl.brak.length ? `<button id="xtb-zastosuj" class="glowny">Zastosuj</button> ` : `<span class="mut male">Portfel zgadza się z raportem. </span>`}<button id="xtb-anuluj">Anuluj</button></p>`;
+    };
+    $("xtb-plik").addEventListener("change", async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        try {
+            xtbPlan = XTB.plan(stan.pozycje, await XTB.wczytaj(await f.arrayBuffer()));
+            pokazPlan();
+        } catch (err) {
+            xtbPlan = null;
+            $("xtb-podglad").innerHTML = `<p class="blad" style="margin-top:10px">${esc(err.message || String(err))}</p>`;
+        }
+    });
+    $("xtb-podglad").addEventListener("click", (e) => {
+        if (e.target.id === "xtb-anuluj") { xtbPlan = null; $("xtb-podglad").innerHTML = ""; $("xtb-plik").value = ""; }
+        if (e.target.id === "xtb-zastosuj" && xtbPlan) {
+            const usun = !!($("xtb-usun") && $("xtb-usun").checked);
+            stan.pozycje = XTB.zastosuj(stan.pozycje, xtbPlan, usun, new Date().toISOString().slice(0, 10));
+            const n = xtbPlan.nowe.length, z = xtbPlan.zmiany.length, u = usun ? xtbPlan.brak.length : 0;
+            zapisz(); xtbPlan = null; $("xtb-plik").value = "";
+            $("xtb-podglad").innerHTML = `<p class="male" style="margin-top:10px">✓ Wczytano: ${n} nowych, ${z} zmienionych${u ? `, ${u} usuniętych` : ""}.</p>`;
+            render();
+        }
+    });
+
     fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; }).catch(() => {}).finally(render);
 })();

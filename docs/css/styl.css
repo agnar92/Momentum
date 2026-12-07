@@ -362,3 +362,9 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .ai-zn.duzy { font-size: 13px; padding: 2px 9px; }
 .ai-raport { border-left: 4px solid var(--s2); }
 .prz-obs-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 8px 0 12px; }
+.pf-plik { display: block; font-size: 13px; color: var(--tekst2); margin-top: 8px; }
+.pf-plik input { display: block; margin-top: 4px; max-width: 100%; }
+.xtb-lista { margin: 0; padding-left: 20px; }
+.uzup { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--linia); border-radius: 12px; background: var(--karta2); }
+.uzup h3 { margin: 0 0 6px; font-size: 15px; }
+.uzup summary { cursor: pointer; font-weight: 600; margin: 6px 0; }

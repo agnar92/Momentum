@@ -222,7 +222,95 @@
         return karta(agreguj(dane), Object.assign({ data: daty[daty.length - 1] || null }, meta));
     }
 
-    const API = { czescDane, normalizuj, agreguj, kontrole, kursZAI, karta, zOdpowiedzi, liczba, POLA_ROK, POLA_KW, POLA_NOT, ROZNICA };
+    // ---------- uzupełnianie braków w kartach z naszej listy (użytkownik, grudzień 2026: „jeżeli nie ma danych, to zaznaczyć … zapytać AI,
+    // czy da radę to skądś wziąć”) — AI dopisuje TYLKO puste komórki; nasze dane są nadrzędne ----------
+    // kolumny hist.y, które AI może uzupełnić: [indeks, pole w odpowiedzi, opis]
+    const UZUP = [[1, "przychody", "przychody"], [5, "ebit", "EBIT"], [2, "zysk_netto", "zysk netto"], [6, "skup_akcji", "skup akcji"], [7, "dywidendy", "dywidendy"], [8, "akcje_mln", "liczba akcji"]];
+
+    /** Znajduje JSON z polem "dane_finansowe" w odpowiedzi modelu (blok ```json albo surowy obiekt; ostatni pasujący). */
+    function znajdzDane(tekst, czysty) {
+        const t = String(tekst || ""), kand = [], re = /```(?:json)?\s*([\s\S]*?)```/g;
+        let m;
+        while ((m = re.exec(t))) kand.push(m[1]);
+        for (let i = t.indexOf("{"); i >= 0; i = t.indexOf("{", i + 1)) {
+            let gl = 0, nap = false, e = false, o = null;
+            for (let j = i; j < t.length; j++) {
+                const c = t[j];
+                if (nap) { if (e) e = false; else if (c === "\\") e = true; else if (c === "\"") nap = false; continue; }
+                if (c === "\"") nap = true; else if (c === "{") gl++; else if (c === "}" && --gl === 0) { o = t.slice(i, j + 1); break; }
+            }
+            if (o && o.includes("\"dane_finansowe\"")) { kand.push(o); i += o.length - 1; }
+        }
+        for (const x of kand.reverse()) { try { const d = JSON.parse(x.trim()); if (d && typeof d === "object" && d.dane_finansowe) return d; } catch { /* dalej */ } }
+        const AI_ = wezel ? null : root.AI;
+        return czysty || !AI_ || !AI_.oczysc ? null : znajdzDane(AI_.oczysc(t), true);
+    }
+
+    /** Czego brakuje w karcie: puste komórki w 6 ostatnich latach obrotowych i ile lat dopisać przed pierwszym (historia < 6 lat). */
+    function braki(karta) {
+        const y = (((karta || {}).hist || {}).y || []).filter((r) => r && r[1] != null), ost6 = y.slice(-6);
+        const puste = [];
+        ost6.forEach((r) => UZUP.forEach(([i, k, n]) => { if (r[i] == null) puste.push({ rok: r[0], k, n }); }));
+        return { puste, wczesniej: Math.max(0, 6 - ost6.length), pierwszy: y.length ? y[0][0] : null, lata: ost6 };
+    }
+
+    /** Prompt o brakujące liczby (spółka z naszej listy). Podaje nasze wartości, żeby AI trzymało się tej samej definicji. */
+    function promptUzupelnienia(karta, rynek) {
+        const usa = rynek !== "GPW", wal = usa ? "USD" : "PLN", b = braki(karta), f = (v) => v == null ? "BRAK" : String(Math.round(v / 1e5) / 10);
+        const nasze = b.lata.map((r) => `  ${r[0]}: ${UZUP.map(([i, , n]) => `${n} ${f(r[i])}`).join(", ")}`).join("\n");
+        const ebitZr = (karta.m || {}).ebit_zr;
+        return `Jesteś analitykiem finansowym. W moich danych spółki ${karta.n || karta.t} (ticker ${karta.t}, ${usa ? "giełda USA" : "GPW"}) brakuje kilku liczb. Uzupełnij TYLKO braki, przepisując je z raportów rocznych ${usa ? "(10-K / 20-F / 40-F z SEC EDGAR; dla lat przed debiutem — prospekt S-1 / F-1)" : "(raporty roczne, prospekt emisyjny; ewentualnie biznesradar.pl jako zestawienie)"}.
+
+Moje dane (lata obrotowe, mln ${wal}; BRAK = brakuje):
+${nasze || "  (brak lat obrotowych)"}
+${b.wczesniej ? `\nPotrzebuję też ${b.wczesniej} ${b.wczesniej === 1 ? "roku" : "lat"} obrotowych PRZED ${b.pierwszy ? b.pierwszy.slice(0, 10) : "pierwszym rokiem powyżej"} (najstarszy pierwszy) — wszystkie pola.\n` : ""}
+Zasady:
+- przepisuj liczby z raportów, NIE szacuj; czego nie ma w dokumencie, wpisz null;
+- kwoty w MILIONACH ${wal} (jeśli spółka raportuje w innej walucie — przelicz jednym bieżącym kursem i podaj go w "przeliczenie");
+- trzymaj się definicji moich liczb: EBIT = zysk operacyjny${ebitZr === "przed_pod" ? " — u mnie to zysk przed opodatkowaniem (bank / ubezpieczyciel), podaj to samo" : ebitZr === "przed_pod_odsetki" ? " — u mnie to zysk przed opodatkowaniem + koszty odsetek (spółka nie podaje linii „zysk operacyjny”), podaj to samo" : "; bank / ubezpieczyciel: zysk przed opodatkowaniem"}; liczba akcji = średnia ważona rozwodniona (mln szt.); dywidendy i skup akcji = kwoty wypłacone w roku (przepływy pieniężne, dodatnio);
+- możesz podać też pola, które już mam — porównam je z moimi (zgodność potwierdza, że definicje się zgadzają);
+- przy każdym roku "zrodlo" (dokument, strona lub link).
+
+Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
+{
+  "model": "nazwa i wersja modelu",
+  "dane_finansowe": {
+    "waluta": "${wal}",
+    "przeliczenie": {"z_waluty": null, "kurs": null, "data": null},
+    "lata": [{"koniec": "RRRR-MM-DD", ${UZUP.map(([, k]) => `"${k}": 0`).join(", ")}, "zrodlo": ""}]
+  }
+}`;
+    }
+
+    /** Karta z uzupełnionymi brakami: AI wypełnia TYLKO puste komórki hist.y (rok dopasowany ± 20 dni) i dopisuje lata sprzed pierwszego roku.
+        Nasze wartości zostają; gdzie AI podało też naszą liczbę, sprawdzamy zgodność (> 5 % różnicy = uwaga). Metodę liczy SILNIK od nowa.
+        `odp` = [{model, data, ai}], `ix` = notowania indeksów. Zwraca nową kartę (albo tę samą, gdy nic nie uzupełniono). */
+    function uzupelnij(karta, rynek, odp, ix, rynekR1) {
+        const dane = (odp || []).map((o) => { const d = znajdzDane(o.ai); const n = d ? normalizuj(Object.assign({}, d, { dane_finansowe: Object.assign({ notowania: {}, prognoza: {} }, d.dane_finansowe) })) : null; if (n && !n.model) n.model = o.model; return n; }).filter(Boolean);
+        if (!dane.length) return karta;
+        const d = agreguj(dane), k = JSON.parse(JSON.stringify(karta)), y = k.hist.y, wpisane = [], niezgodne = [];
+        const pierwszy = y.length ? y[0][0] : null;
+        d.lata.forEach((r) => {
+            let w = y.find((x) => dni(x[0], r.koniec) <= 20);
+            if (!w) {
+                if (pierwszy && r.koniec >= pierwszy) return;           // dziury w środku historii nie dopisujemy jako nowych lat
+                w = [r.koniec, null, null, null, null, null, null, null, null];
+                y.push(w); y.sort((a, b) => a[0] < b[0] ? -1 : 1);
+            }
+            UZUP.forEach(([i, kl, n]) => {
+                const v = r[kl] == null ? null : (kl === "akcje_mln" ? r[kl] * MLN : r[kl] * MLN);
+                if (v == null) return;
+                if (w[i] == null) { w[i] = v; wpisane.push([w[0], n]); }
+                else if (Math.abs(v - w[i]) > ROZNICA * Math.max(Math.abs(w[i]), 1)) niezgodne.push([w[0], n, w[i], v]);
+            });
+        });
+        if (!wpisane.length && !niezgodne.length) return karta;
+        k.uzupelnienia_ai = { modele: d.modele || [d.model], wpisane, niezgodne, zrodla: d.lata.map((r) => [r.koniec, r.zrodlo]), rozbieznosci: d.rozbieznosci || [] };
+        if (wpisane.length) k.metoda = SILNIK.ocena(k, rynek, rynekR1, ix || {});
+        return k;
+    }
+
+    const API = { znajdzDane, braki, promptUzupelnienia, uzupelnij, UZUP, czescDane, normalizuj, agreguj, kontrole, kursZAI, karta, zOdpowiedzi, liczba, POLA_ROK, POLA_KW, POLA_NOT, ROZNICA };
     if (wezel) module.exports = API;
     else root.RAPORT = API;
 })(typeof window !== "undefined" ? window : this);

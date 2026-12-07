@@ -66,7 +66,7 @@
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         return krok(1, "k1", "Skaner — cztery warunki wstępne", st,
             `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje (skup liczy się, gdy liczba akcji naprawdę maleje, a nie tylko równoważy emisje)" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
-            rows + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>. Skaner to tylko punkt zaczepienia — lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach).</p>`);
+            rows + uzupHTML() + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>. Skaner to tylko punkt zaczepienia — lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach).</p>`);
     }
 
     // ---------- 2. Historia wyników ----------
@@ -614,6 +614,55 @@
         });
     }
 
+    // ---------- braki danych → „Uzupełnij z AI” (użytkownik, grudzień 2026: „jeżeli nie ma danych, to zaznaczyć … zapytać AI, czy da radę to skądś
+    // wziąć”). AI dopisuje TYLKO puste komórki lat obrotowych; nasze liczby są nadrzędne. Odpowiedzi: fundamenta_uzupelnienia_v1 {ID: {odp: [{model, data, ai}]}} ----------
+    const KEY_UZ = "fundamenta_uzupelnienia_v1";
+    let K0 = null;          // karta z naszych danych przed uzupełnieniem
+    function uzupHTML() {
+        if (!K0) return "";
+        const b = RAPORT.braki(K0), u = K.uzupelnienia_ai, odp = (load(KEY_UZ, {})[ID] || {}).odp || [];
+        const brakSk = O.skaner.filter((c) => c.v == null && c.k !== "kapitalizacja");
+        if (!b.puste.length && !b.wczesniej && !odp.length && !brakSk.length) return "";
+        const lataBr = [...new Set(b.puste.map((x) => x.rok.slice(0, 4)))];
+        const opisBr = [b.puste.length ? `puste pola w latach ${lataBr.join(", ")} (${[...new Set(b.puste.map((x) => x.n))].join(", ")})` : "",
+            b.wczesniej ? `${b.wczesniej} ${b.wczesniej === 1 ? "rok" : "lat"} historii przed ${rokEt(b.pierwszy)} (do 5-letniego CAGR potrzeba 6 lat)` : ""].filter(Boolean).join("; ");
+        const wp = u ? u.wpisane.map(([r, n]) => `${rokEt(r)} ${n}`).join(", ") : "";
+        const nz = u ? u.niezgodne.map(([r, n, a, c]) => `<li>${esc(rokEt(r))} ${esc(n)}: nasze ${kwota(a, WAL)}, AI ${kwota(c, WAL)}</li>`).join("") : "";
+        return `<div class="uzup" id="uzup"><h3>${u && u.wpisane.length ? "✓ Uzupełnione z AI" : "Brakuje danych — uzupełnij z AI"}</h3>
+          ${opisBr ? `<p class="male">W naszych danych: ${esc(opisBr)}. Przez brak liczby warunek ma status „brak” i spółka może wypaść ze skanera.</p>` : ""}
+          ${u ? `<p class="male">${u.wpisane.length ? `AI (${esc(u.modele.join(", "))}) uzupełniło: <b>${esc(wp)}</b>. Metoda policzona od nowa z tymi liczbami (tylko w tej przeglądarce).` : "Odpowiedź AI nie wypełniła żadnej pustej komórki."}</p>
+            ${nz ? `<p class="male minus">Liczby AI różne od naszych o ponad 5 % — sprawdź, czy definicje się zgadzają (zostają nasze):</p><ul class="male">${nz}</ul>` : ""}
+            <details class="tabela"><summary>Źródła</summary><ul class="male">${u.zrodla.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("")}</ul></details>` : ""}
+          <details${odp.length ? "" : " open"}><summary>Prompt i odpowiedź AI</summary>
+            <p class="male mut">Skopiuj prompt do modelu z dostępem do internetu (np. ChatGPT, Claude, Gemini), wklej JSON poniżej. Kilka modeli = mediana, różnice ponad 5 % zaznaczone.</p>
+            <div class="prompt-box"><pre id="uz-prompt">${esc(RAPORT.promptUzupelnienia(K0, RYNEK))}</pre><button id="uz-kopiuj">Kopiuj prompt</button></div>
+            <textarea id="uz-odp" rows="5" placeholder="Wklej odpowiedź AI (JSON z dane_finansowe)" style="width:100%;margin-top:8px"></textarea>
+            <p><button id="uz-dodaj" class="glowny">Dodaj odpowiedź</button> <span id="uz-blad" class="blad" hidden></span></p></details>
+          ${odp.length ? `<p class="male">Odpowiedzi: ${odp.map((o) => `${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button>`).join(" · ")} <button id="uz-reset">Usuń uzupełnienia</button></p>` : ""}</div>`;
+    }
+    function podlaczUzup() {
+        const box = $("uzup");
+        if (!box) return;
+        const zapisz = (f) => { const all = load(KEY_UZ, {}); const w = all[ID] || { odp: [] }; w.odp = f(w.odp || []); if (w.odp.length) all[ID] = w; else delete all[ID]; save(KEY_UZ, all); location.reload(); };
+        box.addEventListener("click", (e) => {
+            const id = e.target.id;
+            if (id === "uz-kopiuj") {
+                const b = e.target;
+                (navigator.clipboard ? navigator.clipboard.writeText($("uz-prompt").textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; }).catch(() => { const r = document.createRange(); r.selectNodeContents($("uz-prompt")); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono — skopiuj"; });
+            } else if (id === "uz-dodaj") {
+                const t = $("uz-odp").value, d = RAPORT.znajdzDane(t);
+                if (!d) { $("uz-blad").hidden = false; $("uz-blad").textContent = "Nie znalazłem JSON-a z polem „dane_finansowe”."; return; }
+                const m = String(d.model || "model").trim() || "model";
+                zapisz((l) => l.filter((o) => o.model !== m).concat([{ model: m, data: new Date().toISOString().slice(0, 10), ai: t }]));
+            } else if (id === "uz-reset") {
+                if (window.confirm("Usunąć wszystkie uzupełnienia z AI dla tej spółki?")) zapisz(() => []);
+            } else if (e.target.dataset.uzUsun) {
+                const m = e.target.dataset.uzUsun;
+                if (window.confirm("Usunąć odpowiedź " + m + "?")) zapisz((l) => l.filter((o) => o.model !== m));
+            }
+        });
+    }
+
     // spółka spoza naszej listy: karta z liczb przepisanych przez AI w zakładce Analiza (RAPORT + SILNIK = ten sam kod metody)
     function kartaAI(ix) {
         const p = load(KEY_PRZ, {})[ID], o = (load("fundamenta_przeglad_obs_v1", []).find((x) => (x.market || "USA") + ":" + x.t === ID)) || {};
@@ -639,7 +688,11 @@
     fetch(sciezka, { cache: "no-cache" }).then((r) => r.ok ? r.json() : r.status === 404 ? null : Promise.reject(Error("HTTP " + r.status)))
         .then((k) => indeksy.then((ix) => {
             IX = ix || {};
-            if (k) return k;
+            if (k) {
+                K0 = k;
+                const odp = (load(KEY_UZ, {})[ID] || {}).odp;
+                return odp && odp.length && k.metoda ? RAPORT.uzupelnij(k, RYNEK, odp, IX, k.metoda.rynek_r1) : k;
+            }
             const a = kartaAI(IX);          // nasze dane są nadrzędne — raport z AI tylko dla spółek spoza listy
             if (!a) throw Error("tej spółki nie ma w naszych danych. Dodaj ją w zakładce Analiza (Inne spółki do analizy) i wklej odpowiedź AI z liczbami — powstanie karta z danych z AI");
             return a;
@@ -649,6 +702,6 @@
         document.title = (K.n || T) + " · Fundamenta";
         $("analiza").innerHTML = naglowek() + (K.zrodlo === "AI" ? raportAIHTML() : "") + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div>';
-        podlacz(); rysujWycene();
+        podlacz(); podlaczUzup(); rysujWycene();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();
