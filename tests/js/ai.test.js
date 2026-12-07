@@ -297,12 +297,3 @@ test("prompt dla listy momentum: dane, ranking, rozdzielenie na spółki, tylko 
     assert.ok(h.includes("niepotwierdzony"));
     assert.equal(AI.rozdzielListe("brak json", ["A"]), null);
 });
-
-test("stratyMiekkie: liczą się tylko Twoje decyzje", () => {
-    const AIm = require("../../docs/js/ai.js");
-    const [a, b, c] = AIm.PYT_AI.map(([k]) => k);
-    const st = AIm.stratyMiekkie({ t: { [a]: 1, [b]: 0.5, [c]: 0 }, d: { [a]: "ja", [b]: "ja", [c]: "auto" } });
-    assert.equal(st.length, AIm.PYT_AI.length - 1);
-    assert.deepEqual(st.slice(0, 2).map((x) => [x.k, x.ile, x.s]), [[b, 0.5, "czesciowo"], [c, 1, "nie"]]);
-    assert.equal(st[2].s, "czeka");
-});

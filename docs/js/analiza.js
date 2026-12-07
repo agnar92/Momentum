@@ -336,13 +336,7 @@
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
             reszta = { gora: reszta + AI.sentymentHTML(a.sentyment, esc) + kursAIHTML(a, zrodla), dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + swot + obietnice + kpi };
         }
-        // tło z analizy zbiorczej (zadanie AI z plikiem): powiązania z innymi spółkami, wspólne tematy rynkowe, koncentracja
-        const tl = typeof ZAD !== "undefined" ? ZAD.tloSpolki(localStorage, T) : null;
-        const tloBox = tl ? `<div class="kurs-box tlo-box"><h3 style="margin:0 0 6px">Powiązania i tło rynkowe <small class="mut">(analiza zbiorcza)</small></h3>
-          ${tl.rank ? `<p class="male"><b>Ranking AI: ${tl.rank.miejsce}. z ${tl.rank.z}</b> <small class="mut">(${esc(tl.rank.model || "")} · ${esc(tl.rank.data || "")})</small>${tl.rank.dlaczego ? ` — ${esc(tl.rank.dlaczego)}` : ""}</p>` : ""}
-          ${tl.por ? ZAD.porHTML(Object.assign({ kryterium: "", podsumowanie: "", rozne: [], ryzyka: [] }, tl.por), esc, { t: T }) : ""}
-          ${tl.tlo ? ZAD.tloHTML(tl, esc, { t: T }) : ""}<p class="mut male">Pełne porównanie i korelacja kursów: <a href="przeglad.html#prz-zad">Analiza → Podsumowanie analizy zbiorczej</a>.</p></div>` : "";
-        return `${blad}<div class="ai-wynik">${reszta.gora || ""}${tloBox}
+        return `${blad}<div class="ai-wynik">${reszta.gora || ""}
             ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt powyżej."}</p><div class="ai-siatka">${czeka}</div>` : ""}
             ${przyjete ? `<h3 style="margin-top:14px">Rozstrzygnięte</h3>${przyjete}` : ""}${reszta.dol || ""}</div>`;
     }

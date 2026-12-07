@@ -91,37 +91,6 @@
         return suma(sk || r.sk) + suma(r.h) + ((kl || krotka(r)).rok_po_roku ? 1 : 0) + suma((r.fz || []).slice(0, 6))
             + (r.sz ? suma(r.sz) : Math.max(0, 2 - (r.sp || 0)));   // sygnały sprzedaży: „nie dotyczy” (ok) = 1, sygnał lub brak danych = 0
     }
-    // za co spółka straciła punkty (użytkownik, grudzień 2026: „nie ufam kolejności” → przy każdej spółce: czego brakuje i czym różni się od spółki wyżej)
-    const PUNKTY_N = {
-        sk: ["przychody 5 l. (CAGR)", "EBIT 5 l. (CAGR)", "kapitalizacja", "lata z wypłatami"],
-        h: ["regularne przychody", "regularny EBIT", "dźwignia operacyjna", "trend kursu"],
-        fz: ["zysk potwierdzony gotówką (CFO)", "CFO rośnie", "FCF dodatni", "dług ÷ kapitał", "płynność bieżąca", "wypłaty z FCF, nie z długu"],
-        sz: ["sygnał: nie dowozi wyników", "sygnał: przewartościowanie"],
-    };
-    /** Straty punktów: [{k, n, s, ile}] (ile = 1 albo ½), w kolejności kroków metody. */
-    function punktyStraty(r, sk, kl) {
-        const l = [];
-        const dodaj = (gr, st) => PUNKTY_N[gr].forEach((n, i) => { const v = (st || [])[i], ile = 1 - pkt(v); if (ile > 0) l.push({ k: gr + i, n, s: v || "brak", ile }); });
-        dodaj("sk", sk || r.sk); dodaj("h", r.h);
-        if (!(kl || krotka(r)).rok_po_roku) l.push({ k: "rpr", n: "przychody rok po roku (5 z 5)", s: "nie", ile: 1 });
-        dodaj("fz", (r.fz || []).slice(0, 6));
-        if (r.sz) dodaj("sz", r.sz);
-        else if (r.sp) l.push({ k: "sp", n: "sygnały sprzedaży", s: "nie", ile: Math.min(2, r.sp) });
-        return l;
-    }
-    const ORD_WYC = { bardzo_tanio: 0, atrakcyjnie: 1, odpowiednio: 2, raczej_drogo: 3, drogo: 4 };
-    /** Dlaczego `a` stoi przed `b` przy sortowaniu „od najlepszej” (punkty → wycena → wzrost ÷ C/Z): jedno zdanie. */
-    function dlaczegoWyzej(a, b) {
-        if (!a || !b) return "";
-        const fmt = (x) => String(x).replace(".", ",");
-        if (a.pk !== b.pk) {
-            const sa = new Set((a.straty || []).map((x) => x.k + x.ile)), roz = (b.straty || []).filter((x) => !sa.has(x.k + x.ile)).map((x) => x.n);
-            return `${a.t} ma ${fmt(a.pk)} pkt, ${b.t} ${fmt(b.pk)}${roz.length ? ` — ${b.t} traci za: ${roz.join(", ")}` : ""}`;
-        }
-        const ea = ORD_WYC[a.et] ?? 9, eb = ORD_WYC[b.et] ?? 9;
-        if (ea !== eb) return `tyle samo punktów (${fmt(a.pk)}) — ${a.t} ma lepszą wycenę (${(WYCENA[a.et] || {}).t || "–"} vs ${(WYCENA[b.et] || {}).t || "brak"})`;
-        return `tyle samo punktów i ta sama wycena — ${a.t} ma wyższy wzrost zysku ÷ C/Z (${a.st != null ? fmt(a.st.toFixed(2)) : "–"} vs ${b.st != null ? fmt(b.st.toFixed(2)) : "–"})`;
-    }
 
     // --- słowniki etykiet ---
     const WYCENA = {
@@ -192,7 +161,7 @@
           <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, PUNKTY_N, punktyStraty, dlaczegoWyzej, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

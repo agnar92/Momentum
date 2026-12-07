@@ -61,14 +61,3 @@ test("ruch kursu: znaczniki fazy i fundamentów, blok z sygnałami późnej fazy
     assert.ok(h.includes("emisja") && h.includes("+250%") && h.includes("wyszedł ze straty"));
     assert.equal(Mx.ruchHTML(null), "");
 });
-
-test("punkty: za co spółka straciła punkty i dlaczego stoi niżej", () => {
-    const M = require("../../docs/js/metoda.js");
-    const r = { t: "A", sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "ok"], fz: ["czesc", "ok", "ok", "ok", "ok", "brak"], sz: ["ok", "nie"], wr: [1, 2, 3, 4, 5, 6], wd: "spelnia" };
-    const st = M.punktyStraty(r);
-    assert.deepEqual(st.map((x) => [x.n, x.ile]), [["zysk potwierdzony gotówką (CFO)", 0.5], ["wypłaty z FCF, nie z długu", 1], ["sygnał: przewartościowanie", 1]]);
-    assert.equal(M.punkty(r), M.PUNKTY_MAX - st.reduce((a, x) => a + x.ile, 0));
-    const a = { t: "A", pk: 17, straty: [], et: "odpowiednio" }, b = { t: "B", pk: 16.5, straty: [{ k: "fz0", n: "zysk potwierdzony gotówką (CFO)", ile: 0.5 }], et: "bardzo_tanio" };
-    assert.match(M.dlaczegoWyzej(a, b), /A ma 17 pkt, B 16,5 — B traci za: zysk potwierdzony gotówką \(CFO\)/);
-    assert.match(M.dlaczegoWyzej({ t: "A", pk: 16, et: "bardzo_tanio" }, { t: "B", pk: 16, et: "odpowiednio" }), /tyle samo punktów \(16\) — A ma lepszą wycenę/);
-});
