@@ -28,7 +28,7 @@ test("plik zadania: zasady raz, zakres i twarde dane przy spółce", () => {
     assert.match(Z.wiadomosc(z), /W załączniku plik zadania Z1/);
     assert.match(Z.wiadomosc(z), /PLIK DO POBRANIA fundamenta-wyniki-Z1-p1\.json/);
     assert.match(Z.wiadomosc(z), /```json/);
-    assert.match(z.co_oddac[3], /fundamenta-wyniki-Z1\.json/);
+    assert.match(z.co_oddac[3], /fundamenta-wyniki-Z1-podsumowanie\.json/);
     assert.match(Z.wiadomosc(z, true), /"zadanie": "Z1"/);
 });
 
@@ -166,4 +166,24 @@ test("korelacja tygodniowych zmian kursu", () => {
     const pr = Z.pary(k);
     assert.equal(pr.length, 3);
     assert.equal(pr[0].a + pr[0].b, "AB");
+});
+
+test("wyniki tolerancyjnie: podsumowanie bez spółek, mapa spółek, tablica, przecinek na końcu, ucięty JSON", () => {
+    const znane = ["USA:AVGO", "USA:NVDA"];
+    const pod = Z.rozdziel(JSON.stringify({ zadanie: "Z3", model: "GPT", ranking: [{ ticker: "NVDA", dlaczego: "a" }], porownanie: { podsumowanie: "p" } }), {}, znane);
+    assert.equal(pod.wpisy.length, 0);
+    assert.equal(pod.ranking[0].t, "NVDA");
+    assert.ok(pod.porownanie);
+    const mapa = Z.rozdziel('Plan…\n```json\n{"model": "GPT", "spolki": {"AVGO": {"kurs_vs_fundamenty": {"co_widzi_rynek": "x"},},},}\n```', {}, znane);
+    assert.deepEqual(mapa.wpisy.map((w) => w.id), ["USA:AVGO"]);
+    const tab = Z.rozdziel(JSON.stringify([{ ticker: "NVDA", rynek: "USA", kurs_vs_fundamenty: { co_widzi_rynek: "y" } }]), {}, znane);
+    assert.deepEqual(tab.wpisy.map((w) => w.id), ["USA:NVDA"]);
+    const dwie = Z.rozdziel(JSON.stringify({ model: "GPT", spolki: [{ ticker: "AVGO", rynek: "USA", oceny: {} , kurs_vs_fundamenty: { co_widzi_rynek: "x" } }] }) + "\n" + JSON.stringify({ model: "GPT", spolki: [{ ticker: "NVDA", rynek: "USA", kurs_vs_fundamenty: { co_widzi_rynek: "y" } }] }), {}, znane);
+    assert.equal(dwie.wpisy.length, 2);
+    assert.equal(Z.rozdziel('{"model": "GPT", "spolki": [{"ticker": "AVGO", "kurs_vs_fundamenty": {"co_widzi_rynek": "x"', {}, znane), null);
+    assert.match(Z.diagnoza('{"model": "GPT", "spolki": [{"ticker": "AVGO"'), /ucięty/);
+    assert.match(Z.diagnoza("Oto analiza: NVDA wygląda dobrze."), /zwykłym tekstem/);
+    assert.match(Z.diagnoza('{"a": 1}'), /pola: a/);
+    const z = Z.zbuduj([{ t: "MRNA", rynek: "USA", zakres: "kurs", rz }], "2026-12-07", "Z3");
+    assert.match(Z.wiadomosc(z), /-podsumowanie\.json BEZ spółek/);
 });

@@ -248,9 +248,10 @@
         const bl = $("zad-blad");
         const znane = ZAD.wybrane(localStorage).concat(momWsz.map((r) => id(r.p)));
         const roz = ZAD.rozdziel(tekst, ZAD.zadania(localStorage), znane);
-        if (!roz || !roz.wpisy.length) {
+        const ogolne = roz && (roz.tlo || roz.porownanie || roz.ranking.length);
+        if (!roz || (!roz.wpisy.length && !ogolne)) {
             bl.hidden = false;
-            bl.textContent = roz ? `W wynikach nie ma spółek z zadania${roz.obce.length ? " (pominięte: " + roz.obce.join(", ") + ")" : ""}.` : "Nie znalazłem JSON-a z polem „spolki”. Wczytaj plik wyników albo wklej całą odpowiedź modelu.";
+            bl.textContent = roz ? `W wynikach nie ma spółek z zadania${roz.obce.length ? " (pominięte: " + roz.obce.join(", ") + ")" : ""}.` : ZAD.diagnoza(tekst);
             return;
         }
         const model = $("zad-model").value.trim() || roz.model || "model";
@@ -258,8 +259,9 @@
         // uzupełnienie („dopytaj o braki”) łączy się z poprzednią odpowiedzią tego modelu — puste pola nie kasują starych
         roz.wpisy.forEach((x, i) => { const w = miekkie()[x.id]; zapiszMiekka(x.id, AI.dodajOdpowiedz(w, roz.uzupelnienie ? ZAD.scalZWpisem(w, model, x.tekst) : x.tekst, model, kw[i] || "", dzis())); });
         const tl = ZAD.zapiszTlo(localStorage, roz, model, dzis());
-        zadInfo = `${roz.uzupelnienie ? "Uzupełniono" : "Dodano"} wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.`
-            + (roz.brak.length ? ` Jeszcze bez wyniku: ${roz.brak.map((x) => x.split(":")[1]).join(", ")}.` : "")
+        zadInfo = (roz.wpisy.length ? `${roz.uzupelnienie ? "Uzupełniono" : "Dodano"} wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.` : `Dodano podsumowanie modelu ${model} (bez spółek).`)
+            // paczki wczytywane osobno: brak = spółki zadania bez żadnej odpowiedzi tego modelu (także z wcześniej wczytanych paczek)
+            + ((b) => b.length ? ` Jeszcze bez wyniku tego modelu: ${b.map((x) => x.split(":")[1]).join(", ")} — wczytaj kolejne paczki.` : "")(roz.brak.filter((x) => !ZAD.odpModelu(miekkie()[x], model)))
             + (roz.obce.length ? ` Pominięte (spoza zadania): ${roz.obce.join(", ")}.` : "")
             + (roz.ranking.length ? ` Ranking: ${roz.ranking.length} spółek${roz.ranking.some((x) => x.dlaczego) ? " z uzasadnieniem" : " bez uzasadnień"}.` : "")
             + (roz.porownanie ? ` Porównanie: ${roz.porownanie.najlepsze.length} najlepszych, ${roz.porownanie.wplywy.length} wpływów.` : "")

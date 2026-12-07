@@ -80,7 +80,7 @@
                 "1. Teraz: krótki PLAN zwykłym tekstem (podział na paczki, przy każdej spółce jedno zdanie: co i gdzie sprawdzisz).",
                 `2. Zaraz po planie: paczka 1 jako plik do pobrania fundamenta-wyniki-${id}-p1.json (jeden obiekt JSON według "format_odpowiedzi"; bez pliku — jeden blok \`\`\`json).`,
                 `3. Po każdym moim „dalej”: kolejna paczka tak samo (-p2, -p3 …).`,
-                `4. Na końcu: plik fundamenta-wyniki-${id}.json — wszystkie spółki, "ranking" z uzasadnieniem przy każdej spółce, pełne "porownanie" i pełne "tlo".`,
+                `4. Na końcu: MAŁY plik fundamenta-wyniki-${id}-podsumowanie.json — BEZ spółek: tylko "ranking" z uzasadnieniem przy każdej spółce, pełne "porownanie" i pełne "tlo". Nie łącz paczek w jeden duży plik — aplikacja łączy je sama.`,
                 "Poza planem żadnych streszczeń ani analiz zwykłym tekstem — wszystko w pliku JSON.",
             ],
             jak_pracowac: [
@@ -88,7 +88,7 @@
                 "Zaraz po planie zrób paczkę 1. Dla KAŻDEJ spółki osobno przeszukaj sieć (raporty i komunikaty spółki, rejestry, decyzje regulatorów, agregatory konsensusu, media finansowe) i przygotuj dokładnie te części, które są w jej polu \"zakres\", według \"zasady\", \"pola\" i \"wymagania\". Liczby (SMA10, kapitalizacja, ceny scenariuszy) policz narzędziem do kodu.",
                 "Wynik każdej paczki oddaj jako PLIK DO POBRANIA fundamenta-wyniki-" + id + "-pN.json (N = numer paczki), utworzony narzędziem do plików / kodu (np. Python: json.dump(dane, plik, ensure_ascii=False, indent=1)). Plik = JEDEN poprawny obiekt JSON według \"format_odpowiedzi\" (tylko spółki z tej paczki). Gdy nie możesz utworzyć pliku: ten sam JSON w jednym bloku ```json, bez komentarzy, bez skrótów „…” i bez tekstu w środku. Nie opisuj wyników zwykłym tekstem — wszystko, także uzasadnienia, jest w polach JSON-a. Potem czekaj na moje „dalej” i rób następną paczkę.",
                 "W każdej paczce dodaj pola \"tlo\" (zasady \"tlo\") i \"porownanie\" (zasady \"porownanie\") dla jej spółek — relacje i wpływy szukaj też z wcześniejszymi paczkami i ze spółkami spoza zadania.",
-                "Po ostatniej paczce porównaj WSZYSTKIE spółki zadania (także te tylko z analizą miękką) i ułóż \"ranking\" od najlepszej do najgorszej inwestycji teraz — przy każdej spółce miejsce i 1–2 zdania uzasadnienia z liczbami. Zbuduj pełne \"porownanie\" i pełne \"tlo\" dla WSZYSTKICH spółek naraz (połącz paczki, uzupełnij powiązania między paczkami). Potem utwórz plik do pobrania fundamenta-wyniki-" + id + ".json ze WSZYSTKIMI spółkami, rankingiem, porównaniem i tłem. Jeśli nie możesz utworzyć pliku, wypisz pełny JSON w jednym bloku ```json.",
+                "Po ostatniej paczce porównaj WSZYSTKIE spółki zadania (także te tylko z analizą miękką) i ułóż \"ranking\" od najlepszej do najgorszej inwestycji teraz — przy każdej spółce miejsce i 1–2 zdania uzasadnienia z liczbami. Zbuduj pełne \"porownanie\" i pełne \"tlo\" dla WSZYSTKICH spółek naraz (uzupełnij powiązania między paczkami). Oddaj je jako MAŁY plik do pobrania fundamenta-wyniki-" + id + "-podsumowanie.json: {\"zadanie\", \"model\", \"data\", \"ranking\", \"porownanie\", \"tlo\"} — BEZ pola \"spolki\" i bez powtarzania analiz spółek. NIE łącz paczek w jeden duży plik (aplikacja łączy je sama). Jeśli nie możesz utworzyć pliku, wypisz ten JSON w jednym bloku ```json.",
                 "Fakty tylko ze źródłami (link i data). Nie zmyślaj liczb ani dat — ale nie zostawiaj pustych pól, które da się wypełnić ze źródeł z \"wymagania\". Pole \"ticker\" i \"rynek\" przepisz dokładnie z zadania, pole \"zadanie\" = " + id + ".",
                 "Nie proponuj liczby pozycji, ich wielkości ani poziomów wyjścia — o tym decyduję sam.",
             ],
@@ -107,11 +107,11 @@
         const id = z.zadanie;
         const w = `Jesteś doświadczonym analitykiem giełdowym z dostępem do internetu i narzędziem do kodu. ${zTekstem ? "Poniżej" : "W załączniku"} plik zadania ${id} (JSON, ${z.spolki.length} spółek). Przeczytaj go w całości i pracuj według pól "jak_pracowac", "wymagania", "zasady" i "pola". Pracuj dokładnie, nie szybko — lepiej mniej spółek w paczce niż puste pola.
 
-CO MASZ MI ODDAĆ (ważne — nie opisuj wyników zwykłym tekstem):
+CO MASZ MI ODDAĆ (ważne — nie opisuj wyników zwykłym tekstem; każdy plik ma być kompletnym, zamkniętym JSON-em — jeśli paczka jest za duża, zrób mniejszą):
 1. Teraz: krótki PLAN zwykłym tekstem — podział spółek na paczki i przy każdej spółce jedno zdanie, co i gdzie sprawdzisz.
 2. Zaraz po planie: wynik paczki 1 jako PLIK DO POBRANIA fundamenta-wyniki-${id}-p1.json. Utwórz go narzędziem do plików / kodu (np. Python: json.dump(dane, plik, ensure_ascii=False, indent=1)). Plik to JEDEN obiekt JSON dokładnie w formacie z pola "format_odpowiedzi" zadania, z polem "zadanie": "${id}". Jeśli nie możesz utworzyć pliku, wypisz ten sam JSON w jednym bloku \`\`\`json — bez komentarzy, bez skrótów „…”, bez tekstu w środku.
 3. Po każdym moim „dalej”: następna paczka tak samo (plik -p2, -p3 …), każda z polami "porownanie" i "tlo" dla swoich spółek.
-4. Na końcu: plik fundamenta-wyniki-${id}.json ze WSZYSTKIMI spółkami oraz:
+4. Na końcu: MAŁY plik fundamenta-wyniki-${id}-podsumowanie.json BEZ spółek (nie łącz paczek w jeden duży plik — aplikacja zrobi to sama), tylko:
    - "ranking": wszystkie spółki od najlepszej do najgorszej inwestycji teraz, przy każdej miejsce i uzasadnienie z liczbami;
    - "porownanie": 3 najlepsze (dlaczego, nad kim mają przewagę, główne ryzyko, co musi się stać i do kiedy), najsłabsze, co na co wpływa (min. 5 wpływów z mechanizmem i przykładem z datą), różne źródła ryzyka, wspólne ryzyka;
    - "tlo": powiązania (dostawca / klient / konkurent / partner), tematy rynkowe z fazą, nastroje w sektorach, koncentracja.
@@ -120,18 +120,66 @@ Nie przepisuj pól wejściowych z zadania (nazwa, opis, kurs, moja_metoda, moje_
         return zTekstem ? w + "\n\n" + JSON.stringify(z, null, 1) : w;
     }
 
-    // wszystkie obiekty JSON z polem „spolki” w tekście (kilka paczek wklejonych naraz)
-    function obiekty(tekst) {
-        const wynik = [];
-        let t = String(tekst || "");
-        for (let i = 0; i < 50; i++) {
-            const z = AIx.znajdzJSON(t, false, "spolki");
-            if (!z || !Array.isArray(z.dane.spolki)) break;
-            wynik.unshift(z.dane);
-            if (z.start == null || z.start <= 0 || z.start >= t.length) break;
-            t = t.slice(0, z.start);   // znajdzJSON zwraca ostatni pasujący — szukamy dalej przed nim
+    // ---- czytanie wyników: tolerancyjnie (użytkownik, grudzień 2026: „Nie znalazłem JSON-a z polem »spolki« … ciągle ChatGPT dzieli na paczki,
+    // nie mogę wygenerować całego JSON-a”) — każda paczka osobno, podsumowanie bez „spolki”, tablica spółek, mapa {TICKER: {…}}, pojedyncza spółka ----
+    // wszystkie wartości JSON najwyższego poziomu ({…} i […]) w tekście: [{v, start, koniec}] + {ucięte: pozycja niezamkniętego nawiasu}
+    function skanuj(t) {
+        const l = [];
+        let ucinek = -1;
+        for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (c !== "{" && c !== "[") continue;
+            let gl = 0, nap = false, esc = false, j = i;
+            for (; j < t.length; j++) {
+                const d = t[j];
+                if (nap) { if (esc) esc = false; else if (d === "\\") esc = true; else if (d === "\"") nap = false; continue; }
+                if (d === "\"") nap = true;
+                else if (d === "{" || d === "[") gl++;
+                else if (d === "}" || d === "]") { gl--; if (!gl) break; }
+            }
+            if (j >= t.length) { if (c === "{" && ucinek < 0) ucinek = i; continue; }
+            const s = t.slice(i, j + 1);
+            let v = null;
+            try { v = JSON.parse(s); } catch { try { v = JSON.parse(s.replace(/,\s*([}\]])/g, "$1")); } catch { v = null; } }   // przecinek przed } / ]
+            if (v && typeof v === "object") { l.push({ v, start: i, koniec: j + 1 }); i = j; }
         }
-        return wynik;
+        return { l, ucinek };
+    }
+    const NIE_ANALIZA = new Set(["ticker", "symbol", "rynek", "miejsce", "dlaczego", "uzasadnienie", "nazwa", "model"]);
+    const toSpolka = (x) => !!x && typeof x === "object" && !Array.isArray(x) && !!(x.ticker || x.symbol) && Object.keys(x).some((k) => !NIE_ANALIZA.has(k));
+    const OGOLNE = ["ranking", "porownanie", "tlo"];
+    /** Wartość JSON → paczka {zadanie?, model?, spolki: [], ranking?, porownanie?, tlo?, …} albo null. */
+    function paczka(v) {
+        if (Array.isArray(v)) { const sp = v.filter(toSpolka).map((x) => Object.assign({ ticker: x.ticker || x.symbol }, x)); return sp.length ? { spolki: sp } : null; }
+        if (!v || typeof v !== "object") return null;
+        const d = Object.assign({}, v);
+        // wyniki zagnieżdżone, np. {"wyniki": {"spolki": …}} albo {"paczka_1": {…}}
+        if (!d.spolki && !OGOLNE.some((k) => d[k]) && !toSpolka(d)) {
+            const w = Object.values(d).filter((x) => x && typeof x === "object" && !Array.isArray(x) && (x.spolki || OGOLNE.some((k) => x[k])));
+            if (w.length === 1) return paczka(Object.assign({ zadanie: d.zadanie, model: d.model }, w[0]));
+        }
+        if (Array.isArray(d.spolki)) d.spolki = d.spolki.filter((x) => x && typeof x === "object").map((x) => Object.assign({ ticker: x.ticker || x.symbol }, x));
+        else if (d.spolki && typeof d.spolki === "object") d.spolki = Object.entries(d.spolki).filter(([, x]) => x && typeof x === "object").map(([k, x]) => Object.assign({ ticker: x.ticker || k }, x));
+        else if (toSpolka(d)) return { zadanie: d.zadanie, model: d.model, spolki: [d] };
+        else d.spolki = [];
+        return d.spolki.length || OGOLNE.some((k) => d[k] && (Array.isArray(d[k]) ? d[k].length : true)) ? d : null;
+    }
+    /** Wszystkie paczki wyników w tekście (kilka plików / bloków naraz; tablice paczek też). */
+    function obiekty(tekst) {
+        const t = String(tekst || ""), czyt = (x) => skanuj(x).l.flatMap((e) => Array.isArray(e.v) && e.v.some((y) => y && typeof y === "object" && (y.spolki || OGOLNE.some((k) => y[k]))) ? e.v : [e.v]).map(paczka).filter(Boolean);
+        const w = czyt(t);
+        return w.length ? w : czyt(AIx.oczysc(t));
+    }
+    /** Dlaczego nie da się wczytać tekstu — dla komunikatu w Analizie. */
+    function diagnoza(tekst) {
+        const t = String(tekst || "");
+        if (!t.trim()) return "Pusto — wczytaj plik albo wklej odpowiedź modelu.";
+        const sk = skanuj(t), sk2 = sk.l.length ? sk : skanuj(AIx.oczysc(t));
+        if (!sk2.l.length) return sk2.ucinek >= 0 || /[{[]/.test(t)
+            ? "JSON jest ucięty albo uszkodzony (nawias się nie zamyka) — model urwał odpowiedź. Napisz mu: „oddaj tę paczkę jeszcze raz jako plik .json, krócej: najwyżej 2 spółki”, albo wczytaj sam plik, który dał do pobrania."
+            : "W tekście nie ma JSON-a — model odpowiedział zwykłym tekstem. Napisz mu: „oddaj to jako plik .json według format_odpowiedzi”.";
+        const kl = [...new Set(sk2.l.flatMap((e) => Array.isArray(e.v) ? [] : Object.keys(e.v)))].slice(0, 12);
+        return `Jest JSON, ale bez spółek ani rankingu / porównania / tła (pola: ${kl.join(", ") || "brak"}). Wczytaj pliki paczek …-p1.json, …-p2.json (kilka naraz) albo wklej blok z polem "spolki".`;
     }
 
     /** Ranking z odpowiedzi: ["T", …] albo [{ticker, miejsce, dlaczego}] (kilka paczek: późniejsza wygrywa) → [{t, dlaczego}] w kolejności miejsc. */
@@ -141,7 +189,8 @@ Nie przepisuj pól wejściowych z zadania (nazwa, opis, kurs, moja_metoda, moje_
             const r = (Array.isArray(d.ranking) ? d.ranking : []).map((x, i) => x && typeof x === "object"
                 ? { t: rozbierz(x.ticker || x.spolka)[0], m: Number(x.miejsce) || i + 1, dlaczego: txt(x.dlaczego || x.uzasadnienie) }
                 : { t: rozbierz(x)[0], m: i + 1, dlaczego: "" }).filter((x) => x.t).sort((x, y) => x.m - y.m);
-            if (r.length) l = r.length >= l.length ? r : l.filter((x) => !r.some((y) => y.t === x.t)).concat(r);   // pełny ranking zastępuje ranking paczki
+            // pełny ranking zastępuje ranking paczki; krótszy tylko dopisuje uzasadnienia (kolejność zostaje) i nowe spółki na końcu
+            if (r.length) l = r.length >= l.length ? r : l.map((x) => { const y = r.find((z) => z.t === x.t); return y && y.dlaczego ? Object.assign({}, x, { dlaczego: y.dlaczego }) : x; }).concat(r.filter((y) => !l.some((x) => x.t === y.t)));
         });
         const w = [];
         l.forEach((x) => { if (!w.some((y) => y.t === x.t)) w.push({ t: x.t, dlaczego: x.dlaczego }); });
@@ -442,7 +491,7 @@ Model w polu "model" musi być ten sam co w pierwszej odpowiedzi (${rec.model ||
         </div>`;
     }
 
-    const API = { KEY_WYBOR, KEY_ZADANIA, KEY_TLO, PACZKA, ZAKRES, WYMAGANIA, normTlo, scalTlo, normPor, scalPor, scalOdp, scalZWpisem, odpModelu, braki, dopytaj, korelacje, pary, porHTML, rankingZ, czytajJSON, zapiszTlo, tla, tloSpolki, tloHTML, wybrane, ustaw, przelacz, zbuduj, wiadomosc, rozdziel, zapamietaj, zadania, obiekty };
+    const API = { diagnoza, paczka, KEY_WYBOR, KEY_ZADANIA, KEY_TLO, PACZKA, ZAKRES, WYMAGANIA, normTlo, scalTlo, normPor, scalPor, scalOdp, scalZWpisem, odpModelu, braki, dopytaj, korelacje, pary, porHTML, rankingZ, czytajJSON, zapiszTlo, tla, tloSpolki, tloHTML, wybrane, ustaw, przelacz, zbuduj, wiadomosc, rozdziel, zapamietaj, zadania, obiekty };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.ZAD = API;
 })(typeof window !== "undefined" ? window : this);

@@ -318,6 +318,13 @@ Follow-up: `ZAD.braki(odp)` lists missing fields per stock, `ZAD.dopytaj(rec, br
 ranking table (reason, else grey co_widzi_rynek / soft score; potencjał, our verdict, 6 m, most correlated peer), porównanie (`ZAD.porHTML`, our r next
 to each AI influence pair), OUR correlation matrix of weekly log returns over 52 weeks from the cards' `ceny` (`ZAD.korelacje` / `ZAD.pary`, null under
 20 common weeks; diverging --s2 / surface / --s1 cells with numbers and data-tip), tło, model notes. Card step 5 box adds the AI rank and influences.
+Packages only (user, Dec 2026: „Nie znalazłem JSON-a z polem »spolki« … ciągle ChatGPT dzieli na paczki, nie mogę wygenerować całego JSON-a”): the
+task no longer asks for one combined file — the last step is a SMALL `fundamenta-wyniki-<id>-podsumowanie.json` WITHOUT „spolki” (ranking,
+porownanie, tlo); the app merges packages itself. Reading is tolerant (`ZAD.obiekty` → own top-level JSON scanner `skanuj` + `paczka`): several
+files / blocks at once, summary-only objects, „spolki” as a {TICKER: {…}} map, a bare array of stocks, a single stock object, one level of nesting,
+trailing commas, `AI.oczysc` fallback; a shorter ranking only adds reasons in place. `ZAD.diagnoza(tekst)` explains a failed import (truncated JSON →
+ask for a smaller package, plain text → ask for a .json file, JSON without stocks → which fields it has). „Jeszcze bez wyniku” counts answers of that
+model saved from earlier packages.
 
 ## Next work (`PLAN.md`)
 
