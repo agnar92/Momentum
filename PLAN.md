@@ -29,24 +29,21 @@ Spisane 7 grudnia 2026 na podstawie wiadomości użytkownika. To ostatni etap ro
 4. **Sygnałów AI nie da się przetestować na historii.** Model zna przyszłość tamtych lat ze swoich danych treningowych.
    - Jedyny uczciwy test to **dziennik prowadzony od dziś** (etap 6): każda ocena AI zapisana z datą i ceną, wynik sprawdzony po 3, 6 i 12 miesiącach.
    - Po roku będzie wiadomo, czy to działa.
-5. **AI zmyśla daty i newsy.**
-   - Katalizator liczy się tylko z linkiem do źródła pierwotnego: komunikat spółki, 8-K / ESPI, clinicaltrials.gov, FDA / EMA.
-   - Używać modeli z wyszukiwaniem w sieci i podawać w prompcie dzisiejszą datę.
-6. **Twarde dane przed AI.** To, czy ruch jest przegrzany, liczymy sami z notowań. AI odpowiada tylko na pytanie „dlaczego” i „co dalej”.
+5. **Tylko potwierdzone dane** (użytkownik: „jeżeli każesz bazować tylko na raportach i artykułach, tak zrobi; aplikacja ma brać tylko potwierdzone dane”).
+   - Prompt: wyłącznie raporty spółki, komunikaty, rejestry i artykuły; każdy fakt z linkiem i datą; czego nie da się potwierdzić, model pisze „brak źródła”.
+   - Aplikacja: fakt bez linku jest pokazany jako „niepotwierdzone” i NIE wchodzi do oceny.
+   - W prompcie dzisiejsza data; model z wyszukiwaniem w sieci (użytkownik ma płatny ChatGPT: Deep Research do pierwszej analizy top 10, zwykłe wyszukiwanie do aktualizacji tygodniowych).
+6. **Twarde dane liczymy sami I prosimy o nie AI** (użytkownik: „można poprosić o wyciągnięcie podstawowych informacji, nawet prostą SMA10, albo test, czy liczba akcji rośnie, czy spada wraz z rosnącą kapitalizacją — jeżeli nie, mamy wygasanie trendu”).
+   - Liczymy sami z naszych danych (notowania tygodniowe, liczba akcji) i prosimy AI o te same liczby: porównanie wychwytuje błędy obu stron; spółki spoza naszych danych mają liczby tylko z AI (z oznaczeniem).
+   - Test „kapitalizacja rośnie dzięki cenie, a nie nowym akcjom”: zmiana kapitalizacji = zmiana ceny + zmiana liczby akcji; rosnąca liczba akcji (emisja) przy rosnącej kapitalizacji = sygnał wygasania.
 
 ## Etapy satelity
 
-### Etap 1. Zasady satelity (do Twojej decyzji, przed kodem)
+### Etap 1. Podział ról
 
-| Parametr | Propozycja | Decyzja |
-|---|---|---|
-| Liczba pozycji | maks. 3 | ? |
-| Wielkość jednej pozycji | 2–4 % portfela | ? |
-| Cały satelita | maks. 10 % portfela | ? |
-| Stop strata | −20 % od wejścia albo zdarzenie, które unieważnia katalizator | ? |
-| Realizacja zysku | połowa przy +50 %, reszta na stopie kroczącym −20 % od szczytu | ? |
-| Stop czasowy | 12 miesięcy; dłużej tylko, gdy fundamenty dołączają (etap 2) | ? |
-| Wejście przed zdarzeniem binarnym | nie później niż 30 dni przed datą odczytu (albo wcale) | ? |
+- **Decyzje należą do użytkownika:** ile spółek, które, ile kupić i kiedy sprzedać. Aplikacja NIE proponuje liczby pozycji, wielkości ani poziomów wyjścia.
+- Aplikacja daje: listy momentum, twarde dane, analizę AI z potwierdzonymi źródłami, ocenę potencjału i cotygodniowy przegląd tezy (etap 7).
+- Do potwierdzenia: pole `pozycja_spekulacyjna` w obecnym prompcie (AI proponuje % portfela i poziomy wyjścia) — usunąć albo zostawić tylko „warto obserwować / nie” z uzasadnieniem.
 
 ### Etap 2. Twarde dane ruchu (Python + JS, bez AI)
 
@@ -67,6 +64,8 @@ Dla listy top 10 po 6 miesiącach (USA i GPW osobno) liczymy z notowań tygodnio
   - emisja akcji (liczba akcji r/r);
   - sprzedaż przez insiderów (USA, już pobieramy);
   - zdarzenia 8-K poziomu 2.
+- **Trend:** cena nad SMA10 (10 tygodni) i nachylenie SMA10.
+- **Kapitalizacja vs liczba akcji:** czy wzrost kapitalizacji to cena, czy nowe akcje.
 - **Faza ruchu** (nasze progi, do kalibracji w dzienniku):
   - wczesna: ruch < +60 % od dołka, przyspiesza;
   - środkowa;
@@ -90,6 +89,8 @@ Jeden prompt na 10 spółek naraz, żeby model porównywał je między sobą, pl
 - **`scenariusze`:** byczy / bazowy / niedźwiedzi z prawdopodobieństwem i ceną.
 - **`faza_wg_ai`:** wczesna / środkowa / późna, z uzasadnieniem.
 - **`potencjal`:** 1–5 i ranking 10 spółek.
+- **`liczby`:** SMA10, liczba akcji teraz i rok temu, kapitalizacja — do porównania z naszymi (etap 2).
+- Każdy fakt: `zrodlo` (link) i `data`; bez linku = niepotwierdzone, poza oceną.
 
 Istniejące pola (`powody_wzrostu`, `cel_rynku`, `kiedy_sprawdzic`, `sentyment`, `pozycja_spekulacyjna`) wchodzą do tego promptu. Nie dublujemy ich.
 
@@ -106,6 +107,8 @@ Proste, jawne reguły zamiast czarnej skrzynki:
 Wynik: **kandydat / obserwuj / nie** oraz krótkie „dlaczego”. Kilka modeli: głosowanie jak w analizie miękkiej. Nigdy nie zmienia werdyktu metody z książki.
 
 ### Etap 5. Osobna strona „Satelita”
+
+(Ocena z etapu 4 nie zawiera wielkości pozycji ani wyjścia.)
 
 Wydzielona z zakładki Analiza.
 
@@ -126,17 +129,15 @@ Wydzielona z zakładki Analiza.
 - Eksport i import JSON, bo localStorage łatwo stracić.
 - Po 12 miesiącach decyzja: zostaje, zmieniamy progi albo rezygnujemy.
 
-### Etap 7. Prowadzenie pozycji satelity
+### Etap 7. Cotygodniowy przegląd tezy
 
-W portfelu pozycja oznaczona jako satelita. Strona pokazuje:
+Użytkownik: „sam będę sprawdzał po newsach za pomocą AI … co tydzień lekki update w aplikacji, czy teza nam się nie rozmywa”.
 
-- stop stratę;
-- stop kroczący;
-- stop czasowy;
-- najbliższe zdarzenie z kalendarza;
-- przypomnienie o ponownym zapytaniu AI po każdych wynikach kwartalnych.
-
-Jeśli spółka zacznie spełniać metodę z książki, pojawia się propozycja przeniesienia jej do rdzenia.
+- Spółka oznaczona jako satelita (w portfelu albo na liście obserwowanych) ma zapisaną tezę: katalizator i czego oczekujemy.
+- Krótki prompt tygodniowy: newsy z ostatnich 7 dni (tylko ze źródłami), czy katalizator i fundamenty nadal działają, nowe zdarzenia w kalendarzu, liczby z etapu 2 (SMA10, liczba akcji).
+- Odpowiedź: teza **trzyma się / słabnie / złamana** z uzasadnieniem; zapis w historii, na stronie oś czasu statusów tydzień po tygodniu.
+- Przypomnienie, gdy minęło 7 dni od ostatniego przeglądu. Decyzję o wyjściu podejmuje użytkownik.
+- Jeśli spółka zacznie spełniać metodę z książki, informacja „spełnia metodę — kandydat do rdzenia”.
 
 ## Etap 8. UI (po satelicie)
 
