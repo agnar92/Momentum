@@ -179,3 +179,77 @@ def test_usa_skup_przy_rosnacej_liczbie_akcji_nie_liczy_sie():
     # dywidenda liczy się zawsze; bez liczby akcji sam skup wystarcza
     assert M.lata_wyplat([dict(dywidenda=1, skup=0, akcje=a) for a in (100, 120, 140)], "USA") == 3
     assert M.lata_wyplat([dict(dywidenda=0, skup=5)] * 4, "USA") == 4
+
+
+def test_dywidenda_z_biezacego_roku_jak_myfund_s229():
+    # DIG / VRC: dywidendy w latach 2023–2025 i w 2026 (jeszcze bez zamkniętego roku obrotowego) — MyFund liczy 4 lata
+    y = [[f"{2020 + i}-12-31", 100 + i, 10, None, None, 12, 0, d, None] for i, d in enumerate([0, 0, 0, 5, 6, 7])]
+    ltm = ["2026-09-30", 110, 13, 0, 8, None]
+    k = dict(m=dict(mcap=1e9), hist=dict(y=y, q=[], ltm=ltm))
+    assert M.ocena(k, "GPW")["skaner"][3]["v"] == 4
+    k["hist"]["ltm"] = ["2026-03-31", 110, 13, 0, 8, None]          # tylko 3 miesiące po roku obrotowym — nie liczymy
+    assert M.ocena(k, "GPW")["skaner"][3]["v"] == 3
+    k["hist"]["ltm"] = ["2026-09-30", 110, 13, 0, 0, None]          # bez wypłaty w ostatnich 12 mies. — seria się nie przerywa
+    assert M.ocena(k, "GPW")["skaner"][3]["v"] == 3
+
+
+def _kwartaly(n, rev, op, ni=None, start=2016):
+    """Kwartały [koniec, przychody, zysk netto, fcf, gotówka, dług, EBIT] od 03.`start`."""
+    ends = [f"{start + k // 4}-{['03-31', '06-30', '09-30', '12-31'][k % 4]}" for k in range(n)]
+    return [[e, rev(k), (ni or op)(k), None, None, None, op(k)] for k, e in enumerate(ends)]
+
+
+def test_skaner_z_ostatnich_4_kwartalow_jak_myfund_s226():
+    # s. 226–228: MyFund liczy dynamikę 5Y CAGR na „ostatni kwartał” — 4 ostatnie kwartały vs 4 kwartały sprzed 5 lat
+    q = _kwartaly(24, lambda k: 100 * 1.02 ** k, lambda k: 10 * 1.03 ** k)
+    c, na_akcje, zr = M.skaner_cagr({"q": q}, [], "przychody")
+    assert zr == "ttm" and na_akcje is False and abs(c - (1.02 ** 4 - 1)) < 1e-9
+    c, _, zr = M.skaner_cagr({"q": q}, [], "ebit")
+    assert zr == "ttm" and abs(c - (1.03 ** 4 - 1)) < 1e-9
+    # za mało kwartałów → lata obrotowe
+    assert M.skaner_cagr({"q": q[-12:]}, [], "przychody")[2] == "lata"
+
+
+def test_sprzedaz_patrzy_na_ebit_nie_zysk_netto_s259():
+    # s. 259–260: „zysk netto spadł, to sprzedaję” mógłby być błędem (np. odsetki po przejęciu na kredyt) — rozwój śledzi EBIT
+    q = _kwartaly(12, lambda k: 100 + k, lambda k: 10 + k, ni=lambda k: 10 - k)
+    karta = {"m": {"mcap": 1e9}, "hist": {"q": q}}
+    nd = M.ocena(karta, "GPW")["sprzedaz"][0]
+    assert nd["s"] == "ok" and "EBIT" in nd["o"]
+    q = _kwartaly(12, lambda k: 100 + k, lambda k: 10 - k)
+    assert M.ocena({"m": {"mcap": 1e9}, "hist": {"q": q}}, "GPW")["sprzedaz"][0]["s"] == "nie"
+
+
+def _kurs_seria(n, krok, start=100.0, wahanie=0.02):
+    """Tygodniowy kurs: stały wzrost `krok` na tydzień z naprzemiennym wahaniem ±`wahanie`."""
+    c, x = [], start
+    for i in range(n):
+        x *= 1 + krok + (wahanie if i % 2 else -wahanie)
+        c.append(x)
+    return {"c": c}
+
+
+def test_trend_spadek_mierzony_zmiennoscia_i_rynkiem_s222():
+    # spółka rośnie 4 lata, potem 12 tygodni spada o ~3 %/tydz. (≈ −30 %); spokojna spółka (zmienność ~14 %) → nienormalny spadek
+    up = _kurs_seria(248, 0.01, wahanie=0.01)["c"]
+    c = up + [up[-1] * (0.97 ** (i + 1)) for i in range(12)]
+    rynek_spokoj = _kurs_seria(260, 0.002, wahanie=0.005)
+    k = M.kurs({"c": c}, rynek_spokoj, "S&P 500")
+    s, cz = M.trend_kursu(k)
+    assert k["spada"] and k["od_szczytu"] < cz["prog_spadku"] and cz["spadek"] == "nie" and s == "nie"
+    # ta sama spółka, ale rynek w bessie (−25 % od ponad 2 miesięcy) i spada mniej niż spółka (w jednostkach zmienności) → częściowo
+    r = _kurs_seria(240, 0.002, wahanie=0.005)["c"]
+    bessa = r + [r[-1] * (0.985 ** (i + 1)) for i in range(20)]
+    k2 = M.kurs({"c": c}, {"c": bessa}, "S&P 500")
+    assert k2["rynek"]["stan"] == "bessa" and M.trend_kursu(k2)[1]["spadek"] in ("ok", "czesc")
+    # spółka zmienna (wahania ±12 %/tydz.): taki sam spadek mieści się w jej normie
+    zm = _kurs_seria(248, 0.01, wahanie=0.12)["c"]
+    c3 = zm + [zm[-1] * (0.97 ** (i + 1)) for i in range(12)]
+    assert M.trend_kursu(M.kurs({"c": c3}, rynek_spokoj, "S&P 500"))[1]["spadek"] == "ok"
+
+
+def test_trend_dlugi_3_i_5_lat():
+    # kurs niżej niż 5 lat temu, choć wyżej niż 3 lata temu → brak długiego trendu
+    c = [100 - i * 0.3 for i in range(150)] + [55 + i * 0.1 for i in range(110)]
+    s, cz = M.trend_kursu(M.kurs({"c": c}))
+    assert cz["dlugi"] == "nie" and s == "nie"

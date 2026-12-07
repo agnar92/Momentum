@@ -304,7 +304,8 @@ def metryki(ex, fv, dzis=None, splity=()):
     for e in ends:
         hist["q"].append([e, _r(q.get("rev", {}).get(e), 0), _r(q.get("ni", {}).get(e), 0), _r(fq.get(e), 0),
                           _r((ch.get("cash", {}).get(e) or 0) + (ch.get("sti", {}).get(e) or 0) if ch.get("cash", {}).get(e) is not None else None, 0),
-                          _r(F.dlug(ex.get("debt", {}), e) if ch.get("eq", {}).get(e) is not None else None, 0)])
+                          _r(F.dlug(ex.get("debt", {}), e) if ch.get("eq", {}).get(e) is not None else None, 0),
+                          _r(q.get("op", {}).get(e), 0)])          # [6] zysk operacyjny (EBIT) — sygnał sprzedaży i skaner z 4 kwartałów
     # Lynch: zapasy r/r względem sprzedaży r/r; dług rosnący kwartał po kwartale
     if ch.get("zapasy") and m.get("rev_ttm"):
         zs = list(ch["zapasy"].items())

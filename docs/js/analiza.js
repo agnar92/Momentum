@@ -13,7 +13,7 @@
     $("wroc").href = $("nav-skaner").href = "index.html?r=" + RYNEK.toLowerCase();
     if (!T) { $("blad").hidden = false; $("blad").textContent = "Brak symbolu spółki w adresie."; return; }
 
-    let K, O, WAL;
+    let K, O, WAL, IX = {};
     const rokEt = (d) => d ? d.slice(0, 4) : "";
     const mies = (d) => d ? d.slice(5, 7) + "." + d.slice(0, 4) : "";
     const ikona = (s) => (STATUS[s] || STATUS.brak);
@@ -115,7 +115,7 @@
             const got = Math.min(B.gotowka || 0, B.aobr || B.gotowka || 0), nal = Math.min(B.naleznosci || 0, Math.max(0, (B.aobr || 0) - got));
             const reszta = ok(B.aobr) ? Math.max(0, B.aobr - got - nal) : 0, trwaly = Math.max(0, B.aktywa - (ok(B.aobr) ? B.aobr : got));
             const zobKr = Math.min(B.zob_kr || 0, B.zobowiazania || 0), zobDl = Math.max(0, (B.zobowiazania || 0) - zobKr);
-            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}" data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
+            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}"${kol.startsWith("var(") ? ' class="pelny"' : ""} data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
             const A = [[trwaly, "var(--s1)", "majątek trwały"], [reszta, "color-mix(in srgb, var(--s1) 60%, var(--karta))", "zapasy i inne obrotowe"],
                 [nal, "color-mix(in srgb, var(--s1) 40%, var(--karta))", "należności"], [got, "color-mix(in srgb, var(--s1) 22%, var(--karta))", "gotówka"]];
             const P = [[B.kapital, "var(--dobry)", "kapitał własny"], [zobDl, "color-mix(in srgb, var(--s2) 70%, var(--karta))", "zobowiązania długoterminowe"],
@@ -155,20 +155,56 @@
     }
 
     // ---------- 4. Trend kursu ----------
+    // ostatni kurs w każdym miesiącu: {klucz "RRRR-MM": [data, kurs]}
+    const miesieczne = (d, c) => { const m = new Map(); d.forEach((x, i) => { if (ok(c[i])) m.set(x.slice(0, 7), [x, c[i]]); }); return m; };
+    // roczna zmienność krocząca jak w Pythonie: odchylenie standardowe tygodniowych zmian z 26 tygodni × √52
+    function zmiennoscSeria(c, okno = 26) {
+        const zw = c.map((x, i) => i ? x / c[i - 1] - 1 : null), out = c.map(() => null);
+        for (let i = okno; i < c.length; i++) {
+            const w = zw.slice(i - okno + 1, i + 1), sr = w.reduce((a, b) => a + b, 0) / okno;
+            out[i] = Math.sqrt(w.reduce((a, b) => a + (b - sr) ** 2, 0) / okno) * Math.sqrt(52);
+        }
+        return out;
+    }
     function krok3() {
         const c = (K.ceny && K.ceny.c) || [], d = (K.ceny && K.ceny.d) || [];
-        const sma = c.map((_, i) => i >= 39 ? c.slice(i - 39, i + 1).reduce((a, b) => a + b, 0) / 40 : null);
-        const wyk = c.length > 10 ? WY.linia({ szer: 1100, wys: 300, x: d, xfmt: mies, serie: [{ v: c, kolor: "var(--s1)", nazwa: "kurs" }, { v: sma, kolor: "var(--tekst2)", nazwa: "średnia 40 tyg.", przer: true, szer: 1.5, koniec: false }], fmt: (x) => cena(x, WAL), tytul: "Kurs akcji — 5 lat" }) : '<p class="mut">Brak notowań.</p>';
-        const tr = O.historia[3], k = O.kurs || {};
-        const fakty = [["1 rok", k.r1], ["3 lata", k.r3], ["5 lat", k.r5], ["od szczytu 52 tyg.", k.od_szczytu]].map(([n, v]) => `<div class="liczba"><small>${n}</small><b class="${ok(v) ? (v >= 0 ? "plus" : "minus") : ""}">${pct(v, 0)}</b></div>`).join("")
-            + `<div class="liczba"><small>mediana rynku ${RYNEK}, 1 rok</small><b>${pct(O.rynek_r1, 0)}</b></div>`;
-        let opis = "kurs wyżej niż 3 i 5 lat temu, bez spadku o 30% i więcej od szczytu";
-        if (tr.s === "czesc") opis = ok(k.od_szczytu) && k.od_szczytu <= -0.3 ? "mocny spadek od szczytu — sprawdź, czy nie oznacza konkretnych problemów" : "spółka słabsza od rynku albo poniżej długiego trendu — zachowaj ostrożność";
-        if (tr.s === "nie") opis = "kurs niżej niż 3 lata temu — brak długoterminowego trendu wzrostowego";
+        const tr = O.historia[3], k = O.kurs || {}, rn = k.rynek || null, ix = k.indeks && IX[k.indeks];
+        const STAN = { spokoj: "rynek spokojny (indeks mniej niż 10% pod szczytem)", korekta: "korekta (indeks 10–20% pod szczytem)", bessa: "bessa (indeks ponad 20% pod szczytem, dłużej niż 2 miesiące)" };
+        // 1) miesięczny kurs spółki i indeks przeskalowany do ceny spółki z pierwszego wspólnego miesiąca
+        let wykK = '<p class="mut">Brak notowań.</p>';
+        if (c.length > 10) {
+            const ms = miesieczne(d, c), mi = ix ? miesieczne(ix.d, ix.c) : new Map(), klucze = [...ms.keys()];
+            const k0 = klucze.find((x) => mi.has(x)), skala = k0 ? ms.get(k0)[1] / mi.get(k0)[1] : null;
+            const serie = [{ v: klucze.map((x) => ms.get(x)[1]), kolor: "var(--s1)", nazwa: "kurs" }];
+            if (skala) serie.push({ v: klucze.map((x) => mi.has(x) ? mi.get(x)[1] * skala : null), kolor: "var(--s2)", nazwa: k.indeks, przer: true, szer: 1.5 });
+            const wsz = serie.flatMap((x) => x.v).filter((x) => ok(x) && x > 0), logS = wsz.length && Math.max(...wsz) / Math.min(...wsz) > 8;
+            wykK = (logS ? '<p class="mut male">Skala logarytmiczna — kurs urósł wielokrotnie; równe odstępy w pionie = równe zmiany procentowe.</p>' : "")
+                + WY.linia({ log: logS, szer: 1100, wys: 300, x: klucze.map((x) => ms.get(x)[0]), xfmt: mies, serie, fmt: (x) => cena(x, WAL), tytul: "Kurs akcji i indeks — miesięcznie, 5 lat" });
+        }
+        // 2) zmienność teraz vs mediana z ostatnich lat
+        const zs = zmiennoscSeria(c), poziomy = [];
+        if (ok(k.zm_med)) poziomy.push({ v: k.zm_med, nazwa: "mediana" }, { v: k.zm_med * 1.5, nazwa: "1,5× med." });
+        const wykZ = zs.some(ok) ? WY.linia({ szer: 1100, wys: 220, x: d, xfmt: mies, serie: [{ v: zs, kolor: "var(--s1)", nazwa: "zmienność", koniec: false }], poziomy, fmt: (x) => pct(x, 0, false), tytul: "Zmienność kursu w skali roku" }) : "";
+        const liczba = (n, v, plusMinus = true) => `<div class="liczba"><small>${n}</small><b class="${plusMinus && ok(v) ? (v >= 0 ? "plus" : "minus") : ""}">${pct(v, 0, plusMinus)}</b></div>`;
+        const fakty = liczba("1 rok", k.r1) + liczba("3 lata", k.r3) + liczba("5 lat", k.r5) + liczba("od szczytu 52 tyg.", k.od_szczytu)
+            + liczba("zmienność teraz", k.zm, false) + liczba("mediana zmienności", k.zm_med, false)
+            + (rn ? liczba(`${k.indeks} od szczytu 52 tyg.`, rn.od_szczytu) : "");
+        const czesc = (s, n) => ({ s: s || "brak", n });
+        const prog = ok(k.prog_spadku) ? pct(k.prog_spadku, 0) : "–";
+        const opisSpadku = !rn ? "brak notowań indeksu — nie wiadomo, czy spada cały rynek"
+            : rn.stan === "spokoj" ? `${STAN.spokoj} — reguła: spadek od szczytu większy niż normalne wahania spółki (próg ${prog}) i trwający ponad 2 miesiące oznacza ostrożność, bo spółka zwykle nie spada bez powodu`
+                : `${STAN[rn.stan]}: liczy się, czy spółka spada mniej niż rynek (w jednostkach własnej zmienności); czy zareaguje na odbicie, będzie wiadomo, gdy rynek odbije`;
+        const checki = check(czesc(k.dlugi, "Kurs wyżej niż 3 i 5 lat temu"), `${pct(k.r3, 0)} / ${pct(k.r5, 0)}`, "spółka rośnie przez ostatnie trzy czy pięć lat (s. 222)")
+            + check(czesc(k.spadek, "Brak nienormalnego spadku na tle rynku"), `${pct(k.od_szczytu, 0)} <small class="mut">próg ${prog}</small>`, opisSpadku)
+            + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
         return krok(4, "k3", "Długoterminowy trend kursu", tr.s,
-            `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; spadek przy rosnącym rynku — powód do ostrożności.`,
-            `<div class="legenda"><span style="--k:var(--s1)">kurs (tygodniowo)</span><span class="przer" style="--k:var(--tekst2)">średnia 40 tygodni</span></div>${wyk}
-             <div class="liczby">${fakty}</div>${check(tr, "", opis)}`);
+            `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
+            `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
+             <p class="mut male">Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.</p>
+             <div class="liczby">${fakty}</div>
+             ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
+             ${checki}
+             <p class="mut male">Progi ustalone z Tobą (autor ich nie podaje): spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.</p>`);
     }
 
     // ---------- 4. Biznes i przyszłość (ocena własna) ----------
@@ -297,7 +333,7 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
             <div class="skala" role="img" aria-label="Pozycja na skali wyceny: ${esc(et.t)}">
               <div class="wsk"><b style="left:${poz}%">${num(w.stosunek, 2)}</b></div>
               <div class="tor"><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="opisy"><span>drogo</span><span>raczej drogo</span><span>odpowiednio</span><span>atrakcyjnie</span><span>bardzo tanio</span></div>
+              <div class="opisy">${[["drogo", "drogo"], ["raczej_drogo", "raczej drogo"], ["odpowiednio", "odpowiednio"], ["atrakcyjnie", "atrakcyjnie"], ["bardzo_tanio", "bardzo tanio"]].map(([k, n]) => `<span${k === w.etykieta ? ' class="akt"' : ""}>${n}</span>`).join("")}</div>
             </div>`;
         const eps = s.p / w.cz, tab = M.tabelaZwrotu(s.p, eps, w.wzrost, 10), rokZ = tab.findIndex((r) => r.zwrot);
         $("w-zwrot").innerHTML = WY.slupki({ etykiety: tab.map((r) => "rok " + r.rok), wartosci: tab.map((r) => r.suma), kolor: "var(--s1)", fmt: (x) => cena(x, WAL), podpis: rokZ >= 0 ? [rokZ] : [9], poziom: { v: s.p, nazwa: "dzisiejsza cena " + cena(s.p, WAL) }, tytul: "Skumulowany zysk na akcję" })
@@ -319,14 +355,18 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
     function krok7() {
         const kw = O.kwartaly || [], [nd] = O.sprzedaz;
         const k = (x) => !ok(x) ? "mut" : x >= 0 ? "plus" : "minus";
-        const tab = kw.length ? `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Kwartał (koniec)</th><th class="n">Przychody</th><th class="n">r/r</th><th class="n">Zysk netto</th><th class="n">r/r</th></tr></thead><tbody>${kw.map((r) =>
-            `<tr><td>${mies(r.kw)}</td><td class="n">${kwota(r.przychody, WAL)}</td><td class="n ${k(r.przychody_rr)}">${pct(r.przychody_rr)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n ${k(r.zysk_rr)}">${pct(r.zysk_rr)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mut">Brak danych kwartalnych.</p>';
-        const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 180 }) : "";
+        const maE = kw.some((r) => ok(r.ebit_rr));
+        const tab = kw.length ? `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Kwartał (koniec)</th><th class="n">Przychody</th><th class="n">r/r</th><th class="n">EBIT</th><th class="n">r/r</th><th class="n">Zysk netto</th><th class="n">r/r</th></tr></thead><tbody>${kw.map((r) =>
+            `<tr><td>${mies(r.kw)}</td><td class="n">${kwota(r.przychody, WAL)}</td><td class="n ${k(r.przychody_rr)}">${pct(r.przychody_rr)}</td><td class="n">${kwota(r.ebit, WAL)}</td><td class="n ${k(r.ebit_rr)}">${pct(r.ebit_rr)}</td><td class="n mut">${kwota(r.zysk, WAL)}</td><td class="n mut">${pct(r.zysk_rr)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="mut">Brak danych kwartalnych.</p>';
+        const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 160, limit: [-1, 1.5] }) : "";
+        const wykE = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => maE ? (ok(r.ebit_rr) ? r.ebit_rr : null) : (ok(r.zysk_rr) ? r.zysk_rr : null)), kolor: "var(--s2)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: maE ? "Dynamika EBIT r/r" : "Dynamika zysku netto r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const nde = Array.isArray(nd.v) ? `${nd.v[0]} z ${nd.v[1]}` : "–";
         return krok(8, "k7", "Kiedy sprzedawać", null,
             `<b>Zasada:</b> nie sprzedajemy <b>tylko</b> dlatego, że kurs urósł albo spadł — wahania są naturalne. Sprzedaż rozważamy, gdy od 3–4 kwartałów spółka zdecydowanie nie dowozi tego, co obiecywała, albo stało się coś, co trwale przekreśla dotychczasowy wzrost. Drugi przypadek: wycena, której nie uzasadnia nawet optymistyczny scenariusz — wtedy stopniowo zmniejszamy pozycję.`,
-            `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymuje trend wzrostu wyników?</p>${wykQ}</div><div>${tab}</div></div>
-             ${check(nd, nde, "kwartały z ostatnich 4, w których przychody lub zysk netto były niższe niż rok wcześniej (3+ = sygnał; dane cykliczne mogą być po prostu gorsze — sprawdź obietnice zarządu)", SPRZEDAZ)}
+            `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymała trend wzrostu wyników? spadek na czerwono</p>${wykQ}</div>
+               <div class="wyk-box"><h3>${maE ? "Zysk operacyjny (EBIT)" : "Zysk netto"} — kwartał do kwartału sprzed roku</h3><p class="mut">${maE ? "EBIT, nie zysk netto: odsetki, podatki i jednorazowe pozycje nie mówią o rozwoju biznesu" : "brak kwartalnego EBIT w danych"}</p>${wykE}</div></div>
+             ${tab}
+             ${check(nd, nde, `kwartały z ostatnich 4, w których ${maE ? "przychody lub zysk operacyjny (EBIT)" : "przychody lub zysk netto"} były niższe niż rok wcześniej (3+ = sygnał). Dane mogą być po prostu cyklicznie gorsze — o sprzedaży decyduje porównanie z zapowiedziami zarządu`, SPRZEDAZ)}
              <div id="k7-wycena"></div>
              <div class="uwagi"><b>Pamiętaj</b><ul>
                <li>Jeśli rdzeń biznesu pozostaje zdrowy (np. rośnie liczba otwieranych sklepów), można przymknąć oko na 3–4 kwartały gorszych wyników.</li>
@@ -417,7 +457,8 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
     }
 
     const sciezka = RYNEK === "GPW" ? `data/gpw/spolki/${encodeURIComponent(T)}.json` : `data/spolki/${encodeURIComponent(T)}.json`;
-    fetch(sciezka, { cache: "no-cache" }).then((r) => { if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }).then((k) => {
+    const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    fetch(sciezka, { cache: "no-cache" }).then((r) => { if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }).then((k) => indeksy.then((ix) => { IX = ix || {}; return k; })).then((k) => {
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";

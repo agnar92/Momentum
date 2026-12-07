@@ -29,8 +29,14 @@ PROGI = {
 LATA = 5                 # okno historii (5 lat)
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
-SPADEK_MAX = -0.30       # „kilkudziesięcioprocentowy spadek” od szczytu 52 tyg. (s. 222)
-WZROST_MAX = 0.25        # domyślny wzrost długoterminowy obcinamy do 0–25 % (autor dla Synektiku przyjął 20–25 %)
+# Trend kursu (s. 222–223) wg ustaleń z użytkownikiem (grudzień 2026): porównanie z indeksem, spadki mierzone zmiennością spółki.
+ZM_OKNO = 26             # zmienność = odchylenie standardowe tygodniowych zmian z 26 tygodni, w skali roku (× √52)
+SPADEK_SIGMA = 1.0       # spadek od szczytu 52 tyg. większy niż 1 × mediana rocznej zmienności spółki = nienormalny
+SPADEK_TYG = 9           # „od wielu miesięcy spada” = kurs niżej niż ponad 2 miesiące (9 tygodni) temu
+ZM_ODSTAJE = 1.5         # zmienność teraz > 1,5 × mediana z ostatnich lat = „coś jest nie tak”
+KOREKTA = -0.10          # indeks −10…−20 % od szczytu = zwykła korekta
+BESSA = -0.20            # indeks poniżej −20 % od szczytu i dłużej niż 2 miesiące (9 tyg.) poniżej −10 % = bessa
+WZROST_MAX = 0.30        # domyślny wzrost długoterminowy obcinamy do 0–30 % (s. 246: najwyższy przykład autora — „bardzo tanio, jeżeli z dużym prawdopodobieństwem firma będzie rosła o 30 % rocznie”; prognozy analityków 40–400 % to zwykle odbicie z niskiej bazy)
 SKUP_TOLERANCJA = 0.01   # skup akcji liczy się, gdy dziś akcji jest najwyżej o 1 % więcej niż przed danym rokiem (nasz próg)
 LATA_WYPRZEDZENIA = 3    # sprzedaż: wycena wyprzedza wartość o ≥ 3 lata nawet w optymistycznym scenariuszu (s. 250)
 OPTYMIZM = 1.25          # scenariusz optymistyczny = wzrost × 1,25
@@ -295,6 +301,62 @@ def _na_akcje(lata, klucz):
     return cagr(a[klucz], b[klucz], LATA), False
 
 
+def _ttm(q, i, kol):
+    """Suma 4 kwartałów kończących się na q[i] (kolumna `kol`) — tylko gdy kwartały są kolejne (≈ 1 rok)."""
+    from datetime import date
+    if i < 3:
+        return None
+    w = [r[kol] if len(r) > kol else None for r in q[i - 3:i + 1]]
+    if any(v is None for v in w):
+        return None
+    dni = (date.fromisoformat(q[i][0][:10]) - date.fromisoformat(q[i - 3][0][:10])).days
+    return sum(w) if 240 <= dni <= 300 else None
+
+
+def _na_akcje_ttm(hist, lata, kol):
+    """CAGR 5 lat z ostatnich 4 kwartałów (jak skaner MyFund z książki: „Okres: ostatni kwartał”, s. 226–228):
+    suma 4 ostatnich kwartałów vs suma 4 kwartałów sprzed 5 lat, na akcję, gdy znamy liczbę akcji z obu dat.
+    Zwraca (CAGR, na_akcje, koniec) albo None, gdy brakuje kwartałów (wtedy skaner liczy z lat obrotowych)."""
+    from datetime import date, timedelta
+    q = sorted((r for r in (hist or {}).get("q") or [] if r and r[0]), key=lambda r: r[0])
+    if len(q) < 24:
+        return None
+    i = len(q) - 1
+    while i >= 23 and _ttm(q, i, kol) is None and i > len(q) - 3:   # ostatni kwartał bez danych (np. brak EBIT) — o jeden wstecz
+        i -= 1
+    teraz = _ttm(q, i, kol)
+    if teraz is None:
+        return None
+    d1 = date.fromisoformat(q[i][0][:10])
+    cel = d1 - timedelta(days=round(LATA * 365.25))
+    j = min(range(i), key=lambda k: abs((date.fromisoformat(q[k][0][:10]) - cel).days))
+    if abs((date.fromisoformat(q[j][0][:10]) - cel).days) > 45:
+        return None
+    przed = _ttm(q, j, kol)
+    if przed is None:
+        return None
+    ltm = (hist or {}).get("ltm") or []
+    a1 = ltm[5] if len(ltm) > 5 and ltm[5] and ltm[0] and abs((date.fromisoformat(ltm[0][:10]) - d1).days) <= 100 else (lata[-1].get("akcje") if lata else None)
+    a0 = None
+    if lata:
+        kand = [(abs((date.fromisoformat(r["rok"][:10]) - date.fromisoformat(q[j][0][:10])).days), r.get("akcje")) for r in lata if r.get("akcje")]
+        kand = [x for x in kand if x[0] <= 200]
+        a0 = min(kand)[1] if kand else None
+    if a0 and a1:
+        return cagr(przed / a0, teraz / a1, LATA), True, q[i][0]
+    return cagr(przed, teraz, LATA), False, q[i][0]
+
+
+def skaner_cagr(hist, lata, klucz):
+    """CAGR do skanera: z ostatnich 4 kwartałów (jak MyFund), a bez kwartałów sprzed 5 lat — z lat obrotowych.
+    Zwraca (CAGR, na_akcje, źródło)."""
+    t = _na_akcje_ttm(hist, lata, 1 if klucz == "przychody" else 6)
+    if t is not None:
+        return t[0], t[1], "ttm"
+    c, ps = _na_akcje(lata, klucz)
+    return c, ps, "lata"
+
+
 def lata_wyplat(lata, rynek):
     """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji).
 
@@ -302,6 +364,24 @@ def lata_wyplat(lata, rynek):
     skup, który tylko równoważy emisje (opcje dla pracowników, przejęcia za akcje), nie oddaje gotówki akcjonariuszom.
     Bez historii liczby akcji — sam skup wystarcza."""
     return _lata_wyplat(lata, rynek)[0]
+
+
+def _z_biezacym_rokiem(lata, hist):
+    """Lata obrotowe + bieżący rok z ostatnich 12 miesięcy (hist.ltm), gdy kończą się ≥ 9 miesięcy po ostatnim roku
+    obrotowym i była w nich wypłata. Skaner MyFund z książki (s. 228–229) liczy też dywidendę wypłaconą w bieżącym roku —
+    bez tego spółka, która właśnie wypłaciła 4. dywidendę z rzędu, miałaby u nas 3 lata (np. DIG, VRC)."""
+    ltm = (hist or {}).get("ltm")
+    if not lata or not ltm or len(ltm) < 5 or not ltm[0] or not lata[-1].get("rok"):
+        return lata
+    from datetime import date
+    try:
+        dni = (date.fromisoformat(ltm[0][:10]) - date.fromisoformat(lata[-1]["rok"][:10])).days
+    except ValueError:
+        return lata
+    if dni < 270 or not ((ltm[4] or 0) > 0 or (ltm[3] or 0) > 0):
+        return lata
+    akcje = ltm[5] if len(ltm) > 5 else None
+    return lata + [dict(rok=ltm[0], skup=ltm[3] or 0, dywidenda=ltm[4] or 0, akcje=akcje or lata[-1].get("akcje"))]
 
 
 def _lata_wyplat(lata, rynek):
@@ -324,21 +404,102 @@ def _lata_wyplat(lata, rynek):
     return n, odrz
 
 
-def kurs(ceny):
-    """Trend kursu z tygodniowych notowań: zmiana 1 / 3 / 5 lat, spadek od szczytu 52 tyg., średnia 40 tyg."""
-    c = [x for x in ((ceny or {}).get("c") or []) if x]
+def zmiennosc(c, okno=ZM_OKNO):
+    """Roczna zmienność kroczącą: odchylenie standardowe tygodniowych zmian z `okno` tygodni × √52 (None na początku)."""
+    zw = [c[i] / c[i - 1] - 1 if c[i - 1] else 0.0 for i in range(1, len(c))]
+    out = [None] * len(c)
+    for i in range(okno, len(c)):
+        out[i] = statistics.pstdev(zw[i - okno:i]) * math.sqrt(52)
+    return out
+
+
+def _seria(ceny):
+    return [x for x in ((ceny or {}).get("c") or []) if x]
+
+
+def stan_rynku(c):
+    """Stan indeksu: spadek od szczytu 52 tyg., od ilu tygodni jest ≥ 10 % pod szczytem i stan: spokój / korekta / bessa."""
+    if len(c) < 60:
+        return None
+    dd = [c[i] / max(c[max(0, i - 51):i + 1]) - 1 for i in range(len(c))]
+    tyg = 0
+    while tyg < len(dd) and dd[-1 - tyg] <= KOREKTA:
+        tyg += 1
+    teraz = dd[-1]
+    stan = "bessa" if teraz <= BESSA and tyg > SPADEK_TYG else "korekta" if teraz <= KOREKTA else "spokoj"
+    zm = [x for x in zmiennosc(c) if x is not None]
+    return dict(od_szczytu=teraz, tyg_pod=tyg, stan=stan, zm=zm[-1] if zm else None,
+                zm_med=statistics.median(zm) if zm else None)
+
+
+def kurs(ceny, indeks=None, nazwa_indeksu=None):
+    """Trend kursu z tygodniowych notowań (s. 222–223): zmiana 1 / 3 / 5 lat, spadek od szczytu 52 tyg. względem własnej
+    zmienności spółki, zmienność teraz vs mediana z ostatnich lat, porównanie z indeksem (spadek z rynkiem = okazja)."""
+    c = _seria(ceny)
     if len(c) < 60:
         return None
 
     def zm(k):
         return c[-1] / c[-1 - k] - 1 if len(c) > k and c[-1 - k] > 0 else None
-    sma = sum(c[-40:]) / 40
+    zs = [x for x in zmiennosc(c) if x is not None]
+    zm_teraz, zm_med = (zs[-1], statistics.median(zs)) if zs else (None, None)
+    i = stan_rynku(_seria(indeks)) if indeks else None
     return dict(r1=zm(52), r3=zm(156), r5=c[-1] / c[0] - 1 if len(c) >= 250 else None,
-                od_szczytu=c[-1] / max(c[-52:]) - 1, nad_sma=c[-1] >= sma)
+                od_szczytu=c[-1] / max(c[-52:]) - 1, spada=len(c) > SPADEK_TYG and c[-1] < c[-1 - SPADEK_TYG],
+                zm=zm_teraz, zm_med=zm_med, indeks=nazwa_indeksu if i else None, rynek=i)
+
+
+_GORSZY = {"ok": 0, "czesc": 1, "nie": 2, "brak": 1}
+
+
+def indeks_spolki(karta, rynek):
+    """USA — S&P 500; GPW — indeks, do którego należy spółka (WIG20 / mWIG40 / sWIG80)."""
+    return "S&P 500" if rynek == "USA" else karta.get("ind") if karta.get("ind") in ("WIG20", "mWIG40", "sWIG80") else None
+
+
+def _opis_trendu(k):
+    if not k:
+        return None
+    rn = k.get("rynek")
+    if not rn:
+        return "brak notowań indeksu"
+    st = {"spokoj": "rynek spokojny", "korekta": "rynek w korekcie", "bessa": "bessa"}[rn["stan"]]
+    return f"{k['indeks']}: {rn['od_szczytu'] * 100:+.1f}% od szczytu 52 tyg. ({st})"
+
+
+def trend_kursu(k):
+    """Ocena trendu (s. 222–223), trzy części — wynik = najgorsza:
+    1. długi trend: kurs wyżej niż 3 i 5 lat temu;
+    2. spadek: kurs niżej niż ponad 2 miesiące temu i spadek od szczytu > 1 × mediana zmienności spółki — przy spokojnym
+       rynku „nie”; w korekcie / bessie liczy się, czy spółka (w jednostkach swojej zmienności) spada mniej niż indeks —
+       tak „ok”, nie „częściowo” (rynek musi odbić, żeby było wiadomo, jak spółka zareaguje);
+    3. zmienność teraz > 1,5 × mediana z ostatnich lat = „częściowo”, chyba że tak samo zmienny jest cały rynek."""
+    if not k or k["r3"] is None:
+        return "brak", {}
+    dl = "nie" if k["r3"] < 0 or (k["r5"] is not None and k["r5"] < 0) else "ok"
+    rn = k.get("rynek") or {}
+    sp = "ok"
+    prog = -SPADEK_SIGMA * k["zm_med"] if k.get("zm_med") else None
+    if prog is not None and k["spada"] and k["od_szczytu"] < prog:
+        if not rn:
+            sp = "czesc"
+        elif rn["stan"] == "spokoj":
+            sp = "nie"
+        else:
+            wzg_s = k["od_szczytu"] / k["zm_med"]
+            wzg_i = rn["od_szczytu"] / rn["zm_med"] if rn.get("zm_med") else None
+            sp = "ok" if wzg_i is not None and wzg_s >= wzg_i else "czesc"
+    zmn = "ok"
+    if k.get("zm") and k.get("zm_med") and k["zm"] > ZM_ODSTAJE * k["zm_med"]:
+        rynek_zmienny = bool(rn.get("zm") and rn.get("zm_med") and rn["zm"] > ZM_ODSTAJE * rn["zm_med"])
+        zmn = "ok" if rynek_zmienny else "czesc"
+    czesci = dict(dlugi=dl, spadek=sp, zmiennosc=zmn, prog_spadku=prog)
+    return max((dl, sp, zmn), key=lambda x: _GORSZY[x]), czesci
 
 
 def kwartaly(hist, n=8):
-    """Ostatnie kwartały z dynamiką r/r przychodów i zysku netto (porównanie z kwartałem sprzed roku)."""
+    """Ostatnie kwartały z dynamiką r/r przychodów, zysku operacyjnego (EBIT, hist.q[6]) i zysku netto
+    (porównanie z kwartałem sprzed roku, s. 236)."""
     q = [r for r in (hist or {}).get("q") or [] if r and r[0]]
     idx = {r[0]: r for r in q}
     out = []
@@ -350,12 +511,19 @@ def kwartaly(hist, n=8):
             if ky == y - 1 and abs(km - m) <= 1:
                 prev = v
         def dyn(i):
-            a, b = (prev[i] if prev else None), r[i]
+            a, b = (prev[i] if prev and len(prev) > i else None), (r[i] if len(r) > i else None)
             if a is None or b is None:
                 return None
             return b / a - 1 if a > 0 else (1.0 if b > a else -1.0)  # baza ≤ 0: tylko kierunek
-        out.append(dict(kw=r[0], przychody=r[1], zysk=r[2], przychody_rr=dyn(1), zysk_rr=dyn(2)))
+        out.append(dict(kw=r[0], przychody=r[1], zysk=r[2], ebit=r[6] if len(r) > 6 else None,
+                        przychody_rr=dyn(1), zysk_rr=dyn(2), ebit_rr=dyn(6)))
     return out
+
+
+def _opis_cagr(na_akcje, zrodlo):
+    """Opis wartości w skanerze: skąd CAGR (4 ostatnie kwartały jak w MyFund albo lata obrotowe) i czy na akcję."""
+    z = "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" if zrodlo == "ttm" else "lata obrotowe (brak kwartałów sprzed 5 lat)"
+    return z if na_akcje in (None, True) else z + "; brak historii liczby akcji — wzrost łączny"
 
 
 def _chk(klucz, nazwa, status, wartosc=None, opis=None):
@@ -388,17 +556,19 @@ def domyslna_prognoza(m, lata, rynek):
     return zysk, zrodlo, wz, wz_zrodlo
 
 
-def ocena(karta, rynek, rynek_r1=None):
-    """Pełna ocena spółki według metody. `rynek_r1` = mediana zmiany kursu 12 m spółek z tego rynku."""
+def ocena(karta, rynek, rynek_r1=None, indeksy=None):
+    """Pełna ocena spółki według metody. `rynek_r1` = mediana zmiany kursu 12 m spółek z tego rynku (tylko informacyjnie),
+    `indeksy` = {nazwa: {d, c}} z momentum.indeksy — trend kursu porównujemy z indeksem spółki."""
     rynek = "GPW" if str(rynek).upper() == "GPW" else "USA"
     p = PROGI[rynek]
     m = karta.get("m") or {}
     lata = historia(karta.get("hist"))
 
     # 1. Skaner
-    rev_c, rev_ps = _na_akcje(lata, "przychody")
-    ebit_c, ebit_ps = _na_akcje(lata, "ebit")
-    wyp, wyp_odrz = _lata_wyplat(lata, rynek) if lata else (None, 0)
+    rev_c, rev_ps, rev_zr = skaner_cagr(karta.get("hist"), lata, "przychody")
+    ebit_c, ebit_ps, ebit_zr = skaner_cagr(karta.get("hist"), lata, "ebit")
+    lata_w = _z_biezacym_rokiem(lata, karta.get("hist"))
+    wyp, wyp_odrz = _lata_wyplat(lata_w, rynek) if lata_w else (None, 0)
     akcje_zm = None
     if wyp_odrz and lata[-1].get("akcje"):
         przed = lata[-1 - min(len(lata) - 1, wyp + 1)].get("akcje")
@@ -407,10 +577,8 @@ def ocena(karta, rynek, rynek_r1=None):
     def prog(v, minimum):
         return None if v is None else v >= minimum
     skaner = [
-        _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c,
-             None if rev_ps in (None, True) else "brak historii liczby akcji — wzrost łączny"),
-        _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
-             None if ebit_ps in (None, True) else "brak historii liczby akcji — wzrost łączny"),
+        _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c, _opis_cagr(rev_ps, rev_zr)),
+        _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c, _opis_cagr(ebit_ps, ebit_zr)),
         _chk("kapitalizacja", "Kapitalizacja", prog(mc, p["kapitalizacja"]), mc),
         _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp,
              None if not wyp_odrz else "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
@@ -434,22 +602,17 @@ def ocena(karta, rynek, rynek_r1=None):
     m0 = next((r["marza"] for r in ost if r.get("marza") is not None), None)
     m1 = ost[-1]["marza"] if ost and ost[-1].get("marza") is not None else None
     dzw = None if m0 is None or m1 is None or len(ost) < 3 else ("ok" if m1 > m0 + 0.005 else "czesc" if m1 >= m0 - 0.005 else "nie")
-    k = kurs(karta.get("ceny"))
-    if not k or k["r3"] is None:
-        trend = "brak"
-    elif k["r3"] < 0:
-        trend = "nie"
-    elif (k["r5"] is not None and k["r5"] < 0) or k["od_szczytu"] <= SPADEK_MAX or (
-            rynek_r1 is not None and rynek_r1 > 0 and k["r1"] is not None and k["r1"] < 0 and not k["nad_sma"]):
-        trend = "czesc"
-    else:
-        trend = "ok"
+    ni = indeks_spolki(karta, rynek)
+    k = kurs(karta.get("ceny"), (indeksy or {}).get(ni), ni)
+    trend, czesci = trend_kursu(k)
+    if k:
+        k.update(czesci)
     historia_chk = [
         _chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, rev_c, p["przychody"]), [rw, rn]),
         _chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebit_c, p["ebit"], straty), [ew, en],
              f"strata operacyjna w {straty} z {len(ost)} lat" if straty else None),
         _chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw or "brak", [m0, m1]),
-        _chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, None if rynek_r1 is None else f"mediana rynku 12 m: {rynek_r1 * 100:+.1f}%"),
+        _chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, _opis_trendu(k)),
     ]
 
     # 3. Wycena (domyślne założenia — na karcie można je zmienić)
@@ -463,12 +626,16 @@ def ocena(karta, rynek, rynek_r1=None):
 
     # 4. Kiedy sprzedawać
     kw = kwartaly(karta.get("hist"))
-    gorsze = [x for x in kw[-4:] if (x["przychody_rr"] is not None and x["przychody_rr"] < 0) or (x["zysk_rr"] is not None and x["zysk_rr"] < 0)]
-    ocenione = [x for x in kw[-4:] if x["przychody_rr"] is not None or x["zysk_rr"] is not None]
+    # wyniki = przychody i zysk operacyjny (EBIT): „zysk netto spadł, to sprzedaję” mógłby być błędem — odsetki, podatki
+    # i jednorazowe pozycje; EBIT lepiej śledzi rozwój podstawowego biznesu (s. 259–260). Bez kwartalnego EBIT — zysk netto.
+    zk = "ebit_rr" if sum(x["ebit_rr"] is not None for x in kw[-4:]) >= 3 else "zysk_rr"
+    gorsze = [x for x in kw[-4:] if (x["przychody_rr"] is not None and x["przychody_rr"] < 0) or (x[zk] is not None and x[zk] < 0)]
+    ocenione = [x for x in kw[-4:] if x["przychody_rr"] is not None or x[zk] is not None]
     wyprz = w.get("wyprzedza_lat")
     sprzedaz = [
         _chk("nie_dowozi", "Od 3–4 kwartałów wyniki gorsze niż rok wcześniej",
-             "brak" if len(ocenione) < 3 else ("nie" if len(gorsze) >= 3 else "ok"), [len(gorsze), len(ocenione)]),
+             "brak" if len(ocenione) < 3 else ("nie" if len(gorsze) >= 3 else "ok"), [len(gorsze), len(ocenione)],
+             "przychody lub zysk operacyjny (EBIT)" if zk == "ebit_rr" else "przychody lub zysk netto (brak kwartalnego EBIT)"),
         _chk("przewartosciowanie", "Wycena wyprzedza wartość o kilka lat nawet w optymistycznym scenariuszu",
              "brak" if wyprz is None else ("nie" if wyprz >= LATA_WYPRZEDZENIA else "ok"), wyprz),
     ]
@@ -515,7 +682,7 @@ def wiersz_listy(karta, o, rynek):
                 mc=m.get("mcap"), cena=m.get("price"), wd=o["werdykt"],
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
-                cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"],
+                cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata])
 
@@ -565,11 +732,13 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
     for r in stara.get("rows") or []:
         if r.get("ind"):
             ind.setdefault(r["t"], r["ind"])
+    from momentum import indeksy as _ix
+    idx = _ix.wczytaj(os.path.dirname(plik_listy) or ".")
     rows = []
     for f, k in karty:
         if ind.get(k.get("t")):
             k["ind"] = ind[k["t"]]
-        o = ocena(k, rynek, rynek_r1)
+        o = ocena(k, rynek, rynek_r1, idx)
         k["metoda"] = o
         k.pop("strategia", None)
         (k.get("m") or {}).pop("strategia", None)

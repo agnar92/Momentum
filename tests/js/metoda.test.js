@@ -46,7 +46,7 @@ test("krótka lista: Synektik s. 238, te same warunki co w Pythonie", () => {
     assert.deepStrictEqual(M.KROTKA.map((x) => x.k), ["spelnia", "rok_po_roku", "dzwignia", "wycena", "bez_sygnalu"]);
 });
 
-test("punkty: ✓ = 1, ◐ = ½, sygnał sprzedaży odejmuje punkt", () => {
+test("punkty: ✓ = 1, ◐ = ½, ✕ = 0, sygnał sprzedaży odejmuje punkt", () => {
     const r = { wd: "spelnia", sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "czesc"], wr: [1, 2, 3, 4, 5, 6],
         fz: ["ok", "nie", "czesc", "ok", "ok", "ok"], sp: 1, et: "atrakcyjnie" };
     assert.strictEqual(M.punkty(r), 4 + 3.5 + 1 + 4.5 + 1);

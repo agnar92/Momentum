@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, metoda, ocena, zdarzenia
+from momentum import fundamenty, indeksy, metoda, ocena, zdarzenia
 
 OUT = os.path.join("docs", "data")
 URL = "https://finviz.com/screener/stocks"
@@ -576,6 +576,7 @@ def main(argv=None):
     rows = buduj(fv, ex, px, a.top, kandydaci=tickers)
     pln = kursy(["PLN"]).get("PLN")
     zapisz(rows, a.out, usdpln=1 / pln if pln else None)
+    indeksy.pobierz(a.out)
     metoda.przelicz(os.path.join(a.out, "spolki"), os.path.join(a.out, "lista.json"), "USA")
     print(f"Zapisano {len(rows)} spółek USA dla strategii; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")
     return 0
