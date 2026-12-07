@@ -73,9 +73,9 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    trochę na mniejszej pozycji?”): every soft prompt (full and kurs-only) asks `sentyment` {nastawienie, newsy [{data, news, znaczenie przełomowe /
    istotne / marginalne, wplyw_na_przychody, potwierdzone, zrodlo}], czy_w_cenie, jak_dlugo, podsumowanie, pewnosc} with an explicit news search of the
    last 6 months → `n.sentyment`, `AI.sentymenty(wpis)` (per model, ai_kurs included, newest per model; also `AI.dane().sentyment`), `AI.sentymentHTML`
-   (card step 5 above „Co widzi rynek”, Analiza `.prz-miekka`, mom table nastawienie). The kurs part also asks `pozycja_spekulacyjna` {warto,
-   uzasadnienie, wielkosc_proc_portfela (smaller than the normal 7–8 %), wejscie, realizacja_zysku, wyjscie_ze_strata, horyzont} → `x.spek`, fourth
-   box „Mniejsza pozycja na sentymencie?” in `kursKarty`. OUTSIDE the book method, informational, never the verdict (stages 119 / 120 did not confirm a
+   (card step 5 above „Co widzi rynek”, Analiza `.prz-miekka`, mom table nastawienie). The kurs part also asks `obserwuj` {decyzja obserwuj / nie,
+   uzasadnienie} → `x.obs`, fourth box „Obserwować?” in `kursKarty` (user, Dec 2026: position count, size and exits are HIS decisions — the app and the
+   prompt never propose them; old answers with `pozycja_spekulacyjna.warto` are read as obserwuj / nie). OUTSIDE the book method, informational, never the verdict (stages 119 / 120 did not confirm a
    momentum edge). AI fill-in `uwagi` per year → `k.uzupelnienia_ai.uwagi` [[koniec, model, text]], listed in the step-1 box (`.uz-uwagi`).
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
    `#potw` / `#lista-ai` = stocks with a current soft analysis (`AI.stan` ok), ignoring the verdict filter, ranked by `razem` = `M.punkty` (max 17) + soft
@@ -245,6 +245,18 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 - `deploy-pages.yml`: Pages deploy on push to `main`. Appends `?v=<commit>` to every `js/*.js` and `css/*.css` in `docs/*.html` before upload (Dec 2026: a cached old
   ai.js with a new analiza.js → „AI.ryzykaWpisu is not a function”); keep script / style tags as plain `src="js/x.js"` so the sed matches. Waits 20 s after upload before deploying (the artifact registers with a delay → „No artifacts” otherwise), then retries `deploy-pages` once after 60 s (Nov 2026: GitHub Pages often failed with „No artifacts named github-pages were found” / „Deployment failed, try again later”; a re-run always worked).
 - `tests.yml`: ruff + pytest (`tests/test_ocena.py`), ESLint + `node --test` (`tests/js/wspolne.test.js`).
+
+## Momentum: twarde dane ruchu (PLAN.md etap 2)
+
+`metoda.ruch(karta, kurs, kwartaly)` = JS `SILNIK.ruch` (in `k.metoda.ruch`, covered by the silnik test): returns 1 / 3 / 6 / 12 m, `przyspiesza`
+((1 + r3m)² > 1 + r6), SMA10 (10 weeks) + its 4-week slope, distance from SMA40, from the 52-week low / high, volatility ÷ median, `akcje_rr` (`metoda.akcje_rr`:
+hist.ltm[5] vs hist.y[8] of the FY end nearest one year earlier ±120 days) and `kap_rr`, fundamentals joining (last quarter revenue y/y > 0 and above the
+previous 3 quarters' mean, EBIT TTM up vs a year earlier, EBIT margin TTM up; ≥ 2 of 3 = ok, 1 = czesc, 0 = nie, < 2 known = brak), late-phase signals
+`pozne` [[kod, value]] (≥ +200 % from the low `RUCH_PARABOLA`, ≥ 60 % above SMA40 `RUCH_NAD_SMA40`, volatility ≥ 1.5× median, shares > +2 % y/y
+`RUCH_EMISJA` (user: share count rising with market cap = trend fading), price under SMA10 or SMA10 falling) and `faza` (only when r6 > 0): pozna ≥ 2
+signals, wczesna = none + < +60 % from the low + accelerating + above a rising SMA10, else srodkowa. Our thresholds, informational, never the verdict.
+List fields `fr` (faza), `fd` (fundamenty). UI: `M.ruchHTML` / `M.ruchSkrot` (`M.FAZA`, `M.FUNDAMENTY`), card step Kurs, Analiza top-10 column „Ruch” and
+option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
 
 ## Next work (`PLAN.md`)
 

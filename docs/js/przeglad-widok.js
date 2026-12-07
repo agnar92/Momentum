@@ -18,7 +18,7 @@
     let wiersze = { USA: [], GPW: [] }, mom = { slabe: false };
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
-    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
+    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
     const karty = {};
@@ -115,20 +115,30 @@
     // osobne listy USA i GPW (użytkownik, grudzień 2026: „dla GPW też zrób taką listę, ale osobno”)
     function momHTML(wsz) {
         $("prz-mom-slabe").checked = !!mom.slabe;
+        $("prz-mom-pozna").checked = !!mom.bezPoznej;
         ["USA", "GPW"].forEach((rk) => { $("prz-mom-" + rk.toLowerCase()).innerHTML = momTabela(wsz, rk); });
+    }
+    // twarde dane ruchu (metoda.ruch): faza, fundamenty, SMA10 i liczba akcji — z karty, jeśli wczytana, inaczej z wiersza listy
+    function ruchKomorka(w, r) {
+        const ru = r && r.kk && r.kk.metoda && r.kk.metoda.ruch;
+        if (!ru) return w.fr || w.fd ? M.ruchSkrot({ faza: w.fr, fundamenty: w.fd }) : '<span class="mut">–</span>';
+        const zn = [ok(ru.nad_sma10) ? `SMA10 ${pct(ru.nad_sma10, 0)}` : "", ok(ru.od_dolka) ? `od dołka ${pct(ru.od_dolka, 0)}` : "",
+            ok(ru.akcje_rr) ? `akcje r/r ${pct(ru.akcje_rr, 1)}` : ""].filter(Boolean);
+        return `${M.ruchSkrot(ru)}<br><small class="mut">${zn.join(" · ")}</small>`;
     }
     function momTabela(wsz, rynek) {
         const top = topMom(rynek);
         if (!top.length) return '<p class="mut">Brak notowań z 6 miesięcy.</p>';
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
-        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
+        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
             const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
             const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
             return `<tr><td data-l="#">${i + 1}</td>
               <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")}${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
               <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
+              <td data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
-              <td data-l="Co widzi rynek">${x ? `<small>${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.spek && x.spek.warto ? `<br>mała pozycja: <b>${UZ[x.spek.warto] || "?"}</b>${x.spek.proc ? ` (${String(x.spek.proc).replace(".", ",")}%)` : ""}` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
+              <td data-l="Co widzi rynek">${x ? `<small>${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.obs && x.obs.decyzja ? `<br>AI: <b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : "nie"}</b>` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
               <td data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
               <td class="c-gw"><button class="glowny" data-otworz="${esc(rynek + ":" + w.t)}">Analizuj</button></td></tr>`;
         }).join("")}</tbody></table></div>`;
@@ -233,6 +243,7 @@
     $("prz-mom-usa").addEventListener("click", otworz);
     $("prz-mom-gpw").addEventListener("click", otworz);
     $("prz-mom-slabe").addEventListener("change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
+    $("prz-mom-pozna").addEventListener("change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
     $("prz-obs-form").addEventListener("submit", (e) => {
         e.preventDefault();
         const t = $("prz-obs-t").value.trim().toUpperCase().replace(/\.WA$/, ""), market = $("prz-obs-r").value;

@@ -241,7 +241,7 @@
              <p class="mut male">Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.</p>
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
-             ${checki}${kursRozjazdHTML()}
+             ${checki}${M.ruchHTML(O.ruch)}${kursRozjazdHTML()}
              <p class="mut male">Progi ustalone z Tobą (autor ich nie podaje): spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.</p>`);
     }
 

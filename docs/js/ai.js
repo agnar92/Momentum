@@ -133,13 +133,13 @@
             data: String(c.data || ""), zrodlo: String(c.zrodlo || ""), zaklada: String(c.co_zaklada_cena || "") };
         return r.srednia || r.zaklada ? r : null;
     }
-    function spekulacja(x) {
+    // „obserwuj / nie” dla spółki z listy momentum (użytkownik, grudzień 2026: liczbę pozycji, wielkość i wyjście wybiera sam —
+    // aplikacja tego nie proponuje); stare odpowiedzi z polem pozycja_spekulacyjna {warto} czytane jako to samo
+    function obserwacja(x, stare) {
         if (!x || typeof x !== "object") return null;
-        const t = (v) => v == null ? "" : String(v);
-        const w = Number(typeof x.wielkosc_proc_portfela === "string" ? x.wielkosc_proc_portfela.replace(",", ".").replace(/[^\d.]/g, "") : x.wielkosc_proc_portfela);
-        const r = { warto: ocena(x.warto), uzasadnienie: t(x.uzasadnienie), proc: Number.isFinite(w) && w > 0 ? w : null, wejscie: t(x.wejscie),
-            zysk: t(x.realizacja_zysku), strata: t(x.wyjscie_ze_strata), horyzont: t(x.horyzont) };
-        return r.warto || r.uzasadnienie ? r : null;
+        const t = (v) => v == null ? "" : String(v), b = bezOgonkow(stare ? x.warto : x.decyzja);
+        const decyzja = /^(obs|tak)/.test(b) ? "obserwuj" : b.startsWith("nie") && !b.startsWith("nie wiem") ? "nie" : "";
+        return decyzja || x.uzasadnienie ? { decyzja, uzasadnienie: t(x.uzasadnienie) } : null;
     }
     const NASTAWIENIE = { bardzo_pozytywne: "bardzo pozytywne", pozytywne: "pozytywne", neutralne: "neutralne", negatywne: "negatywne", bardzo_negatywne: "bardzo negatywne" };
     function sentyment(x) {
@@ -187,7 +187,7 @@
             katalizatory: tab(kv.katalizatory).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie) } : { data: "", zdarzenie: txt(x) }).filter((x) => x.zdarzenie),
             sygnaly: tab(kv.sygnaly_ostrzegawcze).map(txt).filter(Boolean),
             powody: tab(kv.powody_wzrostu).map((x) => x && typeof x === "object" ? { powod: txt(x.powod), data: txt(x.data), wplyw: wplyw(x.wplyw), widac: ocena(x.widac_w_wynikach) } : { powod: txt(x), data: "", wplyw: "", widac: "" }).filter((x) => x.powod),
-            cel: celRynku(kv.cel_rynku), spek: spekulacja(kv.pozycja_spekulacyjna),
+            cel: celRynku(kv.cel_rynku), obs: obserwacja(kv.obserwuj) || obserwacja(kv.pozycja_spekulacyjna, true),
             terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)) } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false })
                 .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
         return { sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
@@ -248,9 +248,9 @@
 - co musiałoby się stać w wynikach (przychody, zysk operacyjny — liczby i terminy), żeby obecna cena była uzasadniona, i czy jest to realne;
 - czy wycena nie wyprzedza wyników o lata i jakie sygnały pokażą, że teza rynku się nie sprawdza;
 - czy to wczesny etap realnej poprawy, której wyniki jeszcze nie pokazują (okazja, zanim fundamenty nadążą), czy ruch bez pokrycia (pole "okazja").
-- mniejsza pozycja na sentymencie (pole "pozycja_spekulacyjna"): czy ma sens zarobić na tym ruchu MAŁĄ pozycją — wyraźnie mniejszą niż moja zwykła pozycja (7–8 % portfela), poza moją metodą, z góry ustalonym wyjściem. Zaproponuj wielkość w % portfela, kiedy wejść, kiedy zrealizować zysk i co unieważnia tezę (zdarzenie albo poziom ceny, przy którym sprzedaję ze stratą), na jak długo. Jeśli to czysta spekulacja bez potwierdzonych faktów, albo ruch już się wyczerpał — napisz "nie".
+- czy warto obserwować tę spółkę jako kandydata do małej pozycji na sentymencie, poza moją metodą (pole "obserwuj"): "obserwuj" tylko wtedy, gdy wzrost ma potwierdzony w źródłach katalizator i ruch się nie wyczerpał; "nie", gdy to czysta spekulacja bez potwierdzonych faktów albo ruch wygląda na końcówkę. Nie proponuj wielkości pozycji ani poziomów wyjścia — o tym decyduję sam.
 Bądź sceptyczny: sam wzrost kursu nie jest dowodem, że biznes się poprawił.` : "";
-        const kursPola = `"kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "powody_wzrostu": [{"powod": "jedno krótkie zdanie", "data": "RRRR-MM-DD", "wplyw": "duży | średni | mały", "widac_w_wynikach": "tak | częściowo | nie"}], "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "cel_rynku": {"srednia": 0, "niska": 0, "wysoka": 0, "waluta": "USD | PLN", "liczba_analitykow": 0, "data": "RRRR-MM", "zrodlo": "…", "co_zaklada_cena": "jaki wzrost zysku / C/Z wycenia obecny kurs"}, "kiedy_sprawdzic": [{"data": "RRRR-MM-DD", "zdarzenie": "np. wyniki za Q4", "na_co_patrzec": "konkretna liczba", "data_pewna": "tak | szacunek"}], "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "pozycja_spekulacyjna": {"warto": "tak | nie | nie wiem", "uzasadnienie": "…", "wielkosc_proc_portfela": 0, "wejscie": "kiedy / po jakiej cenie", "realizacja_zysku": "kiedy sprzedać z zyskiem", "wyjscie_ze_strata": "zdarzenie albo cena, przy której teza upada", "horyzont": "tygodnie | miesiące"}, "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
+        const kursPola = `"kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "powody_wzrostu": [{"powod": "jedno krótkie zdanie", "data": "RRRR-MM-DD", "wplyw": "duży | średni | mały", "widac_w_wynikach": "tak | częściowo | nie"}], "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "cel_rynku": {"srednia": 0, "niska": 0, "wysoka": 0, "waluta": "USD | PLN", "liczba_analitykow": 0, "data": "RRRR-MM", "zrodlo": "…", "co_zaklada_cena": "jaki wzrost zysku / C/Z wycenia obecny kurs"}, "kiedy_sprawdzic": [{"data": "RRRR-MM-DD", "zdarzenie": "np. wyniki za Q4", "na_co_patrzec": "konkretna liczba", "data_pewna": "tak | szacunek"}], "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "obserwuj": {"decyzja": "obserwuj | nie", "uzasadnienie": "…"}, "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
         // sentyment i newsy (użytkownik, grudzień 2026: „mały nacisk dajemy na ocenę sentymentu … Moderna, szczepionka na czerniaka — to bardzo dużo
         // znaczy … czasem analiza miękka ciągnie cenę i fundamenty przez takiego newsa”) — pytamy zawsze, także w krótkim prompcie „co widzi rynek”
         const sentZasady = `Sentyment rynku i newsy (pole "sentyment") — potraktuj to poważnie, nie jako dodatek: fundamenty z przeszłości nie pokazują przełomu, który może zmienić przychody za 2–5 lat.
@@ -568,11 +568,10 @@ ${c.pola}
                 : '<p class="mut male">AI nie podało ceny docelowej (stara odpowiedź albo brak rekomendacji) — uruchom prompt ponownie.</p>'}
                 ${c && c.zaklada ? `<p class="male"><b>Co zakłada obecna cena:</b> ${esc(c.zaklada)}</p>` : ""}
                 ${x.co_musi ? `<p class="male"><b>Co musi się stać w wynikach:</b> ${esc(x.co_musi)}</p>` : ""}</div>
-              ${x.spek ? `<div class="kurs-box spek"><h4>Mniejsza pozycja na sentymencie?</h4>
-                <p class="kurs-cel"><b>${esc(UZ[x.spek.warto] || "nie wiadomo")}</b>${x.spek.proc ? ` · ${esc(String(x.spek.proc).replace(".", ","))}% portfela` : ""}</p>
-                ${x.spek.uzasadnienie ? `<p class="male">${esc(x.spek.uzasadnienie)}</p>` : ""}
-                <ul class="male">${[["Wejście", x.spek.wejscie], ["Zysk realizuj", x.spek.zysk], ["Wyjdź ze stratą", x.spek.strata], ["Horyzont", x.spek.horyzont]].filter(([, v]) => v).map(([k, v]) => `<li><b>${k}:</b> ${esc(v)}</li>`).join("")}</ul>
-                <small class="mut">Poza metodą z książki — spekulacja na sentymencie. Wyjście ustal przed wejściem.</small></div>` : ""}
+              ${x.obs ? `<div class="kurs-box spek"><h4>Obserwować?</h4>
+                <p class="kurs-cel"><b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : x.obs.decyzja === "nie" ? "nie" : "nie wiadomo"}</b></p>
+                ${x.obs.uzasadnienie ? `<p class="male">${esc(x.obs.uzasadnienie)}</p>` : ""}
+                <small class="mut">Kandydat na pozycję na sentymencie, poza metodą z książki. Wielkość i wyjście wybierasz sam.</small></div>` : ""}
               <div class="kurs-box"><h4>Kiedy sprawdzić</h4>${x.terminy && x.terminy.length ? `<ul class="kurs-terminy">${x.terminy.map((t) => `<li class="${t === nast ? "nastepny" : t.data && t.data < dzis ? "minelo" : ""}"><b>${esc(t.data || "data nieznana")}</b>${t.szacunek ? ' <small class="mut">(szacunek)</small>' : ""}${t === nast ? ' <span class="pill uwaga">najbliższy</span>' : ""}<br>${esc(t.zdarzenie)}${t.patrz ? `<br><small>patrz na: ${esc(t.patrz)}</small>` : ""}</li>`).join("")}</ul>`
                 : '<p class="mut male">Brak terminów w odpowiedzi — uruchom prompt ponownie (pyta o daty raportów).</p>'}</div>
             </div>

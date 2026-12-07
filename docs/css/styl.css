@@ -401,3 +401,8 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .sent-newsy li { margin-bottom: 6px; }
 .kurs-box.spek { border-style: dashed; }
 .uz-uwagi { margin: 6px 0 0; padding-left: 18px; }
+
+/* twarde dane ruchu kursu (lista momentum) */
+.ruch { margin-top: 14px; }
+.ruch-tab td { padding: 3px 8px; }
+.ruch-tab td.n { text-align: right; white-space: nowrap; }

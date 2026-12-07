@@ -43,9 +43,13 @@ Spisane 7 grudnia 2026 na podstawie wiadomości użytkownika. To ostatni etap ro
 
 - **Decyzje należą do użytkownika:** ile spółek, które, ile kupić i kiedy sprzedać. Aplikacja NIE proponuje liczby pozycji, wielkości ani poziomów wyjścia.
 - Aplikacja daje: listy momentum, twarde dane, analizę AI z potwierdzonymi źródłami, ocenę potencjału i cotygodniowy przegląd tezy (etap 7).
-- Do potwierdzenia: pole `pozycja_spekulacyjna` w obecnym prompcie (AI proponuje % portfela i poziomy wyjścia) — usunąć albo zostawić tylko „warto obserwować / nie” z uzasadnieniem.
+- Zrobione: pole `pozycja_spekulacyjna` zastąpione przez `obserwuj` (obserwuj / nie + uzasadnienie).
 
 ### Etap 2. Twarde dane ruchu (Python + JS, bez AI)
+
+**Zrobione (grudzień 2026):** `metoda.ruch` = `SILNIK.ruch`, karta (krok „Kurs”), kolumna „Ruch” w top 10, opcja „bez późnej fazy”.
+Uwaga z danych: top 10 USA po 6 miesiącach to prawie zawsze faza późna (≥ +150 % w 6 m); lista bez późnej fazy pokazuje ruchy na wcześniejszym etapie.
+Sprzedaży insiderów i zdarzeń 8-K nie ma już w kartach (usunięte przy przepisaniu aplikacji) — do dodania jako nowe źródło danych albo do pytania AI w etapie 3.
 
 Dla listy top 10 po 6 miesiącach (USA i GPW osobno) liczymy z notowań tygodniowych i sprawozdań, które już mamy.
 
