@@ -46,12 +46,24 @@
     /** Czyści JSON skopiowany jako sformatowany tekst (np. z ChatGPT): encje HTML (&#x20; &nbsp;), „\\” na końcu linii (twardy podział
         w markdown) i ucieczki markdown typu https\\://www\\.sec.gov albo do\\_sledzenia — w JSON to błędne sekwencje, więc JSON.parse odrzucał całość. */
     function oczysc(t) {
-        return String(t || "")
+        return bezPrzecinkow(String(t || "")
             .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
             .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
             .replace(/&nbsp;/g, " ").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
             .replace(/\u00a0/g, " ")
-            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c);
+            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c));
+    }
+    // przecinek przed } albo ] (np. "…",\n  }) — JSON go nie dopuszcza, a modele często tak piszą; usuwamy tylko poza napisami
+    function bezPrzecinkow(t) {
+        let w = "", nap = false, esc = false;
+        for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (nap) { w += c; if (esc) esc = false; else if (c === "\\") esc = true; else if (c === "\"") nap = false; continue; }
+            if (c === "\"") nap = true;
+            else if (c === ",") { let j = i + 1; while (j < t.length && /\s/.test(t[j])) j++; if (t[j] === "}" || t[j] === "]") continue; }
+            w += c;
+        }
+        return w;
     }
 
     // pierwszy pełny obiekt { … } od pozycji i (z uwzględnieniem napisów)
@@ -238,7 +250,7 @@ Moje zasady (książka, na której opieram metodę):
 ${miekka ? `${miekka.tylkoKurs ? "Analizę biznesu (przewaga, rynek, zarząd, ryzyka) mam już aktualną — nie oceniaj jej ponownie. Wyjaśnij za to, dlaczego kurs tak rośnie" : "Oceń też sam biznes — analiza miękka, to czego nie ma w sprawozdaniach"} (pola "${miekka.tylkoKurs ? "kurs_vs_fundamenty" : "oceny\", \"ryzyka\" i kolejne"}" w formacie poniżej):
 ${miekka.zasady}
 
-` : ""}Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez tekstu przed ani po, bez markdown. Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
+` : ""}Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM). Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
 {
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "decyzja": "trzymaj | dokup | sprzedaj część | sprzedaj",

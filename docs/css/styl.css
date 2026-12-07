@@ -443,3 +443,6 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
   .check .wart { grid-column: 2; text-align: left; max-width: none; }
   .pasek-b i span.waski { display: none; }
 }
+/* przyciski pod polami na odpowiedzi AI (pola.js) */
+.pole-akcje { display: flex; gap: 16px; justify-content: flex-end; margin: 4px 0 8px; }
+.pole-akcje button.link { font-size: 14px; padding: 6px 0; }

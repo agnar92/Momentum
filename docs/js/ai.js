@@ -92,12 +92,24 @@
     /** Czyści JSON skopiowany jako sformatowany tekst (np. z ChatGPT): encje HTML (&#x20; &nbsp;), „\\” na końcu linii (twardy podział
         w markdown) i ucieczki markdown typu https\\://www\\.sec.gov albo do\\_sledzenia — w JSON to błędne sekwencje, więc JSON.parse odrzucał całość. */
     function oczysc(t) {
-        return String(t || "")
+        return bezPrzecinkow(String(t || "")
             .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
             .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
             .replace(/&nbsp;/g, " ").replace(/&quot;/g, "\"").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
             .replace(/\u00a0/g, " ")
-            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c);
+            .replace(/\\([\s\S])/g, (m, c) => "\"\\/bfnrtu".includes(c) ? m : c));
+    }
+    // przecinek przed } albo ] (np. "…",\n  }) — JSON go nie dopuszcza, a modele często tak piszą; usuwamy tylko poza napisami
+    function bezPrzecinkow(t) {
+        let w = "", nap = false, esc = false;
+        for (let i = 0; i < t.length; i++) {
+            const c = t[i];
+            if (nap) { w += c; if (esc) esc = false; else if (c === "\\") esc = true; else if (c === "\"") nap = false; continue; }
+            if (c === "\"") nap = true;
+            else if (c === ",") { let j = i + 1; while (j < t.length && /\s/.test(t[j])) j++; if (t[j] === "}" || t[j] === "]") continue; }
+            w += c;
+        }
+        return w;
     }
 
     // pierwszy pełny obiekt { … } zaczynający się od pozycji i (z uwzględnieniem napisów)
@@ -128,7 +140,7 @@
         }
         for (const k of kandydaci.reverse()) {
             try {
-                const d = JSON.parse(k.s.trim());
+                let d; try { d = JSON.parse(k.s.trim()); } catch { d = JSON.parse(bezPrzecinkow(k.s.trim())); }
                 if (d && typeof d === "object" && d[pole]) return { dane: d, start: k.start, koniec: k.koniec };
             } catch { /* to nie był poprawny JSON */ }
         }
@@ -297,6 +309,9 @@
         return { suma, max: PYT_AI.length, ocenione: PYT_AI.length - czeka, ai, czeka };
     }
 
+    // wymagania formatu odpowiedzi — wspólne dla wszystkich promptów (użytkownik, grudzień 2026: modele zostawiały przecinek przed } i JSON się nie wczytywał;
+    // „ma zwracać poprawny standard JSON … iso … w polu kod”); kopie w przeglad.js i raport.js
+    const ZASADY_JSON = `Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM).`;
     // s. 260: wzrost zysku operacyjnego trzeba rozłożyć na organiczny i z przejęć (na kredyt) — pytamy zawsze
     const FLAGA_PRZEJECIA = "Wzrost zysku operacyjnego w ostatnich latach — organiczny czy z przejęć (i czy przejęcia finansowano długiem)?";
     /** Część miękka promptu (wspólna dla karty spółki i zakładki Analiza): {zasady, pola} — zasady oceny i pola JSON (bez nawiasów). */
@@ -392,7 +407,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
 
 Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy wyników — oraz wyjaśnienie moich liczb, które budzą pytania. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych, rekomendacji domów maklerskich (tylko prognozy wyników oraz szanse i zagrożenia — bez cen docelowych) — z możliwie najnowszych.
 
-Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Opis zbuduje aplikacja.
+${ZASADY_JSON} Opis zbuduje aplikacja.
 ${c.zasady}
 
 Format:
@@ -423,7 +438,7 @@ Dla każdej spółki odpowiedz na te pytania:
 Kurs a fundamenty (pole "kurs_vs_fundamenty"): wyjaśnij, co widzi rynek, czego nie widać jeszcze w sprawozdaniach:
 ${zasady}
 
-Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Każda spółka z listy musi mieć swój wpis (pole "ticker" dokładnie jak na liście).
+${ZASADY_JSON} Każda spółka z listy musi mieć swój wpis (pole "ticker" dokładnie jak na liście).
 
 Format:
 {
@@ -463,7 +478,7 @@ Format:
 
 Analizę biznesu (przewaga, rynek, zarząd, ryzyka) mam już zrobioną. Teraz chcę zrozumieć tylko jedno: dlaczego kurs tak rośnie. Korzystaj z możliwie najnowszych źródeł: raportów bieżących, komunikatów, prezentacji wynikowych, konferencji zarządu, rekomendacji, wiadomości.
 
-Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown.
+${ZASADY_JSON}
 ${c.zasady}
 
 Format:
@@ -852,7 +867,7 @@ ZASADY:
 MOJE DANE (z mojej aplikacji):
 ${wiersze}
 
-CO MASZ MI ODDAĆ: odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Dokładnie ten format (wszystkie spółki z listy, w tej samej pisowni tickerów):
+CO MASZ MI ODDAĆ: ${ZASADY_JSON} Dokładnie ten format (wszystkie spółki z listy, w tej samej pisowni tickerów):
 {
   "typ": "porownanie_potwierdzonych",
   "model": "nazwa i wersja modelu AI, który odpowiada",
@@ -911,7 +926,7 @@ ZASADY:
 Spółki:
 ${lista}
 
-Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown:
+${ZASADY_JSON} Format:
 {
   "typ": "prognozy_listy",
   "model": "nazwa i wersja modelu AI, który odpowiada",
@@ -993,7 +1008,7 @@ Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu prz
           ${p.uwagi ? `<p class="male"><b>Uwagi AI:</b> ${esc(p.uwagi)}</p>` : ""}`;
     }
 
-    const API = { prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

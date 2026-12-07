@@ -59,7 +59,7 @@ test("prompt: pozycja, zasady sprzedaży z książki, SEC dla USA, sam JSON", ()
     assert.match(t, /lider niszy/);
     assert.match(t, /10-Q/);
     assert.match(t, /sec\.gov/);
-    assert.match(t, /WYŁĄCZNIE jednym poprawnym obiektem JSON/);
+    assert.match(t, /WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu ```json/); assert.match(t, /ISO\/IEC 21778:2017/);
     assert.match(t, /nie_dowozi/);
     assert.match(t, /nie ma w moich danych/);
     const g = P.prompt(Object.assign({}, p, { market: "GPW" }), { n: "Abc", generated_at: "2026-12-05", metoda: { werdykt: "spelnia", skaner: [{ n: "Przychody", s: "ok", v: 0.12 }], historia: [], sprzedaz: [], wycena: { cz: 15, wzrost: 0.12, etykieta: "odpowiednio" }, kwartaly: [] } });

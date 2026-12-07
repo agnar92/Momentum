@@ -40,7 +40,7 @@ test("punkty: tak 1, częściowo ½, reszta 0, max 10 (wszystkie pytania kroku 5
 
 test("prompt: sam JSON, wszystkie pytania kroku 5 i ryzyka", () => {
     const p = AI.prompt("Test SA (TST, GPW).");
-    assert.match(p, /WYŁĄCZNIE jednym poprawnym obiektem JSON/);
+    assert.match(p, /WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu ```json/); assert.match(p, /ISO\/IEC 21778:2017/); assert.match(p, /BEZ przecinka po ostatnim elemencie/);
     for (const [k] of AI.PYT_AI.concat(AI.RYZ_AI)) assert.ok(p.includes(`"${k}"`), k);
     assert.ok(p.includes("prognoza_zysku") && p.includes("prognozy_zarzadu"));
 });
@@ -356,4 +356,20 @@ test("wspólny prompt prognoz krótkiej listy: prompt, podział odpowiedzi, ai_p
     assert.equal(AI.prognozaWyceny(soft("2026-12-20")).zysk, 300e6);
     assert.equal(AI.prognozaWyceny(soft("2026-11-01")).zysk, 500e6);
     assert.equal(AI.dane(wpis), null);   // prognoza z listy nie tworzy analizy miękkiej
+});
+
+test("JSON z przecinkiem przed } / ] (częsty błąd modeli) się wczytuje; przecinki w napisach zostają", () => {
+    const AI = require("../../docs/js/ai.js"), PRZ = require("../../docs/js/przeglad.js");
+    const t = `{
+  "model": "GPT",
+  "oceny": {"rynek": {"ocena": "tak", "uzasadnienie": "a, }", "pewnosc": "wysoka", "zrodla": ["x",]},},
+  "wzrost_3_5_lat": {"ocena": "częściowo", "przychody_proc_rocznie": 14, "uzasadnienie": "wzrost amortyzacji.",
+  },
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 182068, "zrodlo": "Finviz, ]"}
+}`;
+    const d = AI.dane({ ai: t, ai_model: "GPT", ai_data: "2026-12-07" });
+    assert.equal(d.oceny.rynek.uzasadnienie, "a, }");
+    assert.equal(d.wzrost.przychody, 14);
+    assert.equal(d.prognoza.zrodlo, "Finviz, ]");
+    assert.equal(PRZ.znajdzJSON(t.replace('"oceny"', '"decyzja": "trzymaj", "oceny"')).decyzja, "trzymaj");
 });
