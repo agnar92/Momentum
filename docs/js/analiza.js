@@ -11,6 +11,8 @@
     const moje = () => {
         const my = Object.assign({ t: {}, r: {}, d: {}, rd: {}, notatki: "", wycena: {} }, load(KEY, {})[ID]);
         Object.keys(my.t).forEach((k) => { if (my.t[k] && !my.d[k]) my.d[k] = "ja"; });       // dawne zaznaczenia = decyzje użytkownika
+        // grudzień 2026: „tak” nie przyjmuje się już samo — dawne automatyczne „tak” wracają do kafelków „Do Twojej decyzji”
+        AI.PYT_AI.forEach(([k]) => { if (my.d[k] === "auto" && my.t[k]) { delete my.d[k]; my.t[k] = false; } });
         return my;
     };
     const zapiszMoje = (zm) => { const all = load(KEY, {}); all[ID] = Object.assign(moje(), zm); save(KEY, all); };
@@ -240,31 +242,34 @@
     const RYZ_TXT = { nie: "nie dotyczy", przejsciowe: "wpływ przejściowy", trwale: "wpływ trwały", "": "nie oceniono" };
     const RYZ_ST = { nie: "ok", przejsciowe: "czesc", trwale: "nie", "": "brak" };
     const OPIS_PYT = Object.fromEntries(PYTANIA.flatMap((g) => g[1]).map(([k, , o]) => [k, o]));
-    const aiDane = () => { const my = moje(), z = my.ai ? AI.znajdzJSON(my.ai) : null; return z ? AI.normalizuj(z.dane) : null; };
+    const aiDane = () => AI.dane(moje());
     const licznikTxt = () => {
         const my = moje(), d = my.d || {}, n = AI.PYT_AI.length;
-        const tak = AI.PYT_AI.filter(([k]) => d[k] && my.t[k]).length, czeka = AI.PYT_AI.filter(([k]) => !d[k]).length;
-        return `${tak} z ${n}` + (czeka ? ` · do decyzji: ${czeka}` : " · wszystko rozstrzygnięte");
+        const pk = AI.punkty({ oceny: {} }, my), czeka = AI.PYT_AI.filter(([k]) => !d[k]).length;
+        return `${num(pk.suma, pk.suma % 1 ? 1 : 0)} z ${n}` + (czeka ? ` · do decyzji: ${czeka}` : " · wszystko rozstrzygnięte");
     };
     function aiWidok() {
         const my = moje(), d = my.d || {}, rd = my.rd || {};
-        const z = my.ai ? AI.znajdzJSON(my.ai) : null, a = z ? AI.normalizuj(z.dane) : null;
+        const a = AI.dane(my);
         const ik = (st) => { const s = STATUS[st] || STATUS.brak; return `<span class="ik ${s.k}" aria-hidden="true">${s.i}</span>`; };
         const blad = my.ai && !a ? '<p class="uwagi">Nie znalazłem w wklejonym tekście JSON-a z polem „oceny”. Skopiuj aktualny prompt — prosi AI wyłącznie o JSON — albo dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”.</p>' : "";
         const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut">Źródła: ${o.zrodla.map((x) => /^https?:\/\//.test(x) ? `<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}</a>` : esc(x)).join(" · ")}</small>` : "";
         const dodatki = (k) => a && k === "model" && a.model ? `<p><b>Model:</b> ${esc(a.model)}</p>`
             : a && k === "czynniki" && a.czynniki.length ? `<p><b>Czynniki:</b> ${a.czynniki.map(esc).join(" · ")}</p>` : "";
+        // kilka modeli: kto jak odpowiedział (zgoda ważona pewnością); uzasadnienia pozostałych modeli w rozwijanym bloku
+        const glosyHTML = (o) => !o || !o.glosy || o.glosy.length < 2 ? "" : `<p class="male"><b>Modele</b> (${Math.round(o.zgoda * 100)}% zgody${o.zgoda < 1 ? " — różnią się, przeczytaj" : ""}): ${o.glosy.map((g) => `${esc(g.model)} <span class="${g.ocena === o.ocena ? "" : "minus"}">${AI_TXT[g.ocena] || "–"}</span>${g.pewnosc ? ` <span class="mut">(${PEW_TXT[g.pewnosc]})</span>` : ""}`).join(" · ")}</p>
+            <details class="tabela male"><summary>Uzasadnienia wszystkich modeli</summary>${o.glosy.map((g) => `<p><b>${esc(g.model)}:</b> ${esc(g.uzasadnienie || "–")}</p>`).join("")}</details>`;
         // kafelki do decyzji: wszystko, czego AI nie rozstrzygnęło na pewno (i pytania o Twoje zrozumienie)
         const czeka = AI.PYT_AI.filter(([k]) => !d[k]).map(([k, n]) => {
             const o = a && a.oceny[k];
             return `<div class="ai-karta ${o ? STATUS[AI_ST[o.ocena]].k : ""}">${o ? ik(AI_ST[o.ocena]) : ik("brak")}<div>
                 <b>${esc(n)}</b> ${o ? `<small class="mut">AI: ${AI_TXT[o.ocena]}${o.pewnosc ? " · " + PEW_TXT[o.pewnosc] : ""}</small>` : ""}
-                <p>${o ? esc(o.uzasadnienie || "AI nie podało uzasadnienia") : esc(OPIS_PYT[k] || "")}</p>${dodatki(k)}${zrodla(o)}
-                <div class="ai-dec"><button data-dec="${k}:tak">✓ Potwierdzam</button><button data-dec="${k}:nie">✕ Nie</button></div></div></div>`;
+                <p>${o ? esc(o.uzasadnienie || "AI nie podało uzasadnienia") : esc(OPIS_PYT[k] || "")}</p>${glosyHTML(o)}${dodatki(k)}${zrodla(o)}
+                <div class="ai-dec">${[["tak", "✓ Potwierdzam", "tak"], ["czesc", "½ Częściowo", "czesciowo"], ["nie", "✕ Nie", "nie"]].map(([v, t, aiv]) => `<button data-dec="${k}:${v}"${o && o.ocena === aiv ? ' class="sugestia" title="Tak odpowiedziało AI"' : v === "czesc" ? ' title="Liczy się za ½ punktu"' : ""}>${t}</button>`).join("")}</div></div></div>`;
         }).join("");
         const przyjete = AI.PYT_AI.filter(([k]) => d[k]).map(([k, n]) => {
             const o = a && a.oceny[k];
-            return `<div class="check">${ik(my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
+            return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
                 <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`;
         }).join("");
         let reszta = "";
@@ -292,7 +297,7 @@
             const prognoza = ok(pr.zysk) || ok(pr.wzrost) ? `<h3 style="margin-top:14px">Prognoza zysku (spoza sprawozdań)</h3>
                 <div class="check">${ik("brak")}<div class="opis">${ok(pr.zysk) ? `zysk netto na następny rok ${num(pr.zysk, 0)} mln ${WAL === "USD" ? "USD" : "zł"}` : ""}${ok(pr.zysk) && ok(pr.wzrost) ? " · " : ""}${ok(pr.wzrost) ? `wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""}<small>${esc(pr.zrodlo || "bez źródła")} — sprawdź datę i źródło, zanim użyjesz</small></div>
                 <div class="wart">${(ok(pr.zysk) && wl.zysk === pr.zysk * 1e6) || (!ok(pr.zysk) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100) ? '<small class="mut">użyte w wycenie</small>' : '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>'}</div></div>` : "";
-            reszta = `<div class="ai-nag"><div class="liczba"><small title="Pytania rozstrzygnięte (automatycznie lub przez Ciebie) liczą się wg rozstrzygnięcia, pozostałe wg odpowiedzi AI">Ocena miękka (AI + Twoje decyzje)</small><b>${num(pk.suma, 1)} / ${pk.max}</b><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
+            reszta = `<div class="ai-nag"><div class="liczba"><small title="Liczą się tylko pytania, które potwierdziłeś (✓ = 1); odrzucone, pewne „nie” AI i czekające na decyzję = 0">Ocena miękka (Twoje ✓)</small><b>${num(pk.suma, 1)} / ${pk.max}</b><small class="mut">propozycja AI${a.modele && a.modele.length > 1 ? ` (konsensus ${a.modele.length} modeli)` : ""}: ${num(pk.ai, 1)} / ${pk.max}${pk.czeka ? ` · do decyzji: ${pk.czeka}` : ""}</small><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
                   <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div></div>
                 ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
@@ -303,6 +308,14 @@
             ${przyjete ? `<h3 style="margin-top:14px">Rozstrzygnięte</h3>${przyjete}` : ""}${reszta.dol || ""}</div>`;
     }
 
+    // lista modeli w analizie miękkiej (pierwszy = pole powyżej, kolejne = ai_inne)
+    function modeleHTML() {
+        const my = moje(), lista = AI.odpowiedzi(my), inne = my.ai_inne || [];
+        if (!my.ai && !inne.length) return "";
+        const pom = inne.filter((e) => my.ai_kw && e.kw && e.kw !== my.ai_kw);
+        return `<p class="male"><b>Modele w analizie (${lista.length}):</b> ${lista.map((o, i) => `${esc(o.model)} <span class="mut">${esc(o.data || "")}</span>${i ? ` <button class="link" data-usun-model="${esc(o.model)}" aria-label="Usuń ${esc(o.model)}">usuń</button>` : ""}`).join(" · ")}
+            ${pom.length ? `<br><span class="mut">Pominięte (z wcześniejszego kwartału): ${pom.map((e) => `${esc(e.model)} <button class="link" data-usun-model="${esc(e.model)}">usuń</button>`).join(" · ")}</span>` : ""}</p>`;
+    }
     function krok4() {
         const my = moje(), stanAI = stanMiekki();
         const dzw = O.historia[2];
@@ -325,10 +338,15 @@
             `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span></p>
              ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
              <details class="prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary>Prompt do AI (ChatGPT, Claude, Gemini…)${stanAI.s === "ok" ? " — odpowiedź z tego kwartału już jest, rozwiń, by uruchomić ponownie" : ""}</summary>
-               <p class="mut male">Wszystkie pytania z tego kroku i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu, segmenty, SWOT, prognoza zysku. AI zwraca sam JSON; pewne odpowiedzi przyjmą się automatycznie, reszta trafi do kafelków poniżej.</p>
+               <p class="mut male">Wszystkie pytania z tego kroku i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu, segmenty, SWOT, prognoza zysku. AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach poniżej na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
                <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
                <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
-               <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea></details>
+               <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
+               <div id="ai-modele">${modeleHTML()}</div>
+               <h3 style="margin-top:10px">Kolejny model (opcjonalnie)</h3>
+               <p class="mut male">Wklej ten sam prompt do innego modelu (np. Claude, ChatGPT, Gemini) i dodaj jego JSON. Aplikacja połączy odpowiedzi: głos ważony pewnością, przy remisie ostrożniej; „nie” przyjmie się samo tylko wtedy, gdy wszystkie modele zgodnie i z wysoką pewnością mówią „nie”. Liczą się odpowiedzi z tego samego kwartału co pierwsza.</p>
+               <textarea class="notatki ai" id="ai-inny" placeholder="JSON od kolejnego modelu"></textarea>
+               <p><label class="male">Model <input id="ai-inny-model" type="text" placeholder="np. Gemini" style="width:200px"></label> <button id="ai-dodaj">Dodaj odpowiedź</button> <span class="male minus" id="ai-inny-blad"></span></p></details>
              <div id="ai-wynik">${aiWidok()}</div>${auto}
              <h3 style="margin-top:18px">Gdzie szukać informacji</h3><div class="linki">${linki.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>
              <h3 style="margin-top:18px">Dziennik: prognozy i obietnice zarządu</h3>
@@ -500,7 +518,7 @@
         podlacz5();
     }
     function odswiez4() {
-        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt();
+        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML();
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
     }
@@ -508,16 +526,35 @@
         $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
         $("ai").addEventListener("input", (e) => {
             const d = new Date().toISOString().slice(0, 10), my = moje();
-            const z = e.target.value ? AI.znajdzJSON(e.target.value) : null;
-            const zm = z ? AI.zastosuj(AI.normalizuj(z.dane), my) : {};
-            zapiszMoje(Object.assign({ ai: e.target.value, ai_data: d, ai_kw: kwartal() }, zm));
+            const nowy = Object.assign({}, my, { ai: e.target.value, ai_data: d, ai_kw: kwartal(), ai_model: "" }), n = AI.dane(nowy);
+            const zm = n ? AI.zastosuj(n, my) : {};
+            zapiszMoje(Object.assign({ ai: e.target.value, ai_data: d, ai_kw: kwartal(), ai_model: "" }, zm));
             $("ai-data").textContent = e.target.value ? "zapisano " + d : "";
+            odswiez4();
+        });
+        $("ai-dodaj").addEventListener("click", () => {
+            const tekst = $("ai-inny").value, z = AI.znajdzJSON(tekst), my = moje(), d = new Date().toISOString().slice(0, 10);
+            if (!z) { $("ai-inny-blad").textContent = "Nie znalazłem JSON-a z polem „oceny”."; return; }
+            $("ai-inny-blad").textContent = "";
+            if (!my.ai) { $("ai").value = tekst; $("ai").dispatchEvent(new window.Event("input")); $("ai-inny").value = ""; return; }   // pierwszy model
+            const model = $("ai-inny-model").value.trim() || String(z.dane.model || "").trim() || "Model " + (AI.odpowiedzi(my).length + 1);
+            const inne = (my.ai_inne || []).filter((x) => x.model !== model).concat([{ model, data: d, kw: my.ai_kw || kwartal(), ai: tekst }]);
+            const n = AI.dane(Object.assign({}, my, { ai_inne: inne }));
+            zapiszMoje(Object.assign({ ai_inne: inne }, n ? AI.zastosuj(n, my) : {}));
+            $("ai-inny").value = ""; $("ai-inny-model").value = "";
+            odswiez4();
+        });
+        $("ai-modele").addEventListener("click", (e) => {
+            const b = e.target.closest("[data-usun-model]");
+            if (!b || !window.confirm("Usunąć odpowiedź modelu " + b.dataset.usunModel + "?")) return;
+            const my = moje(), inne = (my.ai_inne || []).filter((x) => x.model !== b.dataset.usunModel), n = AI.dane(Object.assign({}, my, { ai_inne: inne }));
+            zapiszMoje(Object.assign({ ai_inne: inne }, n ? AI.zastosuj(n, my) : {}));
             odswiez4();
         });
         $("ai-wynik").addEventListener("click", (e) => {
             const dec = e.target.closest("[data-dec]"), cof = e.target.closest("[data-cofnij]"), r = e.target.closest("[data-ai-ryz]");
             const my = moje(); my.d = my.d || {}; my.rd = my.rd || {};
-            if (dec) { const [k, v] = dec.dataset.dec.split(":"); my.t[k] = v === "tak"; my.d[k] = "ja"; zapiszMoje({ t: my.t, d: my.d }); }
+            if (dec) { const [k, v] = dec.dataset.dec.split(":"); my.t[k] = v === "tak" ? true : v === "czesc" ? 0.5 : false; my.d[k] = "ja"; zapiszMoje({ t: my.t, d: my.d }); }
             else if (cof) { delete my.d[cof.dataset.cofnij]; my.t[cof.dataset.cofnij] = false; zapiszMoje({ t: my.t, d: my.d }); }
             else if (r) { const [k, v] = r.dataset.aiRyz.split(":"); my.r[k] = v; my.rd[k] = "ja"; zapiszMoje({ r: my.r, rd: my.rd }); }
             else if (e.target.id === "ai-prognoza") {
