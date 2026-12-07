@@ -22,6 +22,25 @@ def _r(x, n=4):
     return None if x is None else round(x, n)
 
 
+def ebit_zastepczy(op, przed, odsetki, przychody, finans, ile=6):
+    """EBIT, gdy spółka nie raportuje linii „zysk operacyjny” (użytkownik, grudzień 2026: „sami z SEC + AI”): banki i ubezpieczyciele
+    (sektor Financial) — zysk przed opodatkowaniem (u nich odsetki to koszt działalności); pozostałe — zysk przed opodatkowaniem + koszty odsetek.
+    Słowniki {data: wartość}. Gdy w ostatnich `ile` okresach z przychodami brakuje EBIT, a zastępczy jest dla wszystkich tych okresów,
+    cała seria przechodzi na zastępczą (jedno źródło = porównywalny wzrost). Zwraca (seria, źródło) — źródło None = bez zmian."""
+    daty = sorted(e for e in przychody if przychody.get(e) is not None)[-ile:]
+    if not daty or all((op or {}).get(e) is not None for e in daty):
+        return op or {}, None
+    def zast(e):
+        p_ = (przed or {}).get(e)
+        if p_ is None:
+            return None
+        return p_ if finans else p_ + abs((odsetki or {}).get(e) or 0.0)
+    if any(zast(e) is None for e in daty):
+        return op or {}, None
+    nowa = {e: zast(e) for e in przed if zast(e) is not None}
+    return nowa, "przed_pod" if finans else "przed_pod_odsetki"
+
+
 def metryki(ex, fv, dzis=None, splity=()):
     """ex = fundamenty.wyciag(...) (może być {}), fv = wiersz Finviz -> (wskaźniki, historia do wykresów)."""
     if ex.get("rev"):   # nieaktualne raporty SEC (ostatnie przychody > 550 dni temu, np. TM / HMC przestały składać XBRL) -> jak brak danych SEC
@@ -40,6 +59,9 @@ def metryki(ex, fv, dzis=None, splity=()):
     hist = dict(q=[], y=[])
     q = {k: F.polacz(ex[k], F.kwartalne, k == "rev") for k in ("rev", "ni", "op", "da", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
          if ex.get(k)}
+    finans = fv.get("sector") == "Financial"
+    # EBIT do historii (hist.y[5] / hist.q[6]): bez linii „zysk operacyjny” — z zysku przed opodatkowaniem (ebit_zastepczy); op_ttm i reszta wskaźników bez zmian
+    q_ebit, q_zr = ebit_zastepczy(q.get("op"), q.get("przed_pod"), q.get("odsetki"), q.get("rev", {}), finans, ile=24)
     rt = F.ttm(q["rev"]) if "rev" in q else []
     nt = F.ttm(q["ni"]) if "ni" in q else []
     # emitenci zagraniczni (20-F) raportują tylko rocznie: punkty roczne zamiast TTM, jeśli są świeże (<= 15 mies.)
@@ -305,7 +327,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         hist["q"].append([e, _r(q.get("rev", {}).get(e), 0), _r(q.get("ni", {}).get(e), 0), _r(fq.get(e), 0),
                           _r((ch.get("cash", {}).get(e) or 0) + (ch.get("sti", {}).get(e) or 0) if ch.get("cash", {}).get(e) is not None else None, 0),
                           _r(F.dlug(ex.get("debt", {}), e) if ch.get("eq", {}).get(e) is not None else None, 0),
-                          _r(q.get("op", {}).get(e), 0)])          # [6] zysk operacyjny (EBIT) — sygnał sprzedaży i skaner z 4 kwartałów
+                          _r(q_ebit.get(e), 0)])          # [6] zysk operacyjny (EBIT) — sygnał sprzedaży i skaner z 4 kwartałów
     # Lynch: zapasy r/r względem sprzedaży r/r; dług rosnący kwartał po kwartale
     if ch.get("zapasy") and m.get("rev_ttm"):
         zs = list(ch["zapasy"].items())
@@ -326,6 +348,10 @@ def metryki(ex, fv, dzis=None, splity=()):
     yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
+    # lata i kwartały decydują osobno: każda seria ma jedno źródło (wzrost z 4 kwartałów i regularność z lat są porównywalne wewnątrz siebie)
+    y_ebit, y_zr = ebit_zastepczy(yr.get("op"), yr.get("przed_pod"), yr.get("odsetki"), yr.get("rev", {}), finans)
+    if y_zr or q_zr:
+        m["ebit_zr"] = y_zr or q_zr
 
     def akcje_na(e):
         """Liczba akcji na koniec roku obrotowego, w dzisiejszych akcjach (po splitach)."""
@@ -356,7 +382,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         ocf, cx = yr.get("ocf", {}).get(e), yr.get("capex", {}).get(e, 0.0)
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
         hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
-                          _r(yr.get("op", {}).get(e), 0), _r(abs(sk) if sk is not None else (0 if yr.get("skup") else None), 0),
+                          _r(y_ebit.get(e), 0), _r(abs(sk) if sk is not None else (0 if yr.get("skup") else None), 0),
                           _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0), _r(akcje_rozwodnione(e), 0),
                           _r(abs(yr.get("przejecia", {}).get(e)) if yr.get("przejecia", {}).get(e) is not None else (0 if yr.get("przejecia") else None), 0),
                           _r(yr.get("gp", {}).get(e) / yr["rev"][e] if yr.get("gp", {}).get(e) is not None and yr.get("rev", {}).get(e) else None, 6)])

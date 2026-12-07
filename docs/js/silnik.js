@@ -160,10 +160,33 @@
         if (a0 && a1) return [cagr(przed / a0, teraz / a1, LATA), true, q[i][0]];
         return [cagr(przed, teraz, LATA), false, q[i][0]];
     }
+    // = metoda._od_zysku: strata w oknie 5 lat, teraz zysk → CAGR od pierwszego roku z zyskiem po ostatniej stracie (≥ 2 lata)
+    function odZysku(lata, klucz) {
+        const okno = lata.slice(-(LATA + 1));
+        if (okno.length < 3 || okno.some((r) => !jest(r[klucz]))) return null;
+        if (ost(okno)[klucz] <= 0 || okno.every((r) => r[klucz] > 0)) return null;
+        let i = 0; okno.forEach((r, j) => { if (r[klucz] <= 0) i = j + 1; });
+        const n = okno.length - 1 - i;
+        if (n < 2) return null;
+        const a = okno[i], b = ost(okno);
+        if (a.akcje && b.akcje) return [cagr(a[klucz] / a.akcje, b[klucz] / b.akcje, n), true, n];
+        return [cagr(a[klucz], b[klucz], n), false, n];
+    }
+    function powodBraku(lata, klucz) {
+        if (lata.length < LATA + 1) return `brak danych: ${lata.length} lat obrotowych w danych, potrzeba 6 (krótka historia) — możesz uzupełnić z AI`;
+        const okno = lata.slice(-(LATA + 1)), braki = okno.filter((r) => !jest(r[klucz])).map((r) => r.rok.slice(0, 4));
+        if (braki.length) return `brak danych: brak ${klucz === "przychody" ? "przychodów" : "EBIT"} za ${braki.join(", ")} — możesz uzupełnić z AI`;
+        if (ost(okno)[klucz] <= 0) return "strata teraz — wzrostu nie da się policzyć";
+        return "strata w ostatnich 2 latach — za krótko, żeby liczyć wzrost od pierwszego zysku";
+    }
     function skanerCagr(hist, lata, klucz) {
         const t = naAkcjeTtm(hist, lata, klucz === "przychody" ? 1 : 6);
-        if (t) return [t[0], t[1], "ttm"];
+        if (t && jest(t[0])) return [t[0], t[1], "ttm"];
         const [c, ps] = naAkcje(lata, klucz);
+        if (jest(c)) return [c, ps, "lata"];
+        const z = odZysku(lata, klucz);
+        if (z && jest(z[0])) return [z[0], z[1], "od_zysku:" + z[2]];
+        if (t) return [t[0], t[1], "ttm"];
         return [c, ps, "lata"];
     }
     function zBiezacymRokiem(lata, hist) {
@@ -288,8 +311,10 @@
         if (!kap || !jest(zysk) || zysk <= 0 || !jest(wzrost)) return null;
         return M.wycena(kap, zysk, wzrost, cena);
     }
+    const EBIT_ZR = { przed_pod: "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
+        przed_pod_odsetki: "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)" };
     const opisCagr = (naAk, zr) => {
-        const z = zr === "ttm" ? "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" : "lata obrotowe (brak kwartałów sprzed 5 lat)";
+        const z = zr.startsWith("od_zysku:") ? `krótszy okres: ${zr.split(":")[1]} lat od pierwszego roku z zyskiem — wcześniej strata` : zr === "ttm" ? "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" : "lata obrotowe (brak kwartałów sprzed 5 lat)";
         return naAk === null || naAk === true ? z : z + "; brak historii liczby akcji — wzrost łączny";
     };
 
@@ -310,8 +335,9 @@
         const mc = nz(m.mcap);
         const prog = (v, min) => !jest(v) ? null : v >= min;
         const skaner = [
-            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, opisCagr(revPs, revZr)),
-            chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebitC, p.ebit), ebitC, opisCagr(ebitPs, ebitZr)),
+            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, jest(revC) ? opisCagr(revPs, revZr) : powodBraku(lata, "przychody")),
+            chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebitC, p.ebit), ebitC, (jest(ebitC) ? opisCagr(ebitPs, ebitZr) : powodBraku(lata, "ebit"))
+                + (EBIT_ZR[m.ebit_zr] ? "; EBIT wyliczony: " + EBIT_ZR[m.ebit_zr] : "")),
             chk("kapitalizacja", "Kapitalizacja", prog(mc, p.kapitalizacja), mc),
             chk("wyplaty", "Liczba lat z dywidendą" + (rynek === "USA" ? " lub skupem akcji" : ""), prog(wyp, p.lata_wyplat), wyp,
                 !wypOdrz ? null : "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
@@ -373,7 +399,7 @@
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu,
-        kwartaly, domyslnaPrognoza, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
+        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;
 })(typeof window !== "undefined" ? window : this);

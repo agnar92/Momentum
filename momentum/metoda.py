@@ -47,6 +47,10 @@ PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
 DLUG_KAPITAL = (1.0, 2.0)  # zobowiązania ÷ kapitał własny: < 1 bezpiecznie; ≥ 2 („dwa–trzy razy większy”) = rozwój mocno na długu
 PLYNNOSC_MIN = 1.0       # aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 = firma ma czym spłacić bieżące zobowiązania
 GOTOWKA_ZYSK = (1.0, 0.8)  # nasze progi: CFO ÷ zysk netto (5 lat) ≥ 1 potwierdza zysk, < 0,8 — sprawdź należności
+EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny” (ocena.ebit_zastepczy; użytkownik, grudzień 2026)
+    "przed_pod": "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
+    "przed_pod_odsetki": "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)",
+}
 FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
 
 
@@ -349,13 +353,52 @@ def _na_akcje_ttm(hist, lata, kol):
     return cagr(przed, teraz, LATA), False, q[i][0]
 
 
+def _od_zysku(lata, klucz):
+    """Strata (wartość ≤ 0) w oknie 5 lat, a teraz zysk: CAGR od pierwszego roku z zyskiem po ostatniej stracie, w krótszym okresie
+    (użytkownik, grudzień 2026: „liczyć od pierwszego zysku”). Co najmniej 2 lata wzrostu. Zwraca (CAGR, na_akcje, lat) albo None."""
+    okno = lata[-(LATA + 1):]
+    if len(okno) < 3 or any(r.get(klucz) is None for r in okno):
+        return None
+    if okno[-1][klucz] <= 0 or all(r[klucz] > 0 for r in okno):
+        return None
+    i = max(j for j, r in enumerate(okno) if r[klucz] <= 0) + 1
+    n = len(okno) - 1 - i
+    if n < 2:
+        return None
+    a, b = okno[i], okno[-1]
+    if a.get("akcje") and b.get("akcje"):
+        return cagr(a[klucz] / a["akcje"], b[klucz] / b["akcje"], n), True, n
+    return cagr(a[klucz], b[klucz], n), False, n
+
+
+def powod_braku(lata, klucz):
+    """Dlaczego CAGR do skanera się nie liczy — opis do karty (brak danych ≠ niespełniony warunek)."""
+    if len(lata) < LATA + 1:
+        return f"brak danych: {len(lata)} lat obrotowych w danych, potrzeba 6 (krótka historia) — możesz uzupełnić z AI"
+    okno = lata[-(LATA + 1):]
+    braki = [r["rok"][:4] for r in okno if r.get(klucz) is None]
+    if braki:
+        co = "przychodów" if klucz == "przychody" else "EBIT"
+        return f"brak danych: brak {co} za {', '.join(braki)} — możesz uzupełnić z AI"
+    if okno[-1][klucz] <= 0:
+        return "strata teraz — wzrostu nie da się policzyć"
+    return "strata w ostatnich 2 latach — za krótko, żeby liczyć wzrost od pierwszego zysku"
+
+
 def skaner_cagr(hist, lata, klucz):
-    """CAGR do skanera: z ostatnich 4 kwartałów (jak MyFund), a bez kwartałów sprzed 5 lat — z lat obrotowych.
-    Zwraca (CAGR, na_akcje, źródło)."""
+    """CAGR do skanera: z ostatnich 4 kwartałów (jak MyFund), a bez kwartałów sprzed 5 lat — z lat obrotowych; po stracie —
+    od pierwszego roku z zyskiem (krótszy okres). Zwraca (CAGR, na_akcje, źródło); źródło "od_zysku:N" = N lat od pierwszego zysku."""
     t = _na_akcje_ttm(hist, lata, 1 if klucz == "przychody" else 6)
-    if t is not None:
+    if t is not None and t[0] is not None:
         return t[0], t[1], "ttm"
     c, ps = _na_akcje(lata, klucz)
+    if c is not None:
+        return c, ps, "lata"
+    z = _od_zysku(lata, klucz)
+    if z is not None and z[0] is not None:
+        return z[0], z[1], f"od_zysku:{z[2]}"
+    if t is not None:
+        return t[0], t[1], "ttm"
     return c, ps, "lata"
 
 
@@ -524,7 +567,11 @@ def kwartaly(hist, n=8):
 
 def _opis_cagr(na_akcje, zrodlo):
     """Opis wartości w skanerze: skąd CAGR (4 ostatnie kwartały jak w MyFund albo lata obrotowe) i czy na akcję."""
-    z = "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" if zrodlo == "ttm" else "lata obrotowe (brak kwartałów sprzed 5 lat)"
+    if zrodlo.startswith("od_zysku:"):
+        n = zrodlo.split(":")[1]
+        z = f"krótszy okres: {n} lat od pierwszego roku z zyskiem — wcześniej strata"
+    else:
+        z = "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" if zrodlo == "ttm" else "lata obrotowe (brak kwartałów sprzed 5 lat)"
     return z if na_akcje in (None, True) else z + "; brak historii liczby akcji — wzrost łączny"
 
 
@@ -579,8 +626,11 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     def prog(v, minimum):
         return None if v is None else v >= minimum
     skaner = [
-        _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c, _opis_cagr(rev_ps, rev_zr)),
-        _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c, _opis_cagr(ebit_ps, ebit_zr)),
+        _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c,
+             _opis_cagr(rev_ps, rev_zr) if rev_c is not None else powod_braku(lata, "przychody")),
+        _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
+             (_opis_cagr(ebit_ps, ebit_zr) if ebit_c is not None else powod_braku(lata, "ebit"))
+             + ("; EBIT wyliczony: " + EBIT_ZR[(karta.get("m") or {}).get("ebit_zr")] if (karta.get("m") or {}).get("ebit_zr") in EBIT_ZR else "")),
         _chk("kapitalizacja", "Kapitalizacja", prog(mc, p["kapitalizacja"]), mc),
         _chk("wyplaty", "Liczba lat z dywidendą" + (" lub skupem akcji" if rynek == "USA" else ""), prog(wyp, p["lata_wyplat"]), wyp,
              None if not wyp_odrz else "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
