@@ -82,6 +82,17 @@
         return [...m.values()];
     }
 
+    /** {ID: [wpisy]} (Przegląd: odpowiedzi AI, Twoje decyzje): wpisy z obu urządzeń, ten sam klucz wpisu — plik wygrywa. */
+    function polaczId(lok, imp, klucz) {
+        const w = Object.assign({}, lok);
+        Object.entries(imp || {}).forEach(([id, v]) => {
+            const m = new Map();
+            (Array.isArray(w[id]) ? w[id] : []).concat(Array.isArray(v) ? v : []).forEach((e) => { if (e) m.set(klucz(e), e); });
+            w[id] = [...m.values()];
+        });
+        return w;
+    }
+
     /** Wynik łączenia dwóch zestawów kluczy: {klucz: wartość} do zapisania. */
     function polacz(lokalne, zPliku) {
         const out = {};
@@ -96,6 +107,8 @@
                 out[k] = w;
             } else if (k === "fundamenta_przeglad_v1" || k === "fundamenta_uzupelnienia_v1") out[k] = polaczOdpowiedzi(l, v);
             else if (k === "fundamenta_portfel") out[k] = Object.assign({}, l, v, { pozycje: polaczListe(l.pozycje, v && v.pozycje, (p) => (p.market || "USA") + ":" + p.t) });
+            else if (k === "fundamenta_kwartal_v1") out[k] = polaczId(l, v, (e) => [e.model, e.typ, e.kw].join("|"));
+            else if (k === "fundamenta_decyzje_v1") out[k] = polaczId(l, v, (e) => e.data);
             else if (k === "fundamenta_przeglad_obs_v1") out[k] = polaczListe(l, v, (p) => (p.market || "USA") + ":" + p.t);
             else if (Array.isArray(l) && Array.isArray(v)) out[k] = [...new Set(l.map((x) => JSON.stringify(x)).concat(v.map((x) => JSON.stringify(x))))].map((x) => JSON.parse(x));
             else if (obiekt(l) && obiekt(v)) out[k] = Object.assign({}, l, v);

@@ -125,6 +125,7 @@
     async function dziennikHTML() {
         const mk = miekkie(), ids = [...new Set(Object.keys(mk).concat(Object.keys(zapis)))];
         DZ.dopisz(localStorage, ids.flatMap((idx) => DZ.zWpisu(idx, mk[idx], ((zapis[idx] || {}).odp || []).map((o) => { const d = PRZ.znajdzJSON(o.ai); return { model: o.model, data: o.data, decyzja: d ? PRZ.normalizuj(d).decyzja : "" }; }))));
+        if (window.KW) DZ.dopisz(localStorage, KW.dziennik(localStorage));   // Twoje decyzje i sugestie z Przeglądu
         const l = DZ.wpisy(localStorage), el = $("prz-dz-tresc");
         if (!el) return;
         if (!l.length) { el.innerHTML = '<p class="mut">Jeszcze nic — dziennik zapełni się sam, gdy wkleisz pierwsze odpowiedzi AI (karta spółki, krok 5, albo Analiza).</p>'; return; }

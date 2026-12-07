@@ -117,6 +117,14 @@ Użytkownik: „nie za dużo? … nie chcę tracić czasu ani tokenów”. Nie d
 („Dziennik: czy AI trafia?”, zapis automatyczny) nie pokaże, że spółki chwalone przez AI wypadają lepiej niż ganione — ≥ 20 prognoz w grupie, starszych
 niż 6–12 miesięcy. Codziennie: analiza miękka na karcie (krok 5) tylko dla krótkiej listy i portfela, raz na kwartał. Zadanie zbiorcze wstrzymane.
 
+### ✅ Grudzień 2026: Przegląd zamiast zadania zbiorczego
+
+Użytkownik: „max 30 min – 1 h raz w miesiącu lub na kwartał … AI ma pomóc, zasugerować, decyzje są moje”. Zrobione (Analiza, sekcja „Przegląd: co sprawdzić
+najpierw”): kolejka z twardych danych (portfel z sygnałem, zmiany od ostatniej decyzji, nowe raporty, kandydaci z krótkiej listy, reszta „bez zmian”), krótki
+prompt „co się zmieniło po raporcie” paczkami po 3, pełna analiza miękka paczkami po 2 raz w roku, „argumenty przeciw” na żądanie, sugestia metody i AI obok
+siebie, Twoja decyzja z notatką i stanem danych, podsumowanie decyzji. Dziennik porównuje też sugestie AI z Twoimi decyzjami. Zamrożenie nadal obowiązuje
+dla nowych pól analizy miękkiej.
+
 ### Etap 4. Ocena łączna „czy jeszcze wchodzić”
 
 Proste, jawne reguły zamiast czarnej skrzynki:

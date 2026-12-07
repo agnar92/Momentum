@@ -6,7 +6,7 @@
 "use strict";
 (function (root) {
     const AIx = root.AI || (typeof require === "function" ? require("./ai.js") : null);
-    const KEY = "fundamenta_dziennik_v1";   // {"USA:T|model|RRRR-MM-DD|zrodlo": {id, model, data, zr, ai10, obs, pot, miejsce, decyzja}}
+    const KEY = "fundamenta_dziennik_v1";   // {"USA:T|model|RRRR-MM-DD|zrodlo": {id, model, data, zr miekka | kurs | raport | kwartal | ja, ai10, obs, pot, miejsce, decyzja}}
     const czytaj = (st) => { try { return JSON.parse(st.getItem(KEY)) || {}; } catch { return {}; } };
 
     /** Wpisy dziennika z zapisu analizy miękkiej jednej spółki (fundamenta_analiza_v1[id]) i odpowiedzi „trzymać / sprzedać” (`odpPrz` = [{model, data, decyzja}]). */
@@ -64,7 +64,10 @@
         ["Potencjał 4–5 / 1–2", (x) => x.pot >= 4, (x) => x.pot != null && x.pot <= 2],
         ["Ranking: miejsca 1–3 / dalsze", (x) => x.miejsce != null && x.miejsce <= 3, (x) => x.miejsce > 3],
         ["Analiza miękka AI ≥ 7/10 / ≤ 4/10", (x) => x.ai10 >= 7, (x) => x.ai10 != null && x.ai10 <= 4],
-        ["Raport: dokup / sprzedaj", (x) => x.decyzja === "dokup", (x) => x.decyzja === "sprzedaj" || x.decyzja === "czesc"],
+        ["Raport: dokup / sprzedaj", (x) => x.zr === "raport" && x.decyzja === "dokup", (x) => x.zr === "raport" && (x.decyzja === "sprzedaj" || x.decyzja === "czesc")],
+        ["Przegląd AI: dokup / sprzedaj", (x) => x.zr === "kwartal" && x.decyzja === "dokup", (x) => x.zr === "kwartal" && x.decyzja === "sprzedaj"],
+        // dla porównania: Twoje decyzje z Przeglądu (czy AI pomaga bardziej niż Ty sam?)
+        ["Twoje decyzje: dokup / sprzedaj", (x) => x.zr === "ja" && x.decyzja === "dokup", (x) => x.zr === "ja" && x.decyzja === "sprzedaj"],
     ];
     const statystyka = (l) => { const n = l.filter((x) => x.nad != null); return { n: l.length, nad: mediana(n.map((x) => x.nad)), r: mediana(l.map((x) => x.r)), bije: n.length ? n.filter((x) => x.nad > 0).length / n.length : null, dni: mediana(l.map((x) => x.dni)) }; };
     /** Porównanie grup: [{nazwa, tak: stat, przeciw: stat}] — tylko z wpisów starszych niż `minDni`. */

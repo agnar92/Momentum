@@ -342,6 +342,33 @@ bottom inside a closed `<details>` („wstrzymane”; loaded results, summary an
 `[data-zad-lista]`, `.zad-btn`, `#skan-zad` — remove those rules to bring it back). Analiza intro box `.prz-jak` = the 4 rules; AI ranking labelled
 „opinia modelu, niesprawdzona”.
 
+## Przegląd: kolejka + krótkie prompty paczkami + Twoje decyzje (`docs/js/kwartal.js` = window.KW, view `docs/js/kwartal-widok.js`, tests `tests/js/kwartal.test.js`)
+
+User, Dec 2026 (after the freeze): „klikanie 80 spółek krok po kroku … max 30 min – 1 h raz w miesiącu lub na kwartał”, „AI ma mi pomóc, coś
+zasugerować, ale finalne decyzje są moje”, „nie chcę bazować na AI jako wyroczni”, „zrób refaktor żeby AI rzeczywiście działało”. These prompts REPLACE
+the paused batch task file (no new AI fields in the soft analysis; never the verdict). Analiza section `#prz-przeglad` (top, `#prz-kw`):
+- Queue WITHOUT AI (`KW.kolejka(wiersze, pf, ★, analizy, st, dzis)`): portfolio + krótka lista (`kl`) + ★ (`fundamenta_obserwowane_v3`); prio 1 portfolio with
+  a sell signal (`sz`), 2 portfolio / 4 others with a verdict, valuation or signal change since the last decision BEFORE today (`dec0`, `KW.zmiany`), 3 new
+  quarter (`row.kw` > decision kw) or first review of a holding or a holding outside our data, 5 krótka-lista candidates without a decision (cheapest valuation
+  first, then growth ÷ C/Z), 6 ★ without a decision, 9 „bez zmian — pomiń” (collapsed). A stock decided today stays in place with ✓ (`zrobione`).
+- Rule-based suggestion with a reason (`KW.sugMetody`): portfolio sell signal → rozważ sprzedaż; odrzuć → sprawdź tezę; spełnia + valuation ≥ odpowiednio →
+  można dokupić; else trzymaj; krótka lista → kandydat (zrób analizę miękką / zdecyduj); others obserwuj. AI suggestion = vote of the models' quarterly
+  answers (`KW.sugAI`, tie → more careful: sprzedaj > obserwuj > trzymaj > dokup; „modele się nie zgadzają”).
+- Prompts, each ending with „CO MASZ MI ODDAĆ: wyłącznie JEDEN blok ```json”, our hard data per stock (`KW.opis`: verdict, valuation, C/Z, growth, signals,
+  last quarter revenue / EBIT y/y from the card, price, last decision + note, thesis), no position sizes / exits: `promptDelta` (≤ 3 stocks, `typ`
+  przeglad_kwartalny: okres, prognozy {kierunek, co, zrodlo}, obietnice, nowe_dobre / nowe_zle, teza {stan działa / słabnie / złamana}, na_co_patrzec,
+  sugestia {kierunek trzymaj / dokup / sprzedaj / obserwuj, dlaczego}, pewnosc, zrodla) for queue prio ≤ 4 with a holding or an earlier decision;
+  `promptMiekka` (≤ 2 stocks, the step-5 questions via `AI.czescMiekka()`, ONCE a year — `MIEKKA_DNI` 365, not every quarter) for portfolio / krótka lista;
+  `promptPrzeciw` (1 stock, devil's advocate: przeciw [{argument, dowod, zrodlo, waga}], najslabszy_punkt_tezy, co_by_to_zmienilo) from the row report.
+  Per session `NA_RAZ` = 2 soft batches and 8 candidates visible, the rest collapsed.
+- One paste box / files (`KW.wczytaj` via `ZAD.obiekty` / `ZAD.diagnoza`; type by fields: oceny / kurs_vs_fundamenty → `AI.dodajOdpowiedz` into
+  `fundamenta_analiza_v1`; przeciw; sugestia / teza / prognozy → delta) → `fundamenta_kwartal_v1` {ID: [{model, data, kw, typ, ai}]} (same model + typ + kw
+  replaces). Decisions `fundamenta_decyzje_v1` {ID: [{data, decyzja trzymaj / dokup / sprzedaj / obserwuj, notatka, wd, et, cena, kw, sz, r6, sug_metoda,
+  sug_ai}]} (same day replaces, second click undoes). kopia.js `polaczId` merges both per entry. Row report: changes since the last review, last quarter,
+  soft-analysis state, AI answers with sources, przeciw, decision history; final table of decisions from the last 45 days.
+- Journal: `KW.dziennik` adds zr „ja” (your decisions) and „kwartal” (AI suggestion) → DZ groups „Przegląd AI: dokup / sprzedaj” and „Twoje decyzje:
+  dokup / sprzedaj” (does the AI help more than you alone?).
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),

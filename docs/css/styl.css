@@ -464,3 +464,26 @@ table.kor td.kor-d { background: var(--karta2); color: var(--tekst2); }
 .c-zad, button[data-zad-lista], button.zad-btn, #skan-zad { display: none !important; }
 .zad-wstrzymane > summary { cursor: pointer; }
 .prz-jak { background: var(--karta2); border-radius: 12px; padding: 10px 14px; max-width: 980px; }
+/* Przegląd (kwartal-widok.js) */
+.kw-kroki { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 18px; margin: 14px 0; }
+.kw-kroki h3 { margin: 0 0 4px; }
+.kw-paczki { padding-left: 20px; margin: 6px 0; }
+.kw-paczki li { margin: 6px 0; }
+.kw-paczki button { margin-left: 6px; }
+#kw-wklej { width: 100%; max-width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 12px; }
+.kw-wklej-dol { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.kw-kom { margin: 6px 0 0; }
+.kw-grupa { margin: 16px 0 6px; }
+.kw-decyzje { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.kw-decyzje button { padding: 3px 9px; font-size: 13px; }
+.kw-decyzje button.wl { background: var(--akcent); border-color: var(--akcent); color: #fff; }
+.kw-notatka { width: 100%; max-width: 260px; box-sizing: border-box; font-size: 13px; }
+.kw-dec-kom { min-width: 220px; }
+.kw-odp { border: 1px solid var(--linia, #ddd); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.kw-odp p { margin: 4px 0; }
+.kw-dwie { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.kw-bez > summary { cursor: pointer; margin: 12px 0 6px; }
+#prz-kw h4 { margin: 12px 0 4px; }
+.kw-wiecej { list-style: none; margin-left: -20px; } .kw-wiecej summary { cursor: pointer; color: var(--akcent); }
+.kw-zrobione td { opacity: .78; }
+.kw-tab .c-gw button { white-space: nowrap; }
