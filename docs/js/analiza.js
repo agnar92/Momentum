@@ -475,7 +475,7 @@
         const zysk = ok(my.zysk) ? my.zysk : aiZ ? ai.zysk : w.zysk, wzrost = ok(my.wzrost) ? my.wzrost : aiG ? ai.wzrost : w.wzrost;
         const zr = ok(my.zysk) ? "Twoja wartość" : aiZ ? ai.zrodlo : w.zysk_zrodlo, gzr = ok(my.wzrost) ? "Twoja wartość" : aiG ? ai.wzrost_zrodlo : w.wzrost_zrodlo;
         const mc = K.m.mcap, p = K.m.price;
-        return { zysk, wzrost, mc, p, zr, gzr, aiZ, aiG, bezPrognozy: !ok(my.zysk) && !aiZ && !zAnalitykow(w.zysk_zrodlo),
+        return { zysk, wzrost, mc, p, zr, gzr, aiZ, aiG, bezPrognozy: !ok(my.zysk) && !aiZ && !zAnalitykow(w.zysk_zrodlo), bezKorekty: !ok(my.zysk) && !aiZ && zAnalitykow(w.zysk_zrodlo),
             wynik: M.wycena(mc, zysk, wzrost, p), wlasne: ok(my.zysk) || ok(my.wzrost) };
     }
     function krok6() {
@@ -502,7 +502,8 @@
         if (document.activeElement !== gInp) gInp.value = ok(s.wzrost) ? +(s.wzrost * 100).toFixed(1) : "";
         $("w-zysk-zr").textContent = s.zr || "brak danych — wpisz prognozę";
         $("w-wzrost-zr").textContent = s.gzr || "brak danych — wpisz własny szacunek";
-        $("w-bez").innerHTML = s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę) albo wpisz ją powyżej.</p>` : "";
+        $("w-bez").innerHTML = s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę) albo wpisz ją powyżej.</p>`
+            : s.bezKorekty ? `<p class="uwagi">Wycena od konsensusu analityków z danych${K.fv_data ? " (odczyt " + esc(K.fv_data) + ")" : ""}, bez korekty o wypowiedzi zarządu — dane z Finviz bywają nieaktualne (Finviz blokuje pobieranie), a analitycy zbyt optymistyczni. Uruchom analizę AI w <a href="#k4">kroku 5</a>: sprawdzi konsensus z guidance zarządu i jej prognoza zastąpi tę liczbę.</p>` : "";
         if (!w) {
             $("w-wynik").innerHTML = `<div class="uwagi">Nie da się policzyć wyceny: ${ok(s.zysk) && s.zysk <= 0 ? "spółka ma stratę — metoda dotyczy spółek zarabiających." : "brak prognozy zysku lub wzrostu. Wpisz je powyżej."}</div>`;
             ["w-zwrot", "w-kanal", "w-tabela"].forEach((id) => { $(id).innerHTML = ""; });
