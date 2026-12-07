@@ -313,6 +313,7 @@
     }
     const EBIT_ZR = { przed_pod: "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
         przed_pod_odsetki: "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)" };
+    const PRZYCH_ZR = { bank: "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji" };
     const opisCagr = (naAk, zr) => {
         const z = zr.startsWith("od_zysku:") ? `krótszy okres: ${zr.split(":")[1]} lat od pierwszego roku z zyskiem — wcześniej strata` : zr === "ttm" ? "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" : "lata obrotowe (brak kwartałów sprzed 5 lat)";
         return naAk === null || naAk === true ? z : z + "; brak historii liczby akcji — wzrost łączny";
@@ -335,7 +336,8 @@
         const mc = nz(m.mcap);
         const prog = (v, min) => !jest(v) ? null : v >= min;
         const skaner = [
-            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, jest(revC) ? opisCagr(revPs, revZr) : powodBraku(lata, "przychody")),
+            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, (jest(revC) ? opisCagr(revPs, revZr) : powodBraku(lata, "przychody"))
+                + (PRZYCH_ZR[m.przych_zr] ? "; " + PRZYCH_ZR[m.przych_zr] : "")),
             chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebitC, p.ebit), ebitC, (jest(ebitC) ? opisCagr(ebitPs, ebitZr) : powodBraku(lata, "ebit"))
                 + (EBIT_ZR[m.ebit_zr] ? "; EBIT wyliczony: " + EBIT_ZR[m.ebit_zr] : "")),
             chk("kapitalizacja", "Kapitalizacja", prog(mc, p.kapitalizacja), mc),
@@ -412,7 +414,7 @@
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu,
-        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
+        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;
 })(typeof window !== "undefined" ? window : this);

@@ -52,6 +52,9 @@ EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny�
     "przed_pod": "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
     "przed_pod_odsetki": "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)",
 }
+PRZYCH_ZR = {  # skąd przychody, gdy spółka nie raportuje linii „przychody ze sprzedaży” (użytkownik, grudzień 2026: banki „wynik odsetkowy plus prowizyjny”)
+    "bank": "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji",
+}
 FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
 
 
@@ -628,7 +631,8 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         return None if v is None else v >= minimum
     skaner = [
         _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c,
-             _opis_cagr(rev_ps, rev_zr) if rev_c is not None else powod_braku(lata, "przychody")),
+             (_opis_cagr(rev_ps, rev_zr) if rev_c is not None else powod_braku(lata, "przychody"))
+             + ("; " + PRZYCH_ZR[(karta.get("m") or {}).get("przych_zr")] if (karta.get("m") or {}).get("przych_zr") in PRZYCH_ZR else "")),
         _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
              (_opis_cagr(ebit_ps, ebit_zr) if ebit_c is not None else powod_braku(lata, "ebit"))
              + ("; EBIT wyliczony: " + EBIT_ZR[(karta.get("m") or {}).get("ebit_zr")] if (karta.get("m") or {}).get("ebit_zr") in EBIT_ZR else "")),
