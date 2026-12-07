@@ -296,6 +296,20 @@ przeciw, glowne_ryzyko, co_sprawdzic, pewnosc}]; JSON only. `AI.porownanie(tekst
 collapsible facts per stock). One answer per market in `fundamenta_porownanie_v1` {USA: {tekst, tickery, zapisano}}; „lista się zmieniła” when the confirmed set
 changed. SUGGESTION ONLY — never changes the verdict, points or list order; no position count / size / exits.
 
+Book-only individual assessment (user, Dec 2026: „Masz być zgodny z książką koniec kropka … Momentum to moja strategia nie mieszaj jej do tego … AI
+używam do odpowiedzi na pytania … my zbieramy dane na wszystkie pytania. Napraw błąd GPW”): the card prompt `AI.prompt(opis, null, flagi)` asks ONLY the
+book's questions — no sentyment / kurs_vs_fundamenty (those only with `rz`, i.e. the Analiza tab, in a part marked „OSOBNO — moja własna strategia
+momentum”). New book fields: `prognoza_zysku` {rok, przychody / zysk next FY from brokerage recommendations adjusted by management, long-term growth,
+korekta_zarzadu, szanse, zagrozenia; NO target prices / kup-trzymaj-sprzedaj} → `n.prognoza`; `dowozi_zapowiedzi` {ocena, kwartaly_ponizej} → `n.dowozi`
+(card step Sprzedaż `zapowiedziHTML`, informational, p. 249–250); `prognozy_zarzadu[].wynik_faktyczny`; `dane_alternatywne` (p. 237) → `n.alt`;
+`wyjasnienia_flag` → `n.flagi` = answers to our hard flags (`flagiTwarde()`: sprawozdania checks nie / częściowo, kurs spadek / long trend) + always
+`AI.FLAGA_PRZEJECIA` (EBIT organic vs acquisitions, p. 260). GPW valuation per the book: `AI.prognozaWyceny(AI.dane(wpis))` (zysk mln → units,
+growth clipped 0–30 %) enters the valuation automatically when the default is not analysts' (`stanWyceny`: user's value > AI forecast > default; card
+note „brak prognozy z rekomendacji” otherwise) and in the GPW scanner (`wycenaZAI`: cz / wz / et / przewartościowanie recomputed, badge „prognoza z AI”;
+USA keeps Finviz consensus). Server data unchanged (GPW default still NI TTM / historical growth until an AI forecast exists). Momentum on the card =
+separate section `#kmom` „Poza metodą z książki — Twoja strategia momentum” (ruch, rozjazd note, sentyment, kurs answers, `AI.promptKurs` + paste box);
+removed from steps Kurs and 5. `promptPotwierdzone` konsensus = revenue / profit forecasts + revisions + szanse / zagrożenia, no target prices.
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),

@@ -36,7 +36,7 @@
                 if (!k || !k.metoda || r0 !== rynek) return;
                 const k2 = RAPORT.uzupelnij(k, rynek, uz[id].odp, ix, k.metoda.rynek_r1);
                 if (k2 === k || !(k2.uzupelnienia_ai || {}).wpisane.length) return;
-                Object.assign(r, SILNIK.wierszListy(k2, k2.metoda), { uz: true });
+                Object.assign(r, SILNIK.wierszListy(k2, k2.metoda), { uz: true, w0: null });
                 przelicz(r);
             }).catch(() => {});
         })).then(() => { if (r0 === rynek && ids.length) { oznacz(); render(); } });
@@ -51,8 +51,28 @@
     ];
     const wartosc = (r, k) => ({ przychody: r.rev, ebit: r.ebit, kapitalizacja: r.mc, lata_wyplat: r.wyp })[k];
 
+    // GPW: wycena od prognozy zysku z rekomendacji zebranej przez AI na karcie (krok 5) — tak liczy autor (s. 244–246); bez niej zostaje
+    // zysk z 4 kwartałów i wzrost z historii z danych. USA: konsensus analityków z Finviz już jest prognozą z rekomendacji.
+    let analizy = load("fundamenta_analiza_v1", {});
+    function wycenaZAI(r) {
+        if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
+        Object.assign(r, r.w0, { wAI: false });
+        if (rynek !== "GPW" || r.ai) return;
+        const p = AI.prognozaWyceny(AI.dane(analizy[rynek + ":" + r.t]));
+        if (!p || !r.mc) return;
+        const zysk = p.zysk != null ? p.zysk : r.w0.cz > 0 ? r.mc / r.w0.cz : null, wz = p.wzrost != null ? p.wzrost : r.w0.wz;
+        const w = M.wycena(r.mc, zysk, wz, r.cena);
+        if (!w) return;
+        Object.assign(r, { cz: w.cz, wz: w.wzrost, et: w.etykieta, wAI: true });
+        if (Array.isArray(r.w0.sz)) {
+            r.sz = r.w0.sz.slice(); r.sz[1] = w.wyprzedza_lat == null ? "brak" : w.wyprzedza_lat >= M.LATA_WYPRZEDZENIA ? "nie" : "ok";
+            r.sp = r.sz.filter((x) => x === "nie").length;
+        }
+    }
+
     // status skanera wg progów użytkownika; werdykt tą samą regułą co momentum/metoda.py
     function przelicz(r) {
+        wycenaZAI(r);
         const p = progi();
         r.skU = WARUNKI.map((w) => { const v = wartosc(r, w.k); return v == null ? "brak" : v >= p[w.k] ? "ok" : "nie"; });
         const skOk = r.skU.filter((s) => s === "ok").length, reg = [r.h[0], r.h[1]];
@@ -184,7 +204,7 @@
               <td class="n" data-l="Kapitalizacja">${kom(r.skU[2], kwota(r.mc, wal))}</td>
               <td data-l="Historia"><span class="kropki" title="przychody · EBIT · dźwignia · kurs">${r.h.map((s) => `<i class="${s}"></i>`).join("")}</span></td>
               <td class="n" data-l="C/Z">${r.cz ? num(r.cz, 1) : "–"}</td>
-              <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>` : '<span class="mut">–</span>'}</td>
+              <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>${r.wAI ? '<br><span class="ai-zn" title="C/Z od prognozy zysku z rekomendacji zebranej przez AI na karcie spółki (krok 5) — tak liczy autor (s. 244–246)">prognoza z AI</span>' : ""}` : '<span class="mut">–</span>'}</td>
               <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
               <td class="n ${M.ok(r.r6) ? (r.r6 >= 0 ? "plus" : "minus") : ""}" data-l="Kurs 6 m">${M.ok(r.r6) ? M.pct(r.r6, 0) : '<span class="mut">–</span>'}</td>
             </tr>`;
@@ -224,6 +244,7 @@
         $("err").hidden = true;
         warunkiHTML();
         fetch(rynek === "GPW" ? "data/gpw.json" : "data/lista.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }).then((d) => {
+            analizy = load("fundamenta_analiza_v1", {});
             rows = (d.rows || []).filter((r) => r.wd); rows.forEach(przelicz); oznacz();
             return indeksy.then((ix) => { try { rowsAI = wierszeAI(ix); } catch { rowsAI = []; } return d; });
         }).then((d) => {
