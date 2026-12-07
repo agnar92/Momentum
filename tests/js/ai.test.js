@@ -245,8 +245,10 @@ test("co widzi rynek: powody wzrostu, cel rynku i terminy do sprawdzenia", () =>
 
 test("sentyment i obserwuj / nie: prompt, normalizacja, ai_kurs, widok", () => {
     const AI = require("../../docs/js/ai.js");
-    assert.ok(AI.prompt("X.").includes('"sentyment"'));
     const rz = { r1: 1, r6: 0.8, werdykt: "odrzuc", slabe: [] };
+    // karta (metoda z książki): bez sentymentu i „co widzi rynek”; zakładka Analiza z momentum: osobna część
+    assert.ok(!AI.prompt("X.").includes('"sentyment"') && !AI.prompt("X.").includes("kurs_vs_fundamenty"));
+    assert.ok(AI.prompt("X.", rz).includes('"sentyment"') && AI.prompt("X.", rz).includes("OSOBNO — moja własna strategia momentum"));
     const pk = AI.promptKurs("X", rz);
     assert.ok(pk.includes('"obserwuj"') && !pk.includes("wielkosc_proc") && pk.includes('"sentyment"') && pk.includes("PRZESZUKAJ"));
     const j = { oceny: {}, sentyment: { nastawienie: "Bardzo pozytywne", newsy: [{ data: "2026-11-01", news: "Szczepionka na czerniaka", znaczenie: "przełomowe", potwierdzone: "tak" }], czy_w_cenie: "częściowo" },
@@ -314,4 +316,44 @@ test("porównanie potwierdzonych: prompt z formatem, odczyt i widok", () => {
     const h = AI.porownanieHTML(w, esc, { AAA: "#1" });
     assert.ok(h.includes("&lt;b>") && h.includes('href="https://example.com/a"') && h.includes("nowe pole") && h.includes("nie ma na mojej liście"));
     assert.ok(!h.includes("czerwone flagi"));
+});
+
+test("prompt z książki: prognoza z rekomendacji bez cen docelowych, flagi „dlaczego”, zapowiedzi zarządu → wycena i sprzedaż", () => {
+    const AI = require("../../docs/js/ai.js");
+    const p = AI.prompt("X.", null, ["Wolne przepływy pieniężne (FCF = CFO − CapEx) — niespełnione"]);
+    assert.ok(p.includes('"prognoza_zysku"') && p.includes("przychody_nastepny_rok_mln") && p.includes("NIE podawaj cen docelowych"));
+    assert.ok(p.includes("- Wolne przepływy pieniężne (FCF = CFO − CapEx) — niespełnione") && p.includes(AI.FLAGA_PRZEJECIA));
+    assert.ok(p.includes('"dowozi_zapowiedzi"') && p.includes('"dane_alternatywne"') && !p.includes("cel_rynku"));
+    assert.ok(!AI.promptPotwierdzone([{ t: "A", n: "A" }], "GPW", "2026-12-07").includes("cel_sredni"));
+    const j = (zysk, wzrost, dz) => JSON.stringify({ model: "M", oceny: {}, prognoza_zysku: { rok: "2027", przychody_nastepny_rok_mln: 900, zysk_netto_nastepny_rok_mln: zysk, wzrost_zysku_proc_rocznie: wzrost, zrodlo: "BM X, 2026-11", szanse: ["s"], zagrozenia: ["z"] },
+        dowozi_zapowiedzi: { ocena: dz, kwartaly_ponizej: dz === "nie" ? 3 : 0, uzasadnienie: "u" },
+        wyjasnienia_flag: [{ flaga: "FCF", wyjasnienie: "budowa fabryki", ocena: "do sprawdzenia", zrodla: ["https://a.pl"] }], dane_alternatywne: [{ co: "przetargi", obserwacja: "wygrane 3", data: "2026-10" }] });
+    const a = AI.dane({ ai: j(100, 45, "tak"), ai_model: "A", ai_data: "2026-12-01" });
+    assert.equal(a.prognoza.przychody, 900); assert.deepEqual(a.prognoza.szanse, ["s"]);
+    assert.equal(a.dowozi.ocena, "tak"); assert.equal(a.flagi[0].ocena, "sprawdz"); assert.equal(a.alt[0].obs, "wygrane 3");
+    const w = AI.prognozaWyceny({ ai: j(100, 45, "tak"), ai_model: "A", ai_data: "2026-12-01" });
+    assert.equal(w.zysk, 100e6); assert.equal(w.wzrost, 0.3);   // 45 % obcięte do 30 % jak domyślny wzrost
+    assert.ok(w.zrodlo.includes("2027") && w.wzrost_zrodlo.includes("obcięty"));
+    assert.equal(AI.prognozaWyceny({ ai: JSON.stringify({ oceny: {}, prognoza_zysku: { zysk_netto_nastepny_rok_mln: null, zrodlo: "brak prognozy" } }) }), null);
+    // dwa modele: mediana prognozy, dowożenie — przy remisie gorzej, flagi każdego modelu osobno
+    const b = AI.dane({ ai: j(100, 10, "tak"), ai_model: "A", ai_data: "2026-12-01", ai_inne: [{ model: "B", ai: j(120, 20, "nie") }] });
+    assert.equal(b.prognoza.zysk, 110); assert.equal(b.dowozi.ocena, "nie"); assert.equal(b.flagi.length, 2);
+});
+
+test("wspólny prompt prognoz krótkiej listy: prompt, podział odpowiedzi, ai_prog → wycena (nowsza wygrywa)", () => {
+    const AI = require("../../docs/js/ai.js");
+    const p = AI.promptPrognozy([{ t: "AAA", n: "A", mc: 10e9, zysk: 5e8, zysk_zr: "konsensus", wz: 0.12 }], "USA", "2026-12-07");
+    assert.ok(/1\. AAA — A: kapitalizacja 10\s?000 mln USD/.test(p) && p.includes("NIE podawaj cen docelowych") && p.includes('"typ": "prognozy_listy"'));
+    const odp = JSON.stringify({ model: "M", data: "2026-12-07", spolki: [{ ticker: "aaa", prognoza_zysku: { rok: "2027", zysk_netto_nastepny_rok_mln: 400, wzrost_zysku_proc_rocznie: 10, zrodlo: "konsensus skorygowany" } }, { ticker: "ZZZ", prognoza_zysku: {} }] });
+    const w = AI.rozdzielPrognozy("```json\n" + odp + "\n```", ["AAA", "BBB"]);
+    assert.deepEqual(w.brak, ["BBB"]); assert.deepEqual(w.obce, ["ZZZ"]); assert.equal(w.spolki[0].t, "AAA");
+    let wpis = AI.dodajPrognoze(null, w.spolki[0].tekst, "M", "2026-09-30", "2026-12-07");
+    wpis = AI.dodajPrognoze(wpis, w.spolki[0].tekst.replace("400", "600"), "N", "2026-09-30", "2026-12-07");
+    const pw = AI.prognozaWyceny(wpis);
+    assert.equal(pw.zysk, 500e6); assert.equal(pw.wzrost, 0.1); assert.ok(pw.zrodlo.includes("wspólny prompt"));
+    // analiza miękka z prognozą: nowsza od listy wygrywa, starsza nie
+    const soft = (d) => Object.assign({}, wpis, { ai: JSON.stringify({ oceny: {}, prognoza_zysku: { zysk_netto_nastepny_rok_mln: 300, zrodlo: "x" } }), ai_model: "S", ai_data: d });
+    assert.equal(AI.prognozaWyceny(soft("2026-12-20")).zysk, 300e6);
+    assert.equal(AI.prognozaWyceny(soft("2026-11-01")).zysk, 500e6);
+    assert.equal(AI.dane(wpis), null);   // prognoza z listy nie tworzy analizy miękkiej
 });

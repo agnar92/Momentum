@@ -91,7 +91,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
 (p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
 list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; every funnel tile is a button that filters the table to that stage (`wybierzKafel`, `KAFLE`; user: „daj mi wybierać te kafelki”); card box
-`.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW.
+`.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW. User, Dec 2026, asked whether it follows the book → chose to keep it, labelled as OUR narrowing (no such stage in the book; revenue 5/5 = „najlepiej” and leverage = a sought feature are hard filters here, stricter than the author; valuation bands ours) — note in index.html, metoda.html and the card box.
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
 godziwej wyceny”): column „Warunki” = JS `M.punkty` (count of the book's conditions; user tried 0 / 1, then: „jednak twoje jest lepsze” → ✓ 1, ◐ ½, ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
 2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
@@ -295,6 +295,27 @@ dates, employee / customer opinions, other; each with date + link, else „brak 
 przeciw, glowne_ryzyko, co_sprawdzic, pewnosc}]; JSON only. `AI.porownanie(tekst)` parses, `AI.porownanieHTML` renders (order table next to our position,
 collapsible facts per stock). One answer per market in `fundamenta_porownanie_v1` {USA: {tekst, tickery, zapisano}}; „lista się zmieniła” when the confirmed set
 changed. SUGGESTION ONLY — never changes the verdict, points or list order; no position count / size / exits.
+
+Book-only individual assessment (user, Dec 2026: „Masz być zgodny z książką koniec kropka … Momentum to moja strategia nie mieszaj jej do tego … AI
+używam do odpowiedzi na pytania … my zbieramy dane na wszystkie pytania. Napraw błąd GPW”): the card prompt `AI.prompt(opis, null, flagi)` asks ONLY the
+book's questions — no sentyment / kurs_vs_fundamenty (those only with `rz`, i.e. the Analiza tab, in a part marked „OSOBNO — moja własna strategia
+momentum”). New book fields: `prognoza_zysku` {rok, przychody / zysk next FY from brokerage recommendations adjusted by management, long-term growth,
+korekta_zarzadu, szanse, zagrozenia; NO target prices / kup-trzymaj-sprzedaj} → `n.prognoza`; `dowozi_zapowiedzi` {ocena, kwartaly_ponizej} → `n.dowozi`
+(card step Sprzedaż `zapowiedziHTML`, informational, p. 249–250); `prognozy_zarzadu[].wynik_faktyczny`; `dane_alternatywne` (p. 237) → `n.alt`;
+`wyjasnienia_flag` → `n.flagi` = answers to our hard flags (`flagiTwarde()`: sprawozdania checks nie / częściowo, kurs spadek / long trend) + always
+`AI.FLAGA_PRZEJECIA` (EBIT organic vs acquisitions, p. 260). GPW valuation per the book: `AI.prognozaWyceny(AI.dane(wpis))` (zysk mln → units,
+growth clipped 0–30 %) enters the valuation automatically (`stanWyceny`: user's value > AI forecast > default; card
+note „brak prognozy z rekomendacji” otherwise) and in the scanner (`wycenaZAI`: cz / wz / et / przewartościowanie recomputed, badge „prognoza z AI”). USA the same (user, Dec 2026:
+„dla USA … nie ufaj trochę analitykom, lepiej to skorygować jak w GPW”): the AI forecast beats the Finviz consensus, which stays only as the fallback
+and is passed into the prompt (`opisSpolki`) to be checked against guidance and corrected; without an AI forecast the card warns (`bezKorekty`: consensus not corrected, Finviz may be stale — it blocks scraping). Server data unchanged (GPW default still NI TTM / historical growth until an AI forecast exists). Momentum on the card =
+separate section `#kmom` „Poza metodą z książki — Twoja strategia momentum” (ruch, rozjazd note, sentyment, kurs answers, `AI.promptKurs` + paste box);
+removed from steps Kurs and 5. `promptPotwierdzone` konsensus = revenue / profit forecasts + revisions + szanse / zagrożenia, no target prices.
+Shared forecast prompt for the short-list candidates (user, Dec 2026: „Finviz już zaczyna blokować dużo rzeczy” → „zrób wspólny prompt dla krótkiej
+listy”): scanner `<details id="prog">` — candidates = short-list conditions independent of valuation (spelnia + revenue 5/5 + leverage + no `nie_dowozi`,
+`kandydaciPrognoz`), packages of 15 (`PACZKA`), option to skip stocks with a forecast ≤ 92 days old; `AI.promptPrognozy(spolki, rynek, dzis)` asks ONLY
+`prognoza_zysku` per ticker (consensus corrected by guidance, no target prices), our current assumption is shown for checking; `AI.rozdzielPrognozy` →
+`AI.dodajPrognoze` → `wpis.ai_prog` [{model, data, kw, ai}] (does not create a soft analysis); `AI.prognozaWpisu(wpis)` = newer of the soft-analysis
+forecast and ai_prog (median of the newest answer per model); `AI.prognozaWyceny(wpis)` (now takes the WPIS) uses it; kopia merges ai_prog per model.
 
 ## Next work (`PLAN.md`)
 

@@ -42,12 +42,13 @@
         if (!obiekt(imp)) return lok;
         const w = Object.assign({}, lok);
         Object.keys(imp).forEach((k) => {
-            if (["ai", "ai_model", "ai_data", "ai_kw", "ai_inne", "ai_kurs"].includes(k)) return;
+            if (["ai", "ai_model", "ai_data", "ai_kw", "ai_inne", "ai_kurs", "ai_prog"].includes(k)) return;
             if (TEKSTY.has(k)) w[k] = polaczTekst(lok[k], imp[k]);
             else if (obiekt(imp[k]) && obiekt(lok[k])) w[k] = Object.assign({}, lok[k], imp[k]);
             else w[k] = imp[k];
         });
         w.ai_kurs = polaczOdp(lok.ai_kurs, imp.ai_kurs);
+        w.ai_prog = polaczOdp(lok.ai_prog, imp.ai_prog);
         // główna odpowiedź: nowsza zostaje główną; starsza innego modelu z tego samego kwartału → do ai_inne
         const glowna = (x) => x.ai ? { model: String(x.ai_model || "").trim(), data: x.ai_data || "", kw: x.ai_kw || "", ai: x.ai } : null;
         const gl = glowna(lok), gi = glowna(imp);
@@ -59,7 +60,7 @@
             inne = inne.filter((e) => String(e.model || "").trim() !== nowa.model);
         }
         w.ai_inne = inne;
-        ["ai_kurs", "ai_inne"].forEach((k) => { if (!w[k].length && !(k in lok) && !(k in imp)) delete w[k]; });
+        ["ai_kurs", "ai_prog", "ai_inne"].forEach((k) => { if (!w[k].length && !(k in lok) && !(k in imp)) delete w[k]; });
         return w;
     }
     /** Obiekt {ID: {odp: [...]}} (Analiza, uzupełnienia z AI). */
