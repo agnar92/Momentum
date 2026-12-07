@@ -69,6 +69,14 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    and `kiedy_sprawdzic` [{data, zdarzenie, na_co_patrzec, data_pewna}] → `n.kurs[i].powody / cel / terminy`; the card shows three boxes „Dlaczego rośnie” /
    „Gdzie rynek daje cel” (% vs price) / „Kiedy sprawdzić” (past dates greyed, nearest marked); `AI.kursSkrot` → the top-10 table shows the first reason,
    target and the next date.
+   Sentiment (user, Dec 2026: „mały nacisk dajemy na ocenę sentymentu … Moderna, szczepionka na czerniaka … czemu tego nie wykorzystać i zarobić
+   trochę na mniejszej pozycji?”): every soft prompt (full and kurs-only) asks `sentyment` {nastawienie, newsy [{data, news, znaczenie przełomowe /
+   istotne / marginalne, wplyw_na_przychody, potwierdzone, zrodlo}], czy_w_cenie, jak_dlugo, podsumowanie, pewnosc} with an explicit news search of the
+   last 6 months → `n.sentyment`, `AI.sentymenty(wpis)` (per model, ai_kurs included, newest per model; also `AI.dane().sentyment`), `AI.sentymentHTML`
+   (card step 5 above „Co widzi rynek”, Analiza `.prz-miekka`, mom table nastawienie). The kurs part also asks `pozycja_spekulacyjna` {warto,
+   uzasadnienie, wielkosc_proc_portfela (smaller than the normal 7–8 %), wejscie, realizacja_zysku, wyjscie_ze_strata, horyzont} → `x.spek`, fourth
+   box „Mniejsza pozycja na sentymencie?” in `kursKarty`. OUTSIDE the book method, informational, never the verdict (stages 119 / 120 did not confirm a
+   momentum edge). AI fill-in `uwagi` per year → `k.uzupelnienia_ai.uwagi` [[koniec, model, text]], listed in the step-1 box (`.uz-uwagi`).
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
    `#potw` / `#lista-ai` = stocks with a current soft analysis (`AI.stan` ok), ignoring the verdict filter, ranked by `razem` = `M.punkty` (max 17) + soft
    score `AI.punkty(n, my)` (max 10; only the user's decisions count, see step 4), ties by valuation; the

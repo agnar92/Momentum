@@ -242,3 +242,27 @@ test("co widzi rynek: powody wzrostu, cel rynku i terminy do sprawdzenia", () =>
     const h = AI.kursKarty([n], (x) => String(x), null, 100, "2026-12-07");
     assert.match(h, /Dlaczego rośnie/); assert.match(h, /\+21% od ceny/); assert.match(h, /class="nastepny"/); assert.match(h, /class="minelo"/);
 });
+
+test("sentyment i mała pozycja spekulacyjna: prompt, normalizacja, ai_kurs, widok", () => {
+    const AI = require("../../docs/js/ai.js");
+    assert.ok(AI.prompt("X.").includes('"sentyment"'));
+    const rz = { r1: 1, r6: 0.8, werdykt: "odrzuc", slabe: [] };
+    const pk = AI.promptKurs("X", rz);
+    assert.ok(pk.includes("pozycja_spekulacyjna") && pk.includes('"sentyment"') && pk.includes("PRZESZUKAJ"));
+    const j = { oceny: {}, sentyment: { nastawienie: "Bardzo pozytywne", newsy: [{ data: "2026-11-01", news: "Szczepionka na czerniaka", znaczenie: "przełomowe", potwierdzone: "tak" }], czy_w_cenie: "częściowo" },
+        kurs_vs_fundamenty: { co_widzi_rynek: "x", pozycja_spekulacyjna: { warto: "tak", wielkosc_proc_portfela: "2,5%", wyjscie_ze_strata: "porażka badania" } } };
+    const d = AI.dane({ ai: JSON.stringify(j), ai_model: "Claude", ai_data: "2026-12-01" });
+    assert.equal(d.sentyment[0].nast, "bardzo_pozytywne");
+    assert.equal(d.sentyment[0].newsy[0].znaczenie, "przelomowe");
+    assert.equal(d.sentyment[0].w_cenie, "czesciowo");
+    assert.deepEqual([d.kurs[0].spek.warto, d.kurs[0].spek.proc, d.kurs[0].spek.strata], ["tak", 2.5, "porażka badania"]);
+    const esc = (s) => String(s);
+    assert.ok(AI.sentymentHTML(d.sentyment, esc).includes("przełomowe"));
+    assert.ok(AI.kursKarty(d.kurs, esc, () => "", 100).includes("Mniejsza pozycja na sentymencie"));
+    const w = { ai_kurs: [{ model: "GPT", data: "2026-12-02", ai: JSON.stringify({ kurs_vs_fundamenty: { co_widzi_rynek: "y" }, sentyment: { nastawienie: "negatywne" } }) },
+        { model: "GPT", data: "2026-12-05", ai: JSON.stringify({ kurs_vs_fundamenty: { co_widzi_rynek: "z" }, sentyment: { nastawienie: "neutralne" } }) }] };
+    const s = AI.sentymenty(w);
+    assert.equal(s.length, 1);
+    assert.equal(s[0].nast, "neutralne");
+    assert.equal(AI.sentymentHTML([], esc), "");
+});

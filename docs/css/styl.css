@@ -394,3 +394,10 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .kurs-terminy { list-style: none; padding-left: 0 !important; }
 .kurs-terminy li.minelo { opacity: .55; }
 .kurs-terminy li.nastepny { border-left: 3px solid var(--s2, #e08a2c); padding-left: 8px; }
+
+/* sentyment rynku i newsy (AI), mała pozycja spekulacyjna */
+.ai-sent { margin-top: 14px; }
+.sent-newsy { margin: 6px 0 0; padding-left: 18px; }
+.sent-newsy li { margin-bottom: 6px; }
+.kurs-box.spek { border-style: dashed; }
+.uz-uwagi { margin: 6px 0 0; padding-left: 18px; }

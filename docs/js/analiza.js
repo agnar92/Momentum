@@ -333,7 +333,7 @@
                   <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div></div>
                 ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
-            reszta = { gora: reszta + kursAIHTML(a, zrodla), dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + swot + obietnice + kpi };
+            reszta = { gora: reszta + AI.sentymentHTML(a.sentyment, esc) + kursAIHTML(a, zrodla), dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + swot + obietnice + kpi };
         }
         return `${blad}<div class="ai-wynik">${reszta.gora || ""}
             ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt powyżej."}</p><div class="ai-siatka">${czeka}</div>` : ""}
@@ -650,6 +650,7 @@
         return `<div class="uzup" id="uzup"><h3>${u && u.wpisane.length ? "✓ Uzupełnione z AI" : "Brakuje danych — uzupełnij z AI"}</h3>
           ${opisBr ? `<p class="male">W naszych danych: ${esc(opisBr)}. Przez brak liczby warunek ma status „brak” i spółka może wypaść ze skanera.</p>` : ""}
           ${u ? `<p class="male">${u.wpisane.length ? `AI (${esc(u.modele.join(", "))}) uzupełniło: <b>${esc(wp)}</b>. Metoda policzona od nowa z tymi liczbami (tylko w tej przeglądarce).` : "Odpowiedź AI nie wypełniła żadnej pustej komórki."}</p>
+            ${(u.uwagi || []).length ? `<p class="male"><b>Uwagi modeli</b> (czym ich definicje różnią się od naszych):</p><ul class="male uz-uwagi">${u.uwagi.map(([r, m, t]) => `<li><b>${esc(r ? rokEt(r) : "?")}</b> · ${esc(m)}: ${esc(t)}</li>`).join("")}</ul>` : ""}
             ${nz ? `<p class="male minus">Liczby AI różne od naszych o ponad 5 % — sprawdź, czy definicje się zgadzają (zostają nasze):</p><ul class="male">${nz}</ul>` : ""}
             <details class="tabela"><summary>Źródła</summary><ul class="male">${u.zrodla.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("")}</ul></details>` : ""}
           <details${odp.length ? "" : " open"}><summary>Prompt i odpowiedź AI</summary>
