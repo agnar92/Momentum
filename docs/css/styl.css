@@ -448,3 +448,14 @@ tr.prz-otw { scroll-margin-top: 70px; }
 .tlo-rel { padding-left: 18px; } .tlo-rel li { margin: 4px 0; overflow-wrap: anywhere; }
 .tlo-wpis { margin: 8px 0; } .tlo-wpis > summary { cursor: pointer; color: var(--akcent-t); font-weight: 600; }
 .tlo-box { margin-top: 12px; }
+/* podsumowanie analizy zbiorczej: macierz korelacji (nasze dane) — rozbieżna skala: pomarańczowy (przeciwnie) · tło · niebieski (razem) */
+.zb-wpis > *:not(summary) { margin-top: 10px; }
+.zb-h { margin: 18px 0 4px; font-size: 16px; }
+table.kor { border-collapse: separate; border-spacing: 2px; width: auto; }
+table.kor th { padding: 4px 6px; font-size: 11px; text-align: center; }
+table.kor td { padding: 5px 6px; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; font-size: 12px; border-radius: 4px; color: var(--tekst); cursor: default; }
+table.kor td.kor-d { background: var(--karta2); color: var(--tekst2); }
+.kor-leg { display: flex; align-items: center; gap: 6px; margin: 6px 0; color: var(--tekst2); }
+.kor-leg i { display: inline-block; width: 70px; height: 10px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--s2) 70%, var(--karta)), var(--karta)); border: 1px solid var(--linia); }
+.kor-leg i.poz { background: linear-gradient(90deg, var(--karta), color-mix(in srgb, var(--s1) 70%, var(--karta))); }
+#zad-zakres { max-width: 100%; }

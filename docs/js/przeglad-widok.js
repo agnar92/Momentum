@@ -158,17 +158,80 @@
             <p><label class="male">Model <input id="zad-model" type="text" placeholder="np. ChatGPT 5 Thinking" style="width:220px"></label>
               <button class="glowny" id="zad-wczytaj">Dodaj wyniki</button></p>
             <p class="blad" id="zad-blad" hidden></p><p class="male plus" id="zad-wynik">${esc(zadInfo)}</p>
-          </details>${tloSekcja()}`;
+          </details>${await zbiorczaSekcja()}`;
         return l;
     }
     // tło rynkowe i powiązania z ostatnich analiz zbiorczych (najnowsza rozwinięta)
     const linkuj = (t) => { const rk = ["USA", "GPW"].find((x) => (wiersze[x] || []).some((w) => w.t === t)); return rk ? `spolka.html?t=${encodeURIComponent(t)}&r=${rk.toLowerCase()}` : ""; };
-    function tloSekcja() {
+    // podsumowanie analiz zbiorczych (użytkownik, grudzień 2026: „nie widzę żadnego panelu z informacjami o korelacji … podsumowania, co jest lepszą
+    // inwestycją z przebadanych i czy coś na coś wpływa … wykorzystajmy AI maksymalnie”): ranking AI z uzasadnieniem, porównanie, nasza korelacja kursów,
+    // tło, braki w odpowiedzi + prompt „dopytaj o braki”
+    const brakiZapisu = (x) => {
+        const b = {};
+        (x.spolki || []).forEach((idx) => { const o = ZAD.odpModelu(miekkie()[idx], x.model); b[idx] = o ? ZAD.braki(ZAD.czytajJSON(o.tekst)) : [{ pole: "całość", co: "brak odpowiedzi dla tej spółki" }]; });
+        return b;
+    };
+    const kolorR = (r) => r == null ? "var(--karta2)" : `color-mix(in srgb, var(${r >= 0 ? "--s1" : "--s2"}) ${Math.round(Math.min(1, Math.abs(r)) * 70)}%, var(--karta))`;
+    const r2 = (r) => r == null ? "–" : r.toFixed(2).replace(".", ",").replace("-", "−");
+    async function korelacjaHTML(ids) {
+        if (ids.length < 2) return { html: "", k: null };
+        const kk = await Promise.all(ids.map((idx) => { const [market, t] = idx.split(":"); return karta({ t, market }); }));
+        const serie = ids.map((idx, i) => ({ t: idx.split(":")[1], d: ((kk[i] || {}).ceny || {}).d || [], c: ((kk[i] || {}).ceny || {}).c || [] }));
+        const bez = serie.filter((x) => x.d.length < 21).map((x) => x.t), sr = serie.filter((x) => x.d.length >= 21);
+        if (sr.length < 2) return { html: "", k: null };
+        const k = ZAD.korelacje(sr, 52), pr = ZAD.pary(k);
+        const sr0 = pr.length ? pr.reduce((a, x) => a + x.r, 0) / pr.length : null;
+        const tab = `<div class="tabela-wrap"><table class="kor"><thead><tr><th></th>${k.t.map((t) => `<th>${esc(t)}</th>`).join("")}</tr></thead><tbody>${k.t.map((a, i) => `<tr><th>${esc(a)}</th>${k.t.map((b, j) => i === j
+            ? '<td class="kor-d">—</td>'
+            : `<td style="background:${kolorR(k.m[i][j])}" data-tip="${esc(`${a} i ${b}: r = ${r2(k.m[i][j])} (${k.n[i][j]} tygodni)`)}">${r2(k.m[i][j])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        const p = (l) => l.map((x) => `${esc(x.a)}–${esc(x.b)} <b>${r2(x.r)}</b>`).join(", ");
+        return { k, html: `<h4>Ruszają się razem? Korelacja tygodniowych zmian kursu <small class="mut">(nasze dane, 52 tygodnie)</small></h4>
+          <p class="mut male" style="max-width:820px">r = 1: kursy rosną i spadają w tych samych tygodniach, 0: niezależnie, ujemne: przeciwnie. Wysokie r w kilku spółkach = de facto jedna pozycja. Korelacja nie mówi, co jest przyczyną — mechanizm opisuje AI w „Co na co wpływa”.</p>
+          ${tab}<div class="kor-leg male" aria-hidden="true"><span>−1 przeciwnie</span><i></i><span>0</span><i class="poz"></i><span>+1 razem</span></div>
+          <p class="male">${pr.length ? `Najsilniej razem: ${p(pr.slice(0, 3))}. Najmniej powiązane: ${p(pr.slice(-3).reverse())}. Średnia korelacja par: <b>${r2(sr0)}</b>.` : ""}${bez.length ? ` <span class="mut">Bez notowań w naszych danych: ${esc(bez.join(", "))}.</span>` : ""}</p>` };
+    }
+    async function rankingHTML(x, k) {
+        const l = (x.ranking || []).length ? x.ranking : (x.spolki || []).map((idx) => ({ t: idx.split(":")[1], dlaczego: "" }));
+        if (!l.length) return "";
+        const top = (t) => { if (!k) return ""; const i = k.t.indexOf(t); if (i < 0) return ""; const j = k.m[i].reduce((a, v, jj) => jj !== i && v != null && (a < 0 || v > k.m[i][a]) ? jj : a, -1); return j < 0 ? "" : `${esc(k.t[j])} ${r2(k.m[i][j])}`; };
+        const rows = l.map((e, i) => {
+            const idx = (x.spolki || []).find((s) => s.split(":")[1] === e.t) || "USA:" + e.t, w = wiersz(idx), kur = AI.kursy(miekkie()[idx]).find((y) => y.model === x.model);
+            // bez uzasadnienia w rankingu: co widzi rynek albo propozycja z analizy miękkiej tego modelu (szary tekst = nie z rankingu)
+            const mk = AI.odpowiedzi(miekkie()[idx]).find((y) => y.model === x.model), skr = (v) => v.length > 180 ? v.slice(0, 180) + "…" : v;
+            const zast = kur && kur.co ? skr(kur.co) : mk ? `Analiza miękka: AI ${AI.punkty(mk.n).ai}/10 „tak”${mk.n.wzrost.uzasadnienie ? ". " + skr(mk.n.wzrost.uzasadnienie) : ""}` : "";
+            const dl = e.dlaczego ? esc(e.dlaczego) : zast ? `<span class="mut">${esc(zast)}</span>` : '<span class="mut">–</span>';
+            const u = linkuj(e.t);
+            return `<tr><td class="n" data-l="#">${(x.ranking || []).length ? i + 1 : "–"}</td><td class="c-firma" data-l="Spółka">${u ? `<a href="${esc(u)}"><b>${esc(e.t)}</b></a>` : `<b>${esc(e.t)}</b>`}${w && w.n ? `<br><small class="mut">${esc(w.n)}</small>` : ""}</td>
+              <td class="c-szer" data-l="Dlaczego (AI)">${dl}</td><td class="n" data-l="Potencjał 1–5">${kur && kur.potencjal != null ? kur.potencjal : "–"}</td>
+              <td class="c-wd" data-l="Metoda">${w ? pill(WERDYKT, w.wd) : '<span class="mut">–</span>'}</td><td class="n" data-l="Kurs 6 m">${w && ok(w.r6) ? pct(w.r6) : "–"}</td>
+              <td data-l="Najbliżej (r)">${top(e.t) || '<span class="mut">–</span>'}</td></tr>`;
+        }).join("");
+        return `<h4>Ranking AI${(x.ranking || []).length ? "" : " — model nie podał rankingu"}</h4>
+          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="n">#</th><th>Spółka</th><th>Dlaczego (AI)</th><th class="n" title="Potencjał dalszego wzrostu wg AI, 1–5">Pot.</th><th>Nasza metoda</th><th class="n">6 m</th><th title="Spółka z zadania o najwyższej korelacji tygodniowych zmian kursu">Najbliżej (r)</th></tr></thead><tbody>${rows}</tbody></table></div>
+          ${x.metodologia ? `<p class="mut male">Kryterium modelu: ${esc(x.metodologia)}</p>` : ""}`;
+    }
+    async function zbiorczaSekcja() {
         const l = ZAD.tla(localStorage);
         if (!l.length) return "";
-        return `<h3 style="margin-top:18px">Tło rynkowe i powiązania między spółkami</h3>
-          <p class="mut male" style="max-width:820px">Z analizy zbiorczej: kto jest czyim dostawcą, klientem i konkurentem, jakie tematy ciągną kilka spółek naraz (i w jakiej są fazie), nastroje w sektorach i grupy spółek, które stoją na tej samej tezie. Dodatek do analizy każdej spółki — nie zmienia werdyktu. Powiązania spółki widać też na jej karcie (krok 5).</p>
-          ${l.map((x, i) => `<details class="tlo-wpis"${i ? "" : " open"}><summary>${esc(x.data)} · ${esc(x.model || "model")}${x.zadanie ? " · " + esc(x.zadanie) : ""} · ${x.spolki.length} spółek, ${x.tlo.relacje.length} powiązań</summary>${ZAD.tloHTML(x, esc, { linkuj })}</details>`).join("")}`;
+        const wpisy = await Promise.all(l.map(async (x, i) => {
+            const kor = i ? { html: "", k: null } : await korelacjaHTML(x.spolki || []);
+            const b = brakiZapisu(x), nb = Object.values(b).reduce((a, v) => a + v.length, 0), sb = Object.values(b).filter((v) => v.length).length;
+            const bezPor = !x.porownanie, bezTla = !x.tlo, bezRank = !(x.ranking || []).some((e) => e.dlaczego);
+            const brakiTxt = [bezRank ? "uzasadnień rankingu" : "", bezPor ? "porównania spółek" : "", bezTla ? "tła i powiązań" : "", nb ? `${nb} pól przy ${sb} spółkach` : ""].filter(Boolean);
+            return `<details class="tlo-wpis zb-wpis"${i ? "" : " open"}><summary>${esc(x.data)} · ${esc(x.model || "model")}${x.zadanie ? " · " + esc(x.zadanie) : ""} · ${(x.spolki || []).length} spółek</summary>
+              ${brakiTxt.length ? `<div class="prz-uwaga male">W odpowiedzi brakuje: ${esc(brakiTxt.join(", "))}. <button data-dopytaj="${esc(x.zadanie + "|" + x.model)}">Kopiuj prompt: dopytaj o braki</button> <span class="mut" data-dopytaj-info="${esc(x.zadanie + "|" + x.model)}"></span>
+                <details><summary>Lista braków</summary><ul>${Object.entries(b).filter(([, v]) => v.length).map(([k, v]) => `<li><b>${esc(k.split(":")[1])}</b>: ${esc(v.map((y) => y.pole.replace(/^kurs_vs_fundamenty\./, "")).join(", "))}</li>`).join("")}</ul></details>
+                <small class="mut">Wklej prompt w TEN SAM czat (ten sam model), a plik <code>…-uzup.json</code> wczytaj wyżej — uzupełnienie połączy się z poprzednią odpowiedzią.</small></div>` : ""}
+              ${await rankingHTML(x, kor.k)}
+              ${x.porownanie ? `<h3 class="zb-h">Porównanie spółek</h3>${ZAD.porHTML(x.porownanie, esc, { linkuj, kor: (a, b) => { const k = kor.k, i = k ? k.t.indexOf(a) : -1, j = k ? k.t.indexOf(b) : -1; return i >= 0 && j >= 0 ? k.m[i][j] : null; } })}` : ""}
+              ${kor.html}
+              ${x.tlo ? `<h3 class="zb-h">Tło rynkowe i powiązania</h3>${ZAD.tloHTML(x, esc, { linkuj })}` : ""}
+              ${(x.uwagi || []).length ? `<details class="male"><summary>Uwagi modelu do metody (${x.uwagi.length})</summary><ul>${x.uwagi.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></details>` : ""}
+            </details>`;
+        }));
+        return `<h3 style="margin-top:18px">Podsumowanie analizy zbiorczej</h3>
+          <p class="mut male" style="max-width:820px">Która z przebadanych spółek wygląda teraz najlepiej według AI i dlaczego, co na co wpływa, nasza korelacja kursów (twarde dane), tło rynkowe i powiązania. Dodatek do analizy każdej spółki — nie zmienia werdyktu metody. Powiązania spółki widać też na jej karcie (krok 5).</p>
+          ${wpisy.join("")}`;
     }
     async function zadanieTeraz() {
         const l = await zadSpolki(momWsz), klucz = JSON.stringify(l.map((x) => [x.id, x.zakres]));
@@ -192,18 +255,30 @@
         }
         const model = $("zad-model").value.trim() || roz.model || "model";
         const kw = await Promise.all(roz.wpisy.map((x) => { const w = wiersz(x.id); if (w && w.kw) return w.kw; const [market, t] = x.id.split(":"); return karta({ t, market }).then(ostKw); }));
-        roz.wpisy.forEach((x, i) => zapiszMiekka(x.id, AI.dodajOdpowiedz(miekkie()[x.id], x.tekst, model, kw[i] || "", dzis())));
+        // uzupełnienie („dopytaj o braki”) łączy się z poprzednią odpowiedzią tego modelu — puste pola nie kasują starych
+        roz.wpisy.forEach((x, i) => { const w = miekkie()[x.id]; zapiszMiekka(x.id, AI.dodajOdpowiedz(w, roz.uzupelnienie ? ZAD.scalZWpisem(w, model, x.tekst) : x.tekst, model, kw[i] || "", dzis())); });
         const tl = ZAD.zapiszTlo(localStorage, roz, model, dzis());
-        zadInfo = `Dodano wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.`
+        zadInfo = `${roz.uzupelnienie ? "Uzupełniono" : "Dodano"} wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.`
             + (roz.brak.length ? ` Jeszcze bez wyniku: ${roz.brak.map((x) => x.split(":")[1]).join(", ")}.` : "")
             + (roz.obce.length ? ` Pominięte (spoza zadania): ${roz.obce.join(", ")}.` : "")
-            + (tl ? ` Tło: ${tl.tlo.relacje.length} powiązań, ${tl.tlo.tematy.length} tematów rynkowych.` : " Bez pola „tlo” (powiązania i nastroje) — poproś model o nie po ostatniej paczce.")
+            + (roz.ranking.length ? ` Ranking: ${roz.ranking.length} spółek${roz.ranking.some((x) => x.dlaczego) ? " z uzasadnieniem" : " bez uzasadnień"}.` : "")
+            + (roz.porownanie ? ` Porównanie: ${roz.porownanie.najlepsze.length} najlepszych, ${roz.porownanie.wplywy.length} wpływów.` : "")
+            + (tl && tl.tlo ? ` Tło: ${tl.tlo.relacje.length} powiązań, ${tl.tlo.tematy.length} tematów rynkowych.` : "")
+            + (!roz.uzupelnienie && (!roz.tlo || !roz.porownanie) ? " Czego brakuje — zobacz „Podsumowanie analizy zbiorczej” niżej (przycisk „dopytaj o braki”)." : "")
             + (roz.zadanie && !roz.znaneZadanie ? ` Zadanie ${roz.zadanie} nie pochodzi z tej przeglądarki — dopasowano po zaznaczonych spółkach.` : "");
         render();
     }
     $("prz-zad-tresc").addEventListener("click", async (e) => {
         const t = e.target;
         if (t.dataset.zadUsun) { ZAD.przelacz(localStorage, t.dataset.zadUsun); render(); return; }
+        if (t.dataset.dopytaj) {
+            const x = ZAD.tla(localStorage).find((y) => y.zadanie + "|" + y.model === t.dataset.dopytaj);
+            if (!x) return;
+            await kopiuj(ZAD.dopytaj(x, brakiZapisu(x), dzis()));
+            const inf = [...document.querySelectorAll("[data-dopytaj-info]")].find((e) => e.dataset.dopytajInfo === t.dataset.dopytaj);
+            if (inf) inf.textContent = "Skopiowano — wklej w ten sam czat.";
+            return;
+        }
         if (t.id === "zad-wyczysc") { if (window.confirm("Wyczyścić wybór spółek do zadania AI?")) { ZAD.ustaw(localStorage, []); render(); } return; }
         if (t.id === "zad-pobierz") {
             const z = await zadanieTeraz(), a = document.createElement("a");
