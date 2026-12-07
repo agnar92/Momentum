@@ -582,7 +582,7 @@
         const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly };
         const k = M.krotka(r), brak = M.KROTKA.filter((x) => !k[x.k]);
         return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
-          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży. Przeanalizuj biznes i ryzyka (kroki 5–6)."}</span></div>`;
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży. Przeanalizuj biznes i ryzyka (kroki 5–6)."} Krótka lista to nasze zawężenie (ostrzejsze niż książka: przychody 5 z 5 lat i rosnąca marża odsiewają) — spółka spoza niej może nadal spełniać metodę.</span></div>`;
     }
     function naglowek() {
         const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik;

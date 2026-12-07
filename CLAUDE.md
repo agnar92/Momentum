@@ -91,7 +91,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
 (p. 221 „rok po roku”) + operating leverage ok + valuation label ≥ odpowiednio + no sell signal; one share class per company name (`oznacz_krotka`,
 list field `kl`); scanner default filter „Krótka lista do analizy” (`fundamenta_filtr_wd`), second funnel `#lejek2`; every funnel tile is a button that filters the table to that stage (`wybierzKafel`, `KAFLE`; user: „daj mi wybierać te kafelki”); card box
-`.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW.
+`.krotka` (uses the user's own valuation inputs). ~16 USA / 4 GPW. User, Dec 2026, asked whether it follows the book → chose to keep it, labelled as OUR narrowing (no such stage in the book; revenue 5/5 = „najlepiej” and leverage = a sought feature are hard filters here, stricter than the author; valuation bands ours) — note in index.html, metoda.html and the card box.
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
 godziwej wyceny”): column „Warunki” = JS `M.punkty` (count of the book's conditions; user tried 0 / 1, then: „jednak twoje jest lepsze” → ✓ 1, ◐ ½, ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
 2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
