@@ -64,6 +64,8 @@ button.glowny { background: var(--akcent); border-color: var(--akcent); color: #
 .motyw { border-radius: 999px; padding: 6px 10px; }
 
 .main { max-width: 1320px; margin: 0 auto; padding: 24px 20px 60px; }
+/* strony z szerokimi tabelami (skaner, portfel, analiza): na dużym ekranie pełna szerokość zamiast przewijania w prawo */
+body.szeroki .main, body.szeroki .gora .w { max-width: 1880px; }
 .karta { background: var(--karta); border: 1px solid var(--linia); border-radius: var(--r); padding: 22px 24px; box-shadow: var(--cien); margin-bottom: 18px; }
 .stopka { color: var(--tekst2); font-size: 13px; text-align: center; margin-top: 26px; }
 .blad { background: var(--zly-tlo); color: var(--zly); padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; }
@@ -115,6 +117,8 @@ tbody tr[data-t]:hover td { background: var(--karta2); }
 .firma small { color: var(--tekst2); }
 td.firma { min-width: 200px; }
 td .pill { white-space: nowrap; }
+/* laptop: ciaśniejsze kolumny, żeby szeroka tabela skanera mieściła się bez przewijania */
+@media (min-width: 761px) and (max-width: 1700px) { body.szeroki th { padding: 10px 6px; letter-spacing: .02em; } body.szeroki td { padding: 10px 6px; } body.szeroki .main { padding-left: 14px; padding-right: 14px; } body.szeroki .karta { padding: 20px 16px; } body.szeroki td.firma { min-width: 160px; } }
 textarea.teza { min-width: 220px; }
 .kropki { display: inline-flex; gap: 3px; }
 .kropki i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
