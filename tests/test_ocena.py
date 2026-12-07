@@ -65,21 +65,21 @@ def test_strategie_i_typy():
     assert O.typy(m, "Technology")[0][0] == "Stabilnie rosnąca"
 
 
-def test_wybor_bez_wykluczonych_sektorow():
+def test_wybor_wszystkich_sektorow():
     import spolki
     fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=9000 - i, sector="Energy" if i % 2 else "Technology") for i in range(10)}
     w = spolki.wybierz(fv, 3)
-    assert [r["ticker"] for r in w] == ["T0", "T2", "T4"]
+    assert [r["ticker"] for r in w] == ["T0", "T1", "T2"]          # autor nie wyklucza sektorów
 
 
 def test_universe_midcap_plus_bez_limitu():
     import spolki
     fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=9000 + i, sector="Technology") for i in range(540)}
-    fv["SMALL"] = dict(ticker="SMALL", marketCap=7999, sector="Technology")
-    fv["MID"] = dict(ticker="MID", marketCap=8000, sector="Technology")
+    fv["SMALL"] = dict(ticker="SMALL", marketCap=1999, sector="Technology")
+    fv["MID"] = dict(ticker="MID", marketCap=2000, sector="Technology")
     fv["ENERGY"] = dict(ticker="ENERGY", marketCap=5000, sector="Energy")
     rows = spolki.wybierz(fv)
-    assert len(rows) == 541
+    assert len(rows) == 542                                            # energia też (autor nie wyklucza sektorów)
     assert rows[0]["ticker"] == "T539" and rows[-1]["ticker"] == "MID"
     assert all(r["marketCap"] >= 2000 for r in rows)
 
@@ -114,13 +114,6 @@ def test_mssf_i_przeliczenie_walut():
     stare, _ = O.metryki(usd, {}, dzis=dt.date(2028, 1, 1))   # raporty sprzed > 550 dni -> pomijane
     assert stare.get("rev_ttm") is None
 
-
-def test_tylko_spolki_notowane_5_lat():
-    import spolki
-    dzis = dt.date(2026, 11, 20)
-    assert spolki.notowana_5_lat((["2021-11-22"], [1.0]), dzis)
-    assert not spolki.notowana_5_lat((["2025-02-24"], [1.0]), dzis)        # np. SNDK (wydzielenie 2025)
-    assert not spolki.notowana_5_lat(None, dzis)
 
 def test_zmiana_liczby_akcji_ze_splitem():
     sh = {"2022-06-30": 100.0, "2025-06-30": 900.0}

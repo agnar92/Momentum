@@ -310,3 +310,27 @@ textarea.ai { min-height: 220px; }
   .kaskada-w { grid-template-columns: minmax(0, 1fr) minmax(0, 110px); }
   .kaskada-w .k-tor { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* odpowiedź AI: oceny z bloku JSON */
+.ai-wynik { margin-top: 12px; border-top: 1px solid var(--linia); padding-top: 12px; }
+.ai-nag { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+.ai-nag .liczba { min-width: 200px; }
+.ai-nag .pasek { height: 6px; border-radius: 3px; background: var(--siatka); margin-top: 6px; overflow: hidden; }
+.ai-nag .pasek i { display: block; height: 100%; background: var(--akcent); }
+.ai-nag .glowny { align-self: center; }
+.ai-siatka { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px; margin-top: 10px; }
+.ai-karta { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--linia); border-radius: 12px; background: var(--karta2); }
+.ai-karta p { margin: 4px 0; font-size: 13px; }
+.ai-karta.dobry { border-left: 3px solid var(--dobry); } .ai-karta.uwaga { border-left: 3px solid var(--uwaga); } .ai-karta.zly { border-left: 3px solid var(--zly); }
+.swot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.swot-pole { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--linia); font-size: 13px; }
+.swot-pole.dobry { background: var(--dobry-tlo); } .swot-pole.zly { background: var(--zly-tlo); }
+.swot-pole ul, .ai-kpi { margin: 6px 0 0; padding-left: 18px; }
+button.link { background: none; border: 0; padding: 0; color: var(--akcent); cursor: pointer; font: inherit; font-size: 13px; text-decoration: underline; }
+@media (max-width: 760px) { .swot { grid-template-columns: minmax(0, 1fr); } }
+.miekka { display: inline-block; font-size: 12px; white-space: nowrap; margin-top: 3px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--linia); color: var(--tekst2); }
+.miekka.ok { color: var(--dobry); border-color: var(--dobry); }
+.miekka.stara { color: var(--uwaga); background: var(--uwaga-tlo); border-color: transparent; }
+.miekka.brak { color: var(--tekst2); border-style: dashed; }
+a:has(> .miekka) { text-decoration: none; }
+.prompt-zw summary { cursor: pointer; font-weight: 600; margin: 6px 0; }

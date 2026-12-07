@@ -7,7 +7,7 @@
 
     const PROGI = {
         GPW: { przychody: 0.07, ebit: 0.07, kapitalizacja: 300e6, lata_wyplat: 4, waluta: "PLN" },
-        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 8e9, lata_wyplat: 4, waluta: "USD" },
+        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, waluta: "USD" },
     };
 
     // --- formatowanie (polskie przecinki) ---

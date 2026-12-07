@@ -24,7 +24,7 @@ import sys
 # (dywidenda LUB skup akcji), bo w USA skup jest główną formą wypłaty.
 PROGI = {
     "GPW": dict(przychody=0.07, ebit=0.07, kapitalizacja=300e6, lata_wyplat=4, wyplata="dywidenda", waluta="PLN"),
-    "USA": dict(przychody=0.10, ebit=0.10, kapitalizacja=8e9, lata_wyplat=4, wyplata="dywidenda lub skup", waluta="USD"),
+    "USA": dict(przychody=0.10, ebit=0.10, kapitalizacja=2e9, lata_wyplat=4, wyplata="dywidenda lub skup", waluta="USD"),
 }
 LATA = 5                 # okno historii (5 lat)
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
@@ -684,7 +684,14 @@ def wiersz_listy(karta, o, rynek):
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
-                wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata])
+                wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
+                kw=ostatni_kwartal(karta))
+
+
+def ostatni_kwartal(karta):
+    """Koniec ostatniego kwartału w danych — po nowym raporcie kwartalnym (konferencji zarządu) analiza miękka wygasa."""
+    q = [r[0] for r in ((karta.get("hist") or {}).get("q") or []) if r and r[0]]
+    return max(q) if q else None
 
 
 def oznacz_krotka(rows):
@@ -749,7 +756,7 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
     kl = oznacz_krotka(rows)
     out = dict(generated_at=stara.get("generated_at") or next((k.get("generated_at") for _, k in karty if k.get("generated_at")), None),
                rynek=rynek, progi=PROGI[rynek], rynek_r1=rynek_r1, n=len(rows), rows=rows)
-    for klucz in ("fv_data", "usdpln", "wykluczone", "bez_danych"):
+    for klucz in ("fv_data", "usdpln", "bez_danych"):
         if klucz in stara:
             out[klucz] = stara[klucz]
     with open(plik_listy, "w") as fh:
