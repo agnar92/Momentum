@@ -4,7 +4,7 @@
 const browserGlobals = {
     window: "readonly", document: "readonly", localStorage: "readonly", fetch: "readonly", console: "readonly", location: "readonly",
     URLSearchParams: "readonly", module: "readonly", history: "readonly",
-    M: "readonly", WY: "readonly", AI: "readonly",   // docs/js/metoda.js, wykres.js i ai.js (ładowane przed skaner.js / analiza.js / portfel.js)
+    M: "readonly", WY: "readonly", AI: "readonly", PRZ: "readonly",   // docs/js/metoda.js, wykres.js i ai.js (ładowane przed skaner.js / analiza.js / portfel.js)
     navigator: "readonly", setTimeout: "readonly", innerWidth: "readonly", innerHeight: "readonly",
 };
 const nodeGlobals = { require: "readonly", module: "readonly", process: "readonly", console: "readonly" };

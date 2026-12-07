@@ -37,12 +37,12 @@
         $("pozycje").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Werdykt</th><th>Wycena</th><th class="n">Akcje</th><th class="n">Śr. cena</th><th class="n">Kurs</th><th class="n">Wynik</th><th>Waga</th><th>Na co uważać</th><th></th></tr></thead><tbody>${wiersze.map((r, i) => {
             const o = r.k && r.k.metoda, w = o && o.wycena, waga = suma && r.wartPLN ? r.wartPLN / suma : null;
             const uwagi = [];
-            if (!r.k) uwagi.push("brak danych spółki");
+            if (!r.k) uwagi.push("spoza listy skanera — analiza w zakładce Analiza");
             if (o) o.sprzedaz.filter((c) => c.s === "nie").forEach((c) => uwagi.push("⚠ " + c.n));
             if (waga && waga > 2 * rowna && w && ["drogo", "raczej_drogo"].includes(w.etykieta)) uwagi.push("duża waga przy wysokiej wycenie — rozważ stopniowe zmniejszanie");
             const wd = o ? o.werdykt : null;
             return `<tr>
-              <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc((r.k && r.k.n) || r.p.t)}</b></a><small>${esc(r.p.t)} · ${r.p.market}</small></td>
+              <td class="firma c-firma">${r.k ? `<a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc(r.k.n || r.p.t)}</b></a>` : `<b>${esc(r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}</small></td>
               <td class="c-wd">${wd ? pill(WERDYKT, wd) : "–"}</td>
               <td data-l="Wycena">${w && w.etykieta ? pill(WYCENA, w.etykieta, WYCENA[w.etykieta].t) : "–"}</td>
               <td class="n" data-l="Akcje"><input type="number" min="0" step="any" value="${r.p.shares || ""}" data-i="${i}" data-pole="shares" style="width:90px" aria-label="Liczba akcji"></td>
@@ -52,7 +52,7 @@
               <td data-l="Waga">${waga ? `<div class="waga ${waga > 2 * rowna ? "duza" : ""}" title="${pct(waga, 1, false)}"><i style="width:${Math.min(100, waga / (3 * rowna) * 100)}%"></i></div><small class="mut">${pct(waga, 1, false)}</small>` : '<span class="mut">–</span>'}</td>
               <td class="male c-szer" data-l="Na co uważać">${uwagi.length ? uwagi.map(esc).join("<br>") : '<span class="mut">teza aktualna?</span>'}
                 <textarea class="teza" data-i="${i}" placeholder="Teza inwestycyjna: dlaczego ta spółka, co ma dowieźć…">${esc(r.p.thesis)}</textarea></td>
-              <td class="c-gw"><button data-usun="${i}" aria-label="Usuń ${esc(r.p.t)}">✕</button></td></tr>`;
+              <td class="c-gw"><a class="male" href="przeglad.html#${encodeURIComponent(r.p.market + ":" + r.p.t)}" title="Trzymać, dokupić czy sprzedać — analiza AI">Analiza AI</a> <button data-usun="${i}" aria-label="Usuń ${esc(r.p.t)}">✕</button></td></tr>`;
         }).join("")}</tbody></table></div>`;
     }
 
@@ -70,7 +70,8 @@
         $("pf-blad").hidden = true;
         if (!p.t) return;
         if (stan.pozycje.some((x) => x.t === p.t && x.market === p.market)) { $("pf-blad").hidden = false; $("pf-blad").textContent = "Ta spółka już jest w portfelu."; return; }
-        if (!(await karta(p))) { $("pf-blad").hidden = false; $("pf-blad").textContent = "Nie znaleziono spółki " + p.t + " na rynku " + p.market + "."; return; }
+        // spółka spoza listy skanera też może być w portfelu (użytkownik: „mam parę spółek, które nie są na liście”) — analiza w zakładce Analiza
+        if (!(await karta(p)) && !window.confirm(`Spółki ${p.t} nie ma w danych rynku ${p.market}. Dodać ją mimo to? Werdyktu metody nie będzie — przeanalizujesz ją z AI w zakładce Analiza.`)) return;
         stan.pozycje.push(p); zapisz(); ["ticker", "shares", "cost"].forEach((id) => { $(id).value = ""; }); render();
     });
     fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; }).catch(() => {}).finally(render);

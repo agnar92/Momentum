@@ -334,6 +334,18 @@ button.link { background: none; border: 0; padding: 0; color: var(--akcent); cur
 .miekka.brak { color: var(--tekst2); border-style: dashed; }
 a:has(> .miekka) { text-decoration: none; }
 .prompt-zw summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+
+/* zakładka Analiza (przeglad.html) */
+.prz-modele { margin-top: 12px; } .prz-modele summary, .prz-prompt summary { cursor: pointer; color: var(--akcent-t); font-weight: 600; }
+.prz-modele ul { max-width: 820px; }
+.prz-nag { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; } .prz-nag h2 { margin: 0; }
+.prz-wynik { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin: 16px 0; }
+.prz-wynik .liczba small:last-child { margin-top: 4px; }
+.prz-uwaga { background: var(--uwaga-tlo); color: var(--uwaga); padding: 10px 14px; border-radius: 12px; }
+.prz-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; margin: 16px 0; }
+.prz-blok { background: var(--karta2); border-radius: 12px; padding: 10px 14px; } .prz-blok h4 { margin: 0 0 6px; } .prz-blok ul { margin: 0; padding-left: 18px; }
+.prz-n { font-size: 12px; font-weight: 700; color: var(--akcent-t); }
+.prz-prompt { margin-top: 18px; } .prz-prompt textarea { width: 100%; }
 .ai-dec { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .ai-dec button { font-size: 13px; padding: 4px 12px; }
 .ai-dec button[data-dec$=":tak"] { border-color: var(--dobry); color: var(--dobry); }
