@@ -205,7 +205,25 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
         return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "AI" + pk : d.t}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
     }
 
-    const API = { PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    /** Ryzyka z kroku 6 do znacznika (użytkownik, grudzień 2026: „same znaczniki bez ingerencji w ranking … może trzeba poczekać z zakupem
+        do wyjaśnienia sprawy”): Twoja ocena (lub przyjęta automatycznie), a gdy jej nie ma — ocena z odpowiedzi AI. Zwraca {trwale: [nazwy], przejsciowe: [nazwy]}. */
+    function ryzykaWpisu(wpis) {
+        const out = { trwale: [], przejsciowe: [] };
+        if (!wpis) return out;
+        const z = wpis.ai ? znajdzJSON(wpis.ai) : null, n = z ? normalizuj(z.dane) : null;
+        RYZ_AI.forEach(([k, nazwa]) => {
+            const v = (wpis.r || {})[k] || (n && n.ryzyka[k] ? n.ryzyka[k].ocena : "");
+            if (v === "trwale" || v === "przejsciowe") out[v].push(nazwa);
+        });
+        return out;
+    }
+    /** Znaczniki ryzyk (HTML): ⚠ trwałe, ⏳ przejściowe; pusto, gdy brak. Ranking nie zmienia się. */
+    function znacznikRyzyk(rz, esc) {
+        return (rz.trwale.length ? ` <span class="ryz-zn trwale" title="${esc("Ryzyko trwałe (krok 6): " + rz.trwale.join("; ") + " — może trzeba poczekać z zakupem do wyjaśnienia sprawy")}">⚠ ryzyko trwałe${rz.trwale.length > 1 ? " ×" + rz.trwale.length : ""}</span>` : "")
+            + (rz.przejsciowe.length ? ` <span class="ryz-zn przejsciowe" title="${esc("Ryzyko przejściowe (krok 6): " + rz.przejsciowe.join("; "))}">⏳ ryzyko przejściowe${rz.przejsciowe.length > 1 ? " ×" + rz.przejsciowe.length : ""}</span>` : "");
+    }
+
+    const API = { ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

@@ -142,7 +142,7 @@
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
-              <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}</td>
+              <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>

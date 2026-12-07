@@ -82,3 +82,13 @@ test("punkty: rozstrzygnięte pytania liczą się wg decyzji, reszta wg AI", () 
     assert.strictEqual(AI.punkty(n).suma, 2.5);
     assert.deepStrictEqual(AI.punkty(n, { t: { rynek: false, zarzad: true }, d: { rynek: "ja", zarzad: "ja" } }), { suma: 2.5, max: 10, ocenione: 4 });
 });
+
+test("ryzykaWpisu: Twoja ocena ma pierwszeństwo, brak oceny = odpowiedź AI; znacznik bez rankingu", () => {
+    const ai = JSON.stringify({ oceny: {}, ryzyka: { regulacje: { ocena: "trwałe" }, waluty: { ocena: "przejściowe" }, konkurent: { ocena: "trwałe" } } });
+    const rz = AI.ryzykaWpisu({ ai, r: { konkurent: "nie" } });
+    assert.deepStrictEqual(rz.trwale, ["Odgórne zmiany regulacyjne"]);
+    assert.deepStrictEqual(rz.przejsciowe, ["Mocne wahania kursów walut"]);
+    const esc = (x) => String(x);
+    assert.match(AI.znacznikRyzyk(rz, esc), /⚠ ryzyko trwałe/);
+    assert.strictEqual(AI.znacznikRyzyk(AI.ryzykaWpisu(null), esc), "");
+});

@@ -23,6 +23,7 @@
     const ikona = (s) => (STATUS[s] || STATUS.brak);
     const kwartal = () => { const q = ((K.hist || {}).q || []).map((r) => r[0]).filter(Boolean).sort(); return q.length ? q[q.length - 1] : null; };
     const stanMiekki = () => AI.stan(moje(), kwartal());
+    const ryzykaNag = () => { const e = $("ryzyka-nag"); if (e) e.innerHTML = AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc); };
 
     function check(c, wartoscHTML, opis, slownik) {
         const s = (slownik || STATUS)[c.s] || STATUS.brak;
@@ -464,7 +465,7 @@
           <div class="hero"><div><small>${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small><h1>${esc(K.n || T)}</h1>
             <div class="mut">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · dane z ${esc(K.generated_at || "–")}</div></div>
             <div style="text-align:right">${pill(WERDYKT, O.werdykt, wd.t).replace('class="pill', 'class="pill duza')}
-              <div style="margin-top:6px"><a href="#k4" id="miekka-nag">${AI.znacznik(stanMiekki(), esc)}</a></div>
+              <div style="margin-top:6px"><a href="#k4" id="miekka-nag">${AI.znacznik(stanMiekki(), esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
               <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div></div></div>
           <p style="margin-top:14px;font-size:16px">${esc(zdanie)}</p>
           <div class="liczby">
@@ -501,7 +502,7 @@
     function odswiez4() {
         $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt();
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc);
-        $("k5").outerHTML = krok5(); podlacz5();
+        $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
     }
     function podlacz4() {
         $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
@@ -547,7 +548,7 @@
             el.addEventListener("change", () => {
                 const my = moje(); my.rd = my.rd || {}; const k = el.dataset.ryzyko;
                 if (el.value) { my.r[k] = el.value; my.rd[k] = "ja"; } else { delete my.r[k]; delete my.rd[k]; }
-                zapiszMoje({ r: my.r, rd: my.rd }); $("k5").outerHTML = krok5(); podlacz5();
+                zapiszMoje({ r: my.r, rd: my.rd }); $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
             });
         });
     }
