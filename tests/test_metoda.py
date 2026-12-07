@@ -253,3 +253,15 @@ def test_trend_dlugi_3_i_5_lat():
     c = [100 - i * 0.3 for i in range(150)] + [55 + i * 0.1 for i in range(110)]
     s, cz = M.trend_kursu(M.kurs({"c": c}))
     assert cz["dlugi"] == "nie" and s == "nie"
+
+
+def test_regularnosc_ebit_od_pierwszego_zysku_po_stracie():
+    # strata 2 lata temu w oknie, potem 4 lata rosnącego zysku → liczymy od pierwszego zysku
+    rev = [100 * 1.15 ** i for i in range(6)]
+    o = M.ocena(_karta(rev, [-1, -0.5, 5, 9, 12, 15], [1] * 6), "GPW")
+    c = o["historia"][1]
+    assert c["v"] == [3, 3] and "liczone od pierwszego zysku" in c["o"] and "2020" in c["o"]
+    assert c["s"] in ("ok", "czesc")
+    # tylko 3 lata zysku po stracie → nadal „nie”
+    o = M.ocena(_karta(rev, [5, -1, -0.5, 9, 12, 15], [1] * 6), "GPW")
+    assert o["historia"][1]["s"] == "nie" and "3 lat z zyskiem" in o["historia"][1]["o"]

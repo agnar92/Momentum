@@ -29,6 +29,7 @@ PROGI = {
     "USA": dict(przychody=0.10, ebit=0.10, kapitalizacja=2e9, lata_wyplat=4, wyplata="dywidenda lub skup", waluta="USD"),
 }
 LATA = 5                 # okno historii (5 lat)
+LATA_PO_STRACIE = 4      # tyle lat zysku operacyjnego po ostatniej stracie wystarcza, by regularność EBIT liczyć od pierwszego zysku
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
 # Trend kursu (s. 222–223) wg ustaleń z użytkownikiem (grudzień 2026): porównanie z indeksem, spadki mierzone zmiennością spółki.
@@ -644,6 +645,19 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     rw, rn = _lata_wzrostu([r["przychody"] for r in ost])
     ew, en = _lata_wzrostu([r["ebit"] for r in ost])
     straty = sum(1 for r in ost if r.get("ebit") is not None and r["ebit"] <= 0)
+    reg_ebit_opis = f"strata operacyjna w {straty} z {len(ost)} lat" if straty else None
+    if straty:
+        # strata dawniej, a potem zyski: regularność liczona od pierwszego roku z zyskiem po ostatniej stracie (użytkownik, grudzień 2026:
+        # „ta strata blokuje dobre spółki … od 4 lat rośnie dobrze … liczenie od ostatniego dodatniego i rosnące jest spoko”); potrzeba ≥ 4 lat zysku
+        i = max(j for j, r in enumerate(ost) if r.get("ebit") is not None and r["ebit"] <= 0)
+        po = [r["ebit"] for r in ost[i + 1:]]
+        if len(po) >= LATA_PO_STRACIE and all(v is not None for v in po):
+            ew, en = _lata_wzrostu(po)
+            straty = 0
+            reg_ebit_opis = (f"strata operacyjna w {ost[i]['rok'][:4]} — liczone od pierwszego zysku po niej "
+                             f"({ost[i + 1]['rok'][:4]}–{ost[-1]['rok'][:4]})")
+        else:
+            reg_ebit_opis += f"; po ostatniej stracie {len(po)} lat z zyskiem (od {LATA_PO_STRACIE} lat liczymy od pierwszego zysku)"
 
     def regularnosc(w, n, cg, minimum, straty_=0):
         if n < 3:
@@ -662,7 +676,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     historia_chk = [
         _chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, rev_c, p["przychody"]), [rw, rn]),
         _chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebit_c, p["ebit"], straty), [ew, en],
-             f"strata operacyjna w {straty} z {len(ost)} lat" if straty else None),
+             reg_ebit_opis),
         _chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw or "brak", [m0, m1]),
         _chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, _opis_trendu(k)),
     ]

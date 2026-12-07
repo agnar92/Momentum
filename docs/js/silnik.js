@@ -9,7 +9,7 @@
         GPW: { przychody: 0.07, ebit: 0.07, kapitalizacja: 300e6, lata_wyplat: 4, wyplata: "dywidenda", waluta: "PLN" },
         USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, wyplata: "dywidenda lub skup", waluta: "USD" },
     };
-    const LATA = 5, REGULARNY = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
+    const LATA = 5, REGULARNY = 4, LATA_PO_STRACIE = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
     const WZROST_MAX = 0.30, SKUP_TOLERANCJA = 0.01, LATA_WYPRZEDZENIA = 3, PODATEK = { GPW: 0.19, USA: 0.21 };
     const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8];
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
@@ -346,8 +346,21 @@
         skaner.forEach((c) => { c.s = c.s === null ? "brak" : c.s ? "ok" : "nie"; });
 
         const os = lata.slice(-(LATA + 1));
-        const [rw, rn] = lataWzrostu(os.map((r) => r.przychody)), [ew, en] = lataWzrostu(os.map((r) => r.ebit));
-        const straty = os.filter((r) => jest(r.ebit) && r.ebit <= 0).length;
+        const [rw, rn] = lataWzrostu(os.map((r) => r.przychody));
+        let [ew, en] = lataWzrostu(os.map((r) => r.ebit));
+        let straty = os.filter((r) => jest(r.ebit) && r.ebit <= 0).length;
+        let regEbitOpis = straty ? `strata operacyjna w ${straty} z ${os.length} lat` : null;
+        if (straty) {
+            // strata dawniej, a potem zyski: regularność od pierwszego roku z zyskiem po ostatniej stracie (= metoda.py)
+            let i = -1;
+            os.forEach((r, j) => { if (jest(r.ebit) && r.ebit <= 0) i = j; });
+            const po = os.slice(i + 1).map((r) => r.ebit);
+            if (po.length >= LATA_PO_STRACIE && po.every(jest)) {
+                [ew, en] = lataWzrostu(po);
+                straty = 0;
+                regEbitOpis = `strata operacyjna w ${os[i].rok.slice(0, 4)} — liczone od pierwszego zysku po niej (${os[i + 1].rok.slice(0, 4)}–${ost(os).rok.slice(0, 4)})`;
+            } else regEbitOpis += `; po ostatniej stracie ${po.length} lat z zyskiem (od ${LATA_PO_STRACIE} lat liczymy od pierwszego zysku)`;
+        }
         const regularnosc = (w, n, cg, min, st = 0) => {
             if (n < 3) return "brak";
             if (st || w < n - 2 || (jest(cg) && cg < 0)) return "nie";
@@ -362,7 +375,7 @@
         const historiaChk = [
             chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, revC, p.przychody), [rw, rn]),
             chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebitC, p.ebit, straty), [ew, en],
-                straty ? `strata operacyjna w ${straty} z ${os.length} lat` : null),
+                regEbitOpis),
             chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw || "brak", [m0, m1]),
             chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, opisTrendu(k)),
         ];

@@ -31,7 +31,9 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
    `fundamenta_progi_v4`). GPW has no historical share counts → totals, flagged. Payout years also count the current, not yet closed year from
    `hist.ltm` when it ends ≥ 270 days after the last FY and had a payout (`_z_biezacym_rokiem`; MyFund in the book counts it — DIG / VRC 4 years on p. 229).
-2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
+2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago. An operating loss in the
+   window = „nie”, unless ≥ `LATA_PO_STRACIE` (4) profitable years follow the last loss → EBIT regularity counted from the first profitable year after it (user,
+   Dec 2026: „ta strata blokuje dobre spółki … liczenie od ostatniego dodatniego i rosnące jest spoko”; USA +20 spełnia, e.g. HLT, DAL, EXPE after COVID).
 2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za
    inwestora”): income-statement cascade of the last FY (revenue → EBIT → net income), CFO vs net income (5-year sum ÷ ≥ 1 ok, ≥ 0.8 część — our thresholds),
    CFO up ≥ 4 of 5 years, FCF = CFO − CapEx (negative = „do sprawdzenia”, not bad), liabilities ÷ equity (< 1 ok, ≥ 2 nie — book „dwa–trzy razy”),
