@@ -418,3 +418,11 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .kurs-scen td.n, .kurs-scen th.n { text-align: right; white-space: nowrap; }
 .kurs-scen tr.rozne td { color: var(--zly); }
 .prz-lista-prompt { margin-top: 12px; }
+
+/* kopia danych / przenoszenie między urządzeniami (js/kopia.js) */
+dialog.kopia { max-width: 560px; width: calc(100% - 32px); border: 1px solid var(--linia); border-radius: 12px; background: var(--karta); color: var(--tekst); padding: 20px 22px; }
+dialog.kopia::backdrop { background: rgba(0, 0, 0, .45); }
+dialog.kopia h2 { margin: 0 0 8px; font-size: 1.2em; }
+dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
+.kopia-x { float: right; margin: -6px -8px 0 0; }
+.kopia-x button { background: none; border: 0; font-size: 1.2em; cursor: pointer; color: inherit; }
