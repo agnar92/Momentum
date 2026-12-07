@@ -46,7 +46,19 @@
         if (wymus && k.r6 == null && k.r1 == null) return null;
         const slabe = (o.skaner || []).concat((o.historia || []).slice(0, 3)).filter((c) => c.s === "nie" || c.s === "brak").map((c) => c.n);
         const n = (x) => x == null ? null : x;
-        return { r6: n(k.r6), r1: n(k.r1), r3: n(k.r3), werdykt: o.werdykt || "", slabe };
+        return { r6: n(k.r6), r1: n(k.r1), r3: n(k.r3), werdykt: o.werdykt || "", slabe, ruch: o.ruch || null };
+    }
+    // twarde dane ruchu (metoda.ruch) jako tekst do promptu — AI porównuje je ze swoimi liczbami
+    const FAZA_TXT = { wczesna: "wczesna", srodkowa: "środkowa", pozna: "późna" };
+    const FUND_TXT = { ok: "dołączają", czesc: "częściowo", nie: "nie dołączają", brak: "brak danych" };
+    function opisRuchu(r) {
+        if (!r) return "";
+        const p = (v, d = 0) => v == null ? "?" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(d).replace(".", ",")}%`;
+        return [`zwrot 1 / 3 / 6 / 12 m ${p(r.r1m)} / ${p(r.r3m)} / ${p(r.r6)} / ${p(r.r1)}`, r.przyspiesza != null ? (r.przyspiesza ? "ruch przyspiesza" : "ruch zwalnia") : "",
+            `kurs ${p(r.nad_sma10, 1)} względem SMA10 (SMA10 w 4 tyg. ${p(r.sma10_nach, 1)})`, `${p(r.nad_sma40)} względem średniej 40 tyg.`,
+            `od dołka 52 tyg. ${p(r.od_dolka)}`, `od szczytu ${p(r.od_szczytu)}`, r.zm_x != null ? `zmienność ${r.zm_x.toFixed(1).replace(".", ",")}× mediany` : "",
+            r.akcje_rr != null ? `liczba akcji r/r ${p(r.akcje_rr, 1)}` : "liczba akcji r/r: brak danych", r.przych_rr != null ? `przychody ost. kwartał r/r ${p(r.przych_rr)}` : "",
+            `fundamenty: ${FUND_TXT[r.fundamenty] || "?"}`, r.faza ? `faza (moje progi): ${FAZA_TXT[r.faza]}` : ""].filter(Boolean).join("; ");
     }
     const WERDYKT_TXT = { spelnia: "spełnia warunki metody", obserwuj: "spełnia część warunków metody", odrzuc: "nie spełnia warunków metody" };
     const charakter = (v) => {
@@ -133,6 +145,56 @@
             data: String(c.data || ""), zrodlo: String(c.zrodlo || ""), zaklada: String(c.co_zaklada_cena || "") };
         return r.srednia || r.zaklada ? r : null;
     }
+    // pola z promptu dla listy momentum (etap 3 planu satelity)
+    const liczbaT = (v) => { if (v == null || v === "") return null; const n = Number(typeof v === "string" ? v.replace(/\s/g, "").replace(",", ".").replace(/[^\d.-]/g, "") : v); return Number.isFinite(n) ? n : null; };
+    const jestLink = (z) => /^https?:\/\/\S+\.\S+/.test(String(z || "").trim());
+    function katalizator(x) {
+        if (!x || typeof x !== "object") return null;
+        const t = (v) => v == null ? "" : String(v), b = bezOgonkow(x.typ);
+        const r = { co: t(x.co), data: t(x.data), typ: /^bin/.test(b) ? "binarny" : /^jedno/.test(b) ? "jednorazowy" : /^trwa|zmian/.test(b) ? "trwaly" : "", zrodlo: t(x.zrodlo) };
+        // potwierdzony = model tak twierdzi I podał link (użytkownik: „aplikacja ma brać tylko potwierdzone dane”)
+        r.potwierdzony = ocena(x.potwierdzony) === "tak" && jestLink(r.zrodlo);
+        return r.co ? r : null;
+    }
+    function fazaAI(x) {
+        if (!x) return null;
+        const b = bezOgonkow(typeof x === "object" ? x.faza : x);
+        const f = /^wcz/.test(b) ? "wczesna" : /^sro/.test(b) ? "srodkowa" : /^poz/.test(b) ? "pozna" : "";
+        return f ? { faza: f, uzasadnienie: typeof x === "object" && x.uzasadnienie ? String(x.uzasadnienie) : "" } : null;
+    }
+    function scenariusz(x) {
+        if (!x || typeof x !== "object") return null;
+        const b = bezOgonkow(x.nazwa), nazwa = /^byk|^bycz|^bull/.test(b) ? "byczy" : /^baz|^base/.test(b) ? "bazowy" : /^niedz|^bear/.test(b) ? "niedzwiedzi" : "";
+        let pr = liczbaT(x.prawdopodobienstwo);
+        if (pr != null && pr <= 1 && pr > 0) pr *= 100;
+        return nazwa ? { nazwa, pr, cena: liczbaT(x.cena), warunek: x.warunek == null ? "" : String(x.warunek) } : null;
+    }
+    function liczbyAI(x) {
+        if (!x || typeof x !== "object") return null;
+        const r = { sma10: liczbaT(x.sma10), akcje: liczbaT(x.akcje_teraz_mln), akcje_rok: liczbaT(x.akcje_rok_temu_mln), mc: liczbaT(x.kapitalizacja_mln),
+            data: x.data == null ? "" : String(x.data), zrodlo: x.zrodlo == null ? "" : String(x.zrodlo), uwagi: x.uwagi == null ? "" : String(x.uwagi) };
+        r.akcje_rr = r.akcje && r.akcje_rok ? r.akcje / r.akcje_rok - 1 : null;
+        return r.sma10 != null || r.akcje != null || r.mc != null ? r : null;
+    }
+    // „obserwuj / nie” dla spółki z listy momentum (użytkownik, grudzień 2026: liczbę pozycji, wielkość i wyjście wybiera sam —
+    // aplikacja tego nie proponuje); stare odpowiedzi z polem pozycja_spekulacyjna {warto} czytane jako to samo
+    function obserwacja(x, stare) {
+        if (!x || typeof x !== "object") return null;
+        const t = (v) => v == null ? "" : String(v), b = bezOgonkow(stare ? x.warto : x.decyzja);
+        const decyzja = /^(obs|tak)/.test(b) ? "obserwuj" : b.startsWith("nie") && !b.startsWith("nie wiem") ? "nie" : "";
+        return decyzja || x.uzasadnienie ? { decyzja, uzasadnienie: t(x.uzasadnienie) } : null;
+    }
+    const NASTAWIENIE = { bardzo_pozytywne: "bardzo pozytywne", pozytywne: "pozytywne", neutralne: "neutralne", negatywne: "negatywne", bardzo_negatywne: "bardzo negatywne" };
+    function sentyment(x) {
+        if (!x || typeof x !== "object") return null;
+        const t = (v) => v == null ? "" : String(v), b = bezOgonkow(x.nastawienie).replace(/\s+/g, "_");
+        const nast = b.startsWith("bardzo_poz") ? "bardzo_pozytywne" : b.startsWith("bardzo_neg") ? "bardzo_negatywne" : /^poz/.test(b) ? "pozytywne" : /^neg/.test(b) ? "negatywne" : /^neu/.test(b) ? "neutralne" : "";
+        const zn = (v) => { const s = bezOgonkow(v); return /^prze/.test(s) ? "przelomowe" : /^ist/.test(s) ? "istotne" : /^mar/.test(s) ? "marginalne" : ""; };
+        const newsy = (Array.isArray(x.newsy) ? x.newsy : []).map((n) => n && typeof n === "object" ? { data: t(n.data), news: t(n.news), znaczenie: zn(n.znaczenie), wplyw: t(n.wplyw_na_przychody),
+            potw: ocena(n.potwierdzone), zrodlo: t(n.zrodlo) } : { data: "", news: t(n), znaczenie: "", wplyw: "", potw: "", zrodlo: "" }).filter((n) => n.news);
+        const r = { nast, newsy, w_cenie: ocena(x.czy_w_cenie), jak_dlugo: t(x.jak_dlugo), podsumowanie: t(x.podsumowanie), pewnosc: pewnosc(x.pewnosc) };
+        return nast || newsy.length || r.podsumowanie ? r : null;
+    }
     /** Ujednolica dane z JSON: oceny 10 pytań, ryzyka, opis modelu, czynniki, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat, prognoza zysku. */
     function normalizuj(d) {
         const tab = (x) => Array.isArray(x) ? x : [];
@@ -168,10 +230,15 @@
             katalizatory: tab(kv.katalizatory).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie) } : { data: "", zdarzenie: txt(x) }).filter((x) => x.zdarzenie),
             sygnaly: tab(kv.sygnaly_ostrzegawcze).map(txt).filter(Boolean),
             powody: tab(kv.powody_wzrostu).map((x) => x && typeof x === "object" ? { powod: txt(x.powod), data: txt(x.data), wplyw: wplyw(x.wplyw), widac: ocena(x.widac_w_wynikach) } : { powod: txt(x), data: "", wplyw: "", widac: "" }).filter((x) => x.powod),
-            cel: celRynku(kv.cel_rynku),
-            terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)) } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false })
+            cel: celRynku(kv.cel_rynku), obs: obserwacja(kv.obserwuj) || obserwacja(kv.pozycja_spekulacyjna, true),
+            kat: katalizator(kv.katalizator), fund: kv.fundamenty_dolaczaja && typeof kv.fundamenty_dolaczaja === "object" ? { ocena: ocena(kv.fundamenty_dolaczaja.ocena), uzasadnienie: txt(kv.fundamenty_dolaczaja.uzasadnienie), kiedy: txt(kv.fundamenty_dolaczaja.kiedy_w_wynikach) } : null,
+            ryzKonca: tab(kv.ryzyka_konca).map((x) => x && typeof x === "object" ? { ryzyko: txt(x.ryzyko), opis: txt(x.opis), data: txt(x.data), zrodlo: txt(x.zrodlo) } : { ryzyko: "", opis: txt(x), data: "", zrodlo: "" }).filter((x) => x.opis || x.ryzyko),
+            insiderzy: kv.insiderzy && typeof kv.insiderzy === "object" ? { bilans: bezOgonkow(kv.insiderzy.bilans_3m).startsWith("kup") ? "kupuja" : bezOgonkow(kv.insiderzy.bilans_3m).startsWith("sprzed") ? "sprzedaja" : bezOgonkow(kv.insiderzy.bilans_3m).startsWith("brak") ? "brak" : "", opis: txt(kv.insiderzy.opis), zrodlo: txt(kv.insiderzy.zrodlo) } : null,
+            liczby: liczbyAI(kv.liczby), faza: fazaAI(kv.faza), scen: tab(kv.scenariusze).map(scenariusz).filter(Boolean),
+            potencjal: (() => { const v = liczbaT(kv.potencjal); return v != null && v >= 1 && v <= 5 ? v : null; })(), miejsce: liczbaT(kv.miejsce),
+            terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)), binarne: ocena(x.binarne) === "tak" } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false, binarne: false })
                 .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
-        return { oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
+        return { sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
             kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost, prognoza, kurs };
     }
 
@@ -229,10 +296,28 @@
 - co musiałoby się stać w wynikach (przychody, zysk operacyjny — liczby i terminy), żeby obecna cena była uzasadniona, i czy jest to realne;
 - czy wycena nie wyprzedza wyników o lata i jakie sygnały pokażą, że teza rynku się nie sprawdza;
 - czy to wczesny etap realnej poprawy, której wyniki jeszcze nie pokazują (okazja, zanim fundamenty nadążą), czy ruch bez pokrycia (pole "okazja").
-Bądź sceptyczny: sam wzrost kursu nie jest dowodem, że biznes się poprawił.` : "";
-        const kursPola = `"kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "powody_wzrostu": [{"powod": "jedno krótkie zdanie", "data": "RRRR-MM-DD", "wplyw": "duży | średni | mały", "widac_w_wynikach": "tak | częściowo | nie"}], "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "cel_rynku": {"srednia": 0, "niska": 0, "wysoka": 0, "waluta": "USD | PLN", "liczba_analitykow": 0, "data": "RRRR-MM", "zrodlo": "…", "co_zaklada_cena": "jaki wzrost zysku / C/Z wycenia obecny kurs"}, "kiedy_sprawdzic": [{"data": "RRRR-MM-DD", "zdarzenie": "np. wyniki za Q4", "na_co_patrzec": "konkretna liczba", "data_pewna": "tak | szacunek"}], "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
+- TYLKO POTWIERDZONE FAKTY: każdy fakt opieraj na źródle pierwotnym — komunikat lub raport spółki (8-K / 10-Q / ESPI / EBI), rejestr badań klinicznych, decyzja regulatora (FDA / EMA / UOKiK), artykuł w mediach finansowych — z linkiem i datą. Czego nie da się potwierdzić, oznacz "brak źródła" i nie opieraj na tym ocen. Nie zgaduj dat ani liczb;
+- katalizator (pole "katalizator"): główne zdarzenie, które uruchomiło wzrost — co, kiedy, typ: "jednorazowy", "binarny" (dalszy kurs zależy od jednego zdarzenia, np. odczytu badania albo decyzji regulatora) albo "trwała zmiana biznesu"; link do źródła i czy jest potwierdzony;
+- czy fundamenty dołączają (pole "fundamenty_dolaczaja"): czy ostatnie wyniki kwartalne już pokazują efekt (przychody, zysk operacyjny), a jeśli nie — w którym kwartale mogą;
+- w "kiedy_sprawdzic" zaznacz "binarne": "tak" przy zdarzeniach, po których kurs może skoczyć albo spaść skokowo;
+- ryzyka końca ruchu (pole "ryzyka_konca"): emisja akcji lub jej zapowiedź (prospekt S-3, program ATM, uchwała o emisji), sprzedaż akcji przez insiderów, schemat „kupuj plotki, sprzedawaj fakty” przed zdarzeniem binarnym, konkurencja, euforia w mediach — każde z datą i źródłem; transakcje insiderów z ostatnich 3 miesięcy (Form 4 / powiadomienia z art. 19 MAR) w polu "insiderzy";
+- liczby (pole "liczby"): SMA10 (średnia z 10 ostatnich zamknięć tygodniowych), liczba akcji w obiegu teraz i rok temu (z raportów), kapitalizacja — z datą i źródłem; jeśli różnią się od moich twardych danych, opisz różnicę w "uwagi";
+- faza ruchu według Ciebie (pole "faza"): wczesna / środkowa / późna, z uzasadnieniem;
+- scenariusze na 12 miesięcy (pole "scenariusze"): byczy, bazowy, niedźwiedzi — prawdopodobieństwo w % (suma 100), cena i co musi się stać;
+- potencjał dalszego wzrostu (pole "potencjal"): 1–5 (5 = potwierdzony katalizator, wczesna faza, fundamenty dołączają; 1 = ruch wyczerpany albo bez pokrycia);
+- czy warto obserwować tę spółkę jako kandydata do małej pozycji na sentymencie, poza moją metodą (pole "obserwuj"): "obserwuj" tylko wtedy, gdy wzrost ma potwierdzony w źródłach katalizator i ruch się nie wyczerpał; "nie", gdy to czysta spekulacja bez potwierdzonych faktów albo ruch wygląda na końcówkę. Nie proponuj wielkości pozycji ani poziomów wyjścia — o tym decyduję sam.
+Bądź sceptyczny: sam wzrost kursu nie jest dowodem, że biznes się poprawił.${rz.ruch ? `
+Moje twarde dane (notowania tygodniowe i sprawozdania, stan na ostatnie notowanie): ${opisRuchu(rz.ruch)}.` : ""}` : "";
+        const kursPola = `"kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "powody_wzrostu": [{"powod": "jedno krótkie zdanie", "data": "RRRR-MM-DD", "wplyw": "duży | średni | mały", "widac_w_wynikach": "tak | częściowo | nie"}], "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "cel_rynku": {"srednia": 0, "niska": 0, "wysoka": 0, "waluta": "USD | PLN", "liczba_analitykow": 0, "data": "RRRR-MM", "zrodlo": "…", "co_zaklada_cena": "jaki wzrost zysku / C/Z wycenia obecny kurs"}, "katalizator": {"co": "…", "data": "RRRR-MM-DD", "typ": "jednorazowy | binarny | trwała zmiana biznesu", "zrodlo": "link", "potwierdzony": "tak | nie"}, "fundamenty_dolaczaja": {"ocena": "tak | częściowo | nie", "uzasadnienie": "…", "kiedy_w_wynikach": "np. Q2 2027"}, "kiedy_sprawdzic": [{"data": "RRRR-MM-DD", "zdarzenie": "np. wyniki za Q4", "na_co_patrzec": "konkretna liczba", "data_pewna": "tak | szacunek", "binarne": "tak | nie"}], "ryzyka_konca": [{"ryzyko": "emisja | insiderzy | sprzedaj fakty | konkurencja | euforia | inne", "opis": "…", "data": "RRRR-MM-DD", "zrodlo": "link"}], "insiderzy": {"bilans_3m": "kupują | sprzedają | brak transakcji", "opis": "kto, ile, kiedy", "zrodlo": "link"}, "liczby": {"sma10": 0, "akcje_teraz_mln": 0, "akcje_rok_temu_mln": 0, "kapitalizacja_mln": 0, "data": "RRRR-MM-DD", "zrodlo": "…", "uwagi": "różnice wobec moich danych"}, "faza": {"faza": "wczesna | środkowa | późna", "uzasadnienie": "…"}, "scenariusze": [{"nazwa": "byczy | bazowy | niedźwiedzi", "prawdopodobienstwo": 0, "cena": 0, "warunek": "co musi się stać"}], "potencjal": 0, "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "obserwuj": {"decyzja": "obserwuj | nie", "uzasadnienie": "…"}, "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
+        // sentyment i newsy (użytkownik, grudzień 2026: „mały nacisk dajemy na ocenę sentymentu … Moderna, szczepionka na czerniaka — to bardzo dużo
+        // znaczy … czasem analiza miękka ciągnie cenę i fundamenty przez takiego newsa”) — pytamy zawsze, także w krótkim prompcie „co widzi rynek”
+        const sentZasady = `Sentyment rynku i newsy (pole "sentyment") — potraktuj to poważnie, nie jako dodatek: fundamenty z przeszłości nie pokazują przełomu, który może zmienić przychody za 2–5 lat.
+- PRZESZUKAJ najnowsze wiadomości z ostatnich 6 miesięcy: komunikaty i raporty bieżące spółki, wyniki badań klinicznych, zatwierdzenia regulatorów, duże kontrakty i partnerstwa, nowe produkty, przejęcia, zmiany zarządu, rekomendacje i zmiany cen docelowych, artykuły w mediach finansowych; zauważ też nastroje inwestorów indywidualnych (fora, media społecznościowe), ale nie traktuj ich jako dowodu;
+- wypisz najważniejsze newsy (najważniejszy pierwszy) z datą i oceń każdy: "przełomowe" (może zmienić skalę biznesu, np. nowy lek na dużą chorobę, technologia otwierająca nowy rynek), "istotne" albo "marginalne", i jak może wpłynąć na przychody (o ile, od kiedy);
+- oceń nastawienie rynku, czy newsy są już w cenie i jak długo sentyment może się utrzymać; oddziel fakty potwierdzone w dokumentach od plotek i oczekiwań.`;
+        const sentPola = `"sentyment": {"nastawienie": "bardzo pozytywne | pozytywne | neutralne | negatywne | bardzo negatywne", "newsy": [{"data": "RRRR-MM-DD", "news": "jedno zdanie", "znaczenie": "przełomowe | istotne | marginalne", "wplyw_na_przychody": "o ile i od kiedy", "potwierdzone": "tak | nie", "zrodlo": "…"}], "czy_w_cenie": "tak | częściowo | nie", "jak_dlugo": "tygodnie | miesiące | lata", "podsumowanie": "1–2 zdania", "pewnosc": "wysoka | średnia | niska"}`;
         // analiza miękka już aktualna → tylko pytanie „co widzi rynek” (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana”)
-        if (tylkoKurs) return rz ? { zasady: kursZasady, pola: "  " + kursPola, tylkoKurs: true } : null;
+        if (tylkoKurs) return rz ? { zasady: kursZasady + "\n\n" + sentZasady, pola: "  " + kursPola + ",\n  " + sentPola, tylkoKurs: true } : null;
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
         const zasady = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
 
@@ -249,7 +334,9 @@ Pytania (klucze w "oceny"):
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
 Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
-${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}${rz ? "\n\n" + kursZasady : ""}`;
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
+
+${sentZasady}${rz ? "\n\n" + kursZasady : ""}`;
         const pola = `  "oceny": {
 ${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   },
@@ -263,7 +350,8 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "kpi": ["co śledzić w raportach kwartalnych"],
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "czy_dowiezione": "tak | nie | w toku"}],
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}${rz ? ",\n  " + kursPola : ""}`;
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"},
+  ${sentPola}${rz ? ",\n  " + kursPola : ""}`;
         return { zasady, pola };
     }
 
@@ -285,6 +373,59 @@ ${c.pola}
     }
 
     /** Krótki prompt tylko „co widzi rynek” — gdy analiza miękka spółki jest już aktualna (zakładka Analiza, top wzrostów kursu). */
+    /** Prompt dla całej listy top 10 po 6 miesiącach naraz (etap 3 planu satelity): model porównuje spółki między sobą.
+        `spolki` = [{t, n, opis, rz}] (rz = AI.rozjazd(metoda, true) z twardymi danymi ruchu), `rynek` = "USA" | "GPW", `dzis` = RRRR-MM-DD. */
+    function promptLista(spolki, rynek, dzis) {
+        const c = czescMiekka({ r6: 0, r1: null, r3: null, werdykt: "odrzuc", slabe: [] }, true);
+        const pola = c.pola.replace(/^ {2}/, "").replace(/\n {2}/g, "\n      ");
+        const lista = spolki.map((x, i) => `${i + 1}. ${x.t} — ${x.opis}${x.rz ? `
+   Kurs: ${[[x.rz.r6, "6 m"], [x.rz.r1, "12 m"]].filter(([v]) => v != null).map(([v, t]) => `${Math.round(v * 100)}% w ${t}`).join(", ")}; metoda z książki: ${WERDYKT_TXT[x.rz.werdykt] || "?"}${x.rz.slabe.length ? ` (niespełnione: ${x.rz.slabe.slice(0, 4).join("; ")})` : ""}.${x.rz.ruch ? `
+   Moje twarde dane: ${opisRuchu(x.rz.ruch)}.` : ""}` : ""}`).join("\n");
+        const zasady = c.zasady.replace(/^Kurs a fundamenty[^\n]*\n/, "");
+        return `Jesteś doświadczonym analitykiem giełdowym. Dziś jest ${dzis}. Poniżej ${spolki.length} spółek z ${rynek === "GPW" ? "GPW" : "giełd USA"}, których kurs wzrósł najbardziej w ostatnich 6 miesiącach. Szukam 1–3 spółek, które mogę obserwować jako małe pozycje na sentymencie (poza moją metodą inwestowania na lata). Chcę zrozumieć, dlaczego każda z nich rośnie, czy stoi za tym potwierdzony katalizator i czy ruch ma jeszcze potencjał — tak, żeby nie wejść na końcu wzrostu.
+
+Przeszukaj sieć dla KAŻDEJ spółki osobno (raporty i komunikaty spółki, rejestry, decyzje regulatorów, media finansowe), potem porównaj spółki między sobą i ułóż ranking od największego do najmniejszego potencjału dalszego wzrostu (pole "ranking" — tickery).
+
+Spółki:
+${lista}
+
+Dla każdej spółki odpowiedz na te pytania:
+Kurs a fundamenty (pole "kurs_vs_fundamenty"): wyjaśnij, co widzi rynek, czego nie widać jeszcze w sprawozdaniach:
+${zasady}
+
+Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Każda spółka z listy musi mieć swój wpis (pole "ticker" dokładnie jak na liście).
+
+Format:
+{
+  "model": "nazwa i wersja modelu AI, który odpowiada",
+  "data": "${dzis}",
+  "ranking": ["TICKER", "…"],
+  "spolki": [
+    {
+      "ticker": "TICKER",
+      ${pola}
+    }
+  ]
+}`;
+    }
+    /** Rozdziela odpowiedź na prompt listy: [{t, tekst}] — tekst = JSON z kurs_vs_fundamenty i sentymentem jednej spółki (miejsce z rankingu),
+        gotowy do AI.dodajOdpowiedz; `brak` = tickery z listy bez wpisu, `obce` = wpisy spoza listy. */
+    function rozdzielListe(tekst, tickery) {
+        const z = znajdzJSON(tekst, false, "spolki");
+        if (!z || !Array.isArray(z.dane.spolki)) return null;
+        const d = z.dane, norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "");
+        const lista = (tickery || []).map(norm), rank = (Array.isArray(d.ranking) ? d.ranking : []).map(norm);
+        const wynik = [], obce = [];
+        d.spolki.forEach((s) => {
+            if (!s || typeof s !== "object" || !s.kurs_vs_fundamenty) return;
+            const t = norm(s.ticker);
+            if (lista.length && !lista.includes(t)) { obce.push(t); return; }
+            const kv = Object.assign({}, s.kurs_vs_fundamenty);
+            if (rank.includes(t)) kv.miejsce = rank.indexOf(t) + 1;
+            wynik.push({ t, tekst: JSON.stringify({ model: d.model || "", kurs_vs_fundamenty: kv, sentyment: s.sentyment || null }) });
+        });
+        return { model: String(d.model || "").trim(), spolki: wynik, brak: lista.filter((t) => !wynik.some((w) => w.t === t)), obce };
+    }
     function promptKurs(opis, rz) {
         const c = czescMiekka(rz, true);
         if (!c) return "";
@@ -441,7 +582,7 @@ ${c.pola}
             const n = lista[0].n, m = lista[0].model;
             Object.values(n.oceny).forEach((o) => { o.glosy = [{ model: m, ocena: o.ocena, pewnosc: o.pewnosc, uzasadnienie: o.uzasadnienie }]; o.zgoda = 1; });
             n.kurs.forEach((x) => { x.model = m; });
-            return Object.assign(n, { modele: [m] });
+            return Object.assign(n, { modele: [m], sentyment: n.sentyment ? [Object.assign({ model: m, data: lista[0].data || "" }, n.sentyment)] : [] });
         }
         const oceny = {}, ryzyka = {};
         PYT_AI.forEach(([k]) => {
@@ -465,7 +606,8 @@ ${c.pola}
         const wz = glos(ns.map((n) => ({ ocena: n.wzrost.ocena })), (a, b) => (PUNKT[a] || 0) - (PUNKT[b] || 0));
         return {
             oceny, ryzyka, modele: lista.map((o) => o.model),
-            kurs: lista.flatMap((o) => o.n.kurs.map((x) => Object.assign({ model: o.model }, x))),     // każdy model osobno — to wyjaśnienie, nie głosowanie
+            kurs: lista.flatMap((o) => o.n.kurs.map((x) => Object.assign({ model: o.model }, x))),
+            sentyment: lista.filter((o) => o.n.sentyment).map((o) => Object.assign({ model: o.model, data: o.data || "" }, o.n.sentyment)),     // każdy model osobno — to wyjaśnienie, nie głosowanie
             model: pierwszy((n) => n.model).model, czynniki: unikalne(ns.flatMap((n) => n.czynniki)), segmenty: pierwszy((n) => n.segmenty.length).segmenty,
             swot: { mocne: sw("mocne"), slabe: sw("slabe"), szanse: sw("szanse"), zagrozenia: sw("zagrozenia") },
             kpi: unikalne(ns.flatMap((n) => n.kpi)), obietnice: ns.flatMap((n) => n.obietnice).filter((p, i, a) => a.findIndex((x) => klucz(x.obietnica) === klucz(p.obietnica)) === i),
@@ -487,15 +629,53 @@ ${c.pola}
         l.forEach((x) => { if (!naj[x.model] || (x.data || "") >= (naj[x.model].data || "")) naj[x.model] = x; });
         return Object.values(naj).sort((a, b) => (b.data || "").localeCompare(a.data || ""));
     }
+    /** Sentyment i newsy: z odpowiedzi z analizą miękką i z krótkich odpowiedzi „co widzi rynek” (ai_kurs); ten sam model — nowsza wygrywa. */
+    function sentymenty(wpis) {
+        if (!wpis) return [];
+        const l = odpowiedzi(wpis).filter((o) => o.n.sentyment).map((o) => Object.assign({ model: o.model, data: o.data || "" }, o.n.sentyment));
+        (wpis.ai_kurs || []).forEach((e) => {
+            const z = znajdzJSON(e.ai, false, "kurs_vs_fundamenty"), s = z && sentyment(z.dane.sentyment);
+            if (s) l.push(Object.assign({ model: e.model, data: e.data || "" }, s));
+        });
+        const naj = {};
+        l.forEach((x) => { if (!naj[x.model] || (x.data || "") >= (naj[x.model].data || "")) naj[x.model] = x; });
+        return Object.values(naj).sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+    }
     /** Analiza miękka spółki z wpisu (jeden model albo konsensus kilku) albo null. */
-    const dane = (wpis) => { const a = agreguj(odpowiedzi(wpis)); if (a) a.kurs = kursy(wpis); return a; };
+    const dane = (wpis) => { const a = agreguj(odpowiedzi(wpis)); if (a) { a.kurs = kursy(wpis); a.sentyment = sentymenty(wpis); } return a; };
+
+    /** Sentyment rynku i newsy (karta spółki, zakładka Analiza): każdy model osobno. */
+    const ZNACZENIE = { przelomowe: ["przełomowe", "dobry"], istotne: ["istotne", "uwaga"], marginalne: ["marginalne", ""] };
+    function sentymentHTML(l, esc) {
+        if (!l || !l.length) return "";
+        return `<div class="ai-sent"><h3>Sentyment rynku i newsy</h3>
+          <p class="mut male">Fundamenty pokazują przeszłość; przełomowy news (np. nowy lek, duży kontrakt) potrafi pociągnąć kurs, zanim pojawi się w wynikach. To nie zmienia werdyktu metody.</p>
+          ${l.map((x) => `<div class="ai-karta${/poz/.test(x.nast) ? " dobry" : /neg/.test(x.nast) ? " zly" : " uwaga"}"><div class="ai-tresc">
+            <b>${esc(x.model || "AI")}</b> <small class="mut">${x.data ? esc(x.data) + " · " : ""}nastawienie: <b>${esc(NASTAWIENIE[x.nast] || "?")}</b>${x.w_cenie ? ` · w cenie: ${esc(UZ[x.w_cenie] || "?")}` : ""}${x.jak_dlugo ? ` · może trwać: ${esc(x.jak_dlugo)}` : ""}${x.pewnosc ? " · pewność " + esc({ wysoka: "wysoka", srednia: "średnia", niska: "niska" }[x.pewnosc]) : ""}</small>
+            ${x.podsumowanie ? `<p>${esc(x.podsumowanie)}</p>` : ""}
+            ${x.newsy.length ? `<ul class="sent-newsy">${x.newsy.map((n) => `<li>${n.znaczenie ? `<span class="pill ${ZNACZENIE[n.znaczenie][1]}">${ZNACZENIE[n.znaczenie][0]}</span> ` : ""}<b>${esc(n.news)}</b>${n.potw === "nie" ? ' <small class="minus">(niepotwierdzone)</small>' : ""}<br><small class="mut">${[n.data, n.wplyw ? "wpływ: " + n.wplyw : "", n.zrodlo].filter(Boolean).map(esc).join(" · ")}</small></li>`).join("")}</ul>` : ""}
+          </div></div>`).join("")}</div>`;
+    }
 
     /** Karty z wyjaśnieniami „co widzi rynek” (karta spółki i zakładka Analiza). esc — ucieczka HTML, zrodla(x) — HTML źródeł. */
     const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
     // kurs = bieżąca cena (do odległości od celu), dzis = RRRR-MM-DD (minione terminy wyszarzone, najbliższy wyróżniony)
     const WPLYW = { duzy: "duży wpływ", sredni: "średni wpływ", maly: "mały wpływ" };
     const WIDAC = { tak: "widać w wynikach", czesciowo: "częściowo w wynikach", nie: "jeszcze nie w wynikach", nie_wiem: "" };
-    function kursKarty(l, esc, zrodla, kurs, dzis) {
+    const KAT_TYP = { binarny: "binarny — zależy od jednego zdarzenia", jednorazowy: "jednorazowy", trwaly: "trwała zmiana biznesu" };
+    const SCEN = { byczy: "Byczy", bazowy: "Bazowy", niedzwiedzi: "Niedźwiedzi" };
+    const INS = { kupuja: "kupują", sprzedaja: "sprzedają", brak: "brak transakcji" };
+    const link = (z, esc) => jestLink(z) ? `<small><a href="${esc(String(z).trim())}" target="_blank" rel="noopener">źródło</a></small>` : z ? `<small class="mut">${esc(z)}</small>` : "";
+    // liczby AI obok naszych (użytkownik: „można poprosić AI o SMA10 … czy liczba akcji rośnie”) — różnica > 5 % zaznaczona
+    function liczbyHTML(a, ruch, kurs) {
+        const pp = (v) => v == null ? "–" : `${v > 0 ? "+" : ""}${(v * 100).toFixed(1).replace(".", ",")}%`;
+        const nasze10 = ruch && ruch.sma10, roz = (x, y) => x != null && y ? Math.abs(x / y - 1) > 0.05 : false;
+        const w = [["SMA10", a.sma10 != null ? (Math.round(a.sma10 * 100) / 100).toLocaleString("pl-PL") : "–", nasze10 ? (Math.round(nasze10 * 100) / 100).toLocaleString("pl-PL") : "–", roz(a.sma10, nasze10)],
+            ["Liczba akcji r/r", pp(a.akcje_rr), ruch ? pp(ruch.akcje_rr) : "–", a.akcje_rr != null && ruch && ruch.akcje_rr != null && Math.abs(a.akcje_rr - ruch.akcje_rr) > 0.02]];
+        return `<table class="male kurs-scen"><thead><tr><th></th><th class="n">AI</th><th class="n">nasze</th></tr></thead><tbody>${w.map(([n, x, y, r]) => `<tr${r ? ' class="rozne"' : ""}><td>${n}${r ? " ⚠" : ""}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`).join("")}</tbody></table>
+          ${a.uwagi ? `<small class="mut">${String(a.uwagi).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</small>` : ""}${kurs ? "" : ""}`;
+    }
+    function kursKarty(l, esc, zrodla, kurs, dzis, ruch) {
         dzis = dzis || new Date().toISOString().slice(0, 10);
         const f = (v) => v == null ? "–" : (Math.round(v * 100) / 100).toLocaleString("pl-PL");
         const pr = (v) => kurs && v ? `${v >= kurs ? "+" : ""}${Math.round((v / kurs - 1) * 100)}%` : "";
@@ -504,6 +684,9 @@ ${c.pola}
             const c = x.cel, nast = (x.terminy || []).find((t) => t.data && t.data >= dzis);
             return `<div class="ai-karta kurs-ai${x.uzasadnione === "nie" ? " zly" : x.uzasadnione === "tak" ? " dobry" : " uwaga"}"><div class="ai-tresc">
             <b>${esc(x.model || "AI")}</b> <small class="mut">${x.data ? esc(x.data) + " · " : ""}${x.charakter ? esc(CHARAKTER[x.charakter]) : ""}${x.pewnosc ? " · pewność " + esc({ wysoka: "wysoka", srednia: "średnia", niska: "niska" }[x.pewnosc]) : ""}</small>
+            ${x.potencjal || x.miejsce ? `<span class="kurs-pot">${x.potencjal ? `potencjał <b>${x.potencjal}/5</b>` : ""}${x.miejsce ? ` · <b>#${x.miejsce}</b> w rankingu modelu` : ""}</span>` : ""}
+            ${x.kat ? `<div class="kurs-kat${x.kat.potwierdzony ? "" : " niepotw"}"><h4>Katalizator ${x.kat.potwierdzony ? '<span class="pill dobry">✓ potwierdzony źródłem</span>' : '<span class="pill zly">niepotwierdzony — bez linku do źródła albo model nie potwierdził</span>'}${x.kat.typ ? ` <span class="pill ${x.kat.typ === "binarny" ? "uwaga" : ""}">${esc(KAT_TYP[x.kat.typ])}</span>` : ""}</h4>
+              <p><b>${esc(x.kat.co)}</b>${x.kat.data ? ` <small class="mut">${esc(x.kat.data)}</small>` : ""}</p>${link(x.kat.zrodlo, esc)}</div>` : ""}
             <div class="kurs-siatka">
               <div class="kurs-box"><h4>Dlaczego rośnie</h4>${powody.length ? `<ol>${powody.map((p) => `<li><b>${esc(p.powod)}</b>${p.data || p.wplyw || WIDAC[p.widac] ? `<br><small class="mut">${[p.data, WPLYW[p.wplyw], WIDAC[p.widac]].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</li>`).join("")}</ol>` : ""}
                 ${x.co ? `<p class="male">${esc(x.co)}</p>` : ""}</div>
@@ -512,7 +695,19 @@ ${c.pola}
                 : '<p class="mut male">AI nie podało ceny docelowej (stara odpowiedź albo brak rekomendacji) — uruchom prompt ponownie.</p>'}
                 ${c && c.zaklada ? `<p class="male"><b>Co zakłada obecna cena:</b> ${esc(c.zaklada)}</p>` : ""}
                 ${x.co_musi ? `<p class="male"><b>Co musi się stać w wynikach:</b> ${esc(x.co_musi)}</p>` : ""}</div>
-              <div class="kurs-box"><h4>Kiedy sprawdzić</h4>${x.terminy && x.terminy.length ? `<ul class="kurs-terminy">${x.terminy.map((t) => `<li class="${t === nast ? "nastepny" : t.data && t.data < dzis ? "minelo" : ""}"><b>${esc(t.data || "data nieznana")}</b>${t.szacunek ? ' <small class="mut">(szacunek)</small>' : ""}${t === nast ? ' <span class="pill uwaga">najbliższy</span>' : ""}<br>${esc(t.zdarzenie)}${t.patrz ? `<br><small>patrz na: ${esc(t.patrz)}</small>` : ""}</li>`).join("")}</ul>`
+              ${x.obs ? `<div class="kurs-box spek"><h4>Obserwować?</h4>
+                <p class="kurs-cel"><b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : x.obs.decyzja === "nie" ? "nie" : "nie wiadomo"}</b></p>
+                ${x.obs.uzasadnienie ? `<p class="male">${esc(x.obs.uzasadnienie)}</p>` : ""}
+                <small class="mut">Kandydat na pozycję na sentymencie, poza metodą z książki. Wielkość i wyjście wybierasz sam.</small></div>` : ""}
+              ${x.faza || x.scen.length || x.fund ? `<div class="kurs-box"><h4>Faza i scenariusze</h4>
+                ${x.faza || ruch ? `<p class="male">Faza wg AI: <b>${x.faza ? esc(FAZA_TXT[x.faza.faza]) : "–"}</b>${ruch && ruch.faza ? ` · wg twardych danych: <b>${esc(FAZA_TXT[ruch.faza])}</b>${x.faza && x.faza.faza !== ruch.faza ? ' <span class="pill uwaga">różnią się</span>' : ""}` : ""}</p>${x.faza && x.faza.uzasadnienie ? `<p class="male mut">${esc(x.faza.uzasadnienie)}</p>` : ""}` : ""}
+                ${x.fund ? `<p class="male"><b>Fundamenty dołączają:</b> ${esc(UZ[x.fund.ocena] || "?")}${x.fund.kiedy ? ` · w wynikach: ${esc(x.fund.kiedy)}` : ""}${x.fund.uzasadnienie ? `<br><small class="mut">${esc(x.fund.uzasadnienie)}</small>` : ""}</p>` : ""}
+                ${x.scen.length ? `<table class="male kurs-scen"><tbody>${x.scen.map((sc) => `<tr><td><b>${SCEN[sc.nazwa]}</b></td><td class="n">${sc.pr != null ? Math.round(sc.pr) + "%" : "–"}</td><td class="n">${sc.cena != null ? f(sc.cena) : "–"}${pr(sc.cena) ? ` <small class="${sc.cena >= kurs ? "plus" : "minus"}">${pr(sc.cena)}</small>` : ""}</td></tr>${sc.warunek ? `<tr><td colspan="3"><small class="mut">${esc(sc.warunek)}</small></td></tr>` : ""}`).join("")}</tbody></table>` : ""}</div>` : ""}
+              ${x.ryzKonca.length || x.insiderzy || x.liczby ? `<div class="kurs-box"><h4>Ryzyka końca ruchu</h4>
+                ${x.ryzKonca.length ? `<ul class="male">${x.ryzKonca.map((r) => `<li>${r.ryzyko ? `<b>${esc(r.ryzyko)}:</b> ` : ""}${esc(r.opis)}${r.data ? ` <small class="mut">${esc(r.data)}</small>` : ""}${jestLink(r.zrodlo) ? "" : ' <small class="minus">(bez źródła)</small>'}</li>`).join("")}</ul>` : ""}
+                ${x.insiderzy ? `<p class="male"><b>Insiderzy (3 m):</b> ${esc(INS[x.insiderzy.bilans] || "?")}${x.insiderzy.opis ? " — " + esc(x.insiderzy.opis) : ""}${jestLink(x.insiderzy.zrodlo) ? "" : ' <small class="minus">(bez źródła)</small>'}</p>` : ""}
+                ${x.liczby ? liczbyHTML(x.liczby, ruch, kurs) : ""}</div>` : ""}
+              <div class="kurs-box"><h4>Kiedy sprawdzić</h4>${x.terminy && x.terminy.length ? `<ul class="kurs-terminy">${x.terminy.map((t) => `<li class="${t === nast ? "nastepny" : t.data && t.data < dzis ? "minelo" : ""}"><b>${esc(t.data || "data nieznana")}</b>${t.szacunek ? ' <small class="mut">(szacunek)</small>' : ""}${t === nast ? ' <span class="pill uwaga">najbliższy</span>' : ""}${t.binarne ? ' <span class="pill zly" title="kurs może skoczyć albo spaść skokowo">binarne</span>' : ""}<br>${esc(t.zdarzenie)}${t.patrz ? `<br><small>patrz na: ${esc(t.patrz)}</small>` : ""}</li>`).join("")}</ul>`
                 : '<p class="mut male">Brak terminów w odpowiedzi — uruchom prompt ponownie (pyta o daty raportów).</p>'}</div>
             </div>
             <p class="male"><b>Czy cena jest uzasadniona:</b> ${UZ[x.uzasadnione] || "nie wiadomo"}${x.okazja ? ` · <b>Okazja, zanim fundamenty nadążą:</b> ${UZ[x.okazja.ocena] || "nie wiadomo"}${x.okazja.uzasadnienie ? " — " + esc(x.okazja.uzasadnienie) : ""}` : ""}</p>
@@ -525,10 +720,13 @@ ${c.pola}
         dzis = dzis || new Date().toISOString().slice(0, 10);
         const t = l.flatMap((x) => x.terminy || []).filter((x) => x.data && x.data >= dzis).sort((a, b) => a.data.localeCompare(b.data))[0] || null;
         const c = (l.find((x) => x.cel && x.cel.srednia) || {}).cel || null;
-        return { termin: t, cel: c };
+        const pot = l.map((x) => x.potencjal).filter((v) => v != null), kat = (l.find((x) => x.kat) || {}).kat || null;
+        const obs = l.map((x) => x.obs && x.obs.decyzja).filter(Boolean);
+        return { termin: t, cel: c, potencjal: pot.length ? pot.slice().sort((a, b) => a - b)[Math.floor((pot.length - 1) / 2)] : null, kat,
+            obserwuj: obs.length ? obs.filter((d) => d === "obserwuj").length : null, modeli: obs.length, faza: (l.find((x) => x.faza) || {}).faza || null };
     }
 
-    const API = { promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

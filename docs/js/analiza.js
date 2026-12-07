@@ -192,7 +192,7 @@
     function kursRozjazdHTML() {
         const rz = AI.rozjazd(O);
         if (!rz) return "";
-        const a = AI.dane(moje()), jest = a && a.kurs && a.kurs.length;
+        const jest = AI.kursy(moje()).length;
         return `<div class="prz-uwaga" style="margin-top:12px"><b>Kurs ${pct(rz.r1, 0)} w 12 miesięcy, a fundamenty słabe</b> — rynek może widzieć coś, czego jeszcze nie ma w sprawozdaniach (nowy produkt, kontrakt, przejęcie), albo to sam sentyment.
           ${jest ? `<a href="#ai-kurs">Co mówi AI →</a>` : `Prompt AI w kroku 5 zawiera pytanie „co widzi rynek” — <a href="#k4">uruchom analizę miękką</a>.`}</div>`;
     }
@@ -201,7 +201,7 @@
         if (!l.length) return rz ? '<p class="male prz-uwaga" style="margin-top:12px">Kurs mocno rośnie przy słabych fundamentach, a ta odpowiedź AI nie wyjaśnia dlaczego — prompt powyżej ma już to pytanie, uruchom go ponownie.</p>' : "";
         return `<div class="ai-kurs" id="ai-kurs"><h3>Dlaczego kurs tak rośnie? Co widzi rynek?</h3>
           <p class="mut male">Wyjaśnienie AI — to nie zmienia werdyktu metody. Sam wzrost kursu nie dowodzi, że biznes się poprawił: sprawdź, czy zdarzenia są potwierdzone i czy wyniki je dogonią.</p>
-          ${AI.kursKarty(l, esc, zrodla, K.m && K.m.price)}</div>`;
+          ${AI.kursKarty(l, esc, zrodla, K.m && K.m.price, null, O.ruch)}</div>`;
     }
 
     function krok3() {
@@ -241,7 +241,7 @@
              <p class="mut male">Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.</p>
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
-             ${checki}${kursRozjazdHTML()}
+             ${checki}${M.ruchHTML(O.ruch)}${kursRozjazdHTML()}
              <p class="mut male">Progi ustalone z Tobą (autor ich nie podaje): spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.</p>`);
     }
 
@@ -304,7 +304,8 @@
             return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
                 <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`;
         }).join("");
-        let reszta = "";
+        // bez analizy miękkiej, ale z odpowiedziami „co widzi rynek” (np. z promptu dla listy momentum) — pokaż je
+        let reszta = a ? "" : { gora: AI.sentymentHTML(AI.sentymenty(my), esc) + (AI.kursy(my).length ? kursAIHTML({ kurs: AI.kursy(my) }, zrodla) : "") };
         if (a) {
             const pk = AI.punkty(a, my), w = a.wzrost;
             const KOL = ["var(--s1)", "var(--s2)", "color-mix(in srgb, var(--s1) 55%, var(--karta))", "color-mix(in srgb, var(--s2) 55%, var(--karta))", "color-mix(in srgb, var(--s1) 30%, var(--karta))", "var(--siatka)"];
@@ -333,7 +334,7 @@
                   <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div></div>
                 ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
-            reszta = { gora: reszta + kursAIHTML(a, zrodla), dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + swot + obietnice + kpi };
+            reszta = { gora: reszta + AI.sentymentHTML(a.sentyment, esc) + kursAIHTML(a, zrodla), dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + swot + obietnice + kpi };
         }
         return `${blad}<div class="ai-wynik">${reszta.gora || ""}
             ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt powyżej."}</p><div class="ai-siatka">${czeka}</div>` : ""}
@@ -650,6 +651,7 @@
         return `<div class="uzup" id="uzup"><h3>${u && u.wpisane.length ? "✓ Uzupełnione z AI" : "Brakuje danych — uzupełnij z AI"}</h3>
           ${opisBr ? `<p class="male">W naszych danych: ${esc(opisBr)}. Przez brak liczby warunek ma status „brak” i spółka może wypaść ze skanera.</p>` : ""}
           ${u ? `<p class="male">${u.wpisane.length ? `AI (${esc(u.modele.join(", "))}) uzupełniło: <b>${esc(wp)}</b>. Metoda policzona od nowa z tymi liczbami (tylko w tej przeglądarce).` : "Odpowiedź AI nie wypełniła żadnej pustej komórki."}</p>
+            ${(u.uwagi || []).length ? `<p class="male"><b>Uwagi modeli</b> (czym ich definicje różnią się od naszych):</p><ul class="male uz-uwagi">${u.uwagi.map(([r, m, t]) => `<li><b>${esc(r ? rokEt(r) : "?")}</b> · ${esc(m)}: ${esc(t)}</li>`).join("")}</ul>` : ""}
             ${nz ? `<p class="male minus">Liczby AI różne od naszych o ponad 5 % — sprawdź, czy definicje się zgadzają (zostają nasze):</p><ul class="male">${nz}</ul>` : ""}
             <details class="tabela"><summary>Źródła</summary><ul class="male">${u.zrodla.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("")}</ul></details>` : ""}
           <details${odp.length ? "" : " open"}><summary>Prompt i odpowiedź AI</summary>

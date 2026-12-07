@@ -118,7 +118,50 @@
         return `<span class="pill ${s.k}">${s.i ? `<i aria-hidden="true">${s.i}</i>` : ""}${esc(tekst || s.t)}</span>`;
     };
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill };
+    // --- ruch kursu dla list momentum (metoda.ruch / SILNIK.ruch; etap 2 planu satelity) — fakty, nie werdykt ---
+    const FAZA = {
+        wczesna: { t: "Faza wczesna", k: "dobry", i: "↗", o: "Ruch mniej niż +60% od dołka z roku, przyspiesza, kurs nad rosnącą SMA10, brak sygnałów późnej fazy." },
+        srodkowa: { t: "Faza środkowa", k: "uwaga", i: "→", o: "Ani wczesna, ani późna: najwyżej jeden sygnał późnej fazy." },
+        pozna: { t: "Faza późna", k: "zly", i: "⚠", o: "Co najmniej 2 sygnały późnej fazy — ryzyko wejścia na końcu ruchu." },
+    };
+    const FUNDAMENTY = {
+        ok: { t: "Fundamenty dołączają", k: "dobry", i: "✓" }, czesc: { t: "Fundamenty częściowo", k: "uwaga", i: "◐" },
+        nie: { t: "Fundamenty nie dołączają", k: "zly", i: "✕" }, brak: { t: "Fundamenty: brak danych", k: "brak", i: "?" },
+    };
+    const POZNE = {
+        od_dolka: (v) => `kurs ${pct(v, 0)} od dołka z 52 tygodni (≥ +200%)`,
+        nad_sma40: (v) => `kurs ${pct(v, 0)} nad średnią 40-tygodniową (≥ +60%)`,
+        zmiennosc: (v) => `zmienność ${num(v, 1)}× mediany (≥ 1,5×)`,
+        emisja: (v) => `akcji przybyło ${pct(v, 1)} r/r — kapitalizacja rośnie też nowymi akcjami (emisja)`,
+        slabnie: () => "trend słabnie: kurs pod SMA10 albo SMA10 spada",
+    };
+    const tn = (b) => b === true ? '<b class="plus">tak</b>' : b === false ? '<b class="minus">nie</b>' : '<span class="mut">brak danych</span>';
+    /** Krótki opis do tabel: znacznik fazy + fundamenty. */
+    const ruchSkrot = (r) => r ? `${r.faza ? pill(FAZA, r.faza) : '<span class="mut male">kurs nie rośnie</span>'} ${pill(FUNDAMENTY, r.fundamenty || "brak")}` : '<span class="mut">–</span>';
+    /** Pełny blok na kartę / Analizę. */
+    function ruchHTML(r) {
+        if (!r) return "";
+        const w = [
+            ["Zwrot 1 / 3 / 6 / 12 miesięcy", `${pct(r.r1m, 0)} / ${pct(r.r3m, 0)} / ${pct(r.r6, 0)} / ${pct(r.r1, 0)}`],
+            ["Ruch przyspiesza (ostatnie 3 m szybciej niż poprzednie 3 m)", tn(r.przyspiesza)],
+            ["Kurs względem SMA10 (10 tygodni)", `${pct(r.nad_sma10, 1)} · SMA10 w 4 tyg. ${pct(r.sma10_nach, 1)}`],
+            ["Kurs względem średniej 40 tygodni", pct(r.nad_sma40, 0)],
+            ["Od dołka / od szczytu z 52 tygodni", `${pct(r.od_dolka, 0)} / ${pct(r.od_szczytu, 0)}`],
+            ["Zmienność teraz ÷ mediana", ok(r.zm_x) ? num(r.zm_x, 1) + "×" : "–"],
+            ["Liczba akcji r/r (emisja = +, skup = −)", ok(r.akcje_rr) ? pct(r.akcje_rr, 1) + (ok(r.kap_rr) ? ` · kapitalizacja r/r ${pct(r.kap_rr, 0)}` : "") : "–"],
+            ["Przychody ostatni kwartał r/r · przyspieszają", `${pct(r.przych_rr, 0)} · ${tn(r.przych_przysp)}`],
+            ["EBIT 12 m lepszy niż rok wcześniej", tn(r.ebit_lepszy) + (r.ebit_zysk ? " · <b>wyszedł ze straty</b>" : "")],
+            ["Marża EBIT 12 m vs rok wcześniej", `${pct(r.marza, 1, false)} vs ${pct(r.marza_rok, 1, false)} · ${tn(r.marza_lepsza)}`],
+        ];
+        return `<div class="ruch"><h3>Twarde dane ruchu kursu</h3>
+          <p>${ruchSkrot(r)}</p>
+          ${r.faza ? `<p class="male mut">${esc(FAZA[r.faza].o)}</p>` : ""}
+          ${(r.pozne || []).length ? `<ul class="male">${r.pozne.map(([k, v]) => `<li>${esc(POZNE[k] ? POZNE[k](v) : k)}</li>`).join("")}</ul>` : ""}
+          <table class="ruch-tab"><tbody>${w.map(([a, b]) => `<tr><td>${a}</td><td class="n">${b}</td></tr>`).join("")}</tbody></table>
+          <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
+    }
+
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

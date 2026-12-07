@@ -579,6 +579,86 @@ def _opis_cagr(na_akcje, zrodlo):
     return z if na_akcje in (None, True) else z + "; brak historii liczby akcji — wzrost łączny"
 
 
+# Etap 2 planu satelity (PLAN.md): twarde dane ruchu kursu dla list momentum — fakty z notowań i sprawozdań, bez AI.
+# Progi nasze (książka ich nie podaje), do kalibracji w dzienniku. Nigdy nie zmienia werdyktu metody.
+RUCH_WCZESNA = 0.60      # wczesna faza: kurs mniej niż +60 % od dołka z 52 tygodni
+RUCH_PARABOLA = 2.00     # późna: ≥ +200 % od dołka z 52 tygodni
+RUCH_NAD_SMA40 = 0.60    # późna: kurs ≥ 60 % nad średnią 40-tygodniową
+RUCH_EMISJA = 0.02       # liczba akcji r/r > +2 % = kapitalizacja rośnie także nowymi akcjami (użytkownik: „wygasanie trendu”)
+
+
+def akcje_rr(hist):
+    """Roczna zmiana liczby akcji: hist.ltm[5] (teraz) vs hist.y[8] z końca roku obrotowego najbliższego dacie sprzed roku
+    (6–18 miesięcy wcześniej — rok obrotowy często kończy się w innym miesiącu niż ostatni kwartał), przeliczona na 12 miesięcy."""
+    from datetime import date
+    ltm = (hist or {}).get("ltm")
+    if not ltm or len(ltm) < 6 or not ltm[5] or not ltm[0]:
+        return None
+    d0 = date.fromisoformat(ltm[0][:10])
+    best = None
+    for r in (hist or {}).get("y") or []:
+        if not r or not r[0] or len(r) < 9 or not r[8] or r[8] <= 0:
+            continue
+        dni = (d0 - date.fromisoformat(r[0][:10])).days
+        if 180 <= dni <= 550 and (best is None or abs(dni - 365) < abs(best[0] - 365)):
+            best = (dni, r)
+    return (ltm[5] / best[1][8]) ** (365 / best[0]) - 1 if best and ltm[5] > 0 else None
+
+
+def ruch(karta, k, kw):
+    """Twarde dane ruchu: zwroty, przyspieszenie, SMA10 / SMA40, odległość od dołka i szczytu, zmienność, liczba akcji vs
+    kapitalizacja, czy fundamenty dołączają (przychody r/r przyspieszają, EBIT 12 m rośnie, marża rośnie) i faza ruchu
+    (wczesna / środkowa / późna) dla spółek, których kurs wzrósł w 6 miesięcy. `pozne` = [kod, wartość] sygnałów późnej fazy."""
+    c = _seria(karta.get("ceny"))
+    if not k or len(c) < 60:
+        return None
+
+    def zm(n):
+        return c[-1] / c[-1 - n] - 1 if len(c) > n and c[-1 - n] > 0 else None
+
+    def sma(n, przes=0):
+        return sum(c[len(c) - n - przes:len(c) - przes]) / n
+    s10, s10p, s40 = sma(10), sma(10, 4), sma(40)
+    r3m, r6, r1 = zm(13), k.get("r6"), k.get("r1")
+    przysp = None if r3m is None or r6 is None else (1 + r3m) ** 2 > 1 + r6
+    od_dolka = c[-1] / min(c[-52:]) - 1
+    nad10, nach10, nad40 = c[-1] / s10 - 1, s10 / s10p - 1, c[-1] / s40 - 1
+    zm_x = k["zm"] / k["zm_med"] if k.get("zm") and k.get("zm_med") else None
+    ak = akcje_rr(karta.get("hist"))
+    kap = (1 + r1) * (1 + ak) - 1 if r1 is not None and ak is not None else None
+    # fundamenty dołączają?
+    q = sorted((r for r in (karta.get("hist") or {}).get("q") or [] if r and r[0]), key=lambda r: r[0])
+    i = len(q) - 1
+    rev_t, rev_p, e_t, e_p = _ttm(q, i, 1), _ttm(q, i - 4, 1), _ttm(q, i, 6), _ttm(q, i - 4, 6)
+    rr = [x["przychody_rr"] for x in kw[-4:]]
+    rev_przysp = None if len(rr) < 2 or any(v is None for v in rr) else rr[-1] > 0 and rr[-1] > sum(rr[:-1]) / len(rr[:-1])
+    ebit_lep = None if e_t is None or e_p is None else e_t > e_p
+    marza_t = e_t / rev_t if e_t is not None and rev_t and rev_t > 0 else None
+    marza_p = e_p / rev_p if e_p is not None and rev_p and rev_p > 0 else None
+    marza_lep = None if marza_t is None or marza_p is None else marza_t > marza_p
+    zn = [x for x in (rev_przysp, ebit_lep, marza_lep) if x is not None]
+    fund = "brak" if len(zn) < 2 else "ok" if sum(zn) >= 2 else "czesc" if sum(zn) == 1 else "nie"
+    # faza ruchu
+    pozne = []
+    if od_dolka >= RUCH_PARABOLA:
+        pozne.append(["od_dolka", od_dolka])
+    if nad40 >= RUCH_NAD_SMA40:
+        pozne.append(["nad_sma40", nad40])
+    if zm_x is not None and zm_x >= ZM_ODSTAJE:
+        pozne.append(["zmiennosc", zm_x])
+    if ak is not None and ak > RUCH_EMISJA:
+        pozne.append(["emisja", ak])
+    if nad10 < 0 or nach10 < 0:
+        pozne.append(["slabnie", nad10])
+    wczesne = od_dolka < RUCH_WCZESNA and bool(przysp) and nad10 >= 0 and nach10 >= 0
+    faza = None if r6 is None or r6 <= 0 else "pozna" if len(pozne) >= 2 else "wczesna" if not pozne and wczesne else "srodkowa"
+    return dict(r1m=zm(4), r3m=r3m, r6=r6, r1=r1, przyspiesza=przysp, sma10=s10, nad_sma10=nad10, sma10_nach=nach10, nad_sma40=nad40,
+                od_dolka=od_dolka, od_szczytu=k.get("od_szczytu"), zm_x=zm_x, akcje_rr=ak, kap_rr=kap,
+                przych_rr=rr[-1] if rr else None, przych_przysp=rev_przysp, ebit_ttm=e_t, ebit_ttm_rok=e_p,
+                ebit_zysk=None if e_t is None or e_p is None else e_t > 0 and e_p <= 0, ebit_lepszy=ebit_lep,
+                marza=marza_t, marza_rok=marza_p, marza_lepsza=marza_lep, fundamenty=fund, pozne=pozne, faza=faza)
+
+
 def _chk(klucz, nazwa, status, wartosc=None, opis=None):
     return dict(k=klucz, n=nazwa, s=status, v=wartosc, o=opis)
 
@@ -721,7 +801,8 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         werdykt = "odrzuc"
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=sprawozdania(karta), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1)
+                sprawozdania=sprawozdania(karta), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                ruch=ruch(karta, k, kw))
 
 
 KROTKA = (  # krótka lista (s. 221–251) — kolejność i nazwy jak w JS M.KROTKA
@@ -753,7 +834,7 @@ def wiersz_listy(karta, o, rynek):
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
-                r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
+                r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 kw=ostatni_kwartal(karta))
 

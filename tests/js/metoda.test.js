@@ -52,3 +52,12 @@ test("punkty: ✓ = 1, ◐ = ½, ✕ = 0, sygnał sprzedaży odejmuje punkt", ()
     assert.strictEqual(M.punkty(r), 4 + 3.5 + 1 + 4.5 + 1);
     assert.strictEqual(M.punkty({ ...r, sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "ok"], fz: Array(6).fill("ok"), sp: 0 }), M.PUNKTY_MAX);
 });
+
+test("ruch kursu: znaczniki fazy i fundamentów, blok z sygnałami późnej fazy", () => {
+    const Mx = require("../../docs/js/metoda.js");
+    assert.ok(Mx.ruchSkrot({ faza: "pozna", fundamenty: "ok" }).includes("Faza późna"));
+    assert.ok(Mx.ruchSkrot({ faza: null, fundamenty: "brak" }).includes("kurs nie rośnie"));
+    const h = Mx.ruchHTML({ faza: "pozna", fundamenty: "czesc", pozne: [["emisja", 0.03], ["od_dolka", 2.5]], przyspiesza: false, ebit_zysk: true, ebit_lepszy: true });
+    assert.ok(h.includes("emisja") && h.includes("+250%") && h.includes("wyszedł ze straty"));
+    assert.equal(Mx.ruchHTML(null), "");
+});

@@ -315,6 +315,11 @@ Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
     function uzupelnij(karta, rynek, odp, ix, rynekR1) {
         const dane = (odp || []).map((o) => { const d = znajdzDane(o.ai); const n = d ? normalizuj(Object.assign({}, d, { dane_finansowe: Object.assign({ notowania: {}, prognoza: {} }, d.dane_finansowe) })) : null; if (n && !n.model) n.model = o.model; return n; }).filter(Boolean);
         if (!dane.length) return karta;
+        // uwagi modeli do lat (np. „moja liczba różni się, bo spółka zmieniła prezentację przychodów”) — pokazywane w ramce na karcie
+        const uwagi = (odp || []).flatMap((o) => {
+            const z = znajdzDane(o.ai), f = z && z.dane_finansowe, m = String(o.model || (z && z.model) || "").trim() || "model";
+            return f && Array.isArray(f.lata) ? f.lata.filter((r) => r && r.uwagi && String(r.uwagi).trim()).map((r) => [String(r.koniec || ""), m, String(r.uwagi).trim()]) : [];
+        });
         const d = agreguj(dane), k = JSON.parse(JSON.stringify(karta)), y = k.hist.y, wpisane = [], niezgodne = [];
         const pierwszy = y.length ? y[0][0] : null;
         d.lata.forEach((r) => {
@@ -331,8 +336,8 @@ Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
                 else if (Math.abs(v - w[i]) > ROZNICA * Math.max(Math.abs(w[i]), 1)) niezgodne.push([w[0], n, w[i], v]);
             });
         });
-        if (!wpisane.length && !niezgodne.length) return karta;
-        k.uzupelnienia_ai = { modele: d.modele || [d.model], wpisane, niezgodne, zrodla: d.lata.map((r) => [r.koniec, r.zrodlo]), rozbieznosci: d.rozbieznosci || [] };
+        if (!wpisane.length && !niezgodne.length && !uwagi.length) return karta;
+        k.uzupelnienia_ai = { modele: d.modele || [d.model], wpisane, niezgodne, uwagi, zrodla: d.lata.map((r) => [r.koniec, r.zrodlo]), rozbieznosci: d.rozbieznosci || [] };
         if (wpisane.length) k.metoda = SILNIK.ocena(k, rynek, rynekR1, ix || {});
         return k;
     }

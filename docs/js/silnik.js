@@ -319,6 +319,57 @@
         return naAk === null || naAk === true ? z : z + "; brak historii liczby akcji — wzrost łączny";
     };
 
+    // ---------- ruch kursu dla list momentum (= metoda.ruch; etap 2 planu satelity, PLAN.md) ----------
+    const RUCH_WCZESNA = 0.60, RUCH_PARABOLA = 2.00, RUCH_NAD_SMA40 = 0.60, RUCH_EMISJA = 0.02;
+    function akcjeRr(hist) {
+        const ltm = (hist || {}).ltm;
+        if (!ltm || ltm.length < 6 || !ltm[5] || !ltm[0]) return null;
+        let best = null;
+        for (const r of (hist || {}).y || []) {
+            if (!r || !r[0] || r.length < 9 || !r[8] || r[8] <= 0) continue;
+            const d = dni(ltm[0], r[0]);
+            if (d >= 180 && d <= 550 && (best === null || Math.abs(d - 365) < Math.abs(best[0] - 365))) best = [d, r];
+        }
+        return best && ltm[5] > 0 ? (ltm[5] / best[1][8]) ** (365 / best[0]) - 1 : null;
+    }
+    function ruch(karta, k, kw) {
+        const c = seria(karta.ceny);
+        if (!k || c.length < 60) return null;
+        const zm = (n) => c.length > n && c[c.length - 1 - n] > 0 ? ost(c) / c[c.length - 1 - n] - 1 : null;
+        const sma = (n, przes = 0) => suma(c.slice(c.length - n - przes, c.length - przes)) / n;
+        const s10 = sma(10), s10p = sma(10, 4), s40 = sma(40);
+        const r3m = zm(13), r6 = nz(k.r6), r1 = nz(k.r1);
+        const przysp = !jest(r3m) || !jest(r6) ? null : (1 + r3m) ** 2 > 1 + r6;
+        const odDolka = ost(c) / Math.min(...c.slice(-52)) - 1;
+        const nad10 = ost(c) / s10 - 1, nach10 = s10 / s10p - 1, nad40 = ost(c) / s40 - 1;
+        const zmX = k.zm && k.zm_med ? k.zm / k.zm_med : null;
+        const ak = akcjeRr(karta.hist);
+        const kap = jest(r1) && jest(ak) ? (1 + r1) * (1 + ak) - 1 : null;
+        const q = ((karta.hist || {}).q || []).filter((r) => r && r[0]).slice().sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+        const i = q.length - 1;
+        const revT = ttm(q, i, 1), revP = ttm(q, i - 4, 1), eT = ttm(q, i, 6), eP = ttm(q, i - 4, 6);
+        const rr = kw.slice(-4).map((x) => x.przychody_rr);
+        const revPrzysp = rr.length < 2 || rr.some((v) => !jest(v)) ? null : ost(rr) > 0 && ost(rr) > suma(rr.slice(0, -1)) / (rr.length - 1);
+        const ebitLep = !jest(eT) || !jest(eP) ? null : eT > eP;
+        const marzaT = jest(eT) && revT && revT > 0 ? eT / revT : null, marzaP = jest(eP) && revP && revP > 0 ? eP / revP : null;
+        const marzaLep = !jest(marzaT) || !jest(marzaP) ? null : marzaT > marzaP;
+        const zn = [revPrzysp, ebitLep, marzaLep].filter((x) => x !== null), ile = zn.filter(Boolean).length;
+        const fund = zn.length < 2 ? "brak" : ile >= 2 ? "ok" : ile === 1 ? "czesc" : "nie";
+        const pozne = [];
+        if (odDolka >= RUCH_PARABOLA) pozne.push(["od_dolka", odDolka]);
+        if (nad40 >= RUCH_NAD_SMA40) pozne.push(["nad_sma40", nad40]);
+        if (jest(zmX) && zmX >= ZM_ODSTAJE) pozne.push(["zmiennosc", zmX]);
+        if (jest(ak) && ak > RUCH_EMISJA) pozne.push(["emisja", ak]);
+        if (nad10 < 0 || nach10 < 0) pozne.push(["slabnie", nad10]);
+        const wczesne = odDolka < RUCH_WCZESNA && !!przysp && nad10 >= 0 && nach10 >= 0;
+        const faza = !jest(r6) || r6 <= 0 ? null : pozne.length >= 2 ? "pozna" : !pozne.length && wczesne ? "wczesna" : "srodkowa";
+        return { r1m: zm(4), r3m, r6, r1, przyspiesza: przysp, sma10: s10, nad_sma10: nad10, sma10_nach: nach10, nad_sma40: nad40,
+            od_dolka: odDolka, od_szczytu: nz(k.od_szczytu), zm_x: zmX, akcje_rr: ak, kap_rr: kap,
+            przych_rr: rr.length ? ost(rr) : null, przych_przysp: revPrzysp, ebit_ttm: eT, ebit_ttm_rok: eP,
+            ebit_zysk: !jest(eT) || !jest(eP) ? null : eT > 0 && eP <= 0, ebit_lepszy: ebitLep,
+            marza: marzaT, marza_rok: marzaP, marza_lepsza: marzaLep, fundamenty: fund, pozne, faza };
+    }
+
     /** Pełna ocena spółki = metoda.ocena. `kursGotowy` (opcjonalnie) zastępuje kurs z tygodniowych notowań —
         raporty z AI nie mają notowań, tylko kilka punktów kursu i ATR / ADR (SILNIK.kursZAI). */
     function ocena(karta, rynek, rynekR1, indeksy, kursGotowy) {
@@ -401,7 +452,8 @@
         const werdykt = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
-            sprawozdania: sprawozdania(karta), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null };
+            sprawozdania: sprawozdania(karta), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
+            ruch: ruch(karta, k, kw) };
     }
 
     /** Wiersz listy skanera (= metoda.wiersz_listy, bez `kw`) — do punktów (M.punkty) i krótkiej listy (M.krotka). */
@@ -409,11 +461,11 @@
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
         return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
             sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
-            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6),
+            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit) };
     }
 
-    const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu,
+    const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;

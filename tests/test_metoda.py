@@ -265,3 +265,25 @@ def test_regularnosc_ebit_od_pierwszego_zysku_po_stracie():
     # tylko 3 lata zysku po stracie → nadal „nie”
     o = M.ocena(_karta(rev, [5, -1, -0.5, 9, 12, 15], [1] * 6), "GPW")
     assert o["historia"][1]["s"] == "nie" and "3 lat z zyskiem" in o["historia"][1]["o"]
+
+
+def test_ruch_faza_i_akcje():
+    """Twarde dane ruchu (etap 2 planu satelity): spokojny wzrost = faza wczesna, parabola + emisja = późna."""
+    d = [f"2025-{1 + i // 5:02d}-{1 + (i % 5) * 5:02d}" for i in range(60)]
+    spokojny = [100 * 1.004 ** i for i in range(60)]
+    k = M.kurs({"d": d, "c": spokojny})
+    hist = {"ltm": ["2026-09-30", 1, 1, None, None, 103], "y": [["2025-09-30", 1, 1, 1, 1, 1, 0, 0, 100]], "q": []}
+    r = M.ruch({"ceny": {"d": d, "c": spokojny}, "hist": hist}, k, [])
+    assert abs(r["akcje_rr"] - 0.03) < 1e-9   # 365 dni — bez przeliczania
+    assert r["faza"] == "srodkowa" and r["pozne"] == [["emisja", r["akcje_rr"]]]
+    hist["ltm"][5] = 100
+    r = M.ruch({"ceny": {"d": d, "c": spokojny}, "hist": hist}, k, [])
+    assert r["pozne"] == [] and r["fundamenty"] == "brak"
+    parabola = [10] * 40 + [10 * 1.15 ** i for i in range(20)]
+    k = M.kurs({"d": d, "c": parabola})
+    r = M.ruch({"ceny": {"d": d, "c": parabola}, "hist": hist}, k, [])
+    assert r["faza"] == "pozna" and {p[0] for p in r["pozne"]} >= {"od_dolka", "nad_sma40"}
+    assert M.akcje_rr({"ltm": ["2026-09-30", 1, 1, None, None, 103], "y": [["2024-12-31", 1, 1, 1, 1, 1, 0, 0, 100]]}) is None
+    # rok obrotowy kończy się w marcu: 6 miesięcy wstecz, zmiana przeliczona na 12 miesięcy
+    v = M.akcje_rr({"ltm": ["2026-09-30", 1, 1, None, None, 102], "y": [["2026-03-31", 1, 1, 1, 1, 1, 0, 0, 100]]})
+    assert abs(v - (1.02 ** (365 / 183) - 1)) < 1e-9

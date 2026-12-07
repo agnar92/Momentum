@@ -103,7 +103,7 @@ test("uzupełnianie braków: AI wpisuje tylko puste komórki, dopisuje starsze l
     assert.match(p, /BRAK/);
     assert.match(p, /Potrzebuję też 2 lat/);
     const rok = (r, zmiana) => ({ koniec: r[0], przychody: mln(r[1]) * (zmiana || 1), ebit: mln(r[5]), zysk_netto: mln(r[2]), skup_akcji: mln(r[6]), dywidendy: mln(r[7]), akcje_mln: mln(r[8]), zrodlo: "10-K " + r[0].slice(0, 4) });
-    const lata = usuniete.map((r) => rok(r)).concat([Object.assign(rok(ost[1]), { ebit: mln(ebitPrawdziwy) }), rok(ost[2], 1.2)]);
+    const lata = usuniete.map((r) => rok(r)).concat([Object.assign(rok(ost[1]), { ebit: mln(ebitPrawdziwy) }), Object.assign(rok(ost[2], 1.2), { uwagi: "przychody z akcyzą" })]);
     const odp = "Proszę:\n```json\n" + JSON.stringify({ model: "test-1", dane_finansowe: { waluta: "USD", lata } }) + "\n```";
     assert.strictEqual(R.znajdzDane(odp).model, "test-1");
     assert.strictEqual(R.znajdzDane('{"decyzja": "x"}'), null);
@@ -115,6 +115,7 @@ test("uzupełnianie braków: AI wpisuje tylko puste komórki, dopisuje starsze l
     assert.strictEqual(k2.hist.y[2][1], ost[0][1]);        // nasze przychody zostają
     assert.strictEqual(k2.uzupelnienia_ai.niezgodne.length, 1);       // przychody +20 % → niezgodne, zostają nasze
     assert.strictEqual(k2.uzupelnienia_ai.niezgodne[0][1], "przychody");
+    assert.deepStrictEqual(k2.uzupelnienia_ai.uwagi, [[ost[2][0], "test-1", "przychody z akcyzą"]]);
     assert.ok(k2.uzupelnienia_ai.wpisane.some(([r, n]) => r === dziura && n === "EBIT"));
     // po uzupełnieniu skaner ma wartości CAGR jak z pełnych danych (te same lata → ten sam wynik co karta z naszych danych)
     const sk = Object.fromEntries(k2.metoda.skaner.map((c) => [c.k, c]));

@@ -18,7 +18,7 @@
     let wiersze = { USA: [], GPW: [] }, mom = { slabe: false };
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
-    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
+    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
     const karty = {};
@@ -113,25 +113,52 @@
     }
 
     // osobne listy USA i GPW (użytkownik, grudzień 2026: „dla GPW też zrób taką listę, ale osobno”)
+    let momWsz = [];
+    const listaInfo = {};
     function momHTML(wsz) {
+        momWsz = wsz;
         $("prz-mom-slabe").checked = !!mom.slabe;
+        $("prz-mom-pozna").checked = !!mom.bezPoznej;
         ["USA", "GPW"].forEach((rk) => { $("prz-mom-" + rk.toLowerCase()).innerHTML = momTabela(wsz, rk); });
+    }
+    // twarde dane ruchu (metoda.ruch): faza, fundamenty, SMA10 i liczba akcji — z karty, jeśli wczytana, inaczej z wiersza listy
+    function ruchKomorka(w, r) {
+        const ru = r && r.kk && r.kk.metoda && r.kk.metoda.ruch;
+        if (!ru) return w.fr || w.fd ? M.ruchSkrot({ faza: w.fr, fundamenty: w.fd }) : '<span class="mut">–</span>';
+        const zn = [ok(ru.nad_sma10) ? `SMA10 ${pct(ru.nad_sma10, 0)}` : "", ok(ru.od_dolka) ? `od dołka ${pct(ru.od_dolka, 0)}` : "",
+            ok(ru.akcje_rr) ? `akcje r/r ${pct(ru.akcje_rr, 1)}` : ""].filter(Boolean);
+        return `${M.ruchSkrot(ru)}<br><small class="mut">${zn.join(" · ")}</small>`;
     }
     function momTabela(wsz, rynek) {
         const top = topMom(rynek);
         if (!top.length) return '<p class="mut">Brak notowań z 6 miesięcy.</p>';
+        const rk = rynek.toLowerCase();
+        const spolki = top.map((w) => {
+            const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), o = r && r.kk && r.kk.metoda;
+            return { t: w.t, opis: `${w.n || w.t}${w.s ? ` (${w.s}${w.i ? " / " + w.i : ""})` : ""}`,
+                rz: (o && AI.rozjazd(o, true)) || { r6: w.r6, r1: w.r1, r3: null, werdykt: w.wd || "", slabe: [], ruch: null } };
+        });
+        const promptListy = `<details class="prz-prompt prz-lista-prompt"${listaInfo[rk] ? " open" : ""}><summary><b>Jeden prompt dla całej listy (${top.length} spółek)</b> — katalizatory, faza ruchu, ryzyka końca, ranking potencjału</summary>
+          <p class="male mut">Najlepiej w modelu z wyszukiwaniem w sieci (np. ChatGPT Deep Research). Prompt zawiera dzisiejszą datę i nasze twarde dane każdej spółki. Odpowiedź rozdzieli się na spółki i pojawi w kolumnie „Co widzi rynek” oraz na karcie każdej z nich.</p>
+          <textarea class="ai" id="prz-lista-prompt-${rk}" readonly>${esc(AI.promptLista(spolki, rynek, dzis()))}</textarea>
+          <p><button data-lista-kopiuj="${rk}">Kopiuj prompt</button> <span class="mut male" id="prz-lista-kop-${rk}"></span></p>
+          <textarea class="ai" id="prz-lista-odp-${rk}" placeholder='{"model": "…", "ranking": […], "spolki": [{"ticker": "…", "kurs_vs_fundamenty": {…}, "sentyment": {…}}]}'></textarea>
+          <p><label class="male">Model <input id="prz-lista-model-${rk}" type="text" placeholder="np. ChatGPT Deep Research" style="width:240px"></label>
+            <button class="glowny" data-lista-dodaj="${rynek}">Dodaj odpowiedź dla listy</button></p>
+          <p class="blad" id="prz-lista-blad-${rk}" hidden></p><p class="male plus" id="prz-lista-info-${rk}">${esc(listaInfo[rk] || "")}</p></details>`;
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
-        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
-            const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2);
+        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
+            const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
             const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
             return `<tr><td data-l="#">${i + 1}</td>
               <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")}${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
               <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
+              <td data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
-              <td data-l="Co widzi rynek">${x ? `<small>${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
+              <td data-l="Co widzi rynek">${x ? `<small>${sk.potencjal != null || sk.kat ? `${sk.potencjal != null ? `potencjał <b>${String(sk.potencjal).replace(".", ",")}/5</b>` : ""}${sk.kat ? ` · katalizator ${sk.kat.potwierdzony ? '<b class="plus">✓</b>' : '<b class="minus" title="bez linku do źródła">?</b>'}${sk.kat.typ === "binarny" ? " binarny" : ""}` : ""}${sk.modeli ? ` · obserwuj ${sk.obserwuj}/${sk.modeli}` : ""}<br>` : ""}${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.obs && x.obs.decyzja ? `<br>AI: <b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : "nie"}</b>` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
               <td data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
               <td class="c-gw"><button class="glowny" data-otworz="${esc(rynek + ":" + w.t)}">Analizuj</button></td></tr>`;
-        }).join("")}</tbody></table></div>`;
+        }).join("")}</tbody></table></div>${promptListy}`;
     }
 
     function szczegoly(r) {
@@ -144,9 +171,11 @@
         const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(rz, akt), r.k ? null : RAPORT.czescDane(p.market));
         const tekstKurs = akt && rz ? AI.promptKurs(`${nazwa} (ticker ${p.t}, ${p.market === "GPW" ? "GPW" : "giełda USA"}).`, rz) : "";
         const zr = (x) => x.zrodla && x.zrodla.length ? `<small class="mut ai-zr">Źródła: ${x.zrodla.map((z) => /^https?:\/\//.test(z) ? `<a href="${esc(z)}" target="_blank" rel="noopener">${esc(z)}</a>` : esc(z)).join(" · ")}</small>` : "";
-        const blokMiekki = (wm && wm.ai) || kl.length || rz ? `<div class="prz-miekka"><h3>Analiza miękka i co widzi rynek</h3>
+        const sl = AI.sentymenty(wm);
+        const blokMiekki = (wm && wm.ai) || kl.length || sl.length || rz ? `<div class="prz-miekka"><h3>Analiza miękka i co widzi rynek</h3>
             <p>${miekkaHTML(r)} ${r.kk ? `<a href="${link(r)}#k4">odpowiedzi i Twoje decyzje na karcie →</a>` : ""}${akt ? ' <small class="mut">— aktualna, nie trzeba jej powtarzać</small>' : ""}</p>
-            ${kl.length ? `<div class="ai-kurs">${AI.kursKarty(kl, esc, zr, r.kurs)}</div>
+            ${AI.sentymentHTML(sl, esc)}
+            ${kl.length ? `<div class="ai-kurs">${AI.kursKarty(kl, esc, zr, r.kurs, null, r.kk && r.kk.metoda && r.kk.metoda.ruch)}</div>
               ${kl.filter((x) => x.osobno).map((x) => `<button class="link" data-usun-kurs="${esc(x.model)}">usuń wyjaśnienie ${esc(x.model)}</button>`).join(" ")}`
             : rz ? `<p class="mut male">Kurs ${pct(rz.r6 ?? rz.r1, 0)} w ${rz.r6 != null ? "6" : "12"} miesięcy — jeszcze nie pytano AI, co widzi rynek.</p>` : ""}
             ${tekstKurs ? `<details class="prz-prompt" ${kl.length ? "" : "open"}><summary>${kl.length ? "Odśwież lub dodaj model: co widzi rynek" : "Zapytaj AI tylko: co widzi rynek (krótki prompt)"}</summary>
@@ -228,9 +257,33 @@
     };
     $("prz-lista").addEventListener("click", otworz);
     $("prz-obs").addEventListener("click", otworz);
+    // prompt dla całej listy top 10 (etap 3 planu satelity): odpowiedź rozdzielona na spółki → ai_kurs każdej z nich
+    const listaKlik = (e) => {
+        const kop = e.target.closest("[data-lista-kopiuj]"), dod = e.target.closest("[data-lista-dodaj]");
+        if (kop) {
+            const rk = kop.dataset.listaKopiuj, t = $("prz-lista-prompt-" + rk);
+            t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => document.execCommand("copy"));
+            $("prz-lista-kop-" + rk).textContent = "Skopiowano.";
+            return;
+        }
+        if (!dod) return;
+        const rynek = dod.dataset.listaDodaj, rk = rynek.toLowerCase(), bl = $("prz-lista-blad-" + rk);
+        const roz = AI.rozdzielListe($("prz-lista-odp-" + rk).value, topMom(rynek).map((w) => w.t));
+        if (!roz || !roz.spolki.length) { bl.hidden = false; bl.textContent = "Nie znalazłem JSON-a z polem „spolki” i spółkami z tej listy. Wklej całą odpowiedź modelu."; return; }
+        const model = $("prz-lista-model-" + rk).value.trim() || roz.model || "model";
+        roz.spolki.forEach((sp) => {
+            const klucz = rynek + ":" + sp.t, r = momWsz.find((x) => id(x.p) === klucz);
+            zapiszMiekka(klucz, AI.dodajOdpowiedz(miekkie()[klucz], sp.tekst, model, ostKw(r && r.k), dzis()));
+        });
+        listaInfo[rk] = `Dodano odpowiedź modelu ${model} dla ${roz.spolki.length} spółek.${roz.brak.length ? " Bez wpisu: " + roz.brak.join(", ") + "." : ""}${roz.obce.length ? " Spoza listy (pominięte): " + roz.obce.join(", ") + "." : ""}`;
+        render();
+    };
     $("prz-mom-usa").addEventListener("click", otworz);
     $("prz-mom-gpw").addEventListener("click", otworz);
+    $("prz-mom-usa").addEventListener("click", listaKlik);
+    $("prz-mom-gpw").addEventListener("click", listaKlik);
     $("prz-mom-slabe").addEventListener("change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
+    $("prz-mom-pozna").addEventListener("change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
     $("prz-obs-form").addEventListener("submit", (e) => {
         e.preventDefault();
         const t = $("prz-obs-t").value.trim().toUpperCase().replace(/\.WA$/, ""), market = $("prz-obs-r").value;

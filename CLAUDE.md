@@ -69,6 +69,14 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    and `kiedy_sprawdzic` [{data, zdarzenie, na_co_patrzec, data_pewna}] → `n.kurs[i].powody / cel / terminy`; the card shows three boxes „Dlaczego rośnie” /
    „Gdzie rynek daje cel” (% vs price) / „Kiedy sprawdzić” (past dates greyed, nearest marked); `AI.kursSkrot` → the top-10 table shows the first reason,
    target and the next date.
+   Sentiment (user, Dec 2026: „mały nacisk dajemy na ocenę sentymentu … Moderna, szczepionka na czerniaka … czemu tego nie wykorzystać i zarobić
+   trochę na mniejszej pozycji?”): every soft prompt (full and kurs-only) asks `sentyment` {nastawienie, newsy [{data, news, znaczenie przełomowe /
+   istotne / marginalne, wplyw_na_przychody, potwierdzone, zrodlo}], czy_w_cenie, jak_dlugo, podsumowanie, pewnosc} with an explicit news search of the
+   last 6 months → `n.sentyment`, `AI.sentymenty(wpis)` (per model, ai_kurs included, newest per model; also `AI.dane().sentyment`), `AI.sentymentHTML`
+   (card step 5 above „Co widzi rynek”, Analiza `.prz-miekka`, mom table nastawienie). The kurs part also asks `obserwuj` {decyzja obserwuj / nie,
+   uzasadnienie} → `x.obs`, fourth box „Obserwować?” in `kursKarty` (user, Dec 2026: position count, size and exits are HIS decisions — the app and the
+   prompt never propose them; old answers with `pozycja_spekulacyjna.warto` are read as obserwuj / nie). OUTSIDE the book method, informational, never the verdict (stages 119 / 120 did not confirm a
+   momentum edge). AI fill-in `uwagi` per year → `k.uzupelnienia_ai.uwagi` [[koniec, model, text]], listed in the step-1 box (`.uz-uwagi`).
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
    `#potw` / `#lista-ai` = stocks with a current soft analysis (`AI.stan` ok), ignoring the verdict filter, ranked by `razem` = `M.punkty` (max 17) + soft
    score `AI.punkty(n, my)` (max 10; only the user's decisions count, see step 4), ties by valuation; the
@@ -224,6 +232,14 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   ai_model / ai_data / ai_kw / ai_inne and auto decisions (with `decyzje` also the user's ✓ / ✕ and risk ratings; notes and valuation stay); card button
   `#ai-reset` next to the counter (visible even with the prompt collapsed, two confirms), Analiza button `#prz-reset` (also deletes that stock's
   `fundamenta_przeglad_v1` answers).
+- Data between devices / backup (user, Dec 2026: „na telefonie nie mam tego … bez kluczy … prosta metoda”): `js/kopia.js` (window.KOPIA, tests
+  `tests/js/kopia.test.js`, loaded on every page) adds a ⇅ button to the header → dialog: „Zapisz plik z danymi” (all `fundamenta_*` localStorage keys
+  → `fundamenta-dane-<date>.json` {aplikacja: "fundamenta", wersja, utworzono, klucze, surowe = keys stored as plain text, e.g. motyw}), „Udostępnij…”
+  (Web Share with a file, phones) and „Wczytaj plik…”: `polacz` (default) merges — soft-analysis entries via `polaczWpis` (answers per model, newer kw /
+  data wins, an older main answer of another model goes to ai_inne; ai_kurs merged; decisions and other fields: the file wins; notatki / thesis joined),
+  {ID: {odp}} lists per model, portfolio positions and obs lists by market:ticker, watchlist union; device settings (`KOPIA.USTAWIENIA`: motyw, rynek,
+  filters, sort, progi, mom) stay local; `zastap` replaces everything. Nothing is sent anywhere; no automatic sync on purpose (would need an account / key).
+  A NEW localStorage key must start with `fundamenta_` to be included; give it a merge rule in `polacz` if plain „file wins” is wrong.
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
 - Wide pages (user, Dec 2026: „na PC możesz dać szerzej, po co mam przewijać w prawo”): `<body class="szeroki">` on index / portfel / przeglad → `.main` max 1880 px; 761–1700 px tighter cell padding so the scanner tables fit without horizontal scrolling from ~1536 px.
 - Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
@@ -237,6 +253,37 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
 - `deploy-pages.yml`: Pages deploy on push to `main`. Appends `?v=<commit>` to every `js/*.js` and `css/*.css` in `docs/*.html` before upload (Dec 2026: a cached old
   ai.js with a new analiza.js → „AI.ryzykaWpisu is not a function”); keep script / style tags as plain `src="js/x.js"` so the sed matches. Waits 20 s after upload before deploying (the artifact registers with a delay → „No artifacts” otherwise), then retries `deploy-pages` once after 60 s (Nov 2026: GitHub Pages often failed with „No artifacts named github-pages were found” / „Deployment failed, try again later”; a re-run always worked).
 - `tests.yml`: ruff + pytest (`tests/test_ocena.py`), ESLint + `node --test` (`tests/js/wspolne.test.js`).
+
+## Momentum: twarde dane ruchu (PLAN.md etap 2)
+
+`metoda.ruch(karta, kurs, kwartaly)` = JS `SILNIK.ruch` (in `k.metoda.ruch`, covered by the silnik test): returns 1 / 3 / 6 / 12 m, `przyspiesza`
+((1 + r3m)² > 1 + r6), SMA10 (10 weeks) + its 4-week slope, distance from SMA40, from the 52-week low / high, volatility ÷ median, `akcje_rr` (`metoda.akcje_rr`:
+hist.ltm[5] vs hist.y[8] of the FY end nearest one year earlier, 180–550 days back, annualized — fiscal years often end in another month) and `kap_rr`, fundamentals joining (last quarter revenue y/y > 0 and above the
+previous 3 quarters' mean, EBIT TTM up vs a year earlier, EBIT margin TTM up; ≥ 2 of 3 = ok, 1 = czesc, 0 = nie, < 2 known = brak), late-phase signals
+`pozne` [[kod, value]] (≥ +200 % from the low `RUCH_PARABOLA`, ≥ 60 % above SMA40 `RUCH_NAD_SMA40`, volatility ≥ 1.5× median, shares > +2 % y/y
+`RUCH_EMISJA` (user: share count rising with market cap = trend fading), price under SMA10 or SMA10 falling) and `faza` (only when r6 > 0): pozna ≥ 2
+signals, wczesna = none + < +60 % from the low + accelerating + above a rising SMA10, else srodkowa. Our thresholds, informational, never the verdict.
+List fields `fr` (faza), `fd` (fundamenty). UI: `M.ruchHTML` / `M.ruchSkrot` (`M.FAZA`, `M.FUNDAMENTY`), card step Kurs, Analiza top-10 column „Ruch” and
+option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
+
+PLAN.md stage 3 — AI on the momentum list: the kurs part of every soft prompt (`czescMiekka`, `promptKurs`) now requires CONFIRMED facts only (primary
+source link + date, otherwise „brak źródła”) and asks `katalizator` {co, data, typ jednorazowy / binarny / trwała zmiana biznesu, zrodlo, potwierdzony},
+`fundamenty_dolaczaja`, `kiedy_sprawdzic[].binarne`, `ryzyka_konca` (emisja, insiderzy, sprzedaj fakty, konkurencja, euforia), `insiderzy` (3 m),
+`liczby` (SMA10, shares now / a year ago, mcap — compared with ours), `faza`, `scenariusze` (12 m bull / base / bear, %, price), `potencjal` 1–5; our hard
+data go into the prompt (`AI.rozjazd` returns `ruch`, `AI.opisRuchu`). `AI.promptLista(spolki, rynek, dzis)` = ONE prompt for the whole top 10 (today's date,
+hard data per stock, `ranking` + `spolki` [{ticker, kurs_vs_fundamenty, sentyment}]); `AI.rozdzielListe(tekst, tickery)` splits the answer into per-stock
+kurs-only answers (rank → `kurs_vs_fundamenty.miejsce`) saved with `AI.dodajOdpowiedz` → `ai_kurs` (box under each top-10 table, `data-lista-*`).
+Normalized kurs item: `kat` (potwierdzony = model says so AND an http link), `fund`, `ryzKonca`, `insiderzy`, `liczby` (+ akcje_rr), `faza`, `scen`,
+`potencjal`, `miejsce`, `terminy[].binarne`; `kursKarty(l, esc, zrodla, kurs, dzis, ruch)` shows the catalyst banner, „Faza i scenariusze” (AI vs our
+phase), „Ryzyka końca ruchu” (AI numbers vs ours, ⚠ when > 5 % / 2 pp apart); `kursSkrot` adds potencjal (median), kat, obserwuj count. The card shows
+kurs answers even without a soft analysis.
+
+## Next work (`PLAN.md`)
+
+User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),
+found and judged with AI sentiment, without entering at the end of the move. `PLAN.md` holds the step-by-step plan (rules to decide, hard momentum data,
+top-10 catalyst prompt, combined rule-based assessment, separate page, forward-test journal, position management) and the UI plan (name, charts, card,
+scanner). Follow it; open decisions are marked „?”.
 
 ## Workflow
 
