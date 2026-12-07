@@ -101,8 +101,10 @@
         return null;
     }
 
-    /** Znajduje JSON z polem "oceny" (blok ```json albo surowy obiekt, ostatni pasujący). Zwraca {dane, start, koniec} albo null. */
-    function znajdzJSON(tekst, czysty) {
+    /** Znajduje JSON z polem "oceny" (blok ```json albo surowy obiekt, ostatni pasujący). Zwraca {dane, start, koniec} albo null.
+        `pole` (opcjonalnie) = inne wymagane pole, np. "kurs_vs_fundamenty" (odpowiedź tylko na pytanie „co widzi rynek”). */
+    function znajdzJSON(tekst, czysty, pole) {
+        pole = pole || "oceny";
         const t = String(tekst || "");
         const kandydaci = [];
         const re = /```(?:json)?\s*([\s\S]*?)```/g;
@@ -110,19 +112,27 @@
         while ((m = re.exec(t))) kandydaci.push({ s: m[1], start: m.index, koniec: m.index + m[0].length });
         for (let i = t.indexOf("{"); i >= 0; i = t.indexOf("{", i + 1)) {
             const o = obiektOd(t, i);
-            if (o && o.includes("\"oceny\"")) { kandydaci.push({ s: o, start: i, koniec: i + o.length }); i += o.length - 1; }
+            if (o && o.includes(`"${pole}"`)) { kandydaci.push({ s: o, start: i, koniec: i + o.length }); i += o.length - 1; }
         }
         for (const k of kandydaci.reverse()) {
             try {
                 const d = JSON.parse(k.s.trim());
-                if (d && typeof d === "object" && d.oceny) return { dane: d, start: k.start, koniec: k.koniec };
+                if (d && typeof d === "object" && d[pole]) return { dane: d, start: k.start, koniec: k.koniec };
             } catch { /* to nie był poprawny JSON */ }
         }
-        return czysty ? null : znajdzJSON(oczysc(t), true);
+        return czysty ? null : znajdzJSON(oczysc(t), true, pole);
     }
 
     const liczba = (x) => x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x);
 
+    const wplyw = (v) => { const s = bezOgonkow(v); return /^du|^wys|^high|^big/.test(s) ? "duzy" : /^sre|^med/.test(s) ? "sredni" : /^mal|^nis|^low|^small/.test(s) ? "maly" : ""; };
+    function celRynku(c) {
+        if (!c || typeof c !== "object") return null;
+        const l = (x) => { const v = typeof x === "string" ? Number(x.replace(/\s/g, "").replace(",", ".")) : x; return Number.isFinite(v) && v > 0 ? v : null; };
+        const r = { srednia: l(c.srednia), niska: l(c.niska), wysoka: l(c.wysoka), waluta: String(c.waluta || "").toUpperCase().slice(0, 3), n: l(c.liczba_analitykow),
+            data: String(c.data || ""), zrodlo: String(c.zrodlo || ""), zaklada: String(c.co_zaklada_cena || "") };
+        return r.srednia || r.zaklada ? r : null;
+    }
     /** Ujednolica dane z JSON: oceny 10 pytań, ryzyka, opis modelu, czynniki, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat, prognoza zysku. */
     function normalizuj(d) {
         const tab = (x) => Array.isArray(x) ? x : [];
@@ -156,7 +166,11 @@
             okazja: kv.okazja == null ? null : { ocena: ocena(typeof kv.okazja === "object" ? kv.okazja.ocena : kv.okazja), uzasadnienie: typeof kv.okazja === "object" ? txt(kv.okazja.uzasadnienie) : "" },
             pewnosc: pewnosc(kv.pewnosc), zrodla: tab(kv.zrodla).map(txt).filter(Boolean),
             katalizatory: tab(kv.katalizatory).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie) } : { data: "", zdarzenie: txt(x) }).filter((x) => x.zdarzenie),
-            sygnaly: tab(kv.sygnaly_ostrzegawcze).map(txt).filter(Boolean) }] : [];
+            sygnaly: tab(kv.sygnaly_ostrzegawcze).map(txt).filter(Boolean),
+            powody: tab(kv.powody_wzrostu).map((x) => x && typeof x === "object" ? { powod: txt(x.powod), data: txt(x.data), wplyw: wplyw(x.wplyw), widac: ocena(x.widac_w_wynikach) } : { powod: txt(x), data: "", wplyw: "", widac: "" }).filter((x) => x.powod),
+            cel: celRynku(kv.cel_rynku),
+            terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)) } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false })
+                .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
         return { oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
             kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost, prognoza, kurs };
     }
@@ -206,7 +220,19 @@
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
     /** Część miękka promptu (wspólna dla karty spółki i zakładki Analiza): {zasady, pola} — zasady oceny i pola JSON (bez nawiasów). */
-    function czescMiekka(rz) {
+    function czescMiekka(rz, tylkoKurs) {
+        const kursZasady = rz ? `Kurs a fundamenty (pole "kurs_vs_fundamenty"): kurs wzrósł o ${[[rz.r6, "6 miesięcy"], [rz.r1, "12 miesięcy"], [rz.r3, "3 lata"]].filter(([v]) => v != null).map(([v, t]) => `${Math.round(v * 100)}% w ${t}`).join(", ")}, a w danych finansowych spółka ${WERDYKT_TXT[rz.werdykt] || WERDYKT_TXT.odrzuc}${rz.slabe.length ? ` (niespełnione: ${rz.slabe.slice(0, 6).join("; ")})` : ""}. Wyjaśnij, co widzi rynek, czego nie widać jeszcze w sprawozdaniach:
+- powody wzrostu (pole "powody_wzrostu"): od najważniejszego, każdy jednym krótkim zdaniem z datą — konkretne zdarzenia (wyniki badań, kontrakty, zatwierdzenia, prognozy zarządu, przejęcia, zmiany w akcjonariacie, krótka sprzedaż), które zbiegły się ze wzrostem kursu, i czy już widać je w wynikach;
+- gdzie rynek daje cel (pole "cel_rynku"): średnia, najniższa i najwyższa cena docelowa analityków z ostatnich 6 miesięcy, ilu analityków, data i źródło; oraz co zakłada obecna cena (jaki wzrost zysku albo jaki C/Z za 2–3 lata wycenia rynek);
+- kiedy sprawdzić (pole "kiedy_sprawdzic"): daty najbliższych raportów finansowych i innych zdarzeń, które potwierdzą albo obalą tezę rynku (wyniki kwartalne, decyzje regulatorów, walne, dni inwestora) — z datą (jeśli spółka jej nie podała, oszacuj z poprzednich lat i zaznacz "szacunek") i tym, na jaką liczbę patrzeć;
+- czy to realna zmiana biznesu, oczekiwania na przyszłe wyniki, przejęcie / fuzja, sentyment i spekulacja, czy odbicie po wcześniejszym spadku;
+- co musiałoby się stać w wynikach (przychody, zysk operacyjny — liczby i terminy), żeby obecna cena była uzasadniona, i czy jest to realne;
+- czy wycena nie wyprzedza wyników o lata i jakie sygnały pokażą, że teza rynku się nie sprawdza;
+- czy to wczesny etap realnej poprawy, której wyniki jeszcze nie pokazują (okazja, zanim fundamenty nadążą), czy ruch bez pokrycia (pole "okazja").
+Bądź sceptyczny: sam wzrost kursu nie jest dowodem, że biznes się poprawił.` : "";
+        const kursPola = `"kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "powody_wzrostu": [{"powod": "jedno krótkie zdanie", "data": "RRRR-MM-DD", "wplyw": "duży | średni | mały", "widac_w_wynikach": "tak | częściowo | nie"}], "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "cel_rynku": {"srednia": 0, "niska": 0, "wysoka": 0, "waluta": "USD | PLN", "liczba_analitykow": 0, "data": "RRRR-MM", "zrodlo": "…", "co_zaklada_cena": "jaki wzrost zysku / C/Z wycenia obecny kurs"}, "kiedy_sprawdzic": [{"data": "RRRR-MM-DD", "zdarzenie": "np. wyniki za Q4", "na_co_patrzec": "konkretna liczba", "data_pewna": "tak | szacunek"}], "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
+        // analiza miękka już aktualna → tylko pytanie „co widzi rynek” (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana”)
+        if (tylkoKurs) return rz ? { zasady: kursZasady, pola: "  " + kursPola, tylkoKurs: true } : null;
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
         const zasady = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
 
@@ -223,15 +249,7 @@ Pytania (klucze w "oceny"):
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
 Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
-${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}${rz ? `
-
-Kurs a fundamenty (pole "kurs_vs_fundamenty"): kurs wzrósł o ${[[rz.r6, "6 miesięcy"], [rz.r1, "12 miesięcy"], [rz.r3, "3 lata"]].filter(([v]) => v != null).map(([v, t]) => `${Math.round(v * 100)}% w ${t}`).join(", ")}, a w danych finansowych spółka ${WERDYKT_TXT[rz.werdykt] || WERDYKT_TXT.odrzuc}${rz.slabe.length ? ` (niespełnione: ${rz.slabe.slice(0, 6).join("; ")})` : ""}. Wyjaśnij, co widzi rynek, czego nie widać jeszcze w sprawozdaniach:
-- konkretne zdarzenia z datami (wyniki badań, kontrakty, zatwierdzenia, prognozy zarządu, przejęcia, zmiany w akcjonariacie, krótka sprzedaż), które zbiegły się ze wzrostem kursu;
-- czy to realna zmiana biznesu, oczekiwania na przyszłe wyniki, przejęcie / fuzja, sentyment i spekulacja, czy odbicie po wcześniejszym spadku;
-- co musiałoby się stać w wynikach (przychody, zysk operacyjny — liczby i terminy), żeby obecna cena była uzasadniona, i czy jest to realne;
-- czy wycena nie wyprzedza wyników o lata i jakie sygnały pokażą, że teza rynku się nie sprawdza;
-- czy to wczesny etap realnej poprawy, której wyniki jeszcze nie pokazują (okazja, zanim fundamenty nadążą), czy ruch bez pokrycia (pole "okazja").
-Bądź sceptyczny: sam wzrost kursu nie jest dowodem, że biznes się poprawił.` : ""}`;
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}${rz ? "\n\n" + kursZasady : ""}`;
         const pola = `  "oceny": {
 ${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   },
@@ -245,8 +263,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "kpi": ["co śledzić w raportach kwartalnych"],
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "czy_dowiezione": "tak | nie | w toku"}],
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}${rz ? `,
-  "kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}` : ""}`;
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}${rz ? ",\n  " + kursPola : ""}`;
         return { zasady, pola };
     }
 
@@ -267,13 +284,38 @@ ${c.pola}
 }`;
     }
 
+    /** Krótki prompt tylko „co widzi rynek” — gdy analiza miękka spółki jest już aktualna (zakładka Analiza, top wzrostów kursu). */
+    function promptKurs(opis, rz) {
+        const c = czescMiekka(rz, true);
+        if (!c) return "";
+        return `Jesteś doświadczonym analitykiem giełdowym. Spółka ${opis}
+
+Analizę biznesu (przewaga, rynek, zarząd, ryzyka) mam już zrobioną. Teraz chcę zrozumieć tylko jedno: dlaczego kurs tak rośnie. Korzystaj z możliwie najnowszych źródeł: raportów bieżących, komunikatów, prezentacji wynikowych, konferencji zarządu, rekomendacji, wiadomości.
+
+Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown.
+${c.zasady}
+
+Format:
+{
+  "model": "nazwa i wersja modelu AI, który odpowiada",
+${c.pola}
+}`;
+    }
+
     /** Wspólny zapis (karta spółki i zakładka Analiza — użytkownik, grudzień 2026: „analiza AI musi być wspólna”): dodaje odpowiedź modelu
         do wpisu analizy miękkiej. Pierwsza odpowiedź, odpowiedź z nowszego kwartału albo ten sam model co pierwszy → pierwsza (ai);
         inny model → ai_inne (ten sam model zastępuje swoją starą odpowiedź). Nakłada zastosuj. Zwraca nowy wpis. */
     function dodajOdpowiedz(wpis, tekst, model, kw, data) {
         const w = Object.assign({ t: {}, d: {}, r: {}, rd: {} }, wpis || {});
         const z = znajdzJSON(tekst);
-        if (!z) return w;
+        if (!z) {
+            // odpowiedź tylko na „co widzi rynek” (bez „oceny”) → osobna lista ai_kurs; nie rusza analizy miękkiej ani Twoich decyzji
+            const k = znajdzJSON(tekst, false, "kurs_vs_fundamenty");
+            if (!k) return w;
+            const mk = String(model || k.dane.model || "").trim() || "Model";
+            w.ai_kurs = (w.ai_kurs || []).filter((e) => e.model !== mk).concat([{ model: mk, data, kw: kw || "", ai: tekst }]);
+            return w;
+        }
         const m = String(model || z.dane.model || "").trim();
         const glowny = w.ai ? znajdzJSON(w.ai) : null, mGl = String(w.ai_model || (glowny && glowny.dane.model) || "").trim();
         const nowyKw = kw && w.ai_kw && kw > w.ai_kw;
@@ -286,6 +328,7 @@ ${c.pola}
     function usunModel(wpis, model) {
         if (!wpis) return wpis;
         const w = Object.assign({}, wpis), inne = w.ai_inne || [];
+        if ((w.ai_kurs || []).some((e) => e.model === model)) w.ai_kurs = w.ai_kurs.filter((e) => e.model !== model);
         if (inne.some((e) => e.model === model)) w.ai_inne = inne.filter((e) => e.model !== model);
         else {
             const gl = w.ai ? znajdzJSON(w.ai) : null;
@@ -303,7 +346,7 @@ ${c.pola}
         i oceny ryzyk. Notatki i założenia wyceny zostają. */
     function resetuj(wpis, decyzje) {
         const w = Object.assign({}, wpis || {});
-        ["ai", "ai_model", "ai_data", "ai_kw", "ai_inne"].forEach((k) => delete w[k]);
+        ["ai", "ai_model", "ai_data", "ai_kw", "ai_inne", "ai_kurs"].forEach((k) => delete w[k]);
         const t = Object.assign({}, w.t), d = Object.assign({}, w.d), r = Object.assign({}, w.r), rd = Object.assign({}, w.rd);
         Object.keys(d).forEach((k) => { if (decyzje || d[k] !== "ja") { delete d[k]; delete t[k]; } });
         Object.keys(t).forEach((k) => { if (!d[k]) delete t[k]; });
@@ -431,10 +474,61 @@ ${c.pola}
                 zrodlo: lista.map((o) => o.n.prognoza.zrodlo ? `${o.model}: ${o.n.prognoza.zrodlo}` : "").filter(Boolean).join(" | ") + (lista.length > 1 ? " (mediana modeli)" : "") },
         };
     }
+    /** Wyjaśnienia „co widzi rynek”: z odpowiedzi z analizą miękką i z osobnych krótkich odpowiedzi (ai_kurs); ten sam model — nowsza
+        odpowiedź wygrywa. Każdy model osobno (to wyjaśnienie, nie głosowanie), od najnowszej. */
+    function kursy(wpis) {
+        if (!wpis) return [];
+        const l = odpowiedzi(wpis).flatMap((o) => o.n.kurs.map((x) => Object.assign({ model: o.model, data: o.data || "" }, x)));
+        (wpis.ai_kurs || []).forEach((e) => {
+            const z = znajdzJSON(e.ai, false, "kurs_vs_fundamenty");
+            if (z) normalizuj(z.dane).kurs.forEach((x) => l.push(Object.assign({ model: e.model, data: e.data || "", osobno: true }, x)));
+        });
+        const naj = {};
+        l.forEach((x) => { if (!naj[x.model] || (x.data || "") >= (naj[x.model].data || "")) naj[x.model] = x; });
+        return Object.values(naj).sort((a, b) => (b.data || "").localeCompare(a.data || ""));
+    }
     /** Analiza miękka spółki z wpisu (jeden model albo konsensus kilku) albo null. */
-    const dane = (wpis) => agreguj(odpowiedzi(wpis));
+    const dane = (wpis) => { const a = agreguj(odpowiedzi(wpis)); if (a) a.kurs = kursy(wpis); return a; };
 
-    const API = { rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    /** Karty z wyjaśnieniami „co widzi rynek” (karta spółki i zakładka Analiza). esc — ucieczka HTML, zrodla(x) — HTML źródeł. */
+    const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
+    // kurs = bieżąca cena (do odległości od celu), dzis = RRRR-MM-DD (minione terminy wyszarzone, najbliższy wyróżniony)
+    const WPLYW = { duzy: "duży wpływ", sredni: "średni wpływ", maly: "mały wpływ" };
+    const WIDAC = { tak: "widać w wynikach", czesciowo: "częściowo w wynikach", nie: "jeszcze nie w wynikach", nie_wiem: "" };
+    function kursKarty(l, esc, zrodla, kurs, dzis) {
+        dzis = dzis || new Date().toISOString().slice(0, 10);
+        const f = (v) => v == null ? "–" : (Math.round(v * 100) / 100).toLocaleString("pl-PL");
+        const pr = (v) => kurs && v ? `${v >= kurs ? "+" : ""}${Math.round((v / kurs - 1) * 100)}%` : "";
+        return l.map((x) => {
+            const powody = x.powody && x.powody.length ? x.powody : (x.katalizatory || []).map((k) => ({ powod: k.zdarzenie, data: k.data, wplyw: "", widac: "" }));
+            const c = x.cel, nast = (x.terminy || []).find((t) => t.data && t.data >= dzis);
+            return `<div class="ai-karta kurs-ai${x.uzasadnione === "nie" ? " zly" : x.uzasadnione === "tak" ? " dobry" : " uwaga"}"><div class="ai-tresc">
+            <b>${esc(x.model || "AI")}</b> <small class="mut">${x.data ? esc(x.data) + " · " : ""}${x.charakter ? esc(CHARAKTER[x.charakter]) : ""}${x.pewnosc ? " · pewność " + esc({ wysoka: "wysoka", srednia: "średnia", niska: "niska" }[x.pewnosc]) : ""}</small>
+            <div class="kurs-siatka">
+              <div class="kurs-box"><h4>Dlaczego rośnie</h4>${powody.length ? `<ol>${powody.map((p) => `<li><b>${esc(p.powod)}</b>${p.data || p.wplyw || WIDAC[p.widac] ? `<br><small class="mut">${[p.data, WPLYW[p.wplyw], WIDAC[p.widac]].filter(Boolean).map(esc).join(" · ")}</small>` : ""}</li>`).join("")}</ol>` : ""}
+                ${x.co ? `<p class="male">${esc(x.co)}</p>` : ""}</div>
+              <div class="kurs-box"><h4>Gdzie rynek daje cel</h4>${c && c.srednia ? `<p class="kurs-cel"><b>${f(c.srednia)} ${esc(c.waluta)}</b>${pr(c.srednia) ? ` <span class="${c.srednia >= kurs ? "plus" : "minus"}">${pr(c.srednia)} od ceny</span>` : ""}</p>
+                <small class="mut">${c.niska ? `zakres ${f(c.niska)} – ${f(c.wysoka)} ${esc(c.waluta)}` : ""}${c.n ? ` · ${c.n} analityków` : ""}${c.data ? ` · ${esc(c.data)}` : ""}${c.zrodlo ? ` · ${esc(c.zrodlo)}` : ""}</small>`
+                : '<p class="mut male">AI nie podało ceny docelowej (stara odpowiedź albo brak rekomendacji) — uruchom prompt ponownie.</p>'}
+                ${c && c.zaklada ? `<p class="male"><b>Co zakłada obecna cena:</b> ${esc(c.zaklada)}</p>` : ""}
+                ${x.co_musi ? `<p class="male"><b>Co musi się stać w wynikach:</b> ${esc(x.co_musi)}</p>` : ""}</div>
+              <div class="kurs-box"><h4>Kiedy sprawdzić</h4>${x.terminy && x.terminy.length ? `<ul class="kurs-terminy">${x.terminy.map((t) => `<li class="${t === nast ? "nastepny" : t.data && t.data < dzis ? "minelo" : ""}"><b>${esc(t.data || "data nieznana")}</b>${t.szacunek ? ' <small class="mut">(szacunek)</small>' : ""}${t === nast ? ' <span class="pill uwaga">najbliższy</span>' : ""}<br>${esc(t.zdarzenie)}${t.patrz ? `<br><small>patrz na: ${esc(t.patrz)}</small>` : ""}</li>`).join("")}</ul>`
+                : '<p class="mut male">Brak terminów w odpowiedzi — uruchom prompt ponownie (pyta o daty raportów).</p>'}</div>
+            </div>
+            <p class="male"><b>Czy cena jest uzasadniona:</b> ${UZ[x.uzasadnione] || "nie wiadomo"}${x.okazja ? ` · <b>Okazja, zanim fundamenty nadążą:</b> ${UZ[x.okazja.ocena] || "nie wiadomo"}${x.okazja.uzasadnienie ? " — " + esc(x.okazja.uzasadnienie) : ""}` : ""}</p>
+            ${x.sygnaly.length ? `<p class="male"><b>Sygnały, że teza rynku się nie sprawdza:</b></p><ul class="male">${x.sygnaly.map((z) => `<li>${esc(z)}</li>`).join("")}</ul>` : ""}
+            ${zrodla ? zrodla(x) : ""}</div></div>`;
+        }).join("");
+    }
+    /** Najbliższy termin do sprawdzenia i cel rynku z listy wyjaśnień (tabela top wzrostów). */
+    function kursSkrot(l, dzis) {
+        dzis = dzis || new Date().toISOString().slice(0, 10);
+        const t = l.flatMap((x) => x.terminy || []).filter((x) => x.data && x.data >= dzis).sort((a, b) => a.data.localeCompare(b.data))[0] || null;
+        const c = (l.find((x) => x.cel && x.cel.srednia) || {}).cel || null;
+        return { termin: t, cel: c };
+    }
+
+    const API = { promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

@@ -201,3 +201,44 @@ test("kurs rośnie mimo słabych fundamentów: pytanie w prompcie tylko wtedy, o
     assert.deepStrictEqual(AI.dane({ ai: odp("a", "x"), ai_model: "a" }).kurs.map((x) => x.model), ["a"]);
     assert.deepStrictEqual(AI.normalizuj({ oceny: {} }).kurs, []);
 });
+
+test("analiza miękka aktualna: krótki prompt tylko „co widzi rynek”, odpowiedź do ai_kurs bez ruszania ocen", () => {
+    const rz = { r6: 1, r1: 1.2, r3: null, werdykt: "odrzuc", slabe: [] };
+    assert.strictEqual(AI.czescMiekka(null, true), null);
+    const c = AI.czescMiekka(rz, true);
+    assert.ok(c.tylkoKurs);
+    assert.doesNotMatch(c.pola, /"oceny"/);
+    const p = AI.promptKurs("Allegro (ALE, GPW).", rz);
+    assert.match(p, /100% w 6 miesięcy, 120% w 12 miesięcy/);
+    assert.match(p, /"kurs_vs_fundamenty"/);
+    assert.doesNotMatch(p, /"oceny"/);
+    const pelna = JSON.stringify({ model: "a", oceny: { rynek: { ocena: "tak" } } });
+    const w0 = AI.dodajOdpowiedz({}, pelna, "a", "2026-09-30", "2026-11-01");
+    const tylko = (model, co) => JSON.stringify({ model, kurs_vs_fundamenty: { co_widzi_rynek: co, charakter: "odbicie" } });
+    const w1 = AI.dodajOdpowiedz(w0, tylko("b", "Odbicie po przecenie."), "b", "2026-09-30", "2026-12-01");
+    assert.strictEqual(w1.ai, pelna);
+    assert.strictEqual(w1.ai_inne, undefined);
+    assert.deepStrictEqual(AI.kursy(w1).map((x) => [x.model, x.co, x.osobno]), [["b", "Odbicie po przecenie.", true]]);
+    assert.deepStrictEqual(AI.dane(w1).kurs.map((x) => x.model), ["b"]);
+    const w2 = AI.dodajOdpowiedz(w1, tylko("b", "Nowsze."), "b", "2026-09-30", "2026-12-05");
+    assert.deepStrictEqual(AI.kursy(w2).map((x) => x.co), ["Nowsze."]);
+    assert.deepStrictEqual(AI.kursy(AI.usunModel(w2, "b")), []);
+    assert.strictEqual(AI.resetuj(w2).ai_kurs, undefined);
+});
+
+test("co widzi rynek: powody wzrostu, cel rynku i terminy do sprawdzenia", () => {
+    const rz = { r6: 1, r1: 1.2, werdykt: "odrzuc", slabe: [] };
+    const p = AI.promptKurs("X.", rz);
+    assert.match(p, /"powody_wzrostu"/); assert.match(p, /"cel_rynku"/); assert.match(p, /"kiedy_sprawdzic"/);
+    const n = AI.normalizuj({ kurs_vs_fundamenty: { co_widzi_rynek: "x", powody_wzrostu: [{ powod: "Kontrakt", data: "2026-10-01", wplyw: "duży", widac_w_wynikach: "nie" }, "Sentyment"],
+        cel_rynku: { srednia: "120,5", niska: 90, wysoka: 150, waluta: "pln", liczba_analitykow: 8 },
+        kiedy_sprawdzic: [{ data: "2027-03-05", zdarzenie: "wyniki Q4", data_pewna: "szacunek" }, { data: "2026-11-10", zdarzenie: "wyniki Q3" }] } }).kurs[0];
+    assert.deepStrictEqual(n.powody[0], { powod: "Kontrakt", data: "2026-10-01", wplyw: "duzy", widac: "nie" });
+    assert.strictEqual(n.powody[1].powod, "Sentyment");
+    assert.deepStrictEqual([n.cel.srednia, n.cel.waluta, n.cel.n], [120.5, "PLN", 8]);
+    assert.deepStrictEqual(n.terminy.map((t) => [t.data, t.szacunek]), [["2026-11-10", false], ["2027-03-05", true]]);
+    const sk = AI.kursSkrot([n], "2026-12-07");
+    assert.strictEqual(sk.termin.zdarzenie, "wyniki Q4"); assert.strictEqual(sk.cel.srednia, 120.5);
+    const h = AI.kursKarty([n], (x) => String(x), null, 100, "2026-12-07");
+    assert.match(h, /Dlaczego rośnie/); assert.match(h, /\+21% od ceny/); assert.match(h, /class="nastepny"/); assert.match(h, /class="minelo"/);
+});

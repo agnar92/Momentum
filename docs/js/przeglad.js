@@ -235,7 +235,7 @@ Moje zasady (książka, na której opieram metodę):
 - jednorazowy słabszy kwartał, spadek kursu lub zysk netto obniżony zdarzeniem jednorazowym NIE są powodem do sprzedaży;
 - dokupuję, gdy teza jest aktualna, wyniki rosną, a wycena jest co najmniej odpowiednia (wzrost zysku % ÷ C/Z ≥ 0,8) — i gdy pozycja nie jest już zbyt duża.
 
-${miekka ? `Oceń też sam biznes — analiza miękka, to czego nie ma w sprawozdaniach (pola "oceny", "ryzyka" i kolejne w formacie poniżej):
+${miekka ? `${miekka.tylkoKurs ? "Analizę biznesu (przewaga, rynek, zarząd, ryzyka) mam już aktualną — nie oceniaj jej ponownie. Wyjaśnij za to, dlaczego kurs tak rośnie" : "Oceń też sam biznes — analiza miękka, to czego nie ma w sprawozdaniach"} (pola "${miekka.tylkoKurs ? "kurs_vs_fundamenty" : "oceny\", \"ryzyka\" i kolejne"}" w formacie poniżej):
 ${miekka.zasady}
 
 ` : ""}Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez tekstu przed ani po, bez markdown. Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.

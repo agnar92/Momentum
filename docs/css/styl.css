@@ -378,3 +378,15 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .ai-kurs { margin-top: 14px; display: grid; gap: 8px; }
 .ai-kurs h3, .ai-kurs > p { margin: 0; }
 .ai-kurs ul { margin: 2px 0 6px; padding-left: 18px; }
+.prz-miekka { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--linia, #ddd); border-radius: 8px; }
+.prz-miekka h3 { margin: 0 0 6px; }
+/* „co widzi rynek”: powody wzrostu, cel rynku, terminy raportów */
+.kurs-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; margin: 8px 0; }
+.kurs-box { background: var(--karta); border: 1px solid var(--linia); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.kurs-box h4 { margin: 0 0 6px; font-size: .95em; }
+.kurs-box ol, .kurs-box ul { margin: 0; padding-left: 18px; }
+.kurs-box li { margin-bottom: 6px; overflow-wrap: anywhere; }
+.kurs-cel { margin: 0 0 2px; font-size: 1.25em; }
+.kurs-terminy { list-style: none; padding-left: 0 !important; }
+.kurs-terminy li.minelo { opacity: .55; }
+.kurs-terminy li.nastepny { border-left: 3px solid var(--s2, #e08a2c); padding-left: 8px; }
