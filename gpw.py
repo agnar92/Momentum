@@ -56,7 +56,8 @@ def _wiersz(df, nazwy):
 
 MIES = {"sty": 1, "lut": 2, "mar": 3, "kwi": 4, "maj": 5, "cze": 6, "lip": 7, "sie": 8, "wrz": 9, "paź": 10, "lis": 11, "gru": 12}
 BR_STRONY = {"rachunek-zyskow-i-strat": ("IncomeRevenues", "IncomeEBIT", "IncomeNetProfit", "IncomeShareholderNetProfit", "IncomeGrossProfit",
-                                         "IncomeCostOfSales", "IncomeDistributionExpenses", "IncomeAdministrativExpenses", "IncomeEBITDA", "IncomeInterestExpense"),
+                                         "IncomeCostOfSales", "IncomeDistributionExpenses", "IncomeAdministrativExpenses", "IncomeEBITDA", "IncomeInterestExpense",
+                                         "IncomeNetIntrestIncome", "IncomeNetFeeExpense", "IncomeBeforTaxProfit"),   # banki
              "przeplywy-pieniezne": ("CashflowOperatingCashflow", "CashflowCapex", "CashflowFCM", "CashflowDividend", "CashflowStockBuyback",
                                      "CashflowShareCapitalCash"),
              "bilans": ("BalanceCapital", "BalanceTotalAssets", "BalanceCurrentLiabilities", "BalanceCash", "BalanceNoncurrentBorrowings",
@@ -71,7 +72,26 @@ def _koniec(rok, mies):
     nast = dt.date(rok + (m == 12), m % 12 + 1, 1)
     return (nast - dt.timedelta(days=1)).isoformat()
 
-BR_KWARTALY = ("IncomeRevenues", "IncomeEBIT", "IncomeShareholderNetProfit", "IncomeNetProfit")
+BR_KWARTALY = ("IncomeRevenues", "IncomeEBIT", "IncomeShareholderNetProfit", "IncomeNetProfit",
+               "IncomeNetIntrestIncome", "IncomeNetFeeExpense", "IncomeBeforTaxProfit")
+# bank (biznesradar nie ma linii „przychody”): przychody = wynik z tytułu odsetek + wynik z tytułu prowizji (użytkownik, grudzień 2026:
+# „wynik odsetkowy plus prowizyjny”), EBIT = zysk przed opodatkowaniem (jak ebit_zastepczy dla banków z USA)
+BANK_PRZYCH, BANK_EBIT = ("IncomeNetIntrestIncome", "IncomeNetFeeExpense"), "IncomeBeforTaxProfit"
+
+
+def bank_br(br):
+    """Dokłada do danych biznesradar.pl banku pola IncomeRevenues / IncomeEBIT (roczne, kwartalne i O4K) z wyniku odsetkowego,
+    prowizyjnego i zysku przed opodatkowaniem. Spółki z linią przychodów zostają bez zmian. Zwraca (br, czy_bank)."""
+    if (br.get("IncomeRevenues") or not br.get(BANK_PRZYCH[0])):
+        return br, False
+    br = dict(br)
+    for p in ("", "q"):
+        a, b = br.get(p + BANK_PRZYCH[0]) or {}, br.get(p + BANK_PRZYCH[1]) or {}
+        if a:
+            br[p + "IncomeRevenues"] = {e: v + b[e] for e, v in a.items() if e in b}
+        if not br.get(p + "IncomeEBIT") and br.get(p + BANK_EBIT):
+            br[p + "IncomeEBIT"] = dict(br[p + BANK_EBIT])
+    return br, True
 
 
 def br_tabela(h, pola):
@@ -108,9 +128,11 @@ def pobierz_br(t, slug, cache=None):
     p = os.path.join(cache, f"{t}.br.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 14 * 86400:
         d = json.load(open(p))
-        if d.get("_v", 1) >= 6:                  # v6: kwartały z EBIT (sygnał sprzedaży s. 236 / 259–260, skaner z 4 kwartałów jak MyFund)
+        # v6: kwartały z EBIT (sygnał sprzedaży s. 236 / 259–260, skaner z 4 kwartałów jak MyFund); v7: pola banków — pobieramy ponownie
+        # tylko spółki bez linii przychodów (banki), reszta ma w v6 wszystko
+        if d.get("_v", 1) >= 7 or (d.get("_v", 1) >= 6 and d.get("IncomeRevenues")):
             return d
-    out = {"_v": 6}
+    out = {"_v": 7}
     for strona, pola in BR_STRONY.items():
         try:
             h = requests.get(f"https://www.biznesradar.pl/raporty-finansowe-{strona}/{slug}", headers=UA, timeout=30).text
@@ -170,6 +192,7 @@ def scal_br(d, br):
     def ttm(pole):
         return next(((k[4:], v) for k, v in (br.get(pole) or {}).items() if k.startswith("ttm:")), (None, None))
     d = dict(d)
+    br, d["bank"] = bank_br(br)
     ni = rok("IncomeShareholderNetProfit") or rok("IncomeNetProfit")
     zam = {"rev": rok("IncomeRevenues"), "ni": ni, "op": rok("IncomeEBIT"), "ebitda": rok("IncomeEBITDA"), "interest": rok("IncomeInterestExpense"), "ocf": rok("CashflowOperatingCashflow"), "capex": rok("CashflowCapex"),
            "fcf": rok("CashflowFCM"), "eq": rok("BalanceCapital"), "assets": rok("BalanceTotalAssets"), "lc": rok("BalanceCurrentLiabilities"),
@@ -223,6 +246,8 @@ def metryki(d):
     inf, m = d.get("info") or {}, {}
     m["mcap"], m["price"], m["pe"] = inf.get("marketCap"), inf.get("currentPrice"), inf.get("trailingPE")
     m["div"] = (inf.get("dividendYield") or 0) / (100 if (inf.get("dividendYield") or 0) > 1 else 1)
+    if d.get("bank"):                                          # metoda opisuje na karcie, skąd przychody i EBIT banku
+        m["przych_zr"], m["ebit_zr"] = "bank", "przed_pod"
     rev, ni = _lata(d.get("rev") or {}), _lata(d.get("ni") or {})
     qr, qn = _lata(d.get("q_rev") or {}), _lata(d.get("q_ni") or {})
     m["rev_ttm"] = sum(qr[-4:]) if len(qr) >= 4 else (rev[-1] if rev else None)

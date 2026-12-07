@@ -29,6 +29,7 @@ PROGI = {
     "USA": dict(przychody=0.10, ebit=0.10, kapitalizacja=2e9, lata_wyplat=4, wyplata="dywidenda lub skup", waluta="USD"),
 }
 LATA = 5                 # okno historii (5 lat)
+LATA_PO_STRACIE = 4      # tyle lat zysku operacyjnego po ostatniej stracie wystarcza, by regularność EBIT liczyć od pierwszego zysku
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)
 KANAL = 0.30             # kanał ±30 % wokół uczciwej wartości (s. 232–234)
 # Trend kursu (s. 222–223) wg ustaleń z użytkownikiem (grudzień 2026): porównanie z indeksem, spadki mierzone zmiennością spółki.
@@ -50,6 +51,9 @@ GOTOWKA_ZYSK = (1.0, 0.8)  # nasze progi: CFO ÷ zysk netto (5 lat) ≥ 1 potwie
 EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny” (ocena.ebit_zastepczy; użytkownik, grudzień 2026)
     "przed_pod": "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
     "przed_pod_odsetki": "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)",
+}
+PRZYCH_ZR = {  # skąd przychody, gdy spółka nie raportuje linii „przychody ze sprzedaży” (użytkownik, grudzień 2026: banki „wynik odsetkowy plus prowizyjny”)
+    "bank": "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji",
 }
 FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
 
@@ -489,7 +493,7 @@ def kurs(ceny, indeks=None, nazwa_indeksu=None):
     zs = [x for x in zmiennosc(c) if x is not None]
     zm_teraz, zm_med = (zs[-1], statistics.median(zs)) if zs else (None, None)
     i = stan_rynku(_seria(indeks)) if indeks else None
-    return dict(r1=zm(52), r3=zm(156), r5=c[-1] / c[0] - 1 if len(c) >= 250 else None,
+    return dict(r6=zm(26), r1=zm(52), r3=zm(156), r5=c[-1] / c[0] - 1 if len(c) >= 250 else None,
                 od_szczytu=c[-1] / max(c[-52:]) - 1, spada=len(c) > SPADEK_TYG and c[-1] < c[-1 - SPADEK_TYG],
                 zm=zm_teraz, zm_med=zm_med, indeks=nazwa_indeksu if i else None, rynek=i)
 
@@ -627,7 +631,8 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         return None if v is None else v >= minimum
     skaner = [
         _chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(rev_c, p["przychody"]), rev_c,
-             _opis_cagr(rev_ps, rev_zr) if rev_c is not None else powod_braku(lata, "przychody")),
+             (_opis_cagr(rev_ps, rev_zr) if rev_c is not None else powod_braku(lata, "przychody"))
+             + ("; " + PRZYCH_ZR[(karta.get("m") or {}).get("przych_zr")] if (karta.get("m") or {}).get("przych_zr") in PRZYCH_ZR else "")),
         _chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebit_c, p["ebit"]), ebit_c,
              (_opis_cagr(ebit_ps, ebit_zr) if ebit_c is not None else powod_braku(lata, "ebit"))
              + ("; EBIT wyliczony: " + EBIT_ZR[(karta.get("m") or {}).get("ebit_zr")] if (karta.get("m") or {}).get("ebit_zr") in EBIT_ZR else "")),
@@ -644,6 +649,19 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     rw, rn = _lata_wzrostu([r["przychody"] for r in ost])
     ew, en = _lata_wzrostu([r["ebit"] for r in ost])
     straty = sum(1 for r in ost if r.get("ebit") is not None and r["ebit"] <= 0)
+    reg_ebit_opis = f"strata operacyjna w {straty} z {len(ost)} lat" if straty else None
+    if straty:
+        # strata dawniej, a potem zyski: regularność liczona od pierwszego roku z zyskiem po ostatniej stracie (użytkownik, grudzień 2026:
+        # „ta strata blokuje dobre spółki … od 4 lat rośnie dobrze … liczenie od ostatniego dodatniego i rosnące jest spoko”); potrzeba ≥ 4 lat zysku
+        i = max(j for j, r in enumerate(ost) if r.get("ebit") is not None and r["ebit"] <= 0)
+        po = [r["ebit"] for r in ost[i + 1:]]
+        if len(po) >= LATA_PO_STRACIE and all(v is not None for v in po):
+            ew, en = _lata_wzrostu(po)
+            straty = 0
+            reg_ebit_opis = (f"strata operacyjna w {ost[i]['rok'][:4]} — liczone od pierwszego zysku po niej "
+                             f"({ost[i + 1]['rok'][:4]}–{ost[-1]['rok'][:4]})")
+        else:
+            reg_ebit_opis += f"; po ostatniej stracie {len(po)} lat z zyskiem (od {LATA_PO_STRACIE} lat liczymy od pierwszego zysku)"
 
     def regularnosc(w, n, cg, minimum, straty_=0):
         if n < 3:
@@ -662,7 +680,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     historia_chk = [
         _chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, rev_c, p["przychody"]), [rw, rn]),
         _chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebit_c, p["ebit"], straty), [ew, en],
-             f"strata operacyjna w {straty} z {len(ost)} lat" if straty else None),
+             reg_ebit_opis),
         _chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw or "brak", [m0, m1]),
         _chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, _opis_trendu(k)),
     ]
@@ -735,7 +753,7 @@ def wiersz_listy(karta, o, rynek):
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
-                r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
+                r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 kw=ostatni_kwartal(karta))
 

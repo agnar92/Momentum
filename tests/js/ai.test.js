@@ -179,3 +179,25 @@ test("resetuj: usuwa odpowiedzi i automatyczne oceny, decyzje użytkownika zosta
     assert.deepEqual(b.d, {}); assert.deepEqual(b.t, {}); assert.deepEqual(b.r, {});
     assert.equal(w.ai, "{}");   // bez zmiany oryginału
 });
+
+test("kurs rośnie mimo słabych fundamentów: pytanie w prompcie tylko wtedy, odpowiedź każdego modelu osobno", () => {
+    const o = (r1, wd) => ({ werdykt: wd, kurs: { r1, r3: 2.1 }, skaner: [{ n: "Dynamika przychodów", s: "nie" }, { n: "Kapitalizacja", s: "ok" }], historia: [{ n: "Regularny wzrost EBIT", s: "nie" }] });
+    assert.strictEqual(AI.rozjazd(o(0.3, "odrzuc")), null);
+    assert.strictEqual(AI.rozjazd(o(2, "spelnia")), null);
+    assert.strictEqual(AI.rozjazd({ werdykt: "odrzuc" }), null);
+    const rz = AI.rozjazd(o(8.1, "odrzuc"));
+    assert.deepStrictEqual(rz.slabe, ["Dynamika przychodów", "Regularny wzrost EBIT"]);
+    assert.match(AI.prompt("X", rz), /"kurs_vs_fundamenty"/);
+    assert.match(AI.prompt("X", rz), /810% w 12 miesięcy, 210% w 3 lata, a w danych finansowych spółka nie spełnia/);
+    assert.doesNotMatch(AI.prompt("X"), /kurs_vs_fundamenty/);
+    const odp = (model, ch) => JSON.stringify({ model, oceny: { rynek: { ocena: "tak" } }, kurs_vs_fundamenty: { co_widzi_rynek: "Wyniki badania fazy III.", charakter: ch,
+        katalizatory: [{ data: "2026-10-01", zdarzenie: "dane fazy III" }, "kontrakt"], czy_uzasadnione: "częściowo", pewnosc: "średnia", sygnaly_ostrzegawcze: ["brak rejestracji"], zrodla: ["8-K"] } });
+    const n = AI.normalizuj(JSON.parse(odp("a", "Oczekiwania na przyszłe wyniki")));
+    assert.strictEqual(n.kurs[0].charakter, "oczekiwania");
+    assert.strictEqual(n.kurs[0].uzasadnione, "czesciowo");
+    assert.deepStrictEqual(n.kurs[0].katalizatory[1], { data: "", zdarzenie: "kontrakt" });
+    const w = AI.dane({ ai: odp("a", "sentyment / short squeeze"), ai_model: "a", ai_inne: [{ model: "b", ai: odp("b", "przejęcie") }] });
+    assert.deepStrictEqual(w.kurs.map((x) => [x.model, x.charakter]), [["a", "sentyment"], ["b", "przejecie"]]);
+    assert.deepStrictEqual(AI.dane({ ai: odp("a", "x"), ai_model: "a" }).kurs.map((x) => x.model), ["a"]);
+    assert.deepStrictEqual(AI.normalizuj({ oceny: {} }).kurs, []);
+});

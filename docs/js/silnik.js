@@ -9,7 +9,7 @@
         GPW: { przychody: 0.07, ebit: 0.07, kapitalizacja: 300e6, lata_wyplat: 4, wyplata: "dywidenda", waluta: "PLN" },
         USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, wyplata: "dywidenda lub skup", waluta: "USD" },
     };
-    const LATA = 5, REGULARNY = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
+    const LATA = 5, REGULARNY = 4, LATA_PO_STRACIE = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
     const WZROST_MAX = 0.30, SKUP_TOLERANCJA = 0.01, LATA_WYPRZEDZENIA = 3, PODATEK = { GPW: 0.19, USA: 0.21 };
     const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8];
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
@@ -240,7 +240,7 @@
         const zm = (k) => c.length > k && c[c.length - 1 - k] > 0 ? ost(c) / c[c.length - 1 - k] - 1 : null;
         const zs = zmiennosc(c).filter(jest);
         const i = indeks ? stanRynku(seria(indeks)) : null;
-        return { r1: zm(52), r3: zm(156), r5: c.length >= 250 ? ost(c) / c[0] - 1 : null, od_szczytu: ost(c) / Math.max(...c.slice(-52)) - 1,
+        return { r6: zm(26), r1: zm(52), r3: zm(156), r5: c.length >= 250 ? ost(c) / c[0] - 1 : null, od_szczytu: ost(c) / Math.max(...c.slice(-52)) - 1,
             spada: c.length > SPADEK_TYG && ost(c) < c[c.length - 1 - SPADEK_TYG], zm: zs.length ? ost(zs) : null, zm_med: zs.length ? mediana(zs) : null,
             indeks: i ? nazwa : null, rynek: i };
     }
@@ -313,6 +313,7 @@
     }
     const EBIT_ZR = { przed_pod: "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
         przed_pod_odsetki: "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)" };
+    const PRZYCH_ZR = { bank: "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji" };
     const opisCagr = (naAk, zr) => {
         const z = zr.startsWith("od_zysku:") ? `krótszy okres: ${zr.split(":")[1]} lat od pierwszego roku z zyskiem — wcześniej strata` : zr === "ttm" ? "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" : "lata obrotowe (brak kwartałów sprzed 5 lat)";
         return naAk === null || naAk === true ? z : z + "; brak historii liczby akcji — wzrost łączny";
@@ -335,7 +336,8 @@
         const mc = nz(m.mcap);
         const prog = (v, min) => !jest(v) ? null : v >= min;
         const skaner = [
-            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, jest(revC) ? opisCagr(revPs, revZr) : powodBraku(lata, "przychody")),
+            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, (jest(revC) ? opisCagr(revPs, revZr) : powodBraku(lata, "przychody"))
+                + (PRZYCH_ZR[m.przych_zr] ? "; " + PRZYCH_ZR[m.przych_zr] : "")),
             chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebitC, p.ebit), ebitC, (jest(ebitC) ? opisCagr(ebitPs, ebitZr) : powodBraku(lata, "ebit"))
                 + (EBIT_ZR[m.ebit_zr] ? "; EBIT wyliczony: " + EBIT_ZR[m.ebit_zr] : "")),
             chk("kapitalizacja", "Kapitalizacja", prog(mc, p.kapitalizacja), mc),
@@ -346,8 +348,21 @@
         skaner.forEach((c) => { c.s = c.s === null ? "brak" : c.s ? "ok" : "nie"; });
 
         const os = lata.slice(-(LATA + 1));
-        const [rw, rn] = lataWzrostu(os.map((r) => r.przychody)), [ew, en] = lataWzrostu(os.map((r) => r.ebit));
-        const straty = os.filter((r) => jest(r.ebit) && r.ebit <= 0).length;
+        const [rw, rn] = lataWzrostu(os.map((r) => r.przychody));
+        let [ew, en] = lataWzrostu(os.map((r) => r.ebit));
+        let straty = os.filter((r) => jest(r.ebit) && r.ebit <= 0).length;
+        let regEbitOpis = straty ? `strata operacyjna w ${straty} z ${os.length} lat` : null;
+        if (straty) {
+            // strata dawniej, a potem zyski: regularność od pierwszego roku z zyskiem po ostatniej stracie (= metoda.py)
+            let i = -1;
+            os.forEach((r, j) => { if (jest(r.ebit) && r.ebit <= 0) i = j; });
+            const po = os.slice(i + 1).map((r) => r.ebit);
+            if (po.length >= LATA_PO_STRACIE && po.every(jest)) {
+                [ew, en] = lataWzrostu(po);
+                straty = 0;
+                regEbitOpis = `strata operacyjna w ${os[i].rok.slice(0, 4)} — liczone od pierwszego zysku po niej (${os[i + 1].rok.slice(0, 4)}–${ost(os).rok.slice(0, 4)})`;
+            } else regEbitOpis += `; po ostatniej stracie ${po.length} lat z zyskiem (od ${LATA_PO_STRACIE} lat liczymy od pierwszego zysku)`;
+        }
         const regularnosc = (w, n, cg, min, st = 0) => {
             if (n < 3) return "brak";
             if (st || w < n - 2 || (jest(cg) && cg < 0)) return "nie";
@@ -362,7 +377,7 @@
         const historiaChk = [
             chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, revC, p.przychody), [rw, rn]),
             chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebitC, p.ebit, straty), [ew, en],
-                straty ? `strata operacyjna w ${straty} z ${os.length} lat` : null),
+                regEbitOpis),
             chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw || "brak", [m0, m1]),
             chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, opisTrendu(k)),
         ];
@@ -394,12 +409,12 @@
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
         return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
             sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
-            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1),
+            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6),
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit) };
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu,
-        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
+        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;
 })(typeof window !== "undefined" ? window : this);

@@ -26,6 +26,36 @@
     ];
     const PUNKT = { tak: 1, czesciowo: 0.5, nie: 0 };
 
+    // kurs rośnie mimo słabych fundamentów (użytkownik, grudzień 2026, Moderna: „cena rośnie jak szalona, a fundamenty są bardzo słabe …
+    // co rynek widzi, czego fundamenty nie widzą — analiza miękka powinna powiedzieć, o co chodzi”). Nasz próg: +50 % w 12 miesięcy przy werdykcie „odrzuć”.
+    const ROZJAZD = { r1: 0.5 };
+    const CHARAKTER = {
+        zmiana_biznesu: "realna zmiana biznesu (nowy produkt, kontrakt, zwrot w wynikach)",
+        oczekiwania: "oczekiwania na przyszłe wyniki (jeszcze nie w liczbach)",
+        przejecie: "przejęcie, fuzja, wydzielenie lub skup akcji",
+        sentyment: "sentyment i spekulacja (moda, krótka sprzedaż, inwestorzy detaliczni)",
+        odbicie: "odbicie po wcześniejszym dużym spadku",
+    };
+    /** Czy pytać AI, dlaczego kurs rośnie: `o` = wynik metody (k.metoda). `wymus` = pytaj zawsze (lista „top 10 wzrostów 6 m” w zakładce Analiza —
+        użytkownik, grudzień 2026: „może mamy okazję, w którą warto zainwestować, a fundamenty jeszcze nie nadążyły”).
+        Zwraca {r6, r1, r3, werdykt, slabe: [nazwy niespełnionych warunków]} albo null. */
+    function rozjazd(o, wymus) {
+        const k = o && o.kurs;
+        if (!k) return null;
+        if (!wymus && (k.r1 == null || k.r1 < ROZJAZD.r1 || o.werdykt !== "odrzuc")) return null;
+        if (wymus && k.r6 == null && k.r1 == null) return null;
+        const slabe = (o.skaner || []).concat((o.historia || []).slice(0, 3)).filter((c) => c.s === "nie" || c.s === "brak").map((c) => c.n);
+        const n = (x) => x == null ? null : x;
+        return { r6: n(k.r6), r1: n(k.r1), r3: n(k.r3), werdykt: o.werdykt || "", slabe };
+    }
+    const WERDYKT_TXT = { spelnia: "spełnia warunki metody", obserwuj: "spełnia część warunków metody", odrzuc: "nie spełnia warunków metody" };
+    const charakter = (v) => {
+        const s = bezOgonkow(v);
+        return /zmian|biznes|produkt|kontrakt|zwrot/.test(s) ? "zmiana_biznesu" : /oczek|przysz|prognoz/.test(s) ? "oczekiwania"
+            : /przej|fuzj|wydziel|skup|m&a/.test(s) ? "przejecie" : /senty|spekul|short|squeeze|moda|hype|detal/.test(s) ? "sentyment"
+                : /odbic|odbij|rebound/.test(s) ? "odbicie" : "";
+    };
+
     const bezOgonkow = (s) => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").trim();
     function ocena(v) {
         if (v === true) return "tak";
@@ -120,8 +150,15 @@
         const wzrost = { ocena: ocena(w.ocena), przychody: liczba(w.przychody_proc_rocznie), uzasadnienie: txt(w.uzasadnienie) };
         const p = d.prognoza_zysku || {};
         const prognoza = { zysk: liczba(p.zysk_netto_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie), zrodlo: txt(p.zrodlo) };
+        const kv = d.kurs_vs_fundamenty && typeof d.kurs_vs_fundamenty === "object" ? d.kurs_vs_fundamenty : null;
+        const kurs = kv && txt(kv.co_widzi_rynek).trim() ? [{ co: txt(kv.co_widzi_rynek), charakter: charakter(kv.charakter), co_musi: txt(kv.co_musi_sie_stac),
+            uzasadnione: ocena(kv.czy_uzasadnione),
+            okazja: kv.okazja == null ? null : { ocena: ocena(typeof kv.okazja === "object" ? kv.okazja.ocena : kv.okazja), uzasadnienie: typeof kv.okazja === "object" ? txt(kv.okazja.uzasadnienie) : "" },
+            pewnosc: pewnosc(kv.pewnosc), zrodla: tab(kv.zrodla).map(txt).filter(Boolean),
+            katalizatory: tab(kv.katalizatory).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie) } : { data: "", zdarzenie: txt(x) }).filter((x) => x.zdarzenie),
+            sygnaly: tab(kv.sygnaly_ostrzegawcze).map(txt).filter(Boolean) }] : [];
         return { oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
-            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost, prognoza };
+            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, wzrost, prognoza, kurs };
     }
 
     /** Pewna odpowiedź = przyjmowana automatycznie: pewność wysoka i jednoznaczne „nie” (ryzyko: dowolna ocena); bez pytań o zrozumienie.
@@ -169,7 +206,7 @@
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
     /** Część miękka promptu (wspólna dla karty spółki i zakładki Analiza): {zasady, pola} — zasady oceny i pola JSON (bez nawiasów). */
-    function czescMiekka() {
+    function czescMiekka(rz) {
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
         const zasady = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
 
@@ -186,7 +223,15 @@ Pytania (klucze w "oceny"):
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
 Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
-${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}`;
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}${rz ? `
+
+Kurs a fundamenty (pole "kurs_vs_fundamenty"): kurs wzrósł o ${[[rz.r6, "6 miesięcy"], [rz.r1, "12 miesięcy"], [rz.r3, "3 lata"]].filter(([v]) => v != null).map(([v, t]) => `${Math.round(v * 100)}% w ${t}`).join(", ")}, a w danych finansowych spółka ${WERDYKT_TXT[rz.werdykt] || WERDYKT_TXT.odrzuc}${rz.slabe.length ? ` (niespełnione: ${rz.slabe.slice(0, 6).join("; ")})` : ""}. Wyjaśnij, co widzi rynek, czego nie widać jeszcze w sprawozdaniach:
+- konkretne zdarzenia z datami (wyniki badań, kontrakty, zatwierdzenia, prognozy zarządu, przejęcia, zmiany w akcjonariacie, krótka sprzedaż), które zbiegły się ze wzrostem kursu;
+- czy to realna zmiana biznesu, oczekiwania na przyszłe wyniki, przejęcie / fuzja, sentyment i spekulacja, czy odbicie po wcześniejszym spadku;
+- co musiałoby się stać w wynikach (przychody, zysk operacyjny — liczby i terminy), żeby obecna cena była uzasadniona, i czy jest to realne;
+- czy wycena nie wyprzedza wyników o lata i jakie sygnały pokażą, że teza rynku się nie sprawdza;
+- czy to wczesny etap realnej poprawy, której wyniki jeszcze nie pokazują (okazja, zanim fundamenty nadążą), czy ruch bez pokrycia (pole "okazja").
+Bądź sceptyczny: sam wzrost kursu nie jest dowodem, że biznes się poprawił.` : ""}`;
         const pola = `  "oceny": {
 ${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   },
@@ -200,13 +245,14 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "kpi": ["co śledzić w raportach kwartalnych"],
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "czy_dowiezione": "tak | nie | w toku"}],
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}`;
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}${rz ? `,
+  "kurs_vs_fundamenty": {"co_widzi_rynek": "2–4 zdania", "charakter": "zmiana biznesu | oczekiwania | przejęcie | sentyment | odbicie", "katalizatory": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}], "co_musi_sie_stac": "jakie wyniki i kiedy uzasadniłyby cenę", "czy_uzasadnione": "tak | częściowo | nie | nie wiem", "okazja": {"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "…"}, "sygnaly_ostrzegawcze": ["…"], "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}` : ""}`;
         return { zasady, pola };
     }
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
-    function prompt(opis) {
-        const c = czescMiekka();
+    function prompt(opis, rz) {
+        const c = czescMiekka(rz);
         return `Jesteś doświadczonym analitykiem giełdowym. Oceń spółkę ${opis}
 
 Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych i rekomendacji — z możliwie najnowszych.
@@ -351,6 +397,7 @@ ${c.pola}
         if (lista.length === 1) {
             const n = lista[0].n, m = lista[0].model;
             Object.values(n.oceny).forEach((o) => { o.glosy = [{ model: m, ocena: o.ocena, pewnosc: o.pewnosc, uzasadnienie: o.uzasadnienie }]; o.zgoda = 1; });
+            n.kurs.forEach((x) => { x.model = m; });
             return Object.assign(n, { modele: [m] });
         }
         const oceny = {}, ryzyka = {};
@@ -375,6 +422,7 @@ ${c.pola}
         const wz = glos(ns.map((n) => ({ ocena: n.wzrost.ocena })), (a, b) => (PUNKT[a] || 0) - (PUNKT[b] || 0));
         return {
             oceny, ryzyka, modele: lista.map((o) => o.model),
+            kurs: lista.flatMap((o) => o.n.kurs.map((x) => Object.assign({ model: o.model }, x))),     // każdy model osobno — to wyjaśnienie, nie głosowanie
             model: pierwszy((n) => n.model).model, czynniki: unikalne(ns.flatMap((n) => n.czynniki)), segmenty: pierwszy((n) => n.segmenty.length).segmenty,
             swot: { mocne: sw("mocne"), slabe: sw("slabe"), szanse: sw("szanse"), zagrozenia: sw("zagrozenia") },
             kpi: unikalne(ns.flatMap((n) => n.kpi)), obietnice: ns.flatMap((n) => n.obietnice).filter((p, i, a) => a.findIndex((x) => klucz(x.obietnica) === klucz(p.obietnica)) === i),
@@ -386,7 +434,7 @@ ${c.pola}
     /** Analiza miękka spółki z wpisu (jeden model albo konsensus kilku) albo null. */
     const dane = (wpis) => agreguj(odpowiedzi(wpis));
 
-    const API = { resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
