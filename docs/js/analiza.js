@@ -8,7 +8,11 @@
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* tryb prywatny */ } };
     const ID = RYNEK + ":" + T;
-    const moje = () => (load(KEY, {})[ID]) || { t: {}, r: {}, notatki: "", wycena: {} };
+    const moje = () => {
+        const my = Object.assign({ t: {}, r: {}, d: {}, rd: {}, notatki: "", wycena: {} }, load(KEY, {})[ID]);
+        Object.keys(my.t).forEach((k) => { if (my.t[k] && !my.d[k]) my.d[k] = "ja"; });       // dawne zaznaczenia = decyzje użytkownika
+        return my;
+    };
     const zapiszMoje = (zm) => { const all = load(KEY, {}); all[ID] = Object.assign(moje(), zm); save(KEY, all); };
     $("wroc").href = $("nav-skaner").href = "index.html?r=" + RYNEK.toLowerCase();
     if (!T) { $("blad").hidden = false; $("blad").textContent = "Brak symbolu spółki w adresie."; return; }
@@ -228,57 +232,78 @@
             ["niecykliczna", "Wyniki nie zależą głównie od cyklu", "Wzrost organiczny, a nie chwilowo dobre warunki (np. banki przy wysokich stopach)."],
         ]],
     ];
-    // ---------- odpowiedź AI: oceny z bloku JSON obok ocen użytkownika ----------
+    // ---------- analiza miękka: JSON od AI → kafelki do akceptacji ----------
     const AI_ST = { tak: "ok", czesciowo: "czesc", nie: "nie", nie_wiem: "brak" };
     const AI_TXT = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiem" };
+    const PEW_TXT = { wysoka: "pewność wysoka", srednia: "pewność średnia", niska: "pewność niska", "": "" };
     const RYZ_TXT = { nie: "nie dotyczy", przejsciowe: "wpływ przejściowy", trwale: "wpływ trwały", "": "nie oceniono" };
     const RYZ_ST = { nie: "ok", przejsciowe: "czesc", trwale: "nie", "": "brak" };
-    function aiWidok(tekst) {
-        if (!tekst || !tekst.trim()) return "";
-        const z = AI.znajdzJSON(tekst);
-        if (!z) return '<p class="uwagi">Nie znalazłem w odpowiedzi bloku ```json z ocenami. Skopiuj aktualny prompt (prosi o ten blok na końcu) albo dopisz do rozmowy z AI: „dodaj na końcu blok JSON w formacie z promptu”.</p>';
-        const a = AI.normalizuj(z.dane), my = moje(), pk = AI.punkty(a);
+    const OPIS_PYT = Object.fromEntries(PYTANIA.flatMap((g) => g[1]).map(([k, , o]) => [k, o]));
+    const aiDane = () => { const my = moje(), z = my.ai ? AI.znajdzJSON(my.ai) : null; return z ? AI.normalizuj(z.dane) : null; };
+    const licznikTxt = () => {
+        const my = moje(), d = my.d || {}, n = AI.PYT_AI.length;
+        const tak = AI.PYT_AI.filter(([k]) => d[k] && my.t[k]).length, czeka = AI.PYT_AI.filter(([k]) => !d[k]).length;
+        return `${tak} z ${n}` + (czeka ? ` · do decyzji: ${czeka}` : " · wszystko rozstrzygnięte");
+    };
+    function aiWidok() {
+        const my = moje(), d = my.d || {}, rd = my.rd || {};
+        const z = my.ai ? AI.znajdzJSON(my.ai) : null, a = z ? AI.normalizuj(z.dane) : null;
         const ik = (st) => { const s = STATUS[st] || STATUS.brak; return `<span class="ik ${s.k}" aria-hidden="true">${s.i}</span>`; };
-        const karty = AI.PYT_AI.map(([k, n]) => {
-            const o = a.oceny[k] || { ocena: "nie_wiem", uzasadnienie: "AI nie oceniło", pewnosc: "" };
-            const moja = !!my.t[k];
-            const zgoda = o.ocena === "tak" ? (moja ? "zgodne z Twoją oceną" : `<button class="link" data-ai-tick="${k}">Zaznacz u siebie</button>`)
-                : o.ocena === "nie" && moja ? '<span class="minus">AI się nie zgadza — sprawdź</span>' : moja ? "u Ciebie zaznaczone" : "u Ciebie niezaznaczone";
-            return `<div class="ai-karta ${STATUS[AI_ST[o.ocena]].k}">${ik(AI_ST[o.ocena])}<div><b>${esc(n)}</b> <small class="mut">AI: ${AI_TXT[o.ocena]}${o.pewnosc ? ", pewność " + esc(o.pewnosc) : ""}</small>
-                <p>${esc(o.uzasadnienie)}</p><small class="mut">${zgoda}</small></div></div>`;
+        const blad = my.ai && !a ? '<p class="uwagi">Nie znalazłem w wklejonym tekście JSON-a z polem „oceny”. Skopiuj aktualny prompt — prosi AI wyłącznie o JSON — albo dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”.</p>' : "";
+        const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut">Źródła: ${o.zrodla.map((x) => /^https?:\/\//.test(x) ? `<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}</a>` : esc(x)).join(" · ")}</small>` : "";
+        const dodatki = (k) => a && k === "model" && a.model ? `<p><b>Model:</b> ${esc(a.model)}</p>`
+            : a && k === "czynniki" && a.czynniki.length ? `<p><b>Czynniki:</b> ${a.czynniki.map(esc).join(" · ")}</p>` : "";
+        // kafelki do decyzji: wszystko, czego AI nie rozstrzygnęło na pewno (i pytania o Twoje zrozumienie)
+        const czeka = AI.PYT_AI.filter(([k]) => !d[k]).map(([k, n]) => {
+            const o = a && a.oceny[k];
+            return `<div class="ai-karta ${o ? STATUS[AI_ST[o.ocena]].k : ""}">${o ? ik(AI_ST[o.ocena]) : ik("brak")}<div>
+                <b>${esc(n)}</b> ${o ? `<small class="mut">AI: ${AI_TXT[o.ocena]}${o.pewnosc ? " · " + PEW_TXT[o.pewnosc] : ""}</small>` : ""}
+                <p>${o ? esc(o.uzasadnienie || "AI nie podało uzasadnienia") : esc(OPIS_PYT[k] || "")}</p>${dodatki(k)}${zrodla(o)}
+                <div class="ai-dec"><button data-dec="${k}:tak">✓ Potwierdzam</button><button data-dec="${k}:nie">✕ Nie</button></div></div></div>`;
         }).join("");
-        const KOL = ["var(--s1)", "var(--s2)", "color-mix(in srgb, var(--s1) 55%, var(--karta))", "color-mix(in srgb, var(--s2) 55%, var(--karta))", "color-mix(in srgb, var(--s1) 30%, var(--karta))", "var(--siatka)"];
-        const sum = a.segmenty.reduce((x, s) => x + s.udzial, 0) || 1;
-        const segmenty = a.segmenty.length ? `<h3 style="margin-top:14px">Skąd przychody</h3>
-            <div class="pasek-b">${a.segmenty.map((s, i) => `<i style="width:${s.udzial / Math.max(sum, 100) * 100}%;background:${KOL[Math.min(i, KOL.length - 1)]}" data-tip="${esc(s.nazwa + ": " + num(s.udzial, 1) + "%")}"></i>`).join("")}</div>
-            <div class="leg-b">${a.segmenty.map((s, i) => `<span style="--k:${KOL[Math.min(i, KOL.length - 1)]}">${esc(s.nazwa)} · ${num(s.udzial, 1)}%</span>`).join("")}</div>` : "";
-        const ryz = AI.RYZ_AI.filter((k) => a.ryzyka[k]).map((k) => {
-            const r = a.ryzyka[k], nazwa = (RYZYKA.find((x) => x[0] === k) || [k, k])[1], moja = (my.r || {})[k] || "";
-            const akcja = r.ocena && r.ocena !== moja ? `<button class="link" data-ai-ryz="${k}:${r.ocena}">Przyjmij</button>` : r.ocena ? '<small class="mut">zgodne z Twoją oceną</small>' : "";
-            return `<div class="check">${ik(RYZ_ST[r.ocena])}<div class="opis">${esc(nazwa)} — AI: ${RYZ_TXT[r.ocena]}<small>${esc(r.uzasadnienie)}</small></div><div class="wart"><small class="mut">Ty: ${RYZ_TXT[moja]}</small><br>${akcja}</div></div>`;
+        const przyjete = AI.PYT_AI.filter(([k]) => d[k]).map(([k, n]) => {
+            const o = a && a.oceny[k];
+            return `<div class="check">${ik(my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
+                <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`;
         }).join("");
-        const swotKol = [["mocne", "Mocne strony", "dobry"], ["slabe", "Słabe strony", "zly"], ["szanse", "Szanse", "dobry"], ["zagrozenia", "Zagrożenia", "zly"]];
-        const swot = swotKol.some(([k]) => a.swot[k].length) ? `<h3 style="margin-top:14px">SWOT</h3><div class="swot">${swotKol.map(([k, n, kl]) =>
-            `<div class="swot-pole ${kl}"><b>${n}</b><ul>${a.swot[k].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>` : "";
-        const ZW = { tak: ["ok", "dowiezione"], nie: ["nie", "niedowiezione"], w_toku: ["brak", "w toku"] };
-        const obietnice = a.obietnice.length ? `<h3 style="margin-top:14px">Obietnice zarządu</h3><div class="tabela-wrap"><table class="tab-mala"><tbody>${a.obietnice.map((p) =>
-            `<tr><td>${ik(ZW[p.wynik][0])}</td><td>${esc(p.data)}</td><td>${esc(p.obietnica)}</td><td class="mut">${ZW[p.wynik][1]}</td></tr>`).join("")}</tbody></table></div>
-            <button class="link" id="ai-dziennik">Dopisz obietnice do dziennika poniżej</button>` : "";
-        const kpi = a.kpi.length ? `<h3 style="margin-top:14px">Co śledzić w raportach kwartalnych</h3><ul class="ai-kpi">${a.kpi.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-        const w = a.wzrost;
-        const nieWzgl = AI.PYT_AI.filter(([k]) => a.oceny[k] && a.oceny[k].ocena === "tak" && !my.t[k]).length;
-        return `<div class="ai-wynik">
-            <div class="ai-nag"><div class="liczba"><small>Ocena miękka AI</small><b>${num(pk.suma, 1)} / ${pk.max}</b><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
-              <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div>
-              ${nieWzgl ? `<button class="glowny" id="ai-wszystkie">Zaznacz u siebie wszystkie „tak” AI (${nieWzgl})</button>` : ""}</div>
-            ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
-            <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To podpowiedź AI — nie zmienia werdyktu; o biznesie decydujesz Ty, zaznaczając pola wyżej.</p>
-            <div class="ai-siatka">${karty}</div>${segmenty}
-            ${ryz ? `<h3 style="margin-top:14px">Ryzyka według AI</h3>${ryz}` : ""}${swot}${obietnice}${kpi}</div>`;
+        let reszta = "";
+        if (a) {
+            const pk = AI.punkty(a), w = a.wzrost;
+            const KOL = ["var(--s1)", "var(--s2)", "color-mix(in srgb, var(--s1) 55%, var(--karta))", "color-mix(in srgb, var(--s2) 55%, var(--karta))", "color-mix(in srgb, var(--s1) 30%, var(--karta))", "var(--siatka)"];
+            const sum = a.segmenty.reduce((x, s) => x + s.udzial, 0) || 1;
+            const segmenty = a.segmenty.length ? `<h3 style="margin-top:14px">Skąd przychody</h3>
+                <div class="pasek-b">${a.segmenty.map((s, i) => `<i style="width:${s.udzial / Math.max(sum, 100) * 100}%;background:${KOL[Math.min(i, KOL.length - 1)]}" data-tip="${esc(s.nazwa + ": " + num(s.udzial, 1) + "%")}"></i>`).join("")}</div>
+                <div class="leg-b">${a.segmenty.map((s, i) => `<span style="--k:${KOL[Math.min(i, KOL.length - 1)]}">${esc(s.nazwa)} · ${num(s.udzial, 1)}%</span>`).join("")}</div>` : "";
+            const ryz = AI.RYZ_AI.filter(([k]) => a.ryzyka[k]).map(([k, nazwa]) => {
+                const r = a.ryzyka[k], moja = (my.r || {})[k] || "";
+                const akcja = rd[k] === "auto" ? '<small class="mut">przyjęte automatycznie</small>' : r.ocena && r.ocena !== moja ? `<button class="link" data-ai-ryz="${k}:${r.ocena}">Przyjmij</button>` : r.ocena ? '<small class="mut">zgodne z Twoją oceną</small>' : "";
+                return `<div class="check">${ik(RYZ_ST[r.ocena])}<div class="opis">${esc(nazwa)} — AI: ${RYZ_TXT[r.ocena]}${r.pewnosc ? ` <span class="mut">(${PEW_TXT[r.pewnosc]})</span>` : ""}<small>${esc(r.uzasadnienie)}</small></div><div class="wart"><small class="mut">Krok 6: ${RYZ_TXT[moja]}</small><br>${akcja}</div></div>`;
+            }).join("");
+            const swotKol = [["mocne", "Mocne strony", "dobry"], ["slabe", "Słabe strony", "zly"], ["szanse", "Szanse", "dobry"], ["zagrozenia", "Zagrożenia", "zly"]];
+            const swot = swotKol.some(([k]) => a.swot[k].length) ? `<h3 style="margin-top:14px">SWOT</h3><div class="swot">${swotKol.map(([k, n, kl]) =>
+                `<div class="swot-pole ${kl}"><b>${n}</b><ul>${a.swot[k].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>` : "";
+            const ZW = { tak: ["ok", "dowiezione"], nie: ["nie", "niedowiezione"], w_toku: ["brak", "w toku"] };
+            const obietnice = a.obietnice.length ? `<h3 style="margin-top:14px">Obietnice zarządu</h3><div class="tabela-wrap"><table class="tab-mala"><tbody>${a.obietnice.map((p) =>
+                `<tr><td>${ik(ZW[p.wynik][0])}</td><td>${esc(p.data)}</td><td>${esc(p.obietnica)}</td><td class="mut">${ZW[p.wynik][1]}</td></tr>`).join("")}</tbody></table></div>
+                <button class="link" id="ai-dziennik">Dopisz obietnice do dziennika poniżej</button>` : "";
+            const kpi = a.kpi.length ? `<h3 style="margin-top:14px">Co śledzić w raportach kwartalnych</h3><ul class="ai-kpi">${a.kpi.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+            const pr = a.prognoza, wl = moje().wycena || {};
+            const prognoza = ok(pr.zysk) || ok(pr.wzrost) ? `<h3 style="margin-top:14px">Prognoza zysku (spoza sprawozdań)</h3>
+                <div class="check">${ik("brak")}<div class="opis">${ok(pr.zysk) ? `zysk netto na następny rok ${num(pr.zysk, 0)} mln ${WAL === "USD" ? "USD" : "zł"}` : ""}${ok(pr.zysk) && ok(pr.wzrost) ? " · " : ""}${ok(pr.wzrost) ? `wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""}<small>${esc(pr.zrodlo || "bez źródła")} — sprawdź datę i źródło, zanim użyjesz</small></div>
+                <div class="wart">${(ok(pr.zysk) && wl.zysk === pr.zysk * 1e6) || (!ok(pr.zysk) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100) ? '<small class="mut">użyte w wycenie</small>' : '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>'}</div></div>` : "";
+            reszta = `<div class="ai-nag"><div class="liczba"><small>Ocena miękka AI</small><b>${num(pk.suma, 1)} / ${pk.max}</b><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
+                  <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div></div>
+                ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
+                <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
+            reszta = { gora: reszta, dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + swot + obietnice + kpi };
+        }
+        return `${blad}<div class="ai-wynik">${reszta.gora || ""}
+            ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt powyżej."}</p><div class="ai-siatka">${czeka}</div>` : ""}
+            ${przyjete ? `<h3 style="margin-top:14px">Rozstrzygnięte</h3>${przyjete}` : ""}${reszta.dol || ""}</div>`;
     }
 
     function krok4() {
-        const my = moje(), wsz = PYTANIA.flatMap((g) => g[1]), zazn = wsz.filter((p) => my.t[p[0]]).length, stanAI = stanMiekki();
+        const my = moje(), stanAI = stanMiekki();
         const dzw = O.historia[2];
         const n = K.n || T;
         const W = O.skaner || [], wart = (i) => W[i] && W[i].v != null ? W[i].v : null, wyc = O.wycena || {};
@@ -287,43 +312,23 @@
             ok(wart(1)) ? `EBIT na akcję ${pct(wart(1))} rocznie` : null,
             ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
         ].filter(Boolean).join(", ");
-        const prompt = `Jesteś doświadczonym analitykiem giełdowym. Przeanalizuj spółkę ${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}
-
-Odpowiedz konkretnie, w punktach, osobno na każde pytanie:
-1. Model biznesowy: na czym spółka zarabia, kto jest klientem, jakie segmenty dają większość przychodów i zysku?
-2. Rynek: czy rynek, na którym działa, rośnie i jakie są długoterminowe prognozy jego wzrostu?
-3. Pozycja: czy rdzeń biznesu to monopol lub oligopol? Kto jest głównym konkurentem i jaki ma udział?
-4. Fosa: czy spółka ma konkretną przewagę konkurencyjną (wyłączność, efekt sieciowy, marka, koszty zmiany dostawcy)? Na ile trwałą?
-5. Przychody powtarzalne: jaka część przychodów się powtarza (serwis, materiały zużywalne, abonamenty)?
-6. Pole do wzrostu: czy ekspansja zagraniczna się udaje albo jak daleko jest sufit wzrostu na obecnym rynku?
-7. Zarząd: jakie cele i prognozy zarząd ogłaszał w ostatnich latach i czy je dowiózł?
-8. Ryzyka: wejście silnego zagranicznego konkurenta, zmiany regulacyjne, kursy walut, afery wizerunkowe — co z tego realnie dotyczy spółki i czy byłoby przejściowe, czy trwałe?
-9. Cykliczność: czy wyniki zależą od cyklu koniunkturalnego lub chwilowo dobrych warunków?
-10. Analiza SWOT.
-11. Podsumowanie: czy dalszy wzrost przychodów i zysku operacyjnego jest możliwy do utrzymania przez kolejne 3–5 lat? Jakie wskaźniki warto śledzić w raportach kwartalnych?
-
-Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost — nie zmyślaj liczb.
-
-${AI.instrukcjaJSON()}`;
+        const prompt = AI.prompt(`${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`);
         const q = encodeURIComponent;
         const linki = RYNEK === "GPW"
             ? [["Biznesradar — raporty", `https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/${q(T)}`], ["Biznesradar — rekomendacje", `https://www.biznesradar.pl/rekomendacje-spolki/${q(T)}`], ["Bankier — profil", `https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=${q(T)}`], ["Prezentacja wynikowa", `https://www.google.com/search?q=${q(n + " prezentacja wynikowa")}`], ["YouTube — wywiady i konferencje", `https://www.youtube.com/results?search_query=${q(n + " prezes wywiad wyniki")}`]]
             : [["SEC — raporty", `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company=&CIK=${q(T)}&type=10-K`], ["Investor relations", `https://www.google.com/search?q=${q(n + " investor relations presentation")}`], ["Konferencja wynikowa", `https://www.youtube.com/results?search_query=${q(n + " earnings call")}`], ["Rekomendacje analityków", `https://finviz.com/quote.ashx?t=${q(T)}`]];
-        const grupy = PYTANIA.map(([g, lista]) => `<h3 style="margin-top:14px">${esc(g)}</h3><div class="pytania">${lista.map(([k, t, o]) =>
-            `<label class="tick"><input type="checkbox" data-tick="${k}" ${my.t[k] ? "checked" : ""}><span><b>${esc(t)}</b><small>${esc(o)}</small></span></label>`).join("")}
-            ${g === "Właściwości biznesu" ? `<div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych (krok 2): ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>` : ""}
-            ${g === "Zrozumienie i zarząd" && K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`).join("");
-        return krok(5, "k4", "Biznes i przyszłość — Twoja ocena", null,
-            `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie da się policzyć — zaznacz to, co potwierdzisz w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
-            `<p>Potwierdzone: <span class="licznik" id="licznik">${zazn} z ${wsz.length}</span></p>${grupy}
-             <h3 style="margin-top:18px">Zapytaj AI (ChatGPT, Claude, Gemini…)</h3>
-             <p class="mut male">Jeden gotowy prompt: model biznesowy, rynek, przewaga, ryzyka i SWOT, a na końcu blok z ocenami. Skopiuj, wklej do AI, a całą odpowiedź wklej niżej — zapisze się przy spółce, a aplikacja pokaże oceny AI obok Twoich. Traktuj AI jak lepszą wyszukiwarkę: sprawdzaj liczby; o ocenie decydujesz Ty.</p>
-             ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nową odpowiedź w miejsce starej.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt pomoże sprawdzić, czy ma też przewagę w samym biznesie.</p>' : ""}
-             <details class="prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary>Prompt do AI${stanAI.s === "ok" ? " — odpowiedź z tego kwartału już jest, rozwiń, by uruchomić ponownie" : ""}</summary>
-             <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div></details>
-             <h3 style="margin-top:14px">Odpowiedź AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
-             <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI — zapisze się automatycznie w tej przeglądarce.">${esc(my.ai || "")}</textarea>
-             <div id="ai-wynik">${aiWidok(my.ai)}</div>
+        const auto = `<div class="pytania" style="margin-top:12px"><div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych (krok 2): ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>
+            ${K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`;
+        return krok(5, "k4", "Biznes i przyszłość — analiza miękka", null,
+            `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie ma w sprawozdaniach — sprawdzamy w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
+            `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span></p>
+             ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
+             <details class="prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary>Prompt do AI (ChatGPT, Claude, Gemini…)${stanAI.s === "ok" ? " — odpowiedź z tego kwartału już jest, rozwiń, by uruchomić ponownie" : ""}</summary>
+               <p class="mut male">Wszystkie pytania z tego kroku i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu, segmenty, SWOT, prognoza zysku. AI zwraca sam JSON; pewne odpowiedzi przyjmą się automatycznie, reszta trafi do kafelków poniżej.</p>
+               <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
+               <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
+               <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea></details>
+             <div id="ai-wynik">${aiWidok()}</div>${auto}
              <h3 style="margin-top:18px">Gdzie szukać informacji</h3><div class="linki">${linki.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>
              <h3 style="margin-top:18px">Dziennik: prognozy i obietnice zarządu</h3>
              <p class="mut male">Notuj konkretne liczby i deklaracje z konferencji i wywiadów (z datą) — po kilku kwartałach sprawdzisz, czy zarząd je dowiózł. Zapis tylko w tej przeglądarce.</p>
@@ -344,7 +349,7 @@ ${AI.instrukcjaJSON()}`;
         return krok(6, "k5", "Ryzyka — przejściowe czy trwałe?", st,
             `<b>Zasada:</b> niepokój powinny budzić tylko informacje, które mają <b>realny</b> potencjał do <b>trwałego</b> obniżenia przychodów, zysków lub tempa rozwoju. Wszystko inne to typowe przeszkody, które napotyka każdy biznes. Zrozumienie spółki pozwala odróżnić spadek kursu z gorszego sentymentu od trwałego problemu.`,
             RYZYKA.map(([k, t, o]) => `<div class="check"><span class="ik ${my.r[k] === "trwale" ? "zly" : my.r[k] === "przejsciowe" ? "uwaga" : my.r[k] ? "dobry" : "brak"}" aria-hidden="true">${my.r[k] === "trwale" ? "!" : my.r[k] === "przejsciowe" ? "◐" : my.r[k] ? "✓" : "?"}</span>
-              <div class="opis">${esc(t)}${o ? `<small>${esc(o)}</small>` : ""}</div>
+              <div class="opis">${esc(t)}${o ? `<small>${esc(o)}</small>` : ""}${(my.rd || {})[k] === "auto" ? '<small class="mut">przyjęte automatycznie z analizy AI (pewność wysoka)</small>' : ""}</div>
               <div><select data-ryzyko="${k}" aria-label="${esc(t)}"><option value="">nie oceniono</option><option value="nie"${my.r[k] === "nie" ? " selected" : ""}>nie dotyczy</option><option value="przejsciowe"${my.r[k] === "przejsciowe" ? " selected" : ""}>wpływ przejściowy</option><option value="trwale"${my.r[k] === "trwale" ? " selected" : ""}>wpływ trwały</option></select></div></div>`).join(""));
     }
 
@@ -450,7 +455,7 @@ ${AI.instrukcjaJSON()}`;
         const kroki = [["Skaner", O.skaner_ok === 4 ? "dobry" : O.skaner_ok === 3 ? "uwaga" : "zly"],
             ["Historia", ikona(zbiorczy(O.historia.slice(0, 3).map((c) => c.s))).k],
             ["Sprawozdania", O.sprawozdania ? ikona(zbiorczy(O.sprawozdania.kontrole.map((c) => c.s))).k : "brak"], ["Kurs", ikona(O.historia[3].s).k],
-            ["Biznes", { ok: "dobry", stara: "uwaga", brak: "neutr" }[stanMiekki().s]], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
+            ["Biznes", stanMiekki().s === "ok" ? (stanMiekki().czeka ? "uwaga" : "dobry") : stanMiekki().s === "stara" ? "uwaga" : "neutr"], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
         const pf = load(KEY_PF, { pozycje: [] }), wPf = (pf.pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
         const obs = load(KEY_OBS, []), wObs = obs.includes(ID);
         let zdanie = wd.o;
@@ -475,34 +480,7 @@ ${AI.instrukcjaJSON()}`;
     }
 
     function podlacz() {
-        document.querySelectorAll("[data-tick]").forEach((el) => el.addEventListener("change", () => {
-            const my = moje(); my.t[el.dataset.tick] = el.checked; zapiszMoje({ t: my.t });
-            $("licznik").textContent = Object.values(my.t).filter(Boolean).length + " z " + PYTANIA.flatMap((g) => g[1]).length;
-        }));
-        $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
-        $("ai").addEventListener("input", (e) => { const d = new Date().toISOString().slice(0, 10); zapiszMoje({ ai: e.target.value, ai_data: d, ai_kw: kwartal() }); $("ai-data").textContent = e.target.value ? "zapisano " + d : ""; $("ai-wynik").innerHTML = aiWidok(e.target.value); $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc); });
-        const zaznaczTick = (k) => { const my = moje(); my.t[k] = true; zapiszMoje({ t: my.t }); const el = document.querySelector(`[data-tick="${k}"]`); if (el) el.checked = true; };
-        $("ai-wynik").addEventListener("click", (e) => {
-            const t = e.target.closest("[data-ai-tick]"), r = e.target.closest("[data-ai-ryz]");
-            if (t) zaznaczTick(t.dataset.aiTick);
-            else if (r) { const [k, v] = r.dataset.aiRyz.split(":"), my = moje(); my.r[k] = v; zapiszMoje({ r: my.r }); $("k5").outerHTML = krok5(); podlacz5(); }
-            else if (e.target.id === "ai-wszystkie") { const a = AI.znajdzJSON($("ai").value); if (a) Object.entries(AI.normalizuj(a.dane).oceny).forEach(([k, o]) => { if (o.ocena === "tak") zaznaczTick(k); }); }
-            else if (e.target.id === "ai-dziennik") {
-                const a = AI.znajdzJSON($("ai").value); if (!a) return;
-                const linie = AI.normalizuj(a.dane).obietnice.map((p) => `${p.data} — ${p.obietnica} (${{ tak: "dowiezione", nie: "niedowiezione", w_toku: "w toku" }[p.wynik]}, wg AI)`);
-                const n = $("notatki"), nowe = linie.filter((l) => !n.value.includes(l));
-                if (nowe.length) { n.value = (n.value ? n.value.replace(/\s*$/, "\n") : "") + nowe.join("\n"); zapiszMoje({ notatki: n.value }); }
-                e.target.textContent = nowe.length ? `Dopisano ${nowe.length} ✓` : "Już są w dzienniku ✓";
-                return;
-            } else return;
-            $("ai-wynik").innerHTML = aiWidok($("ai").value);
-            $("licznik").textContent = Object.values(moje().t).filter(Boolean).length + " z " + PYTANIA.flatMap((g) => g[1]).length;
-        });
-        $("kopiuj").addEventListener("click", () => {
-            const b = $("kopiuj"), t = $("prompt").textContent;
-            const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
-            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
-        });
+        podlacz4();
         const wyc = () => {
             const z = parseFloat($("w-zysk").value), g = parseFloat($("w-wzrost").value), my = moje().wycena || {};
             const d = O.wycena || {};
@@ -520,12 +498,56 @@ ${AI.instrukcjaJSON()}`;
         });
         podlacz5();
     }
+    function odswiez4() {
+        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt();
+        $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc);
+        $("k5").outerHTML = krok5(); podlacz5();
+    }
+    function podlacz4() {
+        $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
+        $("ai").addEventListener("input", (e) => {
+            const d = new Date().toISOString().slice(0, 10), my = moje();
+            const z = e.target.value ? AI.znajdzJSON(e.target.value) : null;
+            const zm = z ? AI.zastosuj(AI.normalizuj(z.dane), my) : {};
+            zapiszMoje(Object.assign({ ai: e.target.value, ai_data: d, ai_kw: kwartal() }, zm));
+            $("ai-data").textContent = e.target.value ? "zapisano " + d : "";
+            odswiez4();
+        });
+        $("ai-wynik").addEventListener("click", (e) => {
+            const dec = e.target.closest("[data-dec]"), cof = e.target.closest("[data-cofnij]"), r = e.target.closest("[data-ai-ryz]");
+            const my = moje(); my.d = my.d || {}; my.rd = my.rd || {};
+            if (dec) { const [k, v] = dec.dataset.dec.split(":"); my.t[k] = v === "tak"; my.d[k] = "ja"; zapiszMoje({ t: my.t, d: my.d }); }
+            else if (cof) { delete my.d[cof.dataset.cofnij]; my.t[cof.dataset.cofnij] = false; zapiszMoje({ t: my.t, d: my.d }); }
+            else if (r) { const [k, v] = r.dataset.aiRyz.split(":"); my.r[k] = v; my.rd[k] = "ja"; zapiszMoje({ r: my.r, rd: my.rd }); }
+            else if (e.target.id === "ai-prognoza") {
+                const a = aiDane(); if (!a) return;
+                const w = Object.assign({}, my.wycena);
+                if (ok(a.prognoza.zysk)) w.zysk = a.prognoza.zysk * 1e6;
+                if (ok(a.prognoza.wzrost)) w.wzrost = a.prognoza.wzrost / 100;
+                zapiszMoje({ wycena: w }); rysujWycene();
+            } else if (e.target.id === "ai-dziennik") {
+                const a = aiDane(); if (!a) return;
+                const linie = a.obietnice.map((p) => `${p.data} — ${p.obietnica} (${{ tak: "dowiezione", nie: "niedowiezione", w_toku: "w toku" }[p.wynik]}, wg AI)`);
+                const n = $("notatki"), nowe = linie.filter((l) => !n.value.includes(l));
+                if (nowe.length) { n.value = (n.value ? n.value.replace(/\s*$/, "\n") : "") + nowe.join("\n"); zapiszMoje({ notatki: n.value }); }
+                e.target.textContent = nowe.length ? `Dopisano ${nowe.length} ✓` : "Już są w dzienniku ✓";
+                return;
+            } else return;
+            odswiez4();
+        });
+        $("kopiuj").addEventListener("click", () => {
+            const b = $("kopiuj"), t = $("prompt").textContent;
+            const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+            (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
+        });
+    }
     function podlacz5() {
         document.querySelectorAll("[data-ryzyko]").forEach((el) => {
             if (el.dataset.ok) return; el.dataset.ok = 1;
             el.addEventListener("change", () => {
-                const my = moje(); if (el.value) my.r[el.dataset.ryzyko] = el.value; else delete my.r[el.dataset.ryzyko];
-                zapiszMoje({ r: my.r }); $("k5").outerHTML = krok5(); podlacz5();
+                const my = moje(); my.rd = my.rd || {}; const k = el.dataset.ryzyko;
+                if (el.value) { my.r[k] = el.value; my.rd[k] = "ja"; } else { delete my.r[k]; delete my.rd[k]; }
+                zapiszMoje({ r: my.r, rd: my.rd }); $("k5").outerHTML = krok5(); podlacz5();
             });
         });
     }

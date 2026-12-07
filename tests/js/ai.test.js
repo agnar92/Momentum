@@ -34,8 +34,34 @@ test("normalizuj: oceny, ryzyka, segmenty, obietnice", () => {
     assert.strictEqual(n.wzrost.przychody, 12);
 });
 
-test("punkty: tak 1, częściowo ½, reszta 0, max 8", () => {
-    assert.deepStrictEqual(AI.punkty(AI.normalizuj(JSON_AI)), { suma: 1.5, max: 8, ocenione: 4 });
+test("punkty: tak 1, częściowo ½, reszta 0, max 10 (wszystkie pytania kroku 5)", () => {
+    assert.deepStrictEqual(AI.punkty(AI.normalizuj(JSON_AI)), { suma: 1.5, max: 10, ocenione: 4 });
+});
+
+test("prompt: sam JSON, wszystkie pytania kroku 5 i ryzyka", () => {
+    const p = AI.prompt("Test SA (TST, GPW).");
+    assert.match(p, /WYŁĄCZNIE jednym poprawnym obiektem JSON/);
+    for (const [k] of AI.PYT_AI.concat(AI.RYZ_AI)) assert.ok(p.includes(`"${k}"`), k);
+    assert.ok(p.includes("prognoza_zysku") && p.includes("prognozy_zarzadu"));
+});
+
+test("zastosuj: pewne przyjmuje automatycznie, reszta czeka, decyzji użytkownika nie rusza", () => {
+    const n = AI.normalizuj({
+        oceny: {
+            rynek: { ocena: "tak", pewnosc: "wysoka" }, fosa: { ocena: "nie", pewnosc: "Wysoka" }, pole: { ocena: "częściowo", pewnosc: "wysoka" },
+            zarzad: { ocena: "tak", pewnosc: "średnia" }, model: { ocena: "tak", pewnosc: "wysoka" }, monopol: { ocena: "nie", pewnosc: "wysoka" },
+        },
+        ryzyka: { waluty: { ocena: "nie dotyczy", pewnosc: "wysoka" }, konkurent: { ocena: "trwałe", pewnosc: "niska" } },
+    });
+    const my = { t: { monopol: true, pole: true }, d: { monopol: "ja", pole: "auto" }, r: {}, rd: {} };
+    const z = AI.zastosuj(n, my);
+    assert.deepStrictEqual(z.d, { rynek: "auto", fosa: "auto", monopol: "ja" });   // pole: częściowo → wraca do decyzji; model zawsze ręcznie
+    assert.strictEqual(z.t.rynek, true);
+    assert.strictEqual(z.t.fosa, false);
+    assert.strictEqual(z.t.monopol, true);                                          // AI mówi „nie”, ale zdecydował użytkownik
+    assert.strictEqual(z.t.pole, false);
+    assert.deepStrictEqual(z.r, { waluty: "nie" });
+    assert.deepStrictEqual(z.rd, { waluty: "auto" });
 });
 
 test("stan: brak, aktualna i wygasła po nowym kwartale", () => {
@@ -44,6 +70,7 @@ test("stan: brak, aktualna i wygasła po nowym kwartale", () => {
     const wpis = { ai: tekst, ai_data: "2026-12-07", ai_kw: "2026-09-30" };
     assert.strictEqual(AI.stan(wpis, "2026-09-30").s, "ok");
     assert.strictEqual(AI.stan(wpis, "2026-09-30").pk.suma, 1.5);
+    assert.strictEqual(AI.stan(wpis, "2026-09-30").czeka, 10);
     assert.strictEqual(AI.stan(wpis, "2026-12-31").s, "stara");
     // starszy zapis bez ai_kw — granicą jest data zapisu
     assert.strictEqual(AI.stan({ ai: "x", ai_data: "2026-12-07" }, "2026-09-30").s, "ok");
