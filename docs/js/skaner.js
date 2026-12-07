@@ -135,12 +135,13 @@
         $("ile").textContent = v.length + " z " + rows.length + " spółek";
         const wal = PROGI[rynek].waluta;
         const kom = (s, wartoscTxt) => `<span class="${s === "ok" ? "plus" : s === "nie" ? "minus" : "mut"}">${wartoscTxt}</span>`;
+        const analizy = load("fundamenta_analiza_v1", {});
         $("lista").innerHTML = v.map((r) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
-              <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}</td>
+              <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}</td>
               <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>

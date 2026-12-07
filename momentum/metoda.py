@@ -684,7 +684,14 @@ def wiersz_listy(karta, o, rynek):
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
-                wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata])
+                wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
+                kw=ostatni_kwartal(karta))
+
+
+def ostatni_kwartal(karta):
+    """Koniec ostatniego kwartału w danych — po nowym raporcie kwartalnym (konferencji zarządu) analiza miękka wygasa."""
+    q = [r[0] for r in ((karta.get("hist") or {}).get("q") or []) if r and r[0]]
+    return max(q) if q else None
 
 
 def oznacz_krotka(rows):

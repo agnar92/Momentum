@@ -17,6 +17,8 @@
     const rokEt = (d) => d ? d.slice(0, 4) : "";
     const mies = (d) => d ? d.slice(5, 7) + "." + d.slice(0, 4) : "";
     const ikona = (s) => (STATUS[s] || STATUS.brak);
+    const kwartal = () => { const q = ((K.hist || {}).q || []).map((r) => r[0]).filter(Boolean).sort(); return q.length ? q[q.length - 1] : null; };
+    const stanMiekki = () => AI.stan(moje(), kwartal());
 
     function check(c, wartoscHTML, opis, slownik) {
         const s = (slownik || STATUS)[c.s] || STATUS.brak;
@@ -226,8 +228,57 @@
             ["niecykliczna", "Wyniki nie zależą głównie od cyklu", "Wzrost organiczny, a nie chwilowo dobre warunki (np. banki przy wysokich stopach)."],
         ]],
     ];
+    // ---------- odpowiedź AI: oceny z bloku JSON obok ocen użytkownika ----------
+    const AI_ST = { tak: "ok", czesciowo: "czesc", nie: "nie", nie_wiem: "brak" };
+    const AI_TXT = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiem" };
+    const RYZ_TXT = { nie: "nie dotyczy", przejsciowe: "wpływ przejściowy", trwale: "wpływ trwały", "": "nie oceniono" };
+    const RYZ_ST = { nie: "ok", przejsciowe: "czesc", trwale: "nie", "": "brak" };
+    function aiWidok(tekst) {
+        if (!tekst || !tekst.trim()) return "";
+        const z = AI.znajdzJSON(tekst);
+        if (!z) return '<p class="uwagi">Nie znalazłem w odpowiedzi bloku ```json z ocenami. Skopiuj aktualny prompt (prosi o ten blok na końcu) albo dopisz do rozmowy z AI: „dodaj na końcu blok JSON w formacie z promptu”.</p>';
+        const a = AI.normalizuj(z.dane), my = moje(), pk = AI.punkty(a);
+        const ik = (st) => { const s = STATUS[st] || STATUS.brak; return `<span class="ik ${s.k}" aria-hidden="true">${s.i}</span>`; };
+        const karty = AI.PYT_AI.map(([k, n]) => {
+            const o = a.oceny[k] || { ocena: "nie_wiem", uzasadnienie: "AI nie oceniło", pewnosc: "" };
+            const moja = !!my.t[k];
+            const zgoda = o.ocena === "tak" ? (moja ? "zgodne z Twoją oceną" : `<button class="link" data-ai-tick="${k}">Zaznacz u siebie</button>`)
+                : o.ocena === "nie" && moja ? '<span class="minus">AI się nie zgadza — sprawdź</span>' : moja ? "u Ciebie zaznaczone" : "u Ciebie niezaznaczone";
+            return `<div class="ai-karta ${STATUS[AI_ST[o.ocena]].k}">${ik(AI_ST[o.ocena])}<div><b>${esc(n)}</b> <small class="mut">AI: ${AI_TXT[o.ocena]}${o.pewnosc ? ", pewność " + esc(o.pewnosc) : ""}</small>
+                <p>${esc(o.uzasadnienie)}</p><small class="mut">${zgoda}</small></div></div>`;
+        }).join("");
+        const KOL = ["var(--s1)", "var(--s2)", "color-mix(in srgb, var(--s1) 55%, var(--karta))", "color-mix(in srgb, var(--s2) 55%, var(--karta))", "color-mix(in srgb, var(--s1) 30%, var(--karta))", "var(--siatka)"];
+        const sum = a.segmenty.reduce((x, s) => x + s.udzial, 0) || 1;
+        const segmenty = a.segmenty.length ? `<h3 style="margin-top:14px">Skąd przychody</h3>
+            <div class="pasek-b">${a.segmenty.map((s, i) => `<i style="width:${s.udzial / Math.max(sum, 100) * 100}%;background:${KOL[Math.min(i, KOL.length - 1)]}" data-tip="${esc(s.nazwa + ": " + num(s.udzial, 1) + "%")}"></i>`).join("")}</div>
+            <div class="leg-b">${a.segmenty.map((s, i) => `<span style="--k:${KOL[Math.min(i, KOL.length - 1)]}">${esc(s.nazwa)} · ${num(s.udzial, 1)}%</span>`).join("")}</div>` : "";
+        const ryz = AI.RYZ_AI.filter((k) => a.ryzyka[k]).map((k) => {
+            const r = a.ryzyka[k], nazwa = (RYZYKA.find((x) => x[0] === k) || [k, k])[1], moja = (my.r || {})[k] || "";
+            const akcja = r.ocena && r.ocena !== moja ? `<button class="link" data-ai-ryz="${k}:${r.ocena}">Przyjmij</button>` : r.ocena ? '<small class="mut">zgodne z Twoją oceną</small>' : "";
+            return `<div class="check">${ik(RYZ_ST[r.ocena])}<div class="opis">${esc(nazwa)} — AI: ${RYZ_TXT[r.ocena]}<small>${esc(r.uzasadnienie)}</small></div><div class="wart"><small class="mut">Ty: ${RYZ_TXT[moja]}</small><br>${akcja}</div></div>`;
+        }).join("");
+        const swotKol = [["mocne", "Mocne strony", "dobry"], ["slabe", "Słabe strony", "zly"], ["szanse", "Szanse", "dobry"], ["zagrozenia", "Zagrożenia", "zly"]];
+        const swot = swotKol.some(([k]) => a.swot[k].length) ? `<h3 style="margin-top:14px">SWOT</h3><div class="swot">${swotKol.map(([k, n, kl]) =>
+            `<div class="swot-pole ${kl}"><b>${n}</b><ul>${a.swot[k].map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>` : "";
+        const ZW = { tak: ["ok", "dowiezione"], nie: ["nie", "niedowiezione"], w_toku: ["brak", "w toku"] };
+        const obietnice = a.obietnice.length ? `<h3 style="margin-top:14px">Obietnice zarządu</h3><div class="tabela-wrap"><table class="tab-mala"><tbody>${a.obietnice.map((p) =>
+            `<tr><td>${ik(ZW[p.wynik][0])}</td><td>${esc(p.data)}</td><td>${esc(p.obietnica)}</td><td class="mut">${ZW[p.wynik][1]}</td></tr>`).join("")}</tbody></table></div>
+            <button class="link" id="ai-dziennik">Dopisz obietnice do dziennika poniżej</button>` : "";
+        const kpi = a.kpi.length ? `<h3 style="margin-top:14px">Co śledzić w raportach kwartalnych</h3><ul class="ai-kpi">${a.kpi.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+        const w = a.wzrost;
+        const nieWzgl = AI.PYT_AI.filter(([k]) => a.oceny[k] && a.oceny[k].ocena === "tak" && !my.t[k]).length;
+        return `<div class="ai-wynik">
+            <div class="ai-nag"><div class="liczba"><small>Ocena miękka AI</small><b>${num(pk.suma, 1)} / ${pk.max}</b><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
+              <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div>
+              ${nieWzgl ? `<button class="glowny" id="ai-wszystkie">Zaznacz u siebie wszystkie „tak” AI (${nieWzgl})</button>` : ""}</div>
+            ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
+            <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To podpowiedź AI — nie zmienia werdyktu; o biznesie decydujesz Ty, zaznaczając pola wyżej.</p>
+            <div class="ai-siatka">${karty}</div>${segmenty}
+            ${ryz ? `<h3 style="margin-top:14px">Ryzyka według AI</h3>${ryz}` : ""}${swot}${obietnice}${kpi}</div>`;
+    }
+
     function krok4() {
-        const my = moje(), wsz = PYTANIA.flatMap((g) => g[1]), zazn = wsz.filter((p) => my.t[p[0]]).length;
+        const my = moje(), wsz = PYTANIA.flatMap((g) => g[1]), zazn = wsz.filter((p) => my.t[p[0]]).length, stanAI = stanMiekki();
         const dzw = O.historia[2];
         const n = K.n || T;
         const W = O.skaner || [], wart = (i) => W[i] && W[i].v != null ? W[i].v : null, wyc = O.wycena || {};
@@ -251,7 +302,9 @@ Odpowiedz konkretnie, w punktach, osobno na każde pytanie:
 10. Analiza SWOT.
 11. Podsumowanie: czy dalszy wzrost przychodów i zysku operacyjnego jest możliwy do utrzymania przez kolejne 3–5 lat? Jakie wskaźniki warto śledzić w raportach kwartalnych?
 
-Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost — nie zmyślaj liczb.`;
+Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost — nie zmyślaj liczb.
+
+${AI.instrukcjaJSON()}`;
         const q = encodeURIComponent;
         const linki = RYNEK === "GPW"
             ? [["Biznesradar — raporty", `https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/${q(T)}`], ["Biznesradar — rekomendacje", `https://www.biznesradar.pl/rekomendacje-spolki/${q(T)}`], ["Bankier — profil", `https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=${q(T)}`], ["Prezentacja wynikowa", `https://www.google.com/search?q=${q(n + " prezentacja wynikowa")}`], ["YouTube — wywiady i konferencje", `https://www.youtube.com/results?search_query=${q(n + " prezes wywiad wyniki")}`]]
@@ -264,10 +317,13 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
             `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie da się policzyć — zaznacz to, co potwierdzisz w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${zazn} z ${wsz.length}</span></p>${grupy}
              <h3 style="margin-top:18px">Zapytaj AI (ChatGPT, Claude, Gemini…)</h3>
-             <p class="mut male">Jeden gotowy prompt: model biznesowy, rynek, przewaga, ryzyka i SWOT. Skopiuj, wklej do AI, a odpowiedź wklej niżej — zostanie zapisana przy spółce. Traktuj AI jak lepszą wyszukiwarkę: sprawdzaj liczby.</p>
-             <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
+             <p class="mut male">Jeden gotowy prompt: model biznesowy, rynek, przewaga, ryzyka i SWOT, a na końcu blok z ocenami. Skopiuj, wklej do AI, a całą odpowiedź wklej niżej — zapisze się przy spółce, a aplikacja pokaże oceny AI obok Twoich. Traktuj AI jak lepszą wyszukiwarkę: sprawdzaj liczby; o ocenie decydujesz Ty.</p>
+             ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nową odpowiedź w miejsce starej.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt pomoże sprawdzić, czy ma też przewagę w samym biznesie.</p>' : ""}
+             <details class="prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary>Prompt do AI${stanAI.s === "ok" ? " — odpowiedź z tego kwartału już jest, rozwiń, by uruchomić ponownie" : ""}</summary>
+             <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div></details>
              <h3 style="margin-top:14px">Odpowiedź AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
              <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI — zapisze się automatycznie w tej przeglądarce.">${esc(my.ai || "")}</textarea>
+             <div id="ai-wynik">${aiWidok(my.ai)}</div>
              <h3 style="margin-top:18px">Gdzie szukać informacji</h3><div class="linki">${linki.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>
              <h3 style="margin-top:18px">Dziennik: prognozy i obietnice zarządu</h3>
              <p class="mut male">Notuj konkretne liczby i deklaracje z konferencji i wywiadów (z datą) — po kilku kwartałach sprawdzisz, czy zarząd je dowiózł. Zapis tylko w tej przeglądarce.</p>
@@ -394,7 +450,7 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
         const kroki = [["Skaner", O.skaner_ok === 4 ? "dobry" : O.skaner_ok === 3 ? "uwaga" : "zly"],
             ["Historia", ikona(zbiorczy(O.historia.slice(0, 3).map((c) => c.s))).k],
             ["Sprawozdania", O.sprawozdania ? ikona(zbiorczy(O.sprawozdania.kontrole.map((c) => c.s))).k : "brak"], ["Kurs", ikona(O.historia[3].s).k],
-            ["Biznes", "neutr"], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
+            ["Biznes", { ok: "dobry", stara: "uwaga", brak: "neutr" }[stanMiekki().s]], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
         const pf = load(KEY_PF, { pozycje: [] }), wPf = (pf.pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
         const obs = load(KEY_OBS, []), wObs = obs.includes(ID);
         let zdanie = wd.o;
@@ -403,6 +459,7 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
           <div class="hero"><div><small>${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small><h1>${esc(K.n || T)}</h1>
             <div class="mut">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · dane z ${esc(K.generated_at || "–")}</div></div>
             <div style="text-align:right">${pill(WERDYKT, O.werdykt, wd.t).replace('class="pill', 'class="pill duza')}
+              <div style="margin-top:6px"><a href="#k4" id="miekka-nag">${AI.znacznik(stanMiekki(), esc)}</a></div>
               <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div></div></div>
           <p style="margin-top:14px;font-size:16px">${esc(zdanie)}</p>
           <div class="liczby">
@@ -423,7 +480,24 @@ Podawaj źródła i daty. Jeśli czegoś nie wiesz na pewno, napisz to wprost �
             $("licznik").textContent = Object.values(my.t).filter(Boolean).length + " z " + PYTANIA.flatMap((g) => g[1]).length;
         }));
         $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
-        $("ai").addEventListener("input", (e) => { const d = new Date().toISOString().slice(0, 10); zapiszMoje({ ai: e.target.value, ai_data: d }); $("ai-data").textContent = e.target.value ? "zapisano " + d : ""; });
+        $("ai").addEventListener("input", (e) => { const d = new Date().toISOString().slice(0, 10); zapiszMoje({ ai: e.target.value, ai_data: d, ai_kw: kwartal() }); $("ai-data").textContent = e.target.value ? "zapisano " + d : ""; $("ai-wynik").innerHTML = aiWidok(e.target.value); $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc); });
+        const zaznaczTick = (k) => { const my = moje(); my.t[k] = true; zapiszMoje({ t: my.t }); const el = document.querySelector(`[data-tick="${k}"]`); if (el) el.checked = true; };
+        $("ai-wynik").addEventListener("click", (e) => {
+            const t = e.target.closest("[data-ai-tick]"), r = e.target.closest("[data-ai-ryz]");
+            if (t) zaznaczTick(t.dataset.aiTick);
+            else if (r) { const [k, v] = r.dataset.aiRyz.split(":"), my = moje(); my.r[k] = v; zapiszMoje({ r: my.r }); $("k5").outerHTML = krok5(); podlacz5(); }
+            else if (e.target.id === "ai-wszystkie") { const a = AI.znajdzJSON($("ai").value); if (a) Object.entries(AI.normalizuj(a.dane).oceny).forEach(([k, o]) => { if (o.ocena === "tak") zaznaczTick(k); }); }
+            else if (e.target.id === "ai-dziennik") {
+                const a = AI.znajdzJSON($("ai").value); if (!a) return;
+                const linie = AI.normalizuj(a.dane).obietnice.map((p) => `${p.data} — ${p.obietnica} (${{ tak: "dowiezione", nie: "niedowiezione", w_toku: "w toku" }[p.wynik]}, wg AI)`);
+                const n = $("notatki"), nowe = linie.filter((l) => !n.value.includes(l));
+                if (nowe.length) { n.value = (n.value ? n.value.replace(/\s*$/, "\n") : "") + nowe.join("\n"); zapiszMoje({ notatki: n.value }); }
+                e.target.textContent = nowe.length ? `Dopisano ${nowe.length} ✓` : "Już są w dzienniku ✓";
+                return;
+            } else return;
+            $("ai-wynik").innerHTML = aiWidok($("ai").value);
+            $("licznik").textContent = Object.values(moje().t).filter(Boolean).length + " z " + PYTANIA.flatMap((g) => g[1]).length;
+        });
         $("kopiuj").addEventListener("click", () => {
             const b = $("kopiuj"), t = $("prompt").textContent;
             const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
