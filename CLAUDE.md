@@ -287,11 +287,21 @@ dzis)` = task file `fundamenta-zadanie-<id>.json` {typ "zadanie_ai", zadanie id,
 soft analysis, „dalej” between packages, final downloadable `fundamenta-wyniki-<id>.json` with ranking), zasady / pola ONCE (from
 `AI.czescMiekka(...).czesci` {miekka, kurs, sentyment}), format_odpowiedzi, spolki [{ticker, rynek, nazwa, zakres (JSON parts), opis, kurs,
 moja_metoda, niespelnione, moje_twarde_dane}]}; zakres auto = top-10 or current soft analysis → kurs + sentyment, else soft analysis (+ kurs when
-`AI.rozjazd`), or forced for all (`mom.zakres`). `ZAD.wiadomosc(z, zTekstem)` = chat message (with the whole task as text for phones). Tasks remembered
+`AI.rozjazd`), or forced for all (`mom.zakres`). `ZAD.wiadomosc(z, zTekstem)` = chat message (with the whole task as text for phones) with an explicit
+„CO MASZ MI ODDAĆ” block (also `co_oddac` in the file): plan as text, then every package as a DOWNLOADABLE FILE `fundamenta-wyniki-<id>-pN.json` made with
+the file / code tool (fallback: one ```json block), final `fundamenta-wyniki-<id>.json`, no prose summaries (user, Dec 2026: „model GPT musi to oddać w
+pliku … zawsze musisz napisać, co chcesz dostać w zamian” — EVERY prompt must state exactly what to return and in what form); the results input takes
+several files at once. Tasks remembered
 in `fundamenta_zadania_v1` (last 10). Results: file or pasted packages → `ZAD.rozdziel` (all JSON objects with „spolki”, matched to the task's stocks
 by ticker / rynek / .US .WA suffix, ranking → `miejsce`, `brak` / `obce`) → `AI.dodajOdpowiedz` per stock (with „oceny” = soft analysis, else ai_kurs).
 Analiza: the detail opens INLINE under the clicked row (`tr.prz-rozw`, „Analizuj ▼ / Zwiń ▲”; user: „zamiast pokazywać na dole panel … rozwiń w
 liście”), hash = market:ticker, `otwarte.sekcja` = pf / obs / mom-usa / mom-gpw.
+Tło i powiązania (user, Dec 2026: „wychwycić niuanse zależności jak między ASML i półprzewodnikami oraz Nvidią i AVGO … tło w postaci relacji … nastroje
+rynkowe”): the task file asks a top-level `tlo` (`TLO_ZASADY` / `TLO_POLA`: podsumowanie, nastroje {rynek, sektory}, tematy [{temat, spolki, faza rośnie /
+szczyt / słabnie, wplyw, co_by_zakonczylo}], relacje [{a, b, typ dostawca / klient / konkurent / partner, opis, sila, zrodlo}], koncentracja [{spolki,
+czynnik}]) per package and complete after the last one → `ZAD.normTlo` / `scalTlo` (later package wins), `ZAD.zapiszTlo` → `fundamenta_tlo_v1`
+{"<zadanie>|<model>": {zadanie, model, data, tlo, spolki}} (last 10); `ZAD.tloHTML` in Analiza (`#prz-zad`, newest open) and on the card step 5
+(`ZAD.tloSpolki(st, T)` = relations / themes / concentration with that ticker, box `.tlo-box`; spolka.html loads zadanie.js). Informational, never the verdict.
 
 ## Next work (`PLAN.md`)
 

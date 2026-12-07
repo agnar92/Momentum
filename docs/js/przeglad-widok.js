@@ -150,16 +150,25 @@
             <p><button class="glowny" id="zad-pobierz">Pobierz plik zadania</button> <button id="zad-kopiuj">Kopiuj wiadomość do czatu</button>
               <button id="zad-tekst" title="Gdy nie możesz dołączyć pliku (np. na telefonie): wiadomość i całe zadanie jako jeden tekst">Kopiuj zadanie jako tekst</button>
               <button class="link" id="zad-wyczysc">Wyczyść wybór</button> <span class="mut male" id="zad-kop"></span></p>
-            <p class="mut male">1. Pobierz plik i dołącz go w czacie modelu z wyszukiwaniem w sieci, 2. wklej wiadomość, 3. po planie i każdej paczce pisz „dalej”, 4. na końcu model odda plik <code>fundamenta-wyniki-….json</code> — wczytaj go poniżej (możesz też wklejać paczki na bieżąco).</p>`
+            <p class="mut male">1. Pobierz plik i dołącz go w czacie modelu z wyszukiwaniem w sieci, 2. wklej wiadomość, 3. po planie i każdej paczce pisz „dalej”, 4. model oddaje każdą paczkę jako plik <code>fundamenta-wyniki-…-p1.json</code>, a na końcu plik ze wszystkimi spółkami — wczytaj pliki poniżej (kilka naraz) albo wklej JSON z czatu.</p>`
             : '<p class="mut">Nic nie zaznaczono. Zaznacz spółki w kolumnie „AI” tabel poniżej („Zaznacz całą listę” przy top 10) albo przyciskiem „AI” w skanerze.</p>'}
           <details class="prz-prompt zad-wyniki"${zadInfo ? " open" : ""}><summary>Wczytaj wyniki od AI (plik albo wklejone paczki)</summary>
-            <p class="male"><input type="file" id="zad-plik" accept=".json,application/json,text/plain"> albo wklej odpowiedź (może być kilka paczek naraz):</p>
+            <p class="male"><input type="file" id="zad-plik" accept=".json,application/json,text/plain" multiple> (możesz zaznaczyć kilka plików paczek naraz) albo wklej odpowiedź (może być kilka paczek naraz):</p>
             <textarea class="ai" id="zad-odp" placeholder='{"zadanie": "Z…", "model": "…", "spolki": [{"ticker": "…", "rynek": "USA", …}]}'></textarea>
             <p><label class="male">Model <input id="zad-model" type="text" placeholder="np. ChatGPT 5 Thinking" style="width:220px"></label>
               <button class="glowny" id="zad-wczytaj">Dodaj wyniki</button></p>
             <p class="blad" id="zad-blad" hidden></p><p class="male plus" id="zad-wynik">${esc(zadInfo)}</p>
-          </details>`;
+          </details>${tloSekcja()}`;
         return l;
+    }
+    // tło rynkowe i powiązania z ostatnich analiz zbiorczych (najnowsza rozwinięta)
+    const linkuj = (t) => { const rk = ["USA", "GPW"].find((x) => (wiersze[x] || []).some((w) => w.t === t)); return rk ? `spolka.html?t=${encodeURIComponent(t)}&r=${rk.toLowerCase()}` : ""; };
+    function tloSekcja() {
+        const l = ZAD.tla(localStorage);
+        if (!l.length) return "";
+        return `<h3 style="margin-top:18px">Tło rynkowe i powiązania między spółkami</h3>
+          <p class="mut male" style="max-width:820px">Z analizy zbiorczej: kto jest czyim dostawcą, klientem i konkurentem, jakie tematy ciągną kilka spółek naraz (i w jakiej są fazie), nastroje w sektorach i grupy spółek, które stoją na tej samej tezie. Dodatek do analizy każdej spółki — nie zmienia werdyktu. Powiązania spółki widać też na jej karcie (krok 5).</p>
+          ${l.map((x, i) => `<details class="tlo-wpis"${i ? "" : " open"}><summary>${esc(x.data)} · ${esc(x.model || "model")}${x.zadanie ? " · " + esc(x.zadanie) : ""} · ${x.spolki.length} spółek, ${x.tlo.relacje.length} powiązań</summary>${ZAD.tloHTML(x, esc, { linkuj })}</details>`).join("")}`;
     }
     async function zadanieTeraz() {
         const l = await zadSpolki(momWsz), klucz = JSON.stringify(l.map((x) => [x.id, x.zakres]));
@@ -184,9 +193,11 @@
         const model = $("zad-model").value.trim() || roz.model || "model";
         const kw = await Promise.all(roz.wpisy.map((x) => { const w = wiersz(x.id); if (w && w.kw) return w.kw; const [market, t] = x.id.split(":"); return karta({ t, market }).then(ostKw); }));
         roz.wpisy.forEach((x, i) => zapiszMiekka(x.id, AI.dodajOdpowiedz(miekkie()[x.id], x.tekst, model, kw[i] || "", dzis())));
+        const tl = ZAD.zapiszTlo(localStorage, roz, model, dzis());
         zadInfo = `Dodano wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.`
             + (roz.brak.length ? ` Jeszcze bez wyniku: ${roz.brak.map((x) => x.split(":")[1]).join(", ")}.` : "")
             + (roz.obce.length ? ` Pominięte (spoza zadania): ${roz.obce.join(", ")}.` : "")
+            + (tl ? ` Tło: ${tl.tlo.relacje.length} powiązań, ${tl.tlo.tematy.length} tematów rynkowych.` : " Bez pola „tlo” (powiązania i nastroje) — poproś model o nie po ostatniej paczce.")
             + (roz.zadanie && !roz.znaneZadanie ? ` Zadanie ${roz.zadanie} nie pochodzi z tej przeglądarki — dopasowano po zaznaczonych spółkach.` : "");
         render();
     }
@@ -206,13 +217,13 @@
             $("zad-kop").textContent = t.id === "zad-tekst" ? `Skopiowano wiadomość z całym zadaniem ${z.zadanie}.` : `Skopiowano wiadomość (zadanie ${z.zadanie}) — dołącz do niej pobrany plik.`;
         } else if (t.id === "zad-wczytaj") {
             $("zad-blad").hidden = true;
-            const f = $("zad-plik").files[0];
-            wczytajWyniki(f ? await f.text() : $("zad-odp").value);
+            const f = [...$("zad-plik").files];
+            wczytajWyniki(f.length ? (await Promise.all(f.map((x) => x.text()))).join("\n") : $("zad-odp").value);
         }
     });
     $("prz-zad-tresc").addEventListener("change", (e) => {
         if (e.target.id === "zad-zakres") { mom.zakres = e.target.value; zapiszMom(); render(); }
-        else if (e.target.id === "zad-plik" && e.target.files[0]) { $("zad-blad").hidden = true; e.target.files[0].text().then(wczytajWyniki); }
+        else if (e.target.id === "zad-plik" && e.target.files.length) { $("zad-blad").hidden = true; Promise.all([...e.target.files].map((f) => f.text())).then((l) => wczytajWyniki(l.join("\n"))); }
     });
 
     function lista(tytul, l, klasa) {
