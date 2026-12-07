@@ -278,6 +278,21 @@ Normalized kurs item: `kat` (potwierdzony = model says so AND an http link), `fu
 phase), „Ryzyka końca ruchu” (AI numbers vs ours, ⚠ when > 5 % / 2 pp apart); `kursSkrot` adds potencjal (median), kat, obserwuj count. The card shows
 kurs answers even without a soft analysis.
 
+## Zbiorcza analiza AI przez plik (`docs/js/zadanie.js`, window.ZAD, tests `tests/js/zadanie.test.js`)
+
+User, Dec 2026: „generujmy jakiś plik json … z tych promptów i poprośmy AI o zrobienie z tego planu (listy do przeanalizowania)”, „chcę zbiorczo robić
+te momentum”. Selection `fundamenta_zadanie_wybor_v1` ["USA:T", …] (device setting in `KOPIA.USTAWIENIA`): button „AI” next to ★ in the scanner (bar
+`#skan-zad` → Analiza), column „AI” checkboxes in every Analiza table + „Zaznacz całą listę” per top-10. Analiza section `#prz-zad`: `ZAD.zbuduj(spolki,
+dzis)` = task file `fundamenta-zadanie-<id>.json` {typ "zadanie_ai", zadanie id, jak_pracowac (plan first, packages ≤ `PACZKA` 5 kurs-only / 3 with
+soft analysis, „dalej” between packages, final downloadable `fundamenta-wyniki-<id>.json` with ranking), zasady / pola ONCE (from
+`AI.czescMiekka(...).czesci` {miekka, kurs, sentyment}), format_odpowiedzi, spolki [{ticker, rynek, nazwa, zakres (JSON parts), opis, kurs,
+moja_metoda, niespelnione, moje_twarde_dane}]}; zakres auto = top-10 or current soft analysis → kurs + sentyment, else soft analysis (+ kurs when
+`AI.rozjazd`), or forced for all (`mom.zakres`). `ZAD.wiadomosc(z, zTekstem)` = chat message (with the whole task as text for phones). Tasks remembered
+in `fundamenta_zadania_v1` (last 10). Results: file or pasted packages → `ZAD.rozdziel` (all JSON objects with „spolki”, matched to the task's stocks
+by ticker / rynek / .US .WA suffix, ranking → `miejsce`, `brak` / `obce`) → `AI.dodajOdpowiedz` per stock (with „oceny” = soft analysis, else ai_kurs).
+Analiza: the detail opens INLINE under the clicked row (`tr.prz-rozw`, „Analizuj ▼ / Zwiń ▲”; user: „zamiast pokazywać na dole panel … rozwiń w
+liście”), hash = market:ticker, `otwarte.sekcja` = pf / obs / mom-usa / mom-gpw.
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),

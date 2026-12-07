@@ -167,12 +167,17 @@
         const wal = PROGI[rynek].waluta;
         const kom = (s, wartoscTxt) => `<span class="${s === "ok" ? "plus" : s === "nie" ? "minus" : "mut"}">${wartoscTxt}</span>`;
         const analizy = load("fundamenta_analiza_v1", {});
+        const zad = ZAD.wybrane(localStorage);
+        // zadanie zbiorcze dla AI: zaznaczone spółki → plik zadania w zakładce Analiza
+        $("skan-zad").hidden = !zad.length;
+        $("skan-zad").innerHTML = zad.length ? `<span>Zadanie AI: <b>${zad.length}</b> ${zad.length === 1 ? "spółka" : zad.length < 5 ? "spółki" : "spółek"} <small class="mut">(${esc(zad.map((x) => x.split(":")[1]).slice(0, 12).join(", "))}${zad.length > 12 ? "…" : ""})</small></span>
+            <a href="przeglad.html"><b>Przygotuj plik zadania w Analizie →</b></a> <button class="link" id="skan-zad-czysc">wyczyść</button>` : "";
         // użytkownik, grudzień 2026: „zrób dwie osobne listy: potwierdzone po AI i niepotwierdzone … wybrać najlepsze z sumarycznych punktów
         // fundamentalnych + AI” → potwierdzone = aktualna analiza miękka (z tego kwartału); ranking = warunki metody + ocena miękka (AI + Twoje decyzje)
         const wiersz = (r, potw) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
-              <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
+              <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button><button class="zad-btn ${zad.includes(id) ? "wl" : ""}" data-zad="${esc(id)}" aria-pressed="${zad.includes(id)}" title="Dodaj do zadania zbiorczego dla AI (plik w zakładce Analiza)">AI</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
@@ -240,12 +245,15 @@
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();
     }));
     ["lista", "lista-ai", "lista-spoza"].forEach((el) => $(el).addEventListener("click", (e) => {
+        const z = e.target.closest("[data-zad]");
+        if (z) { ZAD.przelacz(localStorage, z.dataset.zad); render(); return; }
         const b = e.target.closest("[data-obs]");
         if (b) { const id = b.dataset.obs; obs = obs.includes(id) ? obs.filter((x) => x !== id) : [...obs, id]; save(KEY_OBS, obs); render(); return; }
         const tr = e.target.closest("tr[data-t]");
         if (tr) location.href = "spolka.html?t=" + encodeURIComponent(tr.dataset.t) + "&r=" + rynek.toLowerCase();
     }));
     ["q", "sektor", "ind", "obs"].forEach((id) => $(id).addEventListener("input", render));
+    $("skan-zad").addEventListener("click", (e) => { if (e.target.id === "skan-zad-czysc") { ZAD.ustaw(localStorage, []); render(); } });
     // krótka lista domyślnie od najlepszej okazji: wycena (wzrost ÷ C/Z) od najwyższej
     ["lejek", "lejek2"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
     $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });

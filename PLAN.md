@@ -100,6 +100,12 @@ Jeden prompt na 10 spółek naraz, żeby model porównywał je między sobą, pl
 
 Istniejące pola (`powody_wzrostu`, `cel_rynku`, `kiedy_sprawdzic`, `sentyment`, `pozycja_spekulacyjna`) wchodzą do tego promptu. Nie dublujemy ich.
 
+### Etap 3b. Zadanie zbiorcze przez plik ✅ (grudzień 2026)
+
+Zaznaczone spółki (skaner: „AI”, Analiza: kolumna „AI”, „Zaznacz całą listę” przy top 10) → jeden plik zadania JSON. Model układa plan, robi paczki po
+5 (sam kurs) albo 3 (z analizą miękką), po każdej czeka na „dalej” i na końcu oddaje plik wyników. Aplikacja rozdziela wyniki na spółki. Analiza
+rozwija się w wierszu listy, a nie w panelu na dole. Do sprawdzenia na prawdziwej odpowiedzi ChatGPT: czy trzyma format, czy umie oddać plik.
+
 ### Etap 4. Ocena łączna „czy jeszcze wchodzić”
 
 Proste, jawne reguły zamiast czarnej skrzynki:
