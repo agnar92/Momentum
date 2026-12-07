@@ -46,4 +46,4 @@ def test_dolacz_nasdaq_uzupelnia_liste_po_kapitalizacji():
     out = spolki.dolacz_nasdaq(fv, nq, mapa, profil=profil, log=lambda *_: None)
     assert set(out) == {"GOOGL", "V", "NEW"}
     assert out["V"]["sector"] == "Financial" and out["V"]["forwardPE"] == 25.0
-    assert [r["ticker"] for r in spolki.wybierz(out)] == ["GOOGL", "NEW"]       # finanse wykluczone, próg 8 mld
+    assert [r["ticker"] for r in spolki.wybierz(out)] == ["GOOGL", "NEW"]       # finanse wykluczone, próg 2 mld

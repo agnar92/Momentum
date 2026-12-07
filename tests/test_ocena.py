@@ -75,8 +75,8 @@ def test_wybor_bez_wykluczonych_sektorow():
 def test_universe_midcap_plus_bez_limitu():
     import spolki
     fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=9000 + i, sector="Technology") for i in range(540)}
-    fv["SMALL"] = dict(ticker="SMALL", marketCap=7999, sector="Technology")
-    fv["MID"] = dict(ticker="MID", marketCap=8000, sector="Technology")
+    fv["SMALL"] = dict(ticker="SMALL", marketCap=1999, sector="Technology")
+    fv["MID"] = dict(ticker="MID", marketCap=2000, sector="Technology")
     fv["ENERGY"] = dict(ticker="ENERGY", marketCap=5000, sector="Energy")
     rows = spolki.wybierz(fv)
     assert len(rows) == 541

@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Fundamenta — the user's own investment method** (user, Dec 2026, scanned pp. 221–252 of the book chapter „Inwestowanie aktywne w praktyce”, pp. 224–225 missing:
 „to czym się kieruje ja sam … analiza spółek ma być dokładnie jak w pdf … Przepisz całkowicie aplikację … z pełną wizualizacją każdego kroku”; „nasz święty
 gral” — do NOT replace it with backtest-driven rules or other authors' methods). A static site (`docs/`, GitHub Pages) for GPW (WIG20 + mWIG40 + sWIG80) and ALL US stocks
-with market cap ≥ 8 bn USD listed ≥ 5 years (excluded sectors as before; user, Dec 2026: „dlaczego z USA bierzemy tylko 500 a nie po kapitalizacji jak w filtrze”
-→ chose ≥ 8 bn, ~650 stocks), refreshed weekly. Universe: `spolki.nasdaq_lista` (api.nasdaq.com screener, all NYSE / Nasdaq / AMEX listings) +
+with market cap ≥ 2 bn USD listed ≥ 5 years (excluded sectors as before; user, Dec 2026: „dlaczego z USA bierzemy tylko 500 a nie po kapitalizacji jak w filtrze”
+→ first ≥ 8 bn, ~650 stocks; then „w usa od mid cap czyli 2 mld USD” → `MIN_MCAP_M` 2 000, `PROGI` USA kapitalizacja 2e9, scanner thresholds key `fundamenta_progi_v4`), refreshed weekly. Universe: `spolki.nasdaq_lista` (api.nasdaq.com screener, all NYSE / Nasdaq / AMEX listings) +
 `dolacz_nasdaq` adds stocks ≥ `MIN_MCAP_M` missing from Finviz / the card fallback (one ticker per SEC CIK, only tickers with a CIK); their sector, industry and
 forward P/E come from yfinance (`profil_yf`, cache `<T>.pr.json`, `YF_SEKTORY` maps „Financial Services” → „Financial”) because Nasdaq sectors are unreliable
 (Visa = Consumer Discretionary, NUE = Industrials). New stocks have no Finviz EPS-5Y forecast → growth from history (like GPW). The earlier apps (Buffett/Lynch verdict, 5-stage `strategia.py`) are in git history and
@@ -19,10 +19,10 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
 
 8 steps (7 from pp. 221–252 + „Sprawozdania” from the next chapter pp. 255–266, user: „sprawdź jak analizować sprawozdania finansowe”; the author's split, user Dec 2026: PDFs 3–4 = how to pick and sell stocks (verdict), PDF 5 = how to read statements (step 3, informational)):
 1. **Skaner** (MyFund, pp. 226–228): revenue per share 5Y CAGR, EBIT per share 5Y CAGR, market cap, years with dividends. CAGR „Okres: ostatni kwartał” like MyFund: sum of the last 4 quarters vs 4 quarters 5 years earlier (`metoda.skaner_cagr` / `_na_akcje_ttm`, hist.q[1] revenue, hist.q[6] EBIT; per share with hist.ltm[5] / hist.y[8]); fiscal years only when quarters 5 years back are missing (user, Dec 2026: „autor … jego musimy się trzymać co do słowa”; TTM matched the book's p. 229 table better: MNC 17.4 = 17.4, ATR 32.6 = 32.6). `PROGI`: GPW = book (7 % / 7 % /
-   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 8 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
+   300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 2 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
    (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
    GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage
-   `fundamenta_progi_v3`). GPW has no historical share counts → totals, flagged. Payout years also count the current, not yet closed year from
+   `fundamenta_progi_v4`). GPW has no historical share counts → totals, flagged. Payout years also count the current, not yet closed year from
    `hist.ltm` when it ends ≥ 270 days after the last FY and had a payout (`_z_biezacym_rokiem`; MyFund in the book counts it — DIG / VRC 4 years on p. 229).
 2. **Historia**: regular growth = revenue (and separately EBIT) up in ≥ 4 of the last 5 years (`REGULARNY`); operating leverage = EBIT margin now > 5 years ago.
 2b. **Sprawozdania** (card step 3, `metoda.sprawozdania`, INFORMATIONAL — never changes the verdict; book: „żaden wskaźnik finansowy nie myśli za

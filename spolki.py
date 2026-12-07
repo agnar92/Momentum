@@ -22,7 +22,7 @@ URL = "https://finviz.com/screener/stocks"
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 UA = {"User-Agent": os.environ.get("SEC_UA") or "Fundamenta research bot admin@example.com"}
 VIEWS = ("111", "121", "161")
-MIN_MCAP_M = 8_000  # Strategia USA: minimum 8 mld USD kapitalizacji
+MIN_MCAP_M = 2_000  # USA od mid cap: minimum 2 mld USD kapitalizacji (użytkownik, grudzień 2026)
 
 
 def ssr_rows(page):
@@ -442,7 +442,7 @@ def aktualizuj_ceny(fv, px):
 
 
 def wybierz(fv, top=None):
-    """Spółki USA z kapitalizacją ≥ 8 mld USD, bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
+    """Spółki USA z kapitalizacją ≥ 2 mld USD, bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
     rows = sorted((r for r in fv.values() if r.get("marketCap") and r["marketCap"] >= MIN_MCAP_M
                    and r.get("sector") not in ocena.SEKTORY_WYKL), key=lambda r: -r["marketCap"])
     return rows if top is None else rows[:top]

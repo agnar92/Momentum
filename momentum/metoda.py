@@ -24,7 +24,7 @@ import sys
 # (dywidenda LUB skup akcji), bo w USA skup jest główną formą wypłaty.
 PROGI = {
     "GPW": dict(przychody=0.07, ebit=0.07, kapitalizacja=300e6, lata_wyplat=4, wyplata="dywidenda", waluta="PLN"),
-    "USA": dict(przychody=0.10, ebit=0.10, kapitalizacja=8e9, lata_wyplat=4, wyplata="dywidenda lub skup", waluta="USD"),
+    "USA": dict(przychody=0.10, ebit=0.10, kapitalizacja=2e9, lata_wyplat=4, wyplata="dywidenda lub skup", waluta="USD"),
 }
 LATA = 5                 # okno historii (5 lat)
 REGULARNY = 4            # wzrost w ≥ 4 z 5 lat = regularny (5 z 5 = idealnie)

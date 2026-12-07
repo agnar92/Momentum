@@ -3,7 +3,7 @@
 (() => {
     const $ = (id) => document.getElementById(id);
     const { esc, pct, kwota, num, pill, WERDYKT, WYCENA, PROGI } = M;
-    const KEY_PROGI = "fundamenta_progi_v3", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v4", KEY_WD = "fundamenta_filtr_wd";
+    const KEY_PROGI = "fundamenta_progi_v4", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v4", KEY_WD = "fundamenta_filtr_wd";
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
@@ -50,7 +50,7 @@
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"
             ? "Progi GPW dokładnie jak w książce (skaner MyFund, s. 226–228)."
-            : "Progi USA dopasowane do większego i szybciej rosnącego rynku: wzrost ≥ 10% zamiast 7%, kapitalizacja ≥ 8 mld USD (tyle obejmują dane: wszystkie spółki z giełd USA powyżej tego progu, notowane co najmniej 5 lat, bez finansów, surowców, energii, użyteczności publicznej i nieruchomości), a zamiast samej dywidendy — dywidenda lub skup akcji (w USA główna forma wypłaty); skup liczy się tylko wtedy, gdy liczba akcji naprawdę nie rośnie — skup, który tylko równoważy emisje, nie oddaje gotówki akcjonariuszom.")
+            : "Progi USA dopasowane do większego i szybciej rosnącego rynku: wzrost ≥ 10% zamiast 7%, kapitalizacja ≥ 2 mld USD — od mid cap (tyle obejmują dane: wszystkie spółki z giełd USA powyżej tego progu, notowane co najmniej 5 lat, bez finansów, surowców, energii, użyteczności publicznej i nieruchomości), a zamiast samej dywidendy — dywidenda lub skup akcji (w USA główna forma wypłaty); skup liczy się tylko wtedy, gdy liczba akcji naprawdę nie rośnie — skup, który tylko równoważy emisje, nie oddaje gotówki akcjonariuszom.")
             + (zm ? ' <button id="reset" class="male" style="padding:3px 10px">Przywróć domyślne progi</button>' : "");
         if ($("reset")) $("reset").onclick = () => { const all = load(KEY_PROGI, {}); delete all[rynek]; save(KEY_PROGI, all); start(); };
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
