@@ -195,6 +195,11 @@
         const r = { nast, newsy, w_cenie: ocena(x.czy_w_cenie), jak_dlugo: t(x.jak_dlugo), podsumowanie: t(x.podsumowanie), pewnosc: pewnosc(x.pewnosc) };
         return nast || newsy.length || r.podsumowanie ? r : null;
     }
+    function prognozaZ(x) {
+        const p = x && typeof x === "object" ? x : {}, tab = (v) => Array.isArray(v) ? v : [], txt = (v) => v == null ? "" : String(v);
+        return { zysk: liczba(p.zysk_netto_nastepny_rok_mln), przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie),
+            rok: txt(p.rok), zrodlo: txt(p.zrodlo), korekta: txt(p.korekta_zarzadu), szanse: tab(p.szanse).map(txt).filter(Boolean), zagrozenia: tab(p.zagrozenia).map(txt).filter(Boolean) };
+    }
     /** Ujednolica dane z JSON: oceny 10 pytań, ryzyka, opis modelu, czynniki, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat, prognoza zysku. */
     function normalizuj(d) {
         const tab = (x) => Array.isArray(x) ? x : [];
@@ -220,9 +225,7 @@
             .map((p) => Object.assign(p, { wynik: /^tak/.test(p.wynik) ? "tak" : /^nie/.test(p.wynik) ? "nie" : "w_toku" })).filter((p) => p.obietnica);
         const w = d.wzrost_3_5_lat || {};
         const wzrost = { ocena: ocena(w.ocena), przychody: liczba(w.przychody_proc_rocznie), uzasadnienie: txt(w.uzasadnienie) };
-        const p = d.prognoza_zysku || {};
-        const prognoza = { zysk: liczba(p.zysk_netto_nastepny_rok_mln), przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie),
-            rok: txt(p.rok), zrodlo: txt(p.zrodlo), korekta: txt(p.korekta_zarzadu), szanse: tab(p.szanse).map(txt).filter(Boolean), zagrozenia: tab(p.zagrozenia).map(txt).filter(Boolean) };
+        const prognoza = prognozaZ(d.prognoza_zysku);
         // s. 249–250: czy wyniki z ostatnich 3–4 kwartałów wyraźnie odbiegają od zapowiedzi zarządu
         const dz = d.dowozi_zapowiedzi && typeof d.dowozi_zapowiedzi === "object" ? d.dowozi_zapowiedzi : null;
         const dowozi = dz && ocena(dz.ocena) ? { ocena: ocena(dz.ocena), kwartaly: liczba(dz.kwartaly_ponizej), uzasadnienie: txt(dz.uzasadnienie) } : null;
@@ -656,16 +659,36 @@ ${c.pola}
             alt: ns.flatMap((n) => n.alt).filter((x, i, a) => a.findIndex((y) => klucz(y.obs) === klucz(x.obs)) === i),
         };
     }
+    /** Prognoza z rekomendacji dla wpisu: z analizy miękkiej (ai / ai_inne) albo z wspólnego promptu prognoz listy (ai_prog [{model, data, kw, ai}]);
+        nowsza wygrywa, w ai_prog najnowsza odpowiedź każdego modelu, liczby = mediana modeli. Kształt jak n.prognoza + {data, lista}. */
+    function prognozaWpisu(wpis) {
+        if (!wpis) return null;
+        const a = dane(wpis), gl = a && a.prognoza && (a.prognoza.zysk != null || a.prognoza.wzrost != null) ? Object.assign({ data: wpis.ai_data || "", lista: false }, a.prognoza) : null;
+        const naj = {};
+        (wpis.ai_prog || []).forEach((e) => {
+            const z = znajdzJSON(e.ai, false, "prognoza_zysku");
+            if (!z) return;
+            const p = prognozaZ(z.dane.prognoza_zysku);
+            if ((p.zysk != null || p.wzrost != null) && (!naj[e.model] || (e.data || "") >= naj[e.model].data)) naj[e.model] = Object.assign({ model: e.model, data: e.data || "" }, p);
+        });
+        const l = Object.values(naj);
+        const lp = l.length ? { zysk: mediana(l.map((x) => x.zysk)), przychody: mediana(l.map((x) => x.przychody)), wzrost: mediana(l.map((x) => x.wzrost)), rok: (l.find((x) => x.rok) || {}).rok || "",
+            zrodlo: l.map((x) => `${x.model}: ${x.zrodlo || "bez źródła"}`).join(" | ") + (l.length > 1 ? " (mediana modeli)" : ""), korekta: l.map((x) => x.korekta ? `${x.model}: ${x.korekta}` : "").filter(Boolean).join(" | "),
+            szanse: unikalne(l.flatMap((x) => x.szanse)).slice(0, 6), zagrozenia: unikalne(l.flatMap((x) => x.zagrozenia)).slice(0, 6), data: l.map((x) => x.data).sort().pop(), lista: true } : null;
+        if (!gl) return lp;
+        if (!lp) return gl;
+        return lp.data > gl.data ? lp : gl;
+    }
     /** Prognoza z rekomendacji (zebrana przez AI) jako założenia wyceny (s. 244–246): {zysk (jednostki waluty), wzrost (ułamek, obcięty
-        do 0–30 % jak domyślny), zrodlo, wzrost_zrodlo}; null, gdy AI nie znalazło prognozy. `a` = AI.dane(wpis). */
+        do 0–30 % jak domyślny), zrodlo, wzrost_zrodlo}; null, gdy AI nie znalazło prognozy. `wpis` = zapis analizy spółki (fundamenta_analiza_v1). */
     const WZROST_MAX = 0.30;
-    function prognozaWyceny(a) {
-        const p = a && a.prognoza;
+    function prognozaWyceny(wpis) {
+        const p = prognozaWpisu(wpis);
         if (!p) return null;
         const zr = p.zrodlo && !/^\s*(null|brak)/i.test(p.zrodlo) ? p.zrodlo : "";
         const zysk = p.zysk != null && p.zysk > 0 ? p.zysk * 1e6 : null, wzrost = p.wzrost != null ? Math.max(0, Math.min(WZROST_MAX, p.wzrost / 100)) : null;
         if (zysk == null && wzrost == null) return null;
-        const opis = `prognoza z rekomendacji zebrana przez AI${p.rok ? " na " + p.rok : ""}${zr ? " — " + zr : ""}`;
+        const opis = `prognoza z rekomendacji zebrana przez AI${p.lista ? " (wspólny prompt krótkiej listy, " + p.data + ")" : ""}${p.rok ? " na " + p.rok : ""}${zr ? " — " + zr : ""}`;
         return { zysk, wzrost, zrodlo: zysk != null ? opis : null, wzrost_zrodlo: wzrost != null ? "długoterminowy wzrost zysku z rekomendacji / zarządu (AI)" + (p.wzrost / 100 > WZROST_MAX ? ", obcięty do 30%" : "") : null };
     }
     /** Wyjaśnienia „co widzi rynek”: z odpowiedzi z analizą miękką i z osobnych krótkich odpowiedzi (ai_kurs); ten sam model — nowsza
@@ -865,6 +888,60 @@ CO MASZ MI ODDAĆ: odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez 
   "uwagi": "rozbieżności z moimi danymi, czego nie udało się ustalić"
 }`;
     }
+    /** Wspólny prompt prognoz dla kandydatów krótkiej listy (użytkownik, grudzień 2026: Finviz blokuje, analitykom nie ufać bez korekty).
+        Pyta TYLKO o prognozę z rekomendacji skorygowaną o zarząd (s. 244–246) — bez cen docelowych i zaleceń. `spolki` = [{t, n, s, ind, mc, zysk, zysk_zr, wz, wz_zr}]
+        (kwoty w jednostkach waluty), `rynek` = "USA" | "GPW". Odpowiedź → rozdzielPrognozy → ai_prog spółek. */
+    function promptPrognozy(spolki, rynek, dzis) {
+        const gpw = rynek === "GPW", wal = gpw ? "mln zł" : "mln USD", mln = (v) => v == null ? "brak" : Math.round(v / 1e6).toLocaleString("pl-PL") + " " + wal;
+        const lista = (spolki || []).map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.s ? ` (${x.s}${x.ind ? ", " + x.ind : ""})` : ""}: kapitalizacja ${mln(x.mc)}; moje obecne założenie: zysk netto ${mln(x.zysk)}${x.zysk_zr ? ` (${x.zysk_zr})` : ""}, wzrost ${x.wz == null ? "brak" : Math.round(x.wz * 1000) / 10 + "% rocznie"}${x.wz_zr ? ` (${x.wz_zr})` : ""}`).join("\n");
+        return `Jesteś doświadczonym analitykiem giełdowym. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
+
+Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk netto na najbliższy rok obrotowy, porównany z długoterminowym tempem wzrostu zysku. Potrzebuję od Ciebie tylko prognoz — dla każdej spółki z listy:
+- prognoza przychodów i zysku netto (przypisanego akcjonariuszom jednostki dominującej) na najbliższy rok obrotowy z najnowszych rekomendacji domów maklerskich lub konsensusu (${gpw ? "rekomendacje w biznesradar.pl, stockwatch.pl, strefainwestorow.pl, raporty domów maklerskich" : "konsensus i raporty analityków"}), podaj źródło i datę;
+- skoryguj ją o wypowiedzi zarządu (${gpw ? "prezentacje wynikowe, czaty inwestorskie, wywiady, raporty bieżące ESPI" : "guidance z earnings call i raportów 8-K / 10-Q"}): nie przepisuj konsensusu bezkrytycznie — analitycy bywają zbyt optymistyczni; porównaj z guidance zarządu, z tempem z ostatnich kwartałów i z trafnością wcześniejszych prognoz; korektę wyjaśnij w "korekta_zarzadu";
+- długoterminowe tempo wzrostu zysku netto (3–5 lat) — z uzasadnieniem;
+- szanse i zagrożenia opisane w rekomendacjach.
+
+ZASADY:
+- NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę.
+- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (dane z Finviz bywają stare) — sprawdź je, nie kopiuj.
+- Jeśli dla spółki nie ma żadnej rekomendacji ani prognozy zarządu, wpisz null i "brak prognozy" w źródle — nie licz prognozy sam z historii. Nie zmyślaj liczb.
+- Każda spółka z listy musi mieć wpis, "ticker" dokładnie jak na liście.
+
+Spółki:
+${lista}
+
+Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown:
+{
+  "typ": "prognozy_listy",
+  "model": "nazwa i wersja modelu AI, który odpowiada",
+  "data": "${dzis}",
+  "spolki": [
+    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą; \"brak prognozy\", jeśli brak", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
+  ]
+}`;
+    }
+    /** Rozdziela odpowiedź na promptPrognozy: {model, spolki [{t, tekst}] (tekst = JSON {model, data, prognoza_zysku} do ai_prog), brak, obce} albo null. */
+    function rozdzielPrognozy(tekst, tickery) {
+        const z = znajdzJSON(tekst, false, "spolki");
+        if (!z || !Array.isArray(z.dane.spolki)) return null;
+        const d = z.dane, norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "");
+        const lista = (tickery || []).map(norm), wynik = [], obce = [];
+        d.spolki.forEach((x) => {
+            if (!x || typeof x !== "object" || !x.prognoza_zysku) return;
+            const t = norm(x.ticker);
+            if (!lista.includes(t)) { if (t) obce.push(t); return; }
+            wynik.push({ t, tekst: JSON.stringify({ model: d.model || "", data: d.data || "", prognoza_zysku: x.prognoza_zysku }) });
+        });
+        return { model: String(d.model || "").trim(), spolki: wynik, brak: lista.filter((t) => !wynik.some((w) => w.t === t)), obce };
+    }
+    /** Zapisuje prognozę z promptu listy w wpisie (ai_prog; ten sam model — nowa zastępuje starą). Nie rusza analizy miękkiej ani decyzji. */
+    function dodajPrognoze(wpis, tekst, model, kw, data) {
+        const w = Object.assign({ t: {}, d: {}, r: {}, rd: {} }, wpis || {});
+        const mk = String(model || "").trim() || "Model";
+        w.ai_prog = (w.ai_prog || []).filter((e) => e.model !== mk).concat([{ model: mk, data, kw: kw || "", ai: tekst }]);
+        return w;
+    }
     /** Odczyt odpowiedzi na porównanie potwierdzonych → {model, data, kolejnosc [...], spolki {T: {...}}, uwagi} albo null. */
     function porownanie(tekst) {
         const z = znajdzJSON(tekst, false, "sugestia_kolejnosci");
@@ -916,7 +993,7 @@ CO MASZ MI ODDAĆ: odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez 
           ${p.uwagi ? `<p class="male"><b>Uwagi AI:</b> ${esc(p.uwagi)}</p>` : ""}`;
     }
 
-    const API = { prognozaWyceny, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

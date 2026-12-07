@@ -310,6 +310,12 @@ note „brak prognozy z rekomendacji” otherwise) and in the scanner (`wycenaZA
 and is passed into the prompt (`opisSpolki`) to be checked against guidance and corrected; without an AI forecast the card warns (`bezKorekty`: consensus not corrected, Finviz may be stale — it blocks scraping). Server data unchanged (GPW default still NI TTM / historical growth until an AI forecast exists). Momentum on the card =
 separate section `#kmom` „Poza metodą z książki — Twoja strategia momentum” (ruch, rozjazd note, sentyment, kurs answers, `AI.promptKurs` + paste box);
 removed from steps Kurs and 5. `promptPotwierdzone` konsensus = revenue / profit forecasts + revisions + szanse / zagrożenia, no target prices.
+Shared forecast prompt for the short-list candidates (user, Dec 2026: „Finviz już zaczyna blokować dużo rzeczy” → „zrób wspólny prompt dla krótkiej
+listy”): scanner `<details id="prog">` — candidates = short-list conditions independent of valuation (spelnia + revenue 5/5 + leverage + no `nie_dowozi`,
+`kandydaciPrognoz`), packages of 15 (`PACZKA`), option to skip stocks with a forecast ≤ 92 days old; `AI.promptPrognozy(spolki, rynek, dzis)` asks ONLY
+`prognoza_zysku` per ticker (consensus corrected by guidance, no target prices), our current assumption is shown for checking; `AI.rozdzielPrognozy` →
+`AI.dodajPrognoze` → `wpis.ai_prog` [{model, data, kw, ai}] (does not create a soft analysis); `AI.prognozaWpisu(wpis)` = newer of the soft-analysis
+forecast and ai_prog (median of the newest answer per model); `AI.prognozaWyceny(wpis)` (now takes the WPIS) uses it; kopia merges ai_prog per model.
 
 ## Next work (`PLAN.md`)
 

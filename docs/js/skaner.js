@@ -58,7 +58,7 @@
         if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
         Object.assign(r, r.w0, { wAI: false });
         if (r.ai) return;
-        const p = AI.prognozaWyceny(AI.dane(analizy[rynek + ":" + r.t]));
+        const p = AI.prognozaWyceny(analizy[rynek + ":" + r.t]);
         if (!p || !r.mc) return;
         const zysk = p.zysk != null ? p.zysk : r.w0.cz > 0 ? r.mc / r.w0.cz : null, wz = p.wzrost != null ? p.wzrost : r.w0.wz;
         const w = M.wycena(r.mc, zysk, wz, r.cena);
@@ -228,6 +228,7 @@
         $("potw").hidden = !potw.length;
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         porownanie(potw, analizy);
+        prognozyListy();
         v = v.filter((r) => !r.potw);
         $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
@@ -254,6 +255,56 @@
             indeksy.then(uzupelnijWiersze);
         }).catch((e) => { rows = []; render(); $("err").hidden = false; $("err").textContent = "Nie udało się wczytać danych: " + e.message + ". Uruchom workflow „Dane spółek”."; });
     }
+
+    // wspólny prompt prognoz zysku dla kandydatów krótkiej listy (użytkownik, grudzień 2026: „Finviz zaczyna blokować dużo rzeczy” → prognozy z AI,
+    // skorygowane o zarząd). Kandydaci = warunki krótkiej listy niezależne od wyceny; paczki po PACZKA spółek; odpowiedź → ai_prog każdej spółki.
+    const PACZKA = 15, DNI_PROG = 92;
+    let progKand = [];
+    function kandydaciPrognoz() {
+        const dzis = Date.now(), pomin = $("prog-pomin").checked;
+        return rows.filter((r) => r.klW.spelnia && r.klW.rok_po_roku && r.klW.dzwignia && !(Array.isArray(r.w0 && r.w0.sz) && r.w0.sz[0] === "nie"))
+            .filter((r) => {
+                if (!pomin) return true;
+                const p = AI.prognozaWpisu(analizy[rynek + ":" + r.t]);
+                return !(p && p.data && (dzis - Date.parse(p.data)) / 864e5 <= DNI_PROG);
+            })
+            .sort((a, b) => (b.kl ? 1 : 0) - (a.kl ? 1 : 0) || b.pk - a.pk);
+    }
+    function prognozyListy() {
+        progKand = kandydaciPrognoz();
+        const n = Math.ceil(progKand.length / PACZKA), sel = $("prog-paczka"), byla = +sel.value || 0;
+        sel.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i}">${i + 1} z ${n}</option>`).join("");
+        sel.value = String(Math.min(byla, Math.max(0, n - 1)));
+        const i = +sel.value || 0, paczka = progKand.slice(i * PACZKA, (i + 1) * PACZKA);
+        $("prog-ile").textContent = `${progKand.length} spółek${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
+        const zr = rynek === "USA" ? ["konsensus analityków z Finviz — może być nieaktualny", "prognoza analityków EPS 5 lat z Finviz"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
+        $("prog-prompt").textContent = paczka.length ? AI.promptPrognozy(paczka.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc,
+            zysk: r.w0 && r.w0.cz > 0 ? r.mc / r.w0.cz : null, zysk_zr: zr[0], wz: r.w0 ? r.w0.wz : null, wz_zr: zr[1] })), rynek, new Date().toISOString().slice(0, 10))
+            : "Wszyscy kandydaci mają prognozę z ostatnich 3 miesięcy — odznacz „pomiń”, aby odświeżyć.";
+        const zAI = rows.filter((r) => r.wAI).length;
+        $("prog-stan").innerHTML = zAI ? `<span class="ai-zn">prognoza z AI: ${zAI}</span>` : "";
+    }
+    $("prog-pomin").addEventListener("change", prognozyListy);
+    $("prog-paczka").addEventListener("change", prognozyListy);
+    $("prog-kopiuj").addEventListener("click", () => {
+        const b = $("prog-kopiuj"), t = $("prog-prompt").textContent;
+        const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prog-prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
+    });
+    $("prog-zapisz").addEventListener("click", () => {
+        const tekst = $("prog-odp").value, wszyscy = rows.map((r) => r.t);
+        const w = AI.rozdzielPrognozy(tekst, wszyscy);
+        if (!w || !w.spolki.length) { $("prog-wynik").innerHTML = '<span class="minus">Nie znalazłem JSON-a z polem „spolki” i prognozami spółek z listy. Dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”.</span>'; return; }
+        const model = $("prog-model").value.trim() || w.model || "Model", dzis = new Date().toISOString().slice(0, 10);
+        const all = load("fundamenta_analiza_v1", {});
+        w.spolki.forEach((x) => { const r = rows.find((y) => y.t.toUpperCase() === x.t), id = rynek + ":" + r.t; all[id] = AI.dodajPrognoze(all[id], x.tekst, model, r.kw || "", dzis); });
+        save("fundamenta_analiza_v1", all); analizy = all;
+        const paczka = new Set(progKand.slice((+$("prog-paczka").value || 0) * PACZKA, ((+$("prog-paczka").value || 0) + 1) * PACZKA).map((r) => r.t.toUpperCase()));
+        const brak = [...paczka].filter((t) => !w.spolki.some((x) => x.t === t));
+        rows.forEach(przelicz); oznacz(); render();
+        $("prog-odp").value = "";
+        $("prog-wynik").innerHTML = `Zapisano prognozy ${w.spolki.length} spółek (${esc(model)}).${brak.length ? ` Bez odpowiedzi: ${esc(brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""}`;
+    });
 
     // porównanie potwierdzonych (użytkownik, grudzień 2026: „daj mi prompt do oceny tych wybranych w celach sugestii tylko … zbieranie danych,
     // których nie możemy analizować przez raporty”) — jedna odpowiedź na rynek w fundamenta_porownanie_v1 {USA: {tekst, tickery, zapisano}}

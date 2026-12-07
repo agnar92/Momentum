@@ -470,7 +470,7 @@
     // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (USA: konsensus Finviz; GPW: zysk z 4 kwartałów / wzrost z historii).
     const zAnalitykow = (zr) => /analityków/.test(zr || "");
     function stanWyceny() {
-        const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(aiDane()) || {};
+        const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(moje()) || {};
         const aiZ = ok(ai.zysk), aiG = ok(ai.wzrost);
         const zysk = ok(my.zysk) ? my.zysk : aiZ ? ai.zysk : w.zysk, wzrost = ok(my.wzrost) ? my.wzrost : aiG ? ai.wzrost : w.wzrost;
         const zr = ok(my.zysk) ? "Twoja wartość" : aiZ ? ai.zrodlo : w.zysk_zrodlo, gzr = ok(my.wzrost) ? "Twoja wartość" : aiG ? ai.wzrost_zrodlo : w.wzrost_zrodlo;
