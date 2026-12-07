@@ -52,7 +52,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    (list, each model separately, no vote); card: note in the Kurs step (`kursRozjazdHTML`) and block `#ai-kurs` in step 5 (`kursAIHTML`); the Analiza
    prompt asks too. Never changes the verdict. ~229 USA / 16 GPW stocks trigger it. Top 10 by 6-month return (user, Dec 2026: „sortuję po zwrocie z 6 msc …
    dla top 10 osobna lista do sprawdzenia przez AI … może mamy okazję, a fundamenty jeszcze nie nadążyły”): `kurs.r6` (26 weeks, metoda.py = silnik.js, list
-   field `r6`, scanner column „Kurs 6 m” sortable), Analiza section `#prz-mom` (USA / GPW switch, option „tylko odrzucone”, localStorage
+   field `r6`, scanner column „Kurs 6 m” sortable), Analiza sections `#prz-mom-usa` and `#prz-mom-gpw` (separate lists — user: „dla GPW też zrób taką listę, ale osobno”; shared option „tylko odrzucone”, localStorage
    `fundamenta_przeglad_mom_v1`; rows treated as not owned, not added to the obs list), `AI.rozjazd(o, wymus = true)` for them (question asked whatever the
    verdict, also asks `okazja` {ocena, uzasadnienie} = early real improvement before results show it); the table shows the AI's charakter + okazja.
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
