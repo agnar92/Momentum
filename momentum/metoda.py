@@ -490,7 +490,7 @@ def kurs(ceny, indeks=None, nazwa_indeksu=None):
     zs = [x for x in zmiennosc(c) if x is not None]
     zm_teraz, zm_med = (zs[-1], statistics.median(zs)) if zs else (None, None)
     i = stan_rynku(_seria(indeks)) if indeks else None
-    return dict(r1=zm(52), r3=zm(156), r5=c[-1] / c[0] - 1 if len(c) >= 250 else None,
+    return dict(r6=zm(26), r1=zm(52), r3=zm(156), r5=c[-1] / c[0] - 1 if len(c) >= 250 else None,
                 od_szczytu=c[-1] / max(c[-52:]) - 1, spada=len(c) > SPADEK_TYG and c[-1] < c[-1 - SPADEK_TYG],
                 zm=zm_teraz, zm_med=zm_med, indeks=nazwa_indeksu if i else None, rynek=i)
 
@@ -749,7 +749,7 @@ def wiersz_listy(karta, o, rynek):
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
-                r1=(o["kurs"] or {}).get("r1"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
+                r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 kw=ostatni_kwartal(karta))
 

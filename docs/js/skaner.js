@@ -186,6 +186,7 @@
               <td class="n" data-l="C/Z">${r.cz ? num(r.cz, 1) : "–"}</td>
               <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>` : '<span class="mut">–</span>'}</td>
               <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
+              <td class="n ${M.ok(r.r6) ? (r.r6 >= 0 ? "plus" : "minus") : ""}" data-l="Kurs 6 m">${M.ok(r.r6) ? M.pct(r.r6, 0) : '<span class="mut">–</span>'}</td>
             </tr>`;
         };
         // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
@@ -208,7 +209,7 @@
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         v = v.filter((r) => !r.potw);
         $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
-        $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="12" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
+        $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
     }

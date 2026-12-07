@@ -200,7 +200,7 @@
         const rz = AI.rozjazd(O), l = (a && a.kurs) || [];
         if (!l.length) return rz ? '<p class="male prz-uwaga" style="margin-top:12px">Kurs mocno rośnie przy słabych fundamentach, a ta odpowiedź AI nie wyjaśnia dlaczego — prompt powyżej ma już to pytanie, uruchom go ponownie.</p>' : "";
         const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
-        return `<div class="ai-kurs" id="ai-kurs"><h3>Dlaczego kurs rośnie, choć fundamenty są słabe?</h3>
+        return `<div class="ai-kurs" id="ai-kurs"><h3>Dlaczego kurs tak rośnie? Co widzi rynek?</h3>
           <p class="mut male">Wyjaśnienie AI — to nie zmienia werdyktu metody. Sam wzrost kursu nie dowodzi, że biznes się poprawił: sprawdź, czy zdarzenia są potwierdzone i czy wyniki je dogonią.</p>
           ${l.map((x) => `<div class="ai-karta${x.uzasadnione === "nie" ? " zly" : x.uzasadnione === "tak" ? " dobry" : " uwaga"}"><div class="ai-tresc">
             <b>${esc(x.model || "AI")}</b> <small class="mut">${x.charakter ? esc(AI.CHARAKTER[x.charakter]) : ""}${x.pewnosc ? " · pewność " + esc({ wysoka: "wysoka", srednia: "średnia", niska: "niska" }[x.pewnosc]) : ""}</small>
@@ -208,6 +208,7 @@
             ${x.katalizatory.length ? `<p><b>Zdarzenia:</b></p><ul class="male">${x.katalizatory.map((z) => `<li>${z.data ? esc(z.data) + " — " : ""}${esc(z.zdarzenie)}</li>`).join("")}</ul>` : ""}
             ${x.co_musi ? `<p><b>Co musi się stać w wynikach:</b> ${esc(x.co_musi)}</p>` : ""}
             <p><b>Czy cena jest uzasadniona:</b> ${UZ[x.uzasadnione] || "nie wiadomo"}</p>
+            ${x.okazja ? `<p><b>Okazja, zanim fundamenty nadążą:</b> ${UZ[x.okazja.ocena] || "nie wiadomo"}${x.okazja.uzasadnienie ? " — " + esc(x.okazja.uzasadnienie) : ""}</p>` : ""}
             ${x.sygnaly.length ? `<p><b>Sygnały, że teza rynku się nie sprawdza:</b></p><ul class="male">${x.sygnaly.map((z) => `<li>${esc(z)}</li>`).join("")}</ul>` : ""}
             ${zrodla(x)}</div></div>`).join("")}</div>`;
     }

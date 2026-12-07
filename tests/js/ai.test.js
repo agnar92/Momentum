@@ -188,7 +188,7 @@ test("kurs rośnie mimo słabych fundamentów: pytanie w prompcie tylko wtedy, o
     const rz = AI.rozjazd(o(8.1, "odrzuc"));
     assert.deepStrictEqual(rz.slabe, ["Dynamika przychodów", "Regularny wzrost EBIT"]);
     assert.match(AI.prompt("X", rz), /"kurs_vs_fundamenty"/);
-    assert.match(AI.prompt("X", rz), /wzrósł o 810% w 12 miesięcy/);
+    assert.match(AI.prompt("X", rz), /810% w 12 miesięcy, 210% w 3 lata, a w danych finansowych spółka nie spełnia/);
     assert.doesNotMatch(AI.prompt("X"), /kurs_vs_fundamenty/);
     const odp = (model, ch) => JSON.stringify({ model, oceny: { rynek: { ocena: "tak" } }, kurs_vs_fundamenty: { co_widzi_rynek: "Wyniki badania fazy III.", charakter: ch,
         katalizatory: [{ data: "2026-10-01", zdarzenie: "dane fazy III" }, "kontrakt"], czy_uzasadnione: "częściowo", pewnosc: "średnia", sygnaly_ostrzegawcze: ["brak rejestracji"], zrodla: ["8-K"] } });

@@ -240,7 +240,7 @@
         const zm = (k) => c.length > k && c[c.length - 1 - k] > 0 ? ost(c) / c[c.length - 1 - k] - 1 : null;
         const zs = zmiennosc(c).filter(jest);
         const i = indeks ? stanRynku(seria(indeks)) : null;
-        return { r1: zm(52), r3: zm(156), r5: c.length >= 250 ? ost(c) / c[0] - 1 : null, od_szczytu: ost(c) / Math.max(...c.slice(-52)) - 1,
+        return { r6: zm(26), r1: zm(52), r3: zm(156), r5: c.length >= 250 ? ost(c) / c[0] - 1 : null, od_szczytu: ost(c) / Math.max(...c.slice(-52)) - 1,
             spada: c.length > SPADEK_TYG && ost(c) < c[c.length - 1 - SPADEK_TYG], zm: zs.length ? ost(zs) : null, zm_med: zs.length ? mediana(zs) : null,
             indeks: i ? nazwa : null, rynek: i };
     }
@@ -407,7 +407,7 @@
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
         return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
             sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
-            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1),
+            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6),
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit) };
     }
 

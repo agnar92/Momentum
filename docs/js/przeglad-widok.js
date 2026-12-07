@@ -12,6 +12,15 @@
 
     const KEY_OBS = "fundamenta_przeglad_obs_v1";   // spółki spoza portfela: [{t, market, n, added}]
     let pozycje = [], usdpln = null, zapis = {}, obs = [], IX = {};
+    // top 10 wzrostów kursu w 6 miesięcy (użytkownik, grudzień 2026: „sortuję po zwrocie z 6 msc … dla top 10 osobna lista do sprawdzenia, o co chodzi,
+    // przez AI — może mamy okazję, w którą warto zainwestować, a fundamenty jeszcze nie nadążyły”); prompt zawsze pyta, co widzi rynek
+    const MOM_N = 10, KEY_MOM = "fundamenta_przeglad_mom_v1";
+    let wiersze = { USA: [], GPW: [] }, mom = { r: "USA", slabe: false };
+    try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
+    const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
+    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
+    const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
+    const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
     const karty = {};
     try {
         pozycje = ((JSON.parse(localStorage.getItem(KEY_PF)) || {}).pozycje || []).map((p) => ({ t: p.t, market: p.market || "USA", shares: +(p.shares ?? p.akcje ?? 0) || 0,
@@ -43,6 +52,7 @@
     const kartaAI = (p, k) => k ? null : RAPORT.zOdpowiedzi((zapis[id(p)] || {}).odp, { t: p.t, rynek: p.market, n: p.n || p.t, indeksy: IX }, PRZ.znajdzJSON);
     async function dane() {
         const wsz = pozycje.concat(obsPoz().filter((o) => !pozycje.some((p) => id(p) === id(o))));
+        momPoz().forEach((m) => { if (!wsz.some((p) => id(p) === id(m))) wsz.push(m); });
         const k = await Promise.all(wsz.map(karta));
         const w = wsz.map((p, i) => {
             const ai = kartaAI(p, k[i]), kk = k[i] || ai;
@@ -82,7 +92,8 @@
               <td class="c-gw"><button class="glowny" data-otworz="${esc(id(r.p))}">Analizuj</button>${r.p.obs ? ` <button class="link" data-usun-obs="${esc(id(r.p))}" aria-label="Usuń z listy">usuń</button>` : ""}</td></tr>`;
     }
     async function render() {
-        const wsz = await dane(), w = wsz.filter((r) => !r.p.obs), wo = wsz.filter((r) => r.p.obs);
+        const wsz = await dane(), w = wsz.filter((r) => !r.p.obs), wo = wsz.filter((r) => r.p.obs && !r.p.mom);
+        momHTML(wsz);
         $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map(wierszHTML).join("")}</tbody></table></div>` : "";
         const n = w.length, akt = w.filter((r) => r.st === "ok").length, dosp = w.filter((r) => r.ag && ["sprzedaj", "czesc"].includes(r.ag.decyzja)).length;
         $("prz-podsum").innerHTML = `
@@ -101,11 +112,30 @@
         return `<div class="prz-blok"><h4>${tytul}</h4><ul class="male">${l.slice(0, 10).map((e) => `<li class="${klasa || ""}">${esc(e.t)}${e.n > 1 ? ` <span class="prz-n" title="tyle modeli to wskazało">×${e.n}</span>` : ""}</li>`).join("")}</ul></div>`;
     }
 
+    function momHTML(wsz) {
+        document.querySelectorAll("#prz-mom-r button").forEach((b) => b.classList.toggle("akt", b.dataset.r === mom.r));
+        $("prz-mom-slabe").checked = !!mom.slabe;
+        const top = topMom(mom.r);
+        if (!top.length) { $("prz-mom").innerHTML = '<p class="mut">Brak notowań z 6 miesięcy.</p>'; return; }
+        const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
+        $("prz-mom").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
+            const r = wsz.find((x) => id(x.p) === mom.r + ":" + w.t), a = AI.dane(miekkie()[mom.r + ":" + w.t]), x = a && a.kurs && a.kurs[0];
+            const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
+            return `<tr><td data-l="#">${i + 1}</td>
+              <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${mom.r.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")}${pozycje.some((p) => p.market === mom.r && p.t === w.t) ? " · w portfelu" : ""}</small></td>
+              <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
+              <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
+              <td data-l="Co widzi rynek">${x ? `<small>${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${a.kurs.length > 1 ? ` · ${a.kurs.length} mod.` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
+              <td data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
+              <td class="c-gw"><button class="glowny" data-otworz="${esc(mom.r + ":" + w.t)}">Analizuj</button></td></tr>`;
+        }).join("")}</tbody></table></div>`;
+    }
+
     function szczegoly(r) {
         const s = $("prz-szczegoly"), p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
         const nazwa = (r.kk && r.kk.n !== p.t && r.kk.n) || p.n || p.t;
         // spoza naszej listy → prompt prosi też o twarde liczby z raportów (pełny raport z AI)
-        const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(AI.rozjazd(o)), r.k ? null : RAPORT.czescDane(p.market));
+        const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(AI.rozjazd(o, wTop(p))), r.k ? null : RAPORT.czescDane(p.market));
         const uwagi = [];
         if (ag && o) {
             const sm = o.sprzedaz.filter((c) => c.s === "nie");
@@ -177,6 +207,9 @@
     };
     $("prz-lista").addEventListener("click", otworz);
     $("prz-obs").addEventListener("click", otworz);
+    $("prz-mom").addEventListener("click", otworz);
+    $("prz-mom-r").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (b) { mom.r = b.dataset.r; zapiszMom(); render(); } });
+    $("prz-mom-slabe").addEventListener("change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
     $("prz-obs-form").addEventListener("submit", (e) => {
         e.preventDefault();
         const t = $("prz-obs-t").value.trim().toUpperCase().replace(/\.WA$/, ""), market = $("prz-obs-r").value;
@@ -222,7 +255,8 @@
     });
     window.addEventListener("hashchange", render);
     Promise.all([
-        fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; }).catch(() => {}),
+        fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; wiersze.USA = d.rows || []; }).catch(() => {}),
+        fetch("data/gpw.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { wiersze.GPW = d.rows || []; }).catch(() => {}),
         fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { IX = d || {}; }).catch(() => {}),
     ]).finally(render);
 })();

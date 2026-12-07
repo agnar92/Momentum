@@ -50,7 +50,11 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    add the question + field `kurs_vs_fundamenty` {co_widzi_rynek, charakter (zmiana biznesu / oczekiwania / przejęcie / sentyment / odbicie,
    `AI.CHARAKTER`), katalizatory [{data, zdarzenie}], co_musi_sie_stac, czy_uzasadnione, sygnaly_ostrzegawcze, pewnosc, zrodla}; `normalizuj` → `n.kurs`
    (list, each model separately, no vote); card: note in the Kurs step (`kursRozjazdHTML`) and block `#ai-kurs` in step 5 (`kursAIHTML`); the Analiza
-   prompt asks too. Never changes the verdict. ~229 USA / 16 GPW stocks trigger it.
+   prompt asks too. Never changes the verdict. ~229 USA / 16 GPW stocks trigger it. Top 10 by 6-month return (user, Dec 2026: „sortuję po zwrocie z 6 msc …
+   dla top 10 osobna lista do sprawdzenia przez AI … może mamy okazję, a fundamenty jeszcze nie nadążyły”): `kurs.r6` (26 weeks, metoda.py = silnik.js, list
+   field `r6`, scanner column „Kurs 6 m” sortable), Analiza section `#prz-mom` (USA / GPW switch, option „tylko odrzucone”, localStorage
+   `fundamenta_przeglad_mom_v1`; rows treated as not owned, not added to the obs list), `AI.rozjazd(o, wymus = true)` for them (question asked whatever the
+   verdict, also asks `okazja` {ocena, uzasadnienie} = early real improvement before results show it); the table shows the AI's charakter + okazja.
    Two scanner lists (user, Dec 2026: „dwie osobne listy potwierdzone po AI i niepotwierdzone … najlepsze z sumarycznych punktów fundamentalnych + AI”):
    `#potw` / `#lista-ai` = stocks with a current soft analysis (`AI.stan` ok), ignoring the verdict filter, ranked by `razem` = `M.punkty` (max 17) + soft
    score `AI.punkty(n, my)` (max 10; only the user's decisions count, see step 4), ties by valuation; the
