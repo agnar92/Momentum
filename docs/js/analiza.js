@@ -266,7 +266,10 @@
         const a = AI.dane(my);
         const ik = (st) => { const s = STATUS[st] || STATUS.brak; return `<span class="ik ${s.k}" aria-hidden="true">${s.i}</span>`; };
         const blad = my.ai && !a ? '<p class="uwagi">Nie znalazłem w wklejonym tekście JSON-a z polem „oceny”. Skopiuj aktualny prompt — prosi AI wyłącznie o JSON — albo dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”.</p>' : "";
-        const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut">Źródła: ${o.zrodla.map((x) => /^https?:\/\//.test(x) ? `<a href="${esc(x)}" target="_blank" rel="noopener">${esc(x.replace(/^https?:\/\/(www\.)?/, "").slice(0, 40))}</a>` : esc(x)).join(" · ")}</small>` : "";
+        // linki w źródłach skrócone do domeny (pełne adresy rozpychały kafelki)
+        const linkuj = (x) => String(x).split(/(https?:\/\/[^\s,;)]+)/).map((c, i) => i % 2
+            ? `<a href="${esc(c)}" target="_blank" rel="noopener" title="${esc(c)}">${esc(c.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}</a>` : esc(c)).join("");
+        const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut ai-zr">Źródła: ${o.zrodla.map(linkuj).join(" · ")}</small>` : "";
         const dodatki = (k) => a && k === "model" && a.model ? `<p><b>Model:</b> ${esc(a.model)}</p>`
             : a && k === "czynniki" && a.czynniki.length ? `<p><b>Czynniki:</b> ${a.czynniki.map(esc).join(" · ")}</p>` : "";
         // kilka modeli: kto jak odpowiedział (zgoda ważona pewnością); uzasadnienia pozostałych modeli w rozwijanym bloku
@@ -275,7 +278,7 @@
         // kafelki do decyzji: wszystko, czego AI nie rozstrzygnęło na pewno (i pytania o Twoje zrozumienie)
         const czeka = AI.PYT_AI.filter(([k]) => !d[k]).map(([k, n]) => {
             const o = a && a.oceny[k];
-            return `<div class="ai-karta ${o ? STATUS[AI_ST[o.ocena]].k : ""}">${o ? ik(AI_ST[o.ocena]) : ik("brak")}<div>
+            return `<div class="ai-karta ${o ? STATUS[AI_ST[o.ocena]].k : ""}">${o ? ik(AI_ST[o.ocena]) : ik("brak")}<div class="ai-tresc">
                 <b>${esc(n)}</b> ${o ? `<small class="mut">AI: ${AI_TXT[o.ocena]}${o.pewnosc ? " · " + PEW_TXT[o.pewnosc] : ""}</small>` : ""}
                 <p>${o ? esc(o.uzasadnienie || "AI nie podało uzasadnienia") : esc(OPIS_PYT[k] || "")}</p>${glosyHTML(o)}${dodatki(k)}${zrodla(o)}
                 <div class="ai-dec">${[["tak", "✓ Potwierdzam", "tak"], ["czesc", "½ Częściowo", "czesciowo"], ["nie", "✕ Nie", "nie"]].map(([v, t, aiv]) => `<button data-dec="${k}:${v}"${o && o.ocena === aiv ? ' class="sugestia" title="Tak odpowiedziało AI"' : v === "czesc" ? ' title="Liczy się za ½ punktu"' : ""}>${t}</button>`).join("")}</div></div></div>`;

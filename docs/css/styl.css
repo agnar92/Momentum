@@ -368,3 +368,10 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .uzup { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--linia); border-radius: 12px; background: var(--karta2); }
 .uzup h3 { margin: 0 0 6px; font-size: 15px; }
 .uzup summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+/* kafelki „Do Twojej decyzji”: treść nie może rozpychać kolumny siatki (długie adresy w źródłach) */
+.ai-siatka { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.ai-karta { min-width: 0; }
+.ai-karta .ai-tresc { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ai-karta .ai-zr { display: block; margin-top: 4px; }
+.check .opis { min-width: 0; overflow-wrap: anywhere; }
+.prz-blok, .ai-raport li, .uzup li { overflow-wrap: anywhere; }
