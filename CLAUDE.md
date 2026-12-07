@@ -302,6 +302,22 @@ szczyt / słabnie, wplyw, co_by_zakonczylo}], relacje [{a, b, typ dostawca / kli
 czynnik}]) per package and complete after the last one → `ZAD.normTlo` / `scalTlo` (later package wins), `ZAD.zapiszTlo` → `fundamenta_tlo_v1`
 {"<zadanie>|<model>": {zadanie, model, data, tlo, spolki}} (last 10); `ZAD.tloHTML` in Analiza (`#prz-zad`, newest open) and on the card step 5
 (`ZAD.tloSpolki(st, T)` = relations / themes / concentration with that ticker, box `.tlo-box`; spolka.html loads zadanie.js). Informational, never the verdict.
+Comparison + more data (user, Dec 2026, after the first GPT-6 file had no tlo, a ranking without reasons and nulls in targets / share counts / SMA10 /
+scenario prices: „nie widzę … podsumowania, co jest lepszą inwestycją … czy coś na coś wpływa … prompty są za ogólne … wykorzystajmy AI maksymalnie”):
+task file `wersja` 2 adds `wymagania` (`ZAD.WYMAGANIA`: one named aggregator beats null, where to find analyst targets / share counts (10-Q cover) /
+SMA10 (computed with code) / insiders / report dates, scenario prices = close × (1 + %), ≥ 5 news, no echo of input fields) and top-level
+`porownanie` (`PORO_ZASADY` / `PORO_POLA`: kryterium, podsumowanie, najlepsze 3 [{ticker, dlaczego, przewaga_nad, glowne_ryzyko, co_musi_sie_stac,
+do_kiedy}], najslabsze, wplywy [{z, na, kierunek razem / przeciwnie, sila, mechanizm, sygnal, przyklad, zrodlo}], rozne_zrodla, wspolne_ryzyka);
+`ranking` = [{ticker, miejsce, dlaczego}] of ALL stocks (old string lists still read, `ZAD.rankingZ`). `rozdziel` drops echoed input fields
+(`bezEcha`: nazwa, opis, … and `*_wejsciowe`), returns porownanie (`normPor` / `scalPor`), ranking, metodologia, uwagi, `uzupelnienie`.
+`fundamenta_tlo_v1` records now also hold porownanie, ranking, metodologia, uwagi (`zapiszTlo`; a shorter ranking only adds reasons).
+Follow-up: `ZAD.braki(odp)` lists missing fields per stock, `ZAD.dopytaj(rec, braki, dzis)` = prompt for the SAME chat asking only for the gaps
+(+ ranking reasons / porownanie / tlo when missing) → file `fundamenta-wyniki-<id>-uzup.json` with `"uzupelnienie": true`; on import
+`ZAD.scalZWpisem` deep-merges it into that model's previous answer (`scalOdp`: empty / „brak źródła” never overwrite). Analiza section
+„Podsumowanie analizy zbiorczej” (`zbiorczaSekcja` in przeglad-widok.js, newest open): missing-data box + „Kopiuj prompt: dopytaj o braki”, AI
+ranking table (reason, else grey co_widzi_rynek / soft score; potencjał, our verdict, 6 m, most correlated peer), porównanie (`ZAD.porHTML`, our r next
+to each AI influence pair), OUR correlation matrix of weekly log returns over 52 weeks from the cards' `ceny` (`ZAD.korelacje` / `ZAD.pary`, null under
+20 common weeks; diverging --s2 / surface / --s1 cells with numbers and data-tip), tło, model notes. Card step 5 box adds the AI rank and influences.
 
 ## Next work (`PLAN.md`)
 
