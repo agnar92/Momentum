@@ -406,3 +406,15 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .ruch { margin-top: 14px; }
 .ruch-tab td { padding: 3px 8px; }
 .ruch-tab td.n { text-align: right; white-space: nowrap; }
+
+/* prompt dla listy momentum: katalizator, potencjał, scenariusze, liczby AI vs nasze */
+.kurs-pot { display: inline-block; margin-left: 8px; font-size: .9em; }
+.kurs-kat { margin: 10px 0 4px; padding: 8px 12px; border-left: 3px solid var(--dobry); background: var(--karta2); border-radius: 6px; }
+.kurs-kat.niepotw { border-left-color: var(--zly); }
+.kurs-kat h4 { margin: 0 0 4px; }
+.kurs-kat p { margin: 0 0 2px; }
+.kurs-scen { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.kurs-scen td, .kurs-scen th { padding: 2px 4px; }
+.kurs-scen td.n, .kurs-scen th.n { text-align: right; white-space: nowrap; }
+.kurs-scen tr.rozne td { color: var(--zly); }
+.prz-lista-prompt { margin-top: 12px; }

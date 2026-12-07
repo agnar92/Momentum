@@ -78,6 +78,8 @@ Dla listy top 10 po 6 miesiącach (USA i GPW osobno) liczymy z notowań tygodnio
 
 ### Etap 3. Prompt „katalizator” dla całej listy top 10
 
+**Zrobione (grudzień 2026):** `AI.promptLista` + `AI.rozdzielListe` (pod każdą tabelą top 10: „Jeden prompt dla całej listy”), nowe pola także w prompcie dla jednej spółki, katalizator bez linku = niepotwierdzony, liczby AI obok naszych.
+
 Jeden prompt na 10 spółek naraz, żeby model porównywał je między sobą, plus wariant na jedną spółkę. Prompt zawiera dzisiejszą datę i nasze twarde dane z etapu 2. Pola JSON:
 
 - **`katalizator`:** co, kiedy, typ (jednorazowy / binarny / trwała zmiana biznesu), **link do źródła pierwotnego**, czy potwierdzony.

@@ -258,6 +258,18 @@ signals, wczesna = none + < +60 % from the low + accelerating + above a rising S
 List fields `fr` (faza), `fd` (fundamenty). UI: `M.ruchHTML` / `M.ruchSkrot` (`M.FAZA`, `M.FUNDAMENTY`), card step Kurs, Analiza top-10 column „Ruch” and
 option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
 
+PLAN.md stage 3 — AI on the momentum list: the kurs part of every soft prompt (`czescMiekka`, `promptKurs`) now requires CONFIRMED facts only (primary
+source link + date, otherwise „brak źródła”) and asks `katalizator` {co, data, typ jednorazowy / binarny / trwała zmiana biznesu, zrodlo, potwierdzony},
+`fundamenty_dolaczaja`, `kiedy_sprawdzic[].binarne`, `ryzyka_konca` (emisja, insiderzy, sprzedaj fakty, konkurencja, euforia), `insiderzy` (3 m),
+`liczby` (SMA10, shares now / a year ago, mcap — compared with ours), `faza`, `scenariusze` (12 m bull / base / bear, %, price), `potencjal` 1–5; our hard
+data go into the prompt (`AI.rozjazd` returns `ruch`, `AI.opisRuchu`). `AI.promptLista(spolki, rynek, dzis)` = ONE prompt for the whole top 10 (today's date,
+hard data per stock, `ranking` + `spolki` [{ticker, kurs_vs_fundamenty, sentyment}]); `AI.rozdzielListe(tekst, tickery)` splits the answer into per-stock
+kurs-only answers (rank → `kurs_vs_fundamenty.miejsce`) saved with `AI.dodajOdpowiedz` → `ai_kurs` (box under each top-10 table, `data-lista-*`).
+Normalized kurs item: `kat` (potwierdzony = model says so AND an http link), `fund`, `ryzKonca`, `insiderzy`, `liczby` (+ akcje_rr), `faza`, `scen`,
+`potencjal`, `miejsce`, `terminy[].binarne`; `kursKarty(l, esc, zrodla, kurs, dzis, ruch)` shows the catalyst banner, „Faza i scenariusze” (AI vs our
+phase), „Ryzyka końca ruchu” (AI numbers vs ours, ⚠ when > 5 % / 2 pp apart); `kursSkrot` adds potencjal (median), kat, obserwuj count. The card shows
+kurs answers even without a soft analysis.
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),

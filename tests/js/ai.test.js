@@ -268,3 +268,32 @@ test("sentyment i obserwuj / nie: prompt, normalizacja, ai_kurs, widok", () => {
     assert.equal(s[0].nast, "neutralne");
     assert.equal(AI.sentymentHTML([], esc), "");
 });
+
+test("prompt dla listy momentum: dane, ranking, rozdzielenie na spółki, tylko potwierdzone katalizatory", () => {
+    const AI = require("../../docs/js/ai.js");
+    const ruch = { r1m: 0.05, r3m: 0.3, r6: 1.2, r1: 1.5, przyspiesza: true, nad_sma10: 0.1, sma10_nach: 0.05, nad_sma40: 0.4, od_dolka: 1.3, od_szczytu: -0.02, zm_x: 1.2, akcje_rr: 0.03, fundamenty: "ok", faza: "srodkowa" };
+    const p = AI.promptLista([{ t: "AAA", opis: "Alfa (Tech)", rz: { r6: 1.2, r1: 1.5, werdykt: "odrzuc", slabe: ["X"], ruch } }, { t: "BBB", opis: "Beta", rz: null }], "USA", "2026-12-07");
+    assert.ok(p.includes("Dziś jest 2026-12-07") && p.includes("1. AAA") && p.includes("2. BBB") && p.includes('"ranking"') && p.includes('"spolki"'));
+    assert.ok(p.includes("liczba akcji r/r +3,0%") && p.includes("faza (moje progi): środkowa") && p.includes("TYLKO POTWIERDZONE FAKTY"));
+    assert.ok(p.includes('"katalizator"') && p.includes('"ryzyka_konca"') && p.includes('"scenariusze"') && p.includes('"potencjal"') && p.includes('"sentyment"'));
+    assert.ok(!p.includes("wielkosc_proc"));
+    const odp = { model: "M1", ranking: ["bbb", "AAA.US"], spolki: [
+        { ticker: "AAA", kurs_vs_fundamenty: { co_widzi_rynek: "x", katalizator: { co: "faza 3", typ: "binarny", zrodlo: "https://firma.com/pr", potwierdzony: "tak" }, potencjal: "4", faza: { faza: "Późna" },
+            scenariusze: [{ nazwa: "Bull", prawdopodobienstwo: 0.3, cena: "120,5" }], liczby: { akcje_teraz_mln: 110, akcje_rok_temu_mln: 100 }, kiedy_sprawdzic: [{ data: "2027-01-10", zdarzenie: "odczyt", binarne: "tak" }] }, sentyment: { nastawienie: "pozytywne" } },
+        { ticker: "BBB", kurs_vs_fundamenty: { co_widzi_rynek: "y", katalizator: { co: "plotka", zrodlo: "forum", potwierdzony: "tak" } } },
+        { ticker: "ZZZ", kurs_vs_fundamenty: { co_widzi_rynek: "z" } }] };
+    const r = AI.rozdzielListe("```json\n" + JSON.stringify(odp) + "\n```", ["AAA", "BBB", "CCC"]);
+    assert.deepEqual([r.model, r.spolki.map((x) => x.t), r.brak, r.obce], ["M1", ["AAA", "BBB"], ["CCC"], ["ZZZ"]]);
+    let w = AI.dodajOdpowiedz(undefined, r.spolki[0].tekst, r.model, "2026-09-30", "2026-12-07");
+    const x = AI.kursy(w)[0];
+    assert.deepEqual([x.miejsce, x.potencjal, x.faza.faza, x.kat.typ, x.kat.potwierdzony], [2, 4, "pozna", "binarny", true]);
+    assert.deepEqual([x.scen[0].nazwa, x.scen[0].pr, x.scen[0].cena], ["byczy", 30, 120.5]);
+    assert.ok(Math.abs(x.liczby.akcje_rr - 0.1) < 1e-9 && x.terminy[0].binarne);
+    assert.equal(AI.sentymenty(w)[0].nast, "pozytywne");
+    w = AI.dodajOdpowiedz(undefined, r.spolki[1].tekst, r.model, "", "2026-12-07");
+    assert.equal(AI.kursy(w)[0].kat.potwierdzony, false);           // „potwierdzone” bez linku = niepotwierdzone
+    const esc = (t) => String(t);
+    const h = AI.kursKarty(AI.kursy(w), esc, null, 100, "2026-12-07", { faza: "srodkowa", sma10: 90, akcje_rr: 0.01 });
+    assert.ok(h.includes("niepotwierdzony"));
+    assert.equal(AI.rozdzielListe("brak json", ["A"]), null);
+});

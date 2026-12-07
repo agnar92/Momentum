@@ -192,7 +192,7 @@
     function kursRozjazdHTML() {
         const rz = AI.rozjazd(O);
         if (!rz) return "";
-        const a = AI.dane(moje()), jest = a && a.kurs && a.kurs.length;
+        const jest = AI.kursy(moje()).length;
         return `<div class="prz-uwaga" style="margin-top:12px"><b>Kurs ${pct(rz.r1, 0)} w 12 miesięcy, a fundamenty słabe</b> — rynek może widzieć coś, czego jeszcze nie ma w sprawozdaniach (nowy produkt, kontrakt, przejęcie), albo to sam sentyment.
           ${jest ? `<a href="#ai-kurs">Co mówi AI →</a>` : `Prompt AI w kroku 5 zawiera pytanie „co widzi rynek” — <a href="#k4">uruchom analizę miękką</a>.`}</div>`;
     }
@@ -201,7 +201,7 @@
         if (!l.length) return rz ? '<p class="male prz-uwaga" style="margin-top:12px">Kurs mocno rośnie przy słabych fundamentach, a ta odpowiedź AI nie wyjaśnia dlaczego — prompt powyżej ma już to pytanie, uruchom go ponownie.</p>' : "";
         return `<div class="ai-kurs" id="ai-kurs"><h3>Dlaczego kurs tak rośnie? Co widzi rynek?</h3>
           <p class="mut male">Wyjaśnienie AI — to nie zmienia werdyktu metody. Sam wzrost kursu nie dowodzi, że biznes się poprawił: sprawdź, czy zdarzenia są potwierdzone i czy wyniki je dogonią.</p>
-          ${AI.kursKarty(l, esc, zrodla, K.m && K.m.price)}</div>`;
+          ${AI.kursKarty(l, esc, zrodla, K.m && K.m.price, null, O.ruch)}</div>`;
     }
 
     function krok3() {
@@ -304,7 +304,8 @@
             return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
                 <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`;
         }).join("");
-        let reszta = "";
+        // bez analizy miękkiej, ale z odpowiedziami „co widzi rynek” (np. z promptu dla listy momentum) — pokaż je
+        let reszta = a ? "" : { gora: AI.sentymentHTML(AI.sentymenty(my), esc) + (AI.kursy(my).length ? kursAIHTML({ kurs: AI.kursy(my) }, zrodla) : "") };
         if (a) {
             const pk = AI.punkty(a, my), w = a.wzrost;
             const KOL = ["var(--s1)", "var(--s2)", "color-mix(in srgb, var(--s1) 55%, var(--karta))", "color-mix(in srgb, var(--s2) 55%, var(--karta))", "color-mix(in srgb, var(--s1) 30%, var(--karta))", "var(--siatka)"];
