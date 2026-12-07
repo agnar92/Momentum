@@ -246,7 +246,7 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   `.teza` and `data-bez-czysc`.
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
 - Wide pages (user, Dec 2026: „na PC możesz dać szerzej, po co mam przewijać w prawo”): `<body class="szeroki">` on index / portfel / przeglad → `.main` max 1880 px; 761–1700 px tighter cell padding so the scanner tables fit without horizontal scrolling from ~1536 px.
-- Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
+- Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”). Analiza detail `#prz-szczegoly` on phones = full-screen panel (`body.prz-panel`, sticky „← Wróć do listy” `#prz-zamknij` = history.back, list scroll kept; user, Dec 2026: „panel na samym dole … muszę scrollować ciągle do góry”); desktop unchanged.
 - Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.
 
 ## CI (`.github/workflows/`)
@@ -320,6 +320,13 @@ listy”): scanner `<details id="prog">` — candidates = short-list conditions 
 `prognoza_zysku` per ticker (consensus corrected by guidance, no target prices), our current assumption is shown for checking; `AI.rozdzielPrognozy` →
 `AI.dodajPrognoze` → `wpis.ai_prog` [{model, data, kw, ai}] (does not create a soft analysis); `AI.prognozaWpisu(wpis)` = newer of the soft-analysis
 forecast and ai_prog (median of the newest answer per model); `AI.prognozaWyceny(wpis)` (now takes the WPIS) uses it; kopia merges ai_prog per model.
+Card prompts on top (user, Dec 2026: „prompty AI … lepiej dać na górze, żebym dodał i dopiero analizował, jak mam pełne dane”): section `#zbierz`
+„Najpierw zbierz dane z AI” right after the header (`zbierzHTML`) holds ALL card prompts + paste fields — missing numbers (`uz-*`, only when something is
+missing), soft analysis (`#prompt` / `#ai` / `#ai-inny`, status `#zb-st-ai`), momentum „co widzi rynek” (`mom-*`, `#zb-st-mom`); results stay in their steps
+(steps 1 / 5 / M only link up). Facts outside statements (user: „więcej danych zebrać przez AI … to co nie dają raporty … co rzeczywiście wpłynie
+pozytywnie”): the book prompt asks `fakty_spoza_raportow` {rynek, klienci, zamowienia, sila_cenowa, zarzad, kapital, prawne, terminy} (each with date +
+link, null when not found) as evidence for the step-5 questions → `AI.faktySpoza` (template / empty values dropped) → `n.fakty`, `dane().fakty` [{model, f}]
+(each model separately, no vote), card step 5 „Fakty spoza raportów” (`AI.FAKTY`, `faktyEtykiety`); informational, never points or verdict.
 JSON format (user, Dec 2026, a GPT answer with a comma before } did not load: „ma zwracać poprawny standard JSON … iso … w polu kod”): every prompt
 ends with `AI.ZASADY_JSON` (copies in przeglad.js / raport.js) = one ```json code block, valid per ISO/IEC 21778:2017 (= ECMA-404, RFC 8259), the common
 mistakes listed (no trailing comma, straight quotes, null, plain numbers, ISO 8601 dates); reading is tolerant anyway: `oczysc` / `znajdzJSON` drop a

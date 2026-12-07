@@ -86,9 +86,9 @@
               ${r.p.obs ? "" : `<td class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}" data-l="Wynik">${pct(r.wynik)}</td>
               <td data-l="Waga">${r.waga ? pct(r.waga, 1, false) : "–"}</td>`}
               <td class="c-wd" data-l="Metoda">${o ? pill(WERDYKT, o.werdykt) + (r.ai ? " " + zAI : "") + (syg ? ` <small class="minus">⚠ ${syg} sygn. sprzedaży</small>` : "") : `<span class="mut">${r.k ? "brak danych" : "brak — wklej odpowiedź AI z liczbami"}</span>`}</td>
-              <td data-l="AI">${konsensus(r.ag)}</td>
+              <td class="c-szer" data-l="AI">${konsensus(r.ag)}</td>
               <td data-l="Analiza">${lp(STAN, r.st)}</td>
-              <td data-l="Analiza miękka">${miekkaHTML(r)}</td>
+              <td class="c-szer" data-l="Analiza miękka">${miekkaHTML(r)}</td>
               <td class="c-gw"><button class="glowny" data-otworz="${esc(id(r.p))}">Analizuj</button>${r.p.obs ? ` <button class="link" data-usun-obs="${esc(id(r.p))}" aria-label="Usuń z listy">usuń</button>` : ""}</td></tr>`;
     }
     async function render() {
@@ -103,6 +103,8 @@
           <div class="liczba"><small>Spoza listy skanera</small><b>${w.filter((r) => !r.k).length}</b></div>`;
         const wybr = decodeURIComponent(location.hash.slice(1)), r = wsz.find((x) => id(x.p) === wybr);
         if (r) szczegoly(r); else $("prz-szczegoly").hidden = true;
+        // telefon: szczegóły jako pełny ekran nad listą (bez przewijania strony w górę i w dół), zamykane „← Wróć do listy” lub wstecz
+        document.body.classList.toggle("prz-panel", !!r);
         if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>'; return; }
         $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map(wierszHTML).join("")}</tbody></table></div>`;
     }
@@ -153,10 +155,10 @@
             return `<tr><td data-l="#">${i + 1}</td>
               <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")}${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
               <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
-              <td data-l="Ruch">${ruchKomorka(w, r)}</td>
+              <td class="c-szer" data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
-              <td data-l="Co widzi rynek">${x ? `<small>${sk.potencjal != null || sk.kat ? `${sk.potencjal != null ? `potencjał <b>${String(sk.potencjal).replace(".", ",")}/5</b>` : ""}${sk.kat ? ` · katalizator ${sk.kat.potwierdzony ? '<b class="plus">✓</b>' : '<b class="minus" title="bez linku do źródła">?</b>'}${sk.kat.typ === "binarny" ? " binarny" : ""}` : ""}${sk.modeli ? ` · obserwuj ${sk.obserwuj}/${sk.modeli}` : ""}<br>` : ""}${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.obs && x.obs.decyzja ? `<br>AI: <b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : "nie"}</b>` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
-              <td data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
+              <td class="c-szer" data-l="Co widzi rynek">${x ? `<small>${sk.potencjal != null || sk.kat ? `${sk.potencjal != null ? `potencjał <b>${String(sk.potencjal).replace(".", ",")}/5</b>` : ""}${sk.kat ? ` · katalizator ${sk.kat.potwierdzony ? '<b class="plus">✓</b>' : '<b class="minus" title="bez linku do źródła">?</b>'}${sk.kat.typ === "binarny" ? " binarny" : ""}` : ""}${sk.modeli ? ` · obserwuj ${sk.obserwuj}/${sk.modeli}` : ""}<br>` : ""}${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.obs && x.obs.decyzja ? `<br>AI: <b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : "nie"}</b>` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
+              <td class="c-szer" data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
               <td class="c-gw"><button class="glowny" data-otworz="${esc(rynek + ":" + w.t)}">Analizuj</button></td></tr>`;
         }).join("")}</tbody></table></div>${promptListy}`;
     }
@@ -210,6 +212,7 @@
             <td class="c-gw"><button data-usun-odp="${x._i}" aria-label="Usuń odpowiedź">✕</button></td></tr>`).join("");
         s.hidden = false;
         s.innerHTML = `
+          <div class="prz-zamknij"><button type="button" class="link" id="prz-zamknij">← Wróć do listy</button> <b>${esc(p.t)}</b></div>
           <div class="prz-nag"><h2>${esc(nazwa)} <small class="mut">${esc(p.t)} · ${p.market}</small></h2>${lp(STAN, r.st)}
             ${r.kk ? `<a href="${link(r)}">karta spółki${r.ai ? " (dane z AI)" : ""} →</a>` : ""}
             ${r.odp.length || (miekkie()[id(p)] || {}).ai ? '<button class="link" id="prz-reset" title="Usuwa odpowiedzi wszystkich modeli tej spółki — tu i w analizie miękkiej na karcie">↺ Resetuj analizę AI</button>' : ""}
@@ -244,6 +247,8 @@
         s.dataset.kw = ostKw(r.k);
     }
 
+    const telefon = () => window.matchMedia("(max-width: 760px)").matches;
+    let zKlikniecia = false;          // panel otwarty kliknięciem → „Wróć” = wstecz w historii (ten sam stan co przycisk telefonu)
     const otworz = (e) => {
         const u = e.target.closest("[data-usun-obs]");
         if (u) {
@@ -252,8 +257,9 @@
         }
         const b = e.target.closest("[data-otworz]");
         if (!b) return;
+        zKlikniecia = true;
         location.hash = encodeURIComponent(b.dataset.otworz);
-        setTimeout(() => $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }), 50);
+        setTimeout(() => { if (telefon()) $("prz-szczegoly").scrollTop = 0; else $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }); }, 50);
     };
     $("prz-lista").addEventListener("click", otworz);
     $("prz-obs").addEventListener("click", otworz);
@@ -296,7 +302,9 @@
     });
     $("prz-szczegoly").addEventListener("click", (e) => {
         const s = $("prz-szczegoly"), k = s.dataset.id;
-        if (e.target.id === "prz-kopiuj") {
+        if (e.target.id === "prz-zamknij") {
+            if (zKlikniecia) { zKlikniecia = false; history.back(); } else location.hash = "";
+        } else if (e.target.id === "prz-kopiuj") {
             const t = $("prz-prompt");
             (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => { t.select(); document.execCommand("copy"); })
                 .finally(() => { $("prz-kop").textContent = "skopiowano"; });

@@ -373,3 +373,21 @@ test("JSON z przecinkiem przed } / ] (częsty błąd modeli) się wczytuje; prze
     assert.equal(d.prognoza.zrodlo, "Finviz, ]");
     assert.equal(PRZ.znajdzJSON(t.replace('"oceny"', '"decyzja": "trzymaj", "oceny"')).decyzja, "trzymaj");
 });
+
+test("fakty spoza raportów: w prompcie z książki, szablon i puste pola wypadają, każdy model osobno", () => {
+    const p = AI.prompt("Test SA (TST, GPW).", null, []);
+    assert.ok(p.includes('"fakty_spoza_raportow"') && p.includes("przychody_powtarzalne_proc"));
+    const f = AI.faktySpoza({
+        rynek: { wielkosc_mln: 5000, waluta: "USD", wzrost_proc_rocznie: 8, udzial_spolki_proc: 0, konkurenci: [{ nazwa: "…", udzial_proc: 0 }], data: "2026", zrodlo: "https://r.pl" },
+        klienci: { najwiekszy_klient_proc: null, top10_proc: 0, retencja: "…", data: "RRRR", zrodlo: "link" },
+        zarzad: { prezes: "Jan Nowak", insiderzy_12m: "kupują | sprzedają | brak transakcji — kto, ile" },
+        terminy: [{ data: "2027-03-15", zdarzenie: "wyniki Q4" }],
+    });
+    assert.deepStrictEqual(f, { rynek: { wielkosc_mln: 5000, waluta: "USD", wzrost_proc_rocznie: 8, data: "2026", zrodlo: "https://r.pl" }, zarzad: { prezes: "Jan Nowak" }, terminy: [{ data: "2027-03-15", zdarzenie: "wyniki Q4" }] });
+    assert.strictEqual(AI.faktySpoza({ rynek: { wielkosc_mln: 0, zrodlo: "link" } }), null);
+    const z = (m, prezes) => "```json\n" + JSON.stringify(Object.assign({}, JSON_AI, { model: m, fakty_spoza_raportow: { zarzad: { prezes } } })) + "\n```";
+    const jeden = AI.dane({ ai: z("A", "Jan"), ai_kw: "2026-09-30" });
+    assert.deepStrictEqual(jeden.fakty, [{ model: "A", f: { zarzad: { prezes: "Jan" } } }]);
+    const dwa = AI.dane({ ai: z("A", "Jan"), ai_kw: "2026-09-30", ai_inne: [{ model: "B", kw: "2026-09-30", ai: z("B", "Anna") }] });
+    assert.deepStrictEqual(dwa.fakty.map((x) => [x.model, x.f.zarzad.prezes]), [["A", "Jan"], ["B", "Anna"]]);
+});
