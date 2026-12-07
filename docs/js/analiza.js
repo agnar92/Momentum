@@ -268,7 +268,7 @@
         }).join("");
         let reszta = "";
         if (a) {
-            const pk = AI.punkty(a), w = a.wzrost;
+            const pk = AI.punkty(a, my), w = a.wzrost;
             const KOL = ["var(--s1)", "var(--s2)", "color-mix(in srgb, var(--s1) 55%, var(--karta))", "color-mix(in srgb, var(--s2) 55%, var(--karta))", "color-mix(in srgb, var(--s1) 30%, var(--karta))", "var(--siatka)"];
             const sum = a.segmenty.reduce((x, s) => x + s.udzial, 0) || 1;
             const segmenty = a.segmenty.length ? `<h3 style="margin-top:14px">Skąd przychody</h3>
@@ -291,7 +291,7 @@
             const prognoza = ok(pr.zysk) || ok(pr.wzrost) ? `<h3 style="margin-top:14px">Prognoza zysku (spoza sprawozdań)</h3>
                 <div class="check">${ik("brak")}<div class="opis">${ok(pr.zysk) ? `zysk netto na następny rok ${num(pr.zysk, 0)} mln ${WAL === "USD" ? "USD" : "zł"}` : ""}${ok(pr.zysk) && ok(pr.wzrost) ? " · " : ""}${ok(pr.wzrost) ? `wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""}<small>${esc(pr.zrodlo || "bez źródła")} — sprawdź datę i źródło, zanim użyjesz</small></div>
                 <div class="wart">${(ok(pr.zysk) && wl.zysk === pr.zysk * 1e6) || (!ok(pr.zysk) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100) ? '<small class="mut">użyte w wycenie</small>' : '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>'}</div></div>` : "";
-            reszta = `<div class="ai-nag"><div class="liczba"><small>Ocena miękka AI</small><b>${num(pk.suma, 1)} / ${pk.max}</b><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
+            reszta = `<div class="ai-nag"><div class="liczba"><small title="Pytania rozstrzygnięte (automatycznie lub przez Ciebie) liczą się wg rozstrzygnięcia, pozostałe wg odpowiedzi AI">Ocena miękka (AI + Twoje decyzje)</small><b>${num(pk.suma, 1)} / ${pk.max}</b><div class="pasek"><i style="width:${pk.suma / pk.max * 100}%"></i></div></div>
                   <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div></div>
                 ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;

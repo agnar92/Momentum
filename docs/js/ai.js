@@ -133,10 +133,16 @@
         return { t, d, r, rd };
     }
 
-    /** Ocena miękka AI: tak = 1, częściowo = ½, nie / nie wiem = 0, z 10 pytań. */
-    function punkty(n) {
-        const lista = Object.values(n.oceny);
-        return { suma: lista.reduce((a, o) => a + (PUNKT[o.ocena] || 0), 0), max: PYT_AI.length, ocenione: lista.length };
+    /** Ocena miękka: tak = 1, częściowo = ½, nie / nie wiem = 0, z 10 pytań. Z zapisem użytkownika `my` ({t, d}) pytania już rozstrzygnięte
+        (przyjęte automatycznie lub Twoja decyzja ✓ / ✕) liczą się wg rozstrzygnięcia: potwierdzone = 1, odrzucone = 0; reszta wg odpowiedzi AI. */
+    function punkty(n, my) {
+        const t = (my && my.t) || {}, d = (my && my.d) || {};
+        let suma = 0, ocenione = 0;
+        PYT_AI.forEach(([k]) => {
+            const o = n.oceny[k];
+            if (d[k]) { suma += t[k] ? 1 : 0; ocenione++; } else if (o) { suma += PUNKT[o.ocena] || 0; ocenione++; }
+        });
+        return { suma, max: PYT_AI.length, ocenione };
     }
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
@@ -180,7 +186,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
         Zwraca {s: "brak" | "stara" | "ok", pk: {suma, max} | null, data, czeka: liczba pytań do decyzji}. */
     function stan(wpis, kw) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
-        const z = znajdzJSON(wpis.ai), n = z ? normalizuj(z.dane) : null, pk = n ? punkty(n) : null;
+        const z = znajdzJSON(wpis.ai), n = z ? normalizuj(z.dane) : null, pk = n ? punkty(n, wpis) : null;
         const czeka = n ? PYT_AI.filter(([k]) => !(wpis.d || {})[k]).length : 0;
         const granica = wpis.ai_kw || wpis.ai_data || "";
         return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null, czeka };

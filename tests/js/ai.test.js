@@ -76,3 +76,9 @@ test("stan: brak, aktualna i wygasła po nowym kwartale", () => {
     assert.strictEqual(AI.stan({ ai: "x", ai_data: "2026-12-07" }, "2026-09-30").s, "ok");
     assert.strictEqual(AI.stan({ ai: "x", ai_data: "2026-12-07" }, "2026-12-31").s, "stara");
 });
+
+test("punkty: rozstrzygnięte pytania liczą się wg decyzji, reszta wg AI", () => {
+    const n = AI.normalizuj({ oceny: { rynek: { ocena: "tak" }, fosa: { ocena: "częściowo" }, pole: { ocena: "tak" } } });
+    assert.strictEqual(AI.punkty(n).suma, 2.5);
+    assert.deepStrictEqual(AI.punkty(n, { t: { rynek: false, zarzad: true }, d: { rynek: "ja", zarzad: "ja" } }), { suma: 2.5, max: 10, ocenione: 4 });
+});
