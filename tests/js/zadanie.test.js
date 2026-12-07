@@ -61,3 +61,31 @@ test("wybór spółek i lista ostatnich zadań", () => {
     assert.equal(Object.keys(Z.zadania(st)).length, 10);
     assert.ok(!Z.zadania(st).Z0);
 });
+
+test("tło: zasady w zadaniu, łączenie paczek, zapis i widok spółki", () => {
+    const z = Z.zbuduj([{ t: "NVDA", rynek: "USA", nazwa: "NVIDIA", zakres: "kurs", rz }], "2026-12-07", "Z9");
+    assert.match(z.zasady.tlo, /dostawc/);
+    assert.match(z.pola.tlo, /"relacje"/);
+    assert.match(z.format_odpowiedzi, /"tlo"/);
+    const p1 = { zadanie: "Z9", model: "M", tlo: { nastroje: { rynek: "pozytywne" }, tematy: [{ temat: "Centra danych AI", spolki: ["NVDA", "AVGO.US"], faza: "szczyt (euforia)", wplyw: "pozytywny" }],
+        relacje: [{ a: "ASML", b: "TSM", typ: "dostawca", sila: "duża", zrodlo: "https://x" }] }, spolki: [{ ticker: "NVDA", rynek: "USA", kurs_vs_fundamenty: { co_widzi_rynek: "x" } }] };
+    const p2 = { zadanie: "Z9", model: "M", tlo: { podsumowanie: "AI", tematy: [{ temat: "centra danych ai", spolki: ["NVDA"], faza: "słabnie" }],
+        relacje: [{ a: "NVDA", b: "AVGO", typ: "Konkurent" }], koncentracja: [{ spolki: ["NVDA", "AVGO"], czynnik: "capex hyperscalerów" }] }, spolki: [] };
+    const st = magazyn();
+    Z.zapamietaj(st, z);
+    const r = Z.rozdziel(JSON.stringify(p1) + "\n" + JSON.stringify(p2), Z.zadania(st));
+    assert.equal(r.tlo.tematy.length, 1);
+    assert.equal(r.tlo.tematy[0].faza, "slabnie");      // późniejsza paczka wygrywa
+    assert.equal(r.tlo.relacje.length, 2);
+    assert.equal(r.tlo.relacje[1].typ, "konkurent");
+    assert.equal(r.tlo.nastroje.rynek, "poz");
+    Z.zapiszTlo(st, r, "M", "2026-12-07");
+    assert.equal(Z.tla(st).length, 1);
+    const n = Z.tloSpolki(st, "AVGO");
+    assert.deepEqual(n.tlo.relacje.map((e) => e.a + "-" + e.b), ["NVDA-AVGO"]);
+    assert.equal(n.tlo.koncentracja.length, 1);
+    assert.equal(Z.tloSpolki(st, "AAPL"), null);
+    const h = Z.tloHTML(n, (x) => String(x), { t: "AVGO" });
+    assert.match(h, /konkuruje z<\/span> <b>AVGO<\/b>/);
+    assert.equal(Z.normTlo({}), null);
+});

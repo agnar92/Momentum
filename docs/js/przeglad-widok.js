@@ -158,8 +158,17 @@
             <p><label class="male">Model <input id="zad-model" type="text" placeholder="np. ChatGPT 5 Thinking" style="width:220px"></label>
               <button class="glowny" id="zad-wczytaj">Dodaj wyniki</button></p>
             <p class="blad" id="zad-blad" hidden></p><p class="male plus" id="zad-wynik">${esc(zadInfo)}</p>
-          </details>`;
+          </details>${tloSekcja()}`;
         return l;
+    }
+    // tło rynkowe i powiązania z ostatnich analiz zbiorczych (najnowsza rozwinięta)
+    const linkuj = (t) => { const rk = ["USA", "GPW"].find((x) => (wiersze[x] || []).some((w) => w.t === t)); return rk ? `spolka.html?t=${encodeURIComponent(t)}&r=${rk.toLowerCase()}` : ""; };
+    function tloSekcja() {
+        const l = ZAD.tla(localStorage);
+        if (!l.length) return "";
+        return `<h3 style="margin-top:18px">Tło rynkowe i powiązania między spółkami</h3>
+          <p class="mut male" style="max-width:820px">Z analizy zbiorczej: kto jest czyim dostawcą, klientem i konkurentem, jakie tematy ciągną kilka spółek naraz (i w jakiej są fazie), nastroje w sektorach i grupy spółek, które stoją na tej samej tezie. Dodatek do analizy każdej spółki — nie zmienia werdyktu. Powiązania spółki widać też na jej karcie (krok 5).</p>
+          ${l.map((x, i) => `<details class="tlo-wpis"${i ? "" : " open"}><summary>${esc(x.data)} · ${esc(x.model || "model")}${x.zadanie ? " · " + esc(x.zadanie) : ""} · ${x.spolki.length} spółek, ${x.tlo.relacje.length} powiązań</summary>${ZAD.tloHTML(x, esc, { linkuj })}</details>`).join("")}`;
     }
     async function zadanieTeraz() {
         const l = await zadSpolki(momWsz), klucz = JSON.stringify(l.map((x) => [x.id, x.zakres]));
@@ -184,9 +193,11 @@
         const model = $("zad-model").value.trim() || roz.model || "model";
         const kw = await Promise.all(roz.wpisy.map((x) => { const w = wiersz(x.id); if (w && w.kw) return w.kw; const [market, t] = x.id.split(":"); return karta({ t, market }).then(ostKw); }));
         roz.wpisy.forEach((x, i) => zapiszMiekka(x.id, AI.dodajOdpowiedz(miekkie()[x.id], x.tekst, model, kw[i] || "", dzis())));
+        const tl = ZAD.zapiszTlo(localStorage, roz, model, dzis());
         zadInfo = `Dodano wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.`
             + (roz.brak.length ? ` Jeszcze bez wyniku: ${roz.brak.map((x) => x.split(":")[1]).join(", ")}.` : "")
             + (roz.obce.length ? ` Pominięte (spoza zadania): ${roz.obce.join(", ")}.` : "")
+            + (tl ? ` Tło: ${tl.tlo.relacje.length} powiązań, ${tl.tlo.tematy.length} tematów rynkowych.` : " Bez pola „tlo” (powiązania i nastroje) — poproś model o nie po ostatniej paczce.")
             + (roz.zadanie && !roz.znaneZadanie ? ` Zadanie ${roz.zadanie} nie pochodzi z tej przeglądarki — dopasowano po zaznaczonych spółkach.` : "");
         render();
     }

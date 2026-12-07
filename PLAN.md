@@ -104,7 +104,8 @@ Istniejące pola (`powody_wzrostu`, `cel_rynku`, `kiedy_sprawdzic`, `sentyment`,
 
 Zaznaczone spółki (skaner: „AI”, Analiza: kolumna „AI”, „Zaznacz całą listę” przy top 10) → jeden plik zadania JSON. Model układa plan, robi paczki po
 5 (sam kurs) albo 3 (z analizą miękką), po każdej czeka na „dalej” i na końcu oddaje plik wyników. Aplikacja rozdziela wyniki na spółki. Analiza
-rozwija się w wierszu listy, a nie w panelu na dole. Do sprawdzenia na prawdziwej odpowiedzi ChatGPT: czy trzyma format, czy umie oddać plik.
+rozwija się w wierszu listy, a nie w panelu na dole. Tło: relacje między spółkami (dostawca / klient / konkurent), wspólne tematy rynkowe z fazą
+(rośnie / szczyt / słabnie), nastroje w sektorach i koncentracja (kilka spółek = jedna teza) — w Analizie i na karcie spółki. Do sprawdzenia na prawdziwej odpowiedzi ChatGPT: czy trzyma format, czy umie oddać plik.
 
 ### Etap 4. Ocena łączna „czy jeszcze wchodzić”
 
