@@ -304,9 +304,10 @@ korekta_zarzadu, szanse, zagrozenia; NO target prices / kup-trzymaj-sprzedaj} �
 (card step Sprzedaż `zapowiedziHTML`, informational, p. 249–250); `prognozy_zarzadu[].wynik_faktyczny`; `dane_alternatywne` (p. 237) → `n.alt`;
 `wyjasnienia_flag` → `n.flagi` = answers to our hard flags (`flagiTwarde()`: sprawozdania checks nie / częściowo, kurs spadek / long trend) + always
 `AI.FLAGA_PRZEJECIA` (EBIT organic vs acquisitions, p. 260). GPW valuation per the book: `AI.prognozaWyceny(AI.dane(wpis))` (zysk mln → units,
-growth clipped 0–30 %) enters the valuation automatically when the default is not analysts' (`stanWyceny`: user's value > AI forecast > default; card
-note „brak prognozy z rekomendacji” otherwise) and in the GPW scanner (`wycenaZAI`: cz / wz / et / przewartościowanie recomputed, badge „prognoza z AI”;
-USA keeps Finviz consensus). Server data unchanged (GPW default still NI TTM / historical growth until an AI forecast exists). Momentum on the card =
+growth clipped 0–30 %) enters the valuation automatically (`stanWyceny`: user's value > AI forecast > default; card
+note „brak prognozy z rekomendacji” otherwise) and in the scanner (`wycenaZAI`: cz / wz / et / przewartościowanie recomputed, badge „prognoza z AI”). USA the same (user, Dec 2026:
+„dla USA … nie ufaj trochę analitykom, lepiej to skorygować jak w GPW”): the AI forecast beats the Finviz consensus, which stays only as the fallback
+and is passed into the prompt (`opisSpolki`) to be checked against guidance and corrected. Server data unchanged (GPW default still NI TTM / historical growth until an AI forecast exists). Momentum on the card =
 separate section `#kmom` „Poza metodą z książki — Twoja strategia momentum” (ruch, rozjazd note, sentyment, kurs answers, `AI.promptKurs` + paste box);
 removed from steps Kurs and 5. `promptPotwierdzone` konsensus = revenue / profit forecasts + revisions + szanse / zagrożenia, no target prices.
 

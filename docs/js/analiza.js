@@ -230,6 +230,7 @@
             ok(wart(0)) ? `przychody na akcję rosły średnio ${pct(wart(0))} rocznie przez 5 lat` : null,
             ok(wart(1)) ? `EBIT na akcję ${pct(wart(1))} rocznie` : null,
             ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
+            zAnalitykow(wyc.zysk_zrodlo) && ok(wyc.zysk) ? `konsensus analityków z Finviz${K.fv_data ? " (stan na " + K.fv_data + ")" : ""}: zysk netto na następny rok ${num(wyc.zysk / 1e6, 0)} mln USD${zAnalitykow(wyc.wzrost_zrodlo) && ok(wyc.wzrost) ? `, wzrost EPS 5 lat ${num(ok(K.m.eps_next5) ? K.m.eps_next5 * 100 : wyc.wzrost * 100, 1)}% rocznie` : ""} — sprawdź go i skoryguj o wypowiedzi zarządu w polu "prognoza_zysku"` : null,
         ].filter(Boolean).join(", ");
         return `${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`;
     }
@@ -464,13 +465,13 @@
     }
 
     // ---------- 6. Wycena ----------
-    // s. 244–246: C/Z liczymy od PROGNOZY zysku z rekomendacji domów maklerskich (skorygowanej o wypowiedzi zarządu). USA: konsensus analityków
-    // z Finviz (to już prognoza z rekomendacji); GPW (i USA bez konsensusu): prognoza zebrana przez AI w kroku 5 wchodzi do wyceny sama.
-    // Kolejność: Twoje wartości > prognoza z rekomendacji > dane domyślne (zysk z 4 kwartałów / wzrost z historii — gdy prognozy brak).
+    // s. 244–246: C/Z liczymy od PROGNOZY zysku z rekomendacji domów maklerskich, skorygowanej o wypowiedzi zarządu. Prognoza zebrana przez AI
+    // w kroku 5 wchodzi do wyceny sama na OBU rynkach (użytkownik, grudzień 2026: „dla USA tak samo … nie ufaj trochę analitykom, lepiej to skorygować”).
+    // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (USA: konsensus Finviz; GPW: zysk z 4 kwartałów / wzrost z historii).
     const zAnalitykow = (zr) => /analityków/.test(zr || "");
     function stanWyceny() {
         const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(aiDane()) || {};
-        const aiZ = !zAnalitykow(w.zysk_zrodlo) && ok(ai.zysk), aiG = !zAnalitykow(w.wzrost_zrodlo) && ok(ai.wzrost);
+        const aiZ = ok(ai.zysk), aiG = ok(ai.wzrost);
         const zysk = ok(my.zysk) ? my.zysk : aiZ ? ai.zysk : w.zysk, wzrost = ok(my.wzrost) ? my.wzrost : aiG ? ai.wzrost : w.wzrost;
         const zr = ok(my.zysk) ? "Twoja wartość" : aiZ ? ai.zrodlo : w.zysk_zrodlo, gzr = ok(my.wzrost) ? "Twoja wartość" : aiG ? ai.wzrost_zrodlo : w.wzrost_zrodlo;
         const mc = K.m.mcap, p = K.m.price;

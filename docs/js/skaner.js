@@ -51,13 +51,13 @@
     ];
     const wartosc = (r, k) => ({ przychody: r.rev, ebit: r.ebit, kapitalizacja: r.mc, lata_wyplat: r.wyp })[k];
 
-    // GPW: wycena od prognozy zysku z rekomendacji zebranej przez AI na karcie (krok 5) — tak liczy autor (s. 244–246); bez niej zostaje
-    // zysk z 4 kwartałów i wzrost z historii z danych. USA: konsensus analityków z Finviz już jest prognozą z rekomendacji.
+    // wycena od prognozy zysku z rekomendacji, skorygowanej o zarząd, zebranej przez AI na karcie (krok 5) — tak liczy autor (s. 244–246); oba rynki
+    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: USA konsensus Finviz, GPW zysk z 4 kwartałów i wzrost z historii.
     let analizy = load("fundamenta_analiza_v1", {});
     function wycenaZAI(r) {
         if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
         Object.assign(r, r.w0, { wAI: false });
-        if (rynek !== "GPW" || r.ai) return;
+        if (r.ai) return;
         const p = AI.prognozaWyceny(AI.dane(analizy[rynek + ":" + r.t]));
         if (!p || !r.mc) return;
         const zysk = p.zysk != null ? p.zysk : r.w0.cz > 0 ? r.mc / r.w0.cz : null, wz = p.wzrost != null ? p.wzrost : r.w0.wz;
