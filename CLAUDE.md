@@ -25,7 +25,12 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    z AI” (card step 1 box `#uzup`, `RAPORT.braki` / `promptUzupelnienia` / `znajdzDane` / `uzupelnij`; localStorage `fundamenta_uzupelnienia_v1` {ID: {odp:
    [{model, data, ai}]}}): AI fills ONLY empty hist.y cells (rev, EBIT, NI, buybacks, dividends, shares; rows ± 20 days) and prepends missing earlier years,
    multi-model median, our values win (> 5 % differences listed), `k.uzupelnienia_ai`, method recomputed with SILNIK; the scanner recomputes those rows
-   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. `PROGI`: GPW = book (7 % / 7 % /
+   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. The prompt explains HOW we compute and the exact definitions (user, Dec 2026: „model AI musi wiedzieć, co przygotować i jak liczymy, bo
+   tak to będą inne dane niż my mamy”): `RAPORT.definicje(rynek, {ebit, przych})` (also in `czescDane`) = what the numbers feed (5Y per-share CAGR, years up,
+   margin, payout years), one definition for all years, exact FY end date, revenue / EBIT as reported (us-gaap tags, biznesradar names; bank / pretax variants
+   from `m.przych_zr` / `m.ebit_zr`), NI to parent, gross buybacks and common dividends from cash flow, shares = OUTSTANDING at FY end in today's shares after
+   splits (= hist.y[8], NOT weighted diluted), figures from that year's annual report; the model must restate the years we have and adjust its definition when
+   > 5 % off (`uwagi`). `PROGI`: GPW = book (7 % / 7 % /
    300 mln zł / 4 years dividend); USA = ours (10 % / 10 % / 2 bn USD / 4 years dividend OR buyback; a buyback year counts only if shares now ≤ shares before that year × 1.01
    (`SKUP_TOLERANCJA`; user, Dec 2026: „jeżeli spółka nie wypłaca dywidend może sprawdzić historię skupu akcji” — buybacks that only offset issuance, e.g.
    GMED / AMD acquisitions for stock, do not count; note in the skaner check `o`). Thresholds editable in the scanner (localStorage

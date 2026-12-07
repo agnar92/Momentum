@@ -14,7 +14,7 @@
 
     const POLA_ROK = [
         ["przychody", "przychody ze sprzedaży"], ["ebit", "zysk operacyjny (EBIT)"], ["zysk_netto", "zysk netto przypadający akcjonariuszom spółki"],
-        ["akcje_mln", "średnia ważona liczba akcji rozwodniona, mln szt."], ["dywidendy", "dywidendy wypłacone akcjonariuszom (przepływy, dodatnio)"],
+        ["akcje_mln", "liczba akcji w obrocie na koniec roku obrotowego, mln szt., przeliczona na dzisiejsze akcje po splitach"], ["dywidendy", "dywidendy wypłacone akcjonariuszom (przepływy, dodatnio)"],
         ["skup_akcji", "skup akcji własnych (przepływy, dodatnio)"], ["cfo", "przepływy z działalności operacyjnej"], ["capex", "nakłady inwestycyjne na rzeczowe i niematerialne (dodatnio)"],
         ["aktywa", "aktywa razem"], ["kapital_wlasny", "kapitał własny akcjonariuszy spółki"], ["aktywa_obrotowe", "aktywa obrotowe"],
         ["zobowiazania_krotkoterminowe", "zobowiązania krótkoterminowe"], ["naleznosci", "należności od klientów"], ["gotowka", "gotówka i ekwiwalenty + krótkoterminowe inwestycje"],
@@ -22,6 +22,31 @@
     ];
     const POLA_KW = ["przychody", "ebit", "zysk_netto", "dlug_finansowy"];
     const POLA_NOT = ["cena", "kapitalizacja", "akcje_mln", "cena_9_tyg_temu", "cena_1_rok_temu", "cena_3_lata_temu", "cena_5_lat_temu", "maks_52_tyg", "adr_proc_teraz", "adr_proc_typowy_5l"];
+
+    /** Jak liczę i co dokładnie znaczy każda liczba — wspólne dla promptu „Uzupełnij z AI” i pełnego raportu z AI (użytkownik, grudzień 2026:
+        „model AI musi wiedzieć, co przygotować i jak liczymy, bo tak to będą inne dane niż my mamy”). Definicje = to, co aplikacja bierze
+        z SEC (us-gaap / ifrs-full, ocena.py) i z biznesradar.pl (gpw.py). `zr` = m.ebit_zr / m.przych_zr karty. */
+    function definicje(rynek, zr) {
+        const usa = rynek !== "GPW";
+        zr = zr || {};
+        const ebit = zr.ebit === "przed_pod" ? "u mnie EBIT tej spółki = ZYSK PRZED OPODATKOWANIEM (spółka nie podaje linii „zysk operacyjny”) — podaj to samo"
+            : zr.ebit === "przed_pod_odsetki" ? "u mnie EBIT tej spółki = zysk przed opodatkowaniem + koszty odsetek (spółka nie podaje linii „zysk operacyjny”) — podaj to samo"
+                : `zysk operacyjny z rachunku wyników dokładnie jak w raporcie${usa ? " (us-gaap OperatingIncomeLoss / „Operating income”)" : " („Zysk (strata) z działalności operacyjnej”; w biznesradar.pl „Zysk operacyjny (EBIT)”)"} — GAAP / MSSF, bez korekt („adjusted”, „non-GAAP”), nie EBITDA; odpisy i koszty restrukturyzacji zostają w środku; bank / ubezpieczyciel: zysk przed opodatkowaniem`;
+        const przych = zr.przych === "bank" ? "u mnie przychody tego banku = WYNIK Z TYTUŁU ODSETEK + WYNIK Z TYTUŁU PROWIZJI I OPŁAT (netto) — podaj to samo"
+            : `przychody ogółem z pierwszej linii rachunku wyników${usa ? " (us-gaap Revenues / RevenueFromContractWithCustomer…, „Total revenues” / „Net sales”)" : " („Przychody ze sprzedaży”, jak w biznesradar.pl)"} — całe, nie segment ani „przychody netto po kosztach”; bank: wynik odsetkowy + prowizyjny`;
+        return `Jak liczy moja aplikacja (dlatego definicje muszą być DOKŁADNIE takie same we wszystkich latach):
+- z lat obrotowych liczy średnioroczną dynamikę przychodów i EBIT NA AKCJĘ za 5 lat (wartość ÷ liczba akcji), to, w ilu latach przychody i EBIT rosły rok do roku, marżę operacyjną teraz i 5 lat temu oraz lata z wypłatą dywidendy lub skupem akcji (skup liczy się tylko, gdy liczba akcji naprawdę nie rośnie);
+- jedna zmiana definicji między latami (inna linia, „adjusted” w jednym roku, przychody segmentu, tysiące zamiast milionów, liczba akcji sprzed splitu) daje fałszywy wzrost albo spadek — to gorsze niż null.
+Definicje:
+- "koniec" = dokładna data końca roku obrotowego z raportu (np. 2025-09-27), nie 31 grudnia, jeśli rok kończy się inaczej;
+- przychody: ${przych};
+- ebit: ${ebit};
+- zysk_netto: zysk netto przypadający akcjonariuszom jednostki dominującej${usa ? " (us-gaap NetIncomeLoss)" : " (biznesradar.pl: „Zysk netto akcjonariuszy jednostki dominującej”)"}, nie z udziałami niekontrolującymi;
+- skup_akcji: gotówka wydana w roku na zakup akcji własnych z rachunku przepływów pieniężnych${usa ? " (us-gaap PaymentsForRepurchaseOfCommonStock)" : " („Nabycie akcji własnych”; biznesradar.pl: „Skup akcji”)"}, kwota brutto, dodatnio, bez odejmowania emisji i bez podatków od wynagrodzeń w akcjach; brak skupu = 0;
+- dywidendy: dywidendy wypłacone akcjonariuszom zwykłym w roku z rachunku przepływów pieniężnych${usa ? " (us-gaap PaymentsOfDividends[CommonStock])" : " („Dywidendy wypłacone”; biznesradar.pl: „Dywidenda”)"}, dodatnio, bez dywidend dla udziałowców niekontrolujących i akcji uprzywilejowanych; brak = 0;
+- akcje_mln: liczba akcji w obrocie na koniec roku obrotowego${usa ? " (z okładki 10-K: „shares outstanding”, albo z bilansu)" : ""}, w milionach, PRZELICZONA NA DZISIEJSZE AKCJE PO WSZYSTKICH SPLITACH i scaleniach (np. przed splitem 4:1 pomnóż przez 4) — NIE średnia ważona i nie rozwodniona;
+- liczby z raportu rocznego za dany rok (pierwsza publikacja), a gdy go nie ma — z najbliższego późniejszego raportu, który podaje ten rok; w "zrodlo" napisz, z którego.`;
+    }
 
     /** Część promptu z twardymi danymi: {zasady, pola} — dokładana do promptu z zakładki Analiza dla spółek spoza listy. */
     function czescDane(rynek) {
@@ -33,7 +58,8 @@
 - kwoty w MILIONACH ${wal}; jeśli spółka raportuje w innej walucie, przelicz WSZYSTKIE kwoty jednym bieżącym kursem i podaj go w "przeliczenie" (wzrosty liczę z proporcji, więc jeden kurs ich nie zmienia);
 - "lata": ostatnie 6 zamkniętych lat obrotowych (7, jeśli łatwo), od najstarszego; ${POLA_ROK.map(([k, o]) => `${k} = ${o}`).join("; ")};
 - "kwartaly": jak najwięcej kolejnych kwartałów, najlepiej 24 (6 lat), co najmniej 8, od najstarszego; wartości za 3 miesiące (nie narastająco — Q4 = rok − 9 miesięcy); dlug_finansowy na koniec kwartału;
-- "ostatnie_12m": dywidendy i skup akcji z ostatnich 4 kwartałów oraz liczba akcji (rozwodniona) na koniec ostatniego kwartału;
+- "ostatnie_12m": dywidendy i skup akcji z ostatnich 4 kwartałów oraz liczba akcji w obrocie na koniec ostatniego kwartału;
+${definicje(rynek)}
 - "notowania": kurs i kapitalizacja z ostatniej sesji, kurs z sesji ok. 9 tygodni, 1 roku, 3 i 5 lat temu (zamknięcia skorygowane o splity i dywidendy), maksimum zamknięć z 52 tygodni oraz zmienność jako ADR % = średni dzienny zakres (najwyższy − najniższy kurs sesji) ÷ kurs, w %, z ostatnich 20 sesji ("adr_proc_teraz") i typowy dla ostatnich 5 lat ("adr_proc_typowy_5l"); gdy nie masz ADR, podaj ATR(14) ÷ kurs w % i napisz to w "zrodlo";
 - "prognoza": konsensus analityków — zysk netto na następny rok obrotowy (mln) i średnioroczny wzrost EPS w 5 lat (%), ze źródłem i datą; brak konsensusu = null;
 - każdy rok, kwartał i blok podaje "zrodlo" (dokument, okres, strona lub link).`,
@@ -258,17 +284,18 @@
     function promptUzupelnienia(karta, rynek) {
         const usa = rynek !== "GPW", wal = usa ? "USD" : "PLN", b = braki(karta), f = (v) => v == null ? "BRAK" : String(Math.round(v / 1e5) / 10);
         const nasze = b.lata.map((r) => `  ${r[0]}: ${UZUP.map(([i, , n]) => `${n} ${f(r[i])}`).join(", ")}`).join("\n");
-        const ebitZr = (karta.m || {}).ebit_zr;
+        const zr = { ebit: (karta.m || {}).ebit_zr, przych: (karta.m || {}).przych_zr };
         return `Jesteś analitykiem finansowym. W moich danych spółki ${karta.n || karta.t} (ticker ${karta.t}, ${usa ? "giełda USA" : "GPW"}) brakuje kilku liczb. Uzupełnij TYLKO braki, przepisując je z raportów rocznych ${usa ? "(10-K / 20-F / 40-F z SEC EDGAR; dla lat przed debiutem — prospekt S-1 / F-1)" : "(raporty roczne, prospekt emisyjny; ewentualnie biznesradar.pl jako zestawienie)"}.
 
 Moje dane (lata obrotowe, mln ${wal}; BRAK = brakuje):
 ${nasze || "  (brak lat obrotowych)"}
 ${b.wczesniej ? `\nPotrzebuję też ${b.wczesniej} ${b.wczesniej === 1 ? "roku" : "lat"} obrotowych PRZED ${b.pierwszy ? b.pierwszy.slice(0, 10) : "pierwszym rokiem powyżej"} (najstarszy pierwszy) — wszystkie pola.\n` : ""}
+${definicje(rynek, zr)}
+
 Zasady:
-- przepisuj liczby z raportów, NIE szacuj; czego nie ma w dokumencie, wpisz null;
-- kwoty w MILIONACH ${wal} (jeśli spółka raportuje w innej walucie — przelicz jednym bieżącym kursem i podaj go w "przeliczenie");
-- trzymaj się definicji moich liczb: EBIT = zysk operacyjny${ebitZr === "przed_pod" ? " — u mnie to zysk przed opodatkowaniem (bank / ubezpieczyciel), podaj to samo" : ebitZr === "przed_pod_odsetki" ? " — u mnie to zysk przed opodatkowaniem + koszty odsetek (spółka nie podaje linii „zysk operacyjny”), podaj to samo" : "; bank / ubezpieczyciel: zysk przed opodatkowaniem"}; liczba akcji = średnia ważona rozwodniona (mln szt.); dywidendy i skup akcji = kwoty wypłacone w roku (przepływy pieniężne, dodatnio);
-- możesz podać też pola, które już mam — porównam je z moimi (zgodność potwierdza, że definicje się zgadzają);
+- przepisuj liczby z raportów, NIE szacuj, nie wyliczaj z marż ani z innych lat; czego nie ma w dokumencie, wpisz null;
+- kwoty w MILIONACH ${wal}${usa ? "" : " (raporty GPW są zwykle w tysiącach zł — podziel przez 1000)"}; jeśli spółka raportuje w innej walucie — przelicz WSZYSTKIE lata jednym bieżącym kursem i podaj go w "przeliczenie" (u mnie tak samo);
+- SPRAWDŹ SIĘ na moich liczbach: dla lat, które już mam, podaj też swoje wartości wszystkich pól. Jeśli Twoja liczba różni się od mojej o więcej niż 5 %, masz inną definicję albo jednostkę — znajdź w raporcie linię, która daje moją liczbę, i tej samej użyj dla brakujących lat (różnicę opisz w "uwagi");
 - przy każdym roku "zrodlo" (dokument, strona lub link).
 
 Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
@@ -277,7 +304,7 @@ Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
   "dane_finansowe": {
     "waluta": "${wal}",
     "przeliczenie": {"z_waluty": null, "kurs": null, "data": null},
-    "lata": [{"koniec": "RRRR-MM-DD", ${UZUP.map(([, k]) => `"${k}": 0`).join(", ")}, "zrodlo": ""}]
+    "lata": [{"koniec": "RRRR-MM-DD", ${UZUP.map(([, k]) => `"${k}": 0`).join(", ")}, "zrodlo": "", "uwagi": ""}]
   }
 }`;
     }
@@ -310,7 +337,7 @@ Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
         return k;
     }
 
-    const API = { znajdzDane, braki, promptUzupelnienia, uzupelnij, UZUP, czescDane, normalizuj, agreguj, kontrole, kursZAI, karta, zOdpowiedzi, liczba, POLA_ROK, POLA_KW, POLA_NOT, ROZNICA };
+    const API = { definicje, znajdzDane, braki, promptUzupelnienia, uzupelnij, UZUP, czescDane, normalizuj, agreguj, kontrole, kursZAI, karta, zOdpowiedzi, liczba, POLA_ROK, POLA_KW, POLA_NOT, ROZNICA };
     if (wezel) module.exports = API;
     else root.RAPORT = API;
 })(typeof window !== "undefined" ? window : this);
