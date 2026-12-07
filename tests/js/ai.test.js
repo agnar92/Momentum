@@ -40,7 +40,7 @@ test("punkty: tak 1, częściowo ½, reszta 0, max 10 (wszystkie pytania kroku 5
 
 test("prompt: sam JSON, wszystkie pytania kroku 5 i ryzyka", () => {
     const p = AI.prompt("Test SA (TST, GPW).");
-    assert.match(p, /WYŁĄCZNIE jednym poprawnym obiektem JSON/);
+    assert.match(p, /WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu ```json/); assert.match(p, /ISO\/IEC 21778:2017/); assert.match(p, /BEZ przecinka po ostatnim elemencie/);
     for (const [k] of AI.PYT_AI.concat(AI.RYZ_AI)) assert.ok(p.includes(`"${k}"`), k);
     assert.ok(p.includes("prognoza_zysku") && p.includes("prognozy_zarzadu"));
 });

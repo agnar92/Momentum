@@ -250,7 +250,7 @@ Moje zasady (książka, na której opieram metodę):
 ${miekka ? `${miekka.tylkoKurs ? "Analizę biznesu (przewaga, rynek, zarząd, ryzyka) mam już aktualną — nie oceniaj jej ponownie. Wyjaśnij za to, dlaczego kurs tak rośnie" : "Oceń też sam biznes — analiza miękka, to czego nie ma w sprawozdaniach"} (pola "${miekka.tylkoKurs ? "kurs_vs_fundamenty" : "oceny\", \"ryzyka\" i kolejne"}" w formacie poniżej):
 ${miekka.zasady}
 
-` : ""}Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez tekstu przed ani po, bez markdown. Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
+` : ""}Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM). Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
 {
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "decyzja": "trzymaj | dokup | sprzedaj część | sprzedaj",

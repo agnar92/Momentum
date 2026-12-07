@@ -298,7 +298,7 @@ Zasady:
 - SPRAWDŹ SIĘ na moich liczbach: dla lat, które już mam, podaj też swoje wartości wszystkich pól. Jeśli Twoja liczba różni się od mojej o więcej niż 5 %, masz inną definicję albo jednostkę — znajdź w raporcie linię, która daje moją liczbę, i tej samej użyj dla brakujących lat (różnicę opisz w "uwagi");
 - przy każdym roku "zrodlo" (dokument, strona lub link).
 
-Odpowiedz WYŁĄCZNIE jednym obiektem JSON, bez tekstu przed ani po:
+Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM).:
 {
   "model": "nazwa i wersja modelu",
   "dane_finansowe": {
