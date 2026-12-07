@@ -137,7 +137,7 @@
             const got = Math.min(B.gotowka || 0, B.aobr || B.gotowka || 0), nal = Math.min(B.naleznosci || 0, Math.max(0, (B.aobr || 0) - got));
             const reszta = ok(B.aobr) ? Math.max(0, B.aobr - got - nal) : 0, trwaly = Math.max(0, B.aktywa - (ok(B.aobr) ? B.aobr : got));
             const zobKr = Math.min(B.zob_kr || 0, B.zobowiazania || 0), zobDl = Math.max(0, (B.zobowiazania || 0) - zobKr);
-            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}"${kol.startsWith("var(") ? ' class="pelny"' : ""} data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
+            const seg = (v, kol, n) => v > 0 ? `<i style="width:${proc(v)}%;background:${kol}"${kol.startsWith("var(") ? ' class="pelny"' : ""} data-tip="${esc(n + ": " + kwota(v, WAL) + " (" + pct(v / B.aktywa, 0, false) + ")")}"><span${proc(v) < 35 ? ' class="waski"' : ""}>${proc(v) >= 12 ? esc(n) : ""}</span></i>` : "";
             const A = [[trwaly, "var(--s1)", "majątek trwały"], [reszta, "color-mix(in srgb, var(--s1) 60%, var(--karta))", "zapasy i inne obrotowe"],
                 [nal, "color-mix(in srgb, var(--s1) 40%, var(--karta))", "należności"], [got, "color-mix(in srgb, var(--s1) 22%, var(--karta))", "gotówka"]];
             const P = [[B.kapital, "var(--dobry)", "kapitał własny"], [zobDl, "color-mix(in srgb, var(--s2) 70%, var(--karta))", "zobowiązania długoterminowe"],
