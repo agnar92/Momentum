@@ -124,3 +124,14 @@ test("uzupełnianie braków: AI wpisuje tylko puste komórki, dopisuje starsze l
     // odpowiedź bez nowych liczb → ta sama karta
     assert.strictEqual(R.uzupelnij(pelna, "USA", [{ model: "x", ai: "brak" }], {}, null), pelna);
 });
+
+test("prompt uzupełnienia: definicje jak w naszych danych (akcje na koniec roku po splitach, bank, EBIT zastępczy)", () => {
+    const k = { t: "X", n: "X", m: { ebit_zr: "przed_pod", przych_zr: "bank" }, hist: { y: [["2024-12-31", 1e9, 1e8, null, null, null, null, null, null]] } };
+    const p = R.promptUzupelnienia(k, "GPW");
+    assert.match(p, /NIE średnia ważona i nie rozwodniona/);
+    assert.match(p, /WYNIK Z TYTUŁU ODSETEK \+ WYNIK Z TYTUŁU PROWIZJI/);
+    assert.match(p, /EBIT tej spółki = ZYSK PRZED OPODATKOWANIEM/);
+    assert.match(p, /SPRAWDŹ SIĘ na moich liczbach/);
+    assert.match(R.promptUzupelnienia({ t: "Y", m: {}, hist: { y: [] } }, "USA"), /us-gaap OperatingIncomeLoss/);
+    assert.match(R.czescDane("USA").zasady, /Jak liczy moja aplikacja/);
+});
