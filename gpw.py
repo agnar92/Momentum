@@ -17,7 +17,6 @@ from momentum import indeksy, metoda
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw.json")
-SEKTORY_WYKL = {"Financial Services", "Basic Materials", "Energy", "Utilities", "Real Estate"}     # jak w USA (spolki.wybierz)
 UA = {"User-Agent": "Mozilla/5.0 (Fundamenta research bot)"}
 
 # progi GPW (obniżone progi wzrostu względem USA; pozostałe jak w USA) — NIETESTOWANE
@@ -493,7 +492,7 @@ def main(argv=None):
     print(f"biznesradar: adresy spółek dla {len(sk.get('slug') or {})} tickerów", flush=True)
     if a.cache:
         os.makedirs(a.cache, exist_ok=True)
-    rows, bledy, wykl = [], [], []
+    rows, bledy = [], []
     for n, t in enumerate(sorted(ind)):
         try:
             d = pobierz(t, a.cache)
@@ -502,16 +501,12 @@ def main(argv=None):
             print(f"{t}: błąd ({e})")
             continue
         inf = d.get("info") or {}
-        if inf.get("sector") not in SEKTORY_WYKL:
-            try:
-                d = scal_br(d, pobierz_br(t, (sk.get("slug") or {}).get(t, t), a.cache))
-            except Exception as e:  # noqa: BLE001
-                print(f"{t}: biznesradar — błąd ({e})")
+        try:
+            d = scal_br(d, pobierz_br(t, (sk.get("slug") or {}).get(t, t), a.cache))
+        except Exception as e:  # noqa: BLE001
+            print(f"{t}: biznesradar — błąd ({e})")
         if not d.get("rev") or not inf.get("marketCap"):
             bledy.append(t)
-            continue
-        if inf.get("sector") in SEKTORY_WYKL:
-            wykl.append(t)
             continue
         m = metryki(d)
         DANE[t] = d
@@ -526,11 +521,11 @@ def main(argv=None):
         return 1
     rows.sort(key=lambda r: -(r["m"].get("mcap") or 0))
     karty(rows, os.path.join(os.path.dirname(a.out), "gpw", "spolki"), DANE)
-    out = dict(generated_at=dt.date.today().isoformat(), progi=GPW_PROGI, wykluczone=wykl, bez_danych=bledy, rows=rows)
+    out = dict(generated_at=dt.date.today().isoformat(), progi=GPW_PROGI, bez_danych=bledy, rows=rows)
     json.dump(_czysc(out), open(a.out, "w"), ensure_ascii=False, separators=(",", ":"))
     indeksy.pobierz(os.path.dirname(a.out) or ".")
     metoda.przelicz(os.path.join(os.path.dirname(a.out), "gpw", "spolki"), a.out, "GPW")
-    print(f"Zapisano {len(rows)} spółek GPW; wykluczone sektory: {len(wykl)}; bez danych: {len(bledy)} ({', '.join(bledy[:20])}).")
+    print(f"Zapisano {len(rows)} spółek GPW; bez danych: {len(bledy)} ({', '.join(bledy[:20])}).")
     return 0
 
 

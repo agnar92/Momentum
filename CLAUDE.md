@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Fundamenta — the user's own investment method** (user, Dec 2026, scanned pp. 221–252 of the book chapter „Inwestowanie aktywne w praktyce”, pp. 224–225 missing:
 „to czym się kieruje ja sam … analiza spółek ma być dokładnie jak w pdf … Przepisz całkowicie aplikację … z pełną wizualizacją każdego kroku”; „nasz święty
 gral” — do NOT replace it with backtest-driven rules or other authors' methods). A static site (`docs/`, GitHub Pages) for GPW (WIG20 + mWIG40 + sWIG80) and ALL US stocks
-with market cap ≥ 2 bn USD listed ≥ 5 years (excluded sectors as before; user, Dec 2026: „dlaczego z USA bierzemy tylko 500 a nie po kapitalizacji jak w filtrze”
+with market cap ≥ 2 bn USD, ALL sectors, no listing-age filter (user, Dec 2026: „nie wykluczaj sektorów, autor ich nie wyklucza”, „wszystkie stare zasady nie z pdf usuń” → removed the old app's sector exclusion and ≥ 5 years listing filter from `spolki.wybierz` / `buduj` and `gpw.py`; younger stocks simply lack the 5Y scanner data; user, Dec 2026: „dlaczego z USA bierzemy tylko 500 a nie po kapitalizacji jak w filtrze”
 → first ≥ 8 bn, ~650 stocks; then „w usa od mid cap czyli 2 mld USD” → `MIN_MCAP_M` 2 000, `PROGI` USA kapitalizacja 2e9, scanner thresholds key `fundamenta_progi_v4`), refreshed weekly. Universe: `spolki.nasdaq_lista` (api.nasdaq.com screener, all NYSE / Nasdaq / AMEX listings) +
 `dolacz_nasdaq` adds stocks ≥ `MIN_MCAP_M` missing from Finviz / the card fallback (one ticker per SEC CIK, only tickers with a CIK); their sector, industry and
 forward P/E come from yfinance (`profil_yf`, cache `<T>.pr.json`, `YF_SEKTORY` maps „Financial Services” → „Financial”) because Nasdaq sectors are unreliable
@@ -114,7 +114,7 @@ quarters, y: [end, rev, ni, fcf] fiscal years}, ceny{d, c}, dcf_param).
 ## GPW (`gpw.py`, `docs/gpw.html`, `js/gpw.js`)
 
 User, Nov 2026: „to samo dla GPW … trzeba zmniejszyć procenty wzrostowe, bo to wolniejszy rynek”; chosen universe WIG20 + mWIG40 + sWIG80 (composition from
-biznesradar.pl index pages, fallback `docs/data/gpw_sklad.json`), same excluded sectors as USA (yfinance sector names), data from yfinance `.WA` (info, ~4–5
+biznesradar.pl index pages, fallback `docs/data/gpw_sklad.json`), all sectors (exclusion removed Dec 2026), data from yfinance `.WA` (info, ~4–5
 annual statements, quarterly TTM, weekly prices; cache dir 6 days) → `docs/data/gpw.json` (rows: t, n, s, i, ind, m, st, et, oceny, pct, ceny). Lowered growth
 thresholds `GPW_PROGI` (Jakość: revenue 3y CAGR > 5 %; 7/7: revenue 3y > +16 %, revenue / earnings 1y > 3 %; consistent growth > 6 % in ≥ 2 of 3 years), others
 as USA; PEG from past 3-year earnings CAGR (no analyst forecasts) → labels; scores = percentiles among GPW stocks, same weights. NOT backtested (no history) —

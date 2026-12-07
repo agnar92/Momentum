@@ -392,7 +392,7 @@ def dolacz_nasdaq(fv, nq, mapa=None, profil=None, log=print):
     """Uzupełnia wiersze (Finviz lub zapas z kart) o spółki z listy Nasdaq z kapitalizacją ≥ progu, których brakuje —
     lista USA nie jest już zamrożona na 500 spółkach z ostatnich kart (użytkownik: „po kapitalizacji jak w filtrze”).
     Jedna spółka = jeden ticker: przy kilku klasach akcji (GOOGL / GOOG) zostaje ta z kart albo większa z listy.
-    `profil(tickery)` → {t: info yfinance}: sektor do wykluczeń i prognozowane C/Z (zamiast sektora Nasdaq)."""
+    `profil(tickery)` → {t: info yfinance}: sektor i prognozowane C/Z (zamiast sektora Nasdaq)."""
     if len(nq) < 3000:
         return fv
     fv = dict(fv)
@@ -442,33 +442,21 @@ def aktualizuj_ceny(fv, px):
 
 
 def wybierz(fv, top=None):
-    """Spółki USA z kapitalizacją ≥ 2 mld USD, bez wykluczonych sektorów; opcjonalny limit tylko do testów."""
-    rows = sorted((r for r in fv.values() if r.get("marketCap") and r["marketCap"] >= MIN_MCAP_M
-                   and r.get("sector") not in ocena.SEKTORY_WYKL), key=lambda r: -r["marketCap"])
+    """Spółki USA z kapitalizacją ≥ 2 mld USD, wszystkie sektory (autor żadnych nie wyklucza); opcjonalny limit tylko do testów."""
+    rows = sorted((r for r in fv.values() if r.get("marketCap") and r["marketCap"] >= MIN_MCAP_M), key=lambda r: -r["marketCap"])
     return rows if top is None else rows[:top]
-
-
-def notowana_5_lat(c, dzis=None):
-    """Kurs od co najmniej ~5 lat (pierwsze notowanie tygodniowe ≤ dziś − 4,9 roku); yfinance zwraca maks. 5 lat."""
-    if not c or not c[0]:
-        return False
-    return dt.date.fromisoformat(c[0][0]) <= (dzis or dt.date.today()) - dt.timedelta(days=round(4.9 * 365.25))
 
 
 def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
     """Buduje bazę spółek według jedynej aktywnej strategii jakości i wzrostu."""
     kand = set(kandydaci) if kandydaci is not None else {r["ticker"] for r in wybierz(fv, top)}
     lista = [r for r in wybierz(fv) if r["ticker"] in kand]
-    rows, pominiete = [], []
+    rows = []
     for r in lista:
         if top is not None and len(rows) >= top:
             break
         t = r["ticker"]
         m, hist = ocena.metryki(ex.get(t) or {}, r, splity=(px.get(t) or (None, None, []))[2] if px.get(t) and len(px[t]) > 2 else [])
-        wiek_ok = notowana_5_lat(px.get(t)) if px.get(t) else m.get("rev_cagr5") is not None and m.get("zrodlo_wzrostu") != "Finviz"
-        if not wiek_ok:
-            pominiete.append(t)
-            continue
         m["cyclical"] = ocena.cykl_spadki((hist or {}).get("y")) >= 2
         m["dividend_years"] = m.get("dywidenda_lata")
         dcf = ocena.dcf_scenariusze(m, hist, r.get("sector"))
@@ -479,7 +467,6 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
                          industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
                          m=m, hist=hist, dcf=dcf, ceny=px.get(t),
                          zw=zwroty(px.get(t))))
-    log(f"Pominięte (krócej niż 5 lat na rynku): {len(pominiete)} — {', '.join(pominiete[:40])}")
     return rows
 
 

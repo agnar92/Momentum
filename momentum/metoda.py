@@ -756,7 +756,7 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
     kl = oznacz_krotka(rows)
     out = dict(generated_at=stara.get("generated_at") or next((k.get("generated_at") for _, k in karty if k.get("generated_at")), None),
                rynek=rynek, progi=PROGI[rynek], rynek_r1=rynek_r1, n=len(rows), rows=rows)
-    for klucz in ("fv_data", "usdpln", "wykluczone", "bez_danych"):
+    for klucz in ("fv_data", "usdpln", "bez_danych"):
         if klucz in stara:
             out[klucz] = stara[klucz]
     with open(plik_listy, "w") as fh:
