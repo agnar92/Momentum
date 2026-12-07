@@ -290,15 +290,15 @@ matrix, dopytaj), the inline row detail in Analiza, the „Dziennik: czy AI traf
 (kwartal.js) and the scanner explanations of lost points. KEPT: soft analysis per stock on the card (steps 5 and 6), the Analiza tab (trzymać / dokupić /
 sprzedać per stock), momentum top 10 USA / GPW with the „co widzi rynek” prompt and hard movement data, the ⇅ data copy. Do not bring these back unasked.
 
-Porównanie potwierdzonych — a NEW explicit request after the revert (user, Dec 2026: „jak przeanalizuję i będę miał listę potwierdzonych, daj mi prompt do oceny
-tych wybranych w celach sugestii tylko … zbieranie danych, których nie możemy analizować przez raporty; każda wiedza o firmie jest kluczowa”): scanner `#porow`
-(`<details>` under the `#potw` table) — `AI.promptPotwierdzone(spolki, rynek, dzis)` = ONE prompt for the confirmed stocks shown (current filters) with our numbers
-(verdict, Warunki, the user's soft score, valuation, CAGR, 6 / 12 m, sell signals, risk markers) asking for facts NOT in financial statements (`AI.DANE_SPOZA`:
-market position, customers, backlog, pricing power, products, management, insiders, consensus + 3-month revisions, short interest, institutions, legal, news,
-dates, employee / customer opinions, other; each with date + link, else „brak źródła”), red flags and `sugestia_kolejnosci` [{ticker, miejsce, dlaczego, za,
-przeciw, glowne_ryzyko, co_sprawdzic, pewnosc}]; JSON only. `AI.porownanie(tekst)` parses, `AI.porownanieHTML` renders (order table next to our position,
-collapsible facts per stock). One answer per market in `fundamenta_porownanie_v1` {USA: {tekst, tickery, zapisano}}; „lista się zmieniła” when the confirmed set
-changed. SUGGESTION ONLY — never changes the verdict, points or list order; no position count / size / exits.
+Rekomendacja dla potwierdzonych (scanner `#porow`, `<details>` under the `#potw` table). First version collected facts outside statements; user, Dec 2026:
+„miało sugerować co inwestować, a nie zwiększać opis … proste na podstawie korelacji i danych jakie mamy … tylko rekomendacja, a nie przymus” → now
+`AI.promptPotwierdzone(spolki, rynek, dzis, kor)` = ONE short prompt with our numbers (verdict, Warunki, the user's soft score, valuation, CAGR, 6 / 12 m,
+sell signals, risk markers, average correlation) + `AI.korelacje(ceny)` (weekly returns, last 104 weeks from the cards' `ceny`, pairs with ≥ 26 common
+weeks; skaner `cenyPotw` fetches the cards, `#porow-kor` lists pairs r ≥ 0.7) asking NO new research, only `rekomendacja` [{ticker, miejsce, decyzja
+inwestuj / obserwuj / pomin, dlaczego}] + `dywersyfikacja`; `AI.porownanie` (also reads old `sugestia_kolejnosci` answers), `AI.porownanieHTML` = simple
+table (`AI.REKOMENDACJA` pills). One answer per market in `fundamenta_porownanie_v1` {USA: {tekst, tickery, zapisano}}; „lista się zmieniła” when the
+confirmed set changed. Facts outside statements are asked per stock in the card's book prompt (`fakty_spoza_raportow`). RECOMMENDATION ONLY — never
+changes the verdict, points or list order; no position count / size / exits.
 
 Book-only individual assessment (user, Dec 2026: „Masz być zgodny z książką koniec kropka … Momentum to moja strategia nie mieszaj jej do tego … AI
 używam do odpowiedzi na pytania … my zbieramy dane na wszystkie pytania. Napraw błąd GPW”): the card prompt `AI.prompt(opis, null, flagi)` asks ONLY the
@@ -313,8 +313,7 @@ note „brak prognozy z rekomendacji” otherwise) and in the scanner (`wycenaZA
 „dla USA … nie ufaj trochę analitykom, lepiej to skorygować jak w GPW”): the AI forecast beats the Finviz consensus, which stays only as the fallback
 and is passed into the prompt (`opisSpolki`) to be checked against guidance and corrected; without an AI forecast the card warns (`bezKorekty`: consensus not corrected, Finviz may be stale — it blocks scraping). Server data unchanged (GPW default still NI TTM / historical growth until an AI forecast exists). Momentum on the card =
 separate section `#kmom` „Poza metodą z książki — Twoja strategia momentum” (ruch, rozjazd note, sentyment, kurs answers, `AI.promptKurs` + paste box);
-removed from steps Kurs and 5. `promptPotwierdzone` konsensus = revenue / profit forecasts + revisions + szanse / zagrożenia, no target prices.
-Shared forecast prompt for the short-list candidates (user, Dec 2026: „Finviz już zaczyna blokować dużo rzeczy” → „zrób wspólny prompt dla krótkiej
+removed from steps Kurs and 5. Shared forecast prompt for the short-list candidates (user, Dec 2026: „Finviz już zaczyna blokować dużo rzeczy” → „zrób wspólny prompt dla krótkiej
 listy”): scanner `<details id="prog">` — candidates = short-list conditions independent of valuation (spelnia + revenue 5/5 + leverage + no `nie_dowozi`,
 `kandydaciPrognoz`), packages of 15 (`PACZKA`), option to skip stocks with a forecast ≤ 92 days old; `AI.promptPrognozy(spolki, rynek, dzis)` asks ONLY
 `prognoza_zysku` per ticker (consensus corrected by guidance, no target prices), our current assumption is shown for checking; `AI.rozdzielPrognozy` →

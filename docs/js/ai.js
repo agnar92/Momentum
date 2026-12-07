@@ -861,93 +861,82 @@ ${c.pola}
             obserwuj: obs.length ? obs.filter((d) => d === "obserwuj").length : null, modeli: obs.length, faza: (l.find((x) => x.faza) || {}).faza || null };
     }
 
-    /* Porównanie potwierdzonych (użytkownik, grudzień 2026: „jak przeanalizuję i będę miał listę potwierdzonych, daj mi prompt do oceny tych
-       wybranych w celach sugestii tylko … tam, gdzie się da, daj zbieranie danych, których nie możemy analizować przez raporty; każda wiedza
-       o firmie jest kluczowa do decyzji”). JEDEN prompt dla spółek z listy „Potwierdzone”: nasze twarde liczby + prośba o fakty spoza
-       sprawozdań (z datą i linkiem) i SUGESTIĘ kolejności. Tylko informacja — nie zmienia werdyktu, punktów ani kolejności listy;
-       nie proponuje liczby, wielkości pozycji ani wyjść (to decyzje użytkownika). */
-    const DANE_SPOZA = [
-        ["pozycja_rynkowa", "Pozycja rynkowa i konkurenci"],
-        ["klienci", "Klienci i koncentracja"],
-        ["zamowienia", "Portfel zamówień / backlog"],
-        ["sila_cenowa", "Siła cenowa"],
-        ["produkty", "Produkty i nowości"],
-        ["zarzad", "Zarząd"],
-        ["insiderzy", "Transakcje insiderów (12 m)"],
-        ["konsensus", "Prognozy wyników z rekomendacji"],
-        ["short_interest", "Krótka sprzedaż"],
-        ["instytucje", "Inwestorzy instytucjonalni"],
-        ["prawne", "Sprawy prawne i regulacyjne"],
-        ["newsy", "Najważniejsze wiadomości (6 m)"],
-        ["terminy", "Najbliższe terminy"],
-        ["opinie", "Głos klientów i pracowników"],
-        ["inne", "Inne ważne fakty"],
-    ];
-    function promptPotwierdzone(spolki, rynek, dzis) {
-        const gpw = rynek === "GPW";
+    /* Porównanie potwierdzonych — PROSTA rekomendacja (użytkownik, grudzień 2026: „miało sugerować co inwestować, a nie zwiększać opis … proste na
+       podstawie korelacji i danych jakie mamy … to tylko rekomendacja, a nie przymus”). Wcześniej prompt zbierał fakty spoza sprawozdań — to robi
+       teraz analiza miękka na karcie. Tu: nasze liczby + korelacja kursów → w co inwestować, w jakiej kolejności. Nie zmienia werdyktu, punktów ani
+       kolejności listy; nie proponuje liczby spółek, wielkości pozycji ani wyjść (to decyzje użytkownika). */
+    const REKOMENDACJA = { inwestuj: ["dobry", "inwestuj"], obserwuj: ["uwaga", "obserwuj"], pomin: ["brak", "pomiń na razie"] };
+    /** Korelacja tygodniowych stóp zwrotu (ostatnie `tygodni` tygodni, wspólne daty). `ceny` = {T: {d: [daty], c: [zamknięcia]}}.
+        Zwraca {pary: [[A, B, r]] malejąco, srednia: {T: średnia r z pozostałymi}, tygodni}. Para liczy się przy ≥ 26 wspólnych tygodniach. */
+    function korelacje(ceny, tygodni = 104) {
+        const zwroty = {};
+        Object.entries(ceny || {}).forEach(([t, k]) => {
+            if (!k || !k.d || !k.c || k.c.length < 3) return;
+            const n = k.c.length, od = Math.max(1, n - tygodni), m = new Map();
+            for (let i = od; i < n; i++) if (k.c[i] > 0 && k.c[i - 1] > 0) m.set(k.d[i], k.c[i] / k.c[i - 1] - 1);
+            zwroty[t] = m;
+        });
+        const T = Object.keys(zwroty), pary = [], suma = {}, ile = {};
+        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
+            const a = zwroty[T[i]], b = zwroty[T[j]], x = [], y = [];
+            a.forEach((v, d) => { if (b.has(d)) { x.push(v); y.push(b.get(d)); } });
+            if (x.length < 26) continue;
+            const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+            let sxy = 0, sxx = 0, syy = 0;
+            x.forEach((v, k) => { sxy += (v - mx) * (y[k] - my); sxx += (v - mx) ** 2; syy += (y[k] - my) ** 2; });
+            if (!sxx || !syy) continue;
+            const r = sxy / Math.sqrt(sxx * syy);
+            pary.push([T[i], T[j], r]);
+            [T[i], T[j]].forEach((t) => { suma[t] = (suma[t] || 0) + r; ile[t] = (ile[t] || 0) + 1; });
+        }
+        pary.sort((p, q) => q[2] - p[2]);
+        const srednia = {};
+        Object.keys(suma).forEach((t) => { srednia[t] = suma[t] / ile[t]; });
+        return { pary, srednia, tygodni };
+    }
+    function promptPotwierdzone(spolki, rynek, dzis, kor) {
+        const gpw = rynek === "GPW", r2 = (v) => Math.round(v * 100) / 100;
         const wiersze = (spolki || []).map((s, i) => {
             const f = (v, d) => (v == null || Number.isNaN(v) ? "brak" : d);
             const ryz = s.ryz && (s.ryz.trwale.length || s.ryz.przejsciowe.length)
                 ? `; ryzyka z mojej analizy: ${[...s.ryz.trwale.map((x) => x + " (trwałe)"), ...s.ryz.przejsciowe.map((x) => x + " (przejściowe)")].join(", ")}` : "";
             return `${i + 1}. ${s.t} — ${s.n} (${s.s || "sektor ?"}${s.ind ? ", " + s.ind : ""}): werdykt metody ${s.wd}; warunki metody ${s.pk}/${s.pkMax}; ` +
-                `moja ocena miękka ${s.ms}/${s.msMax} (liczą się tylko moje potwierdzenia); ${s.et || "wycena: brak"}${s.cz ? `, C/Z ${Math.round(s.cz * 10) / 10}` : ""}${s.st != null ? `, wzrost ÷ C/Z ${Math.round(s.st * 100) / 100}` : ""}; ` +
+                `moja ocena miękka ${s.ms}/${s.msMax}; ${s.et || "wycena: brak"}${s.cz ? `, C/Z ${Math.round(s.cz * 10) / 10}` : ""}${s.st != null ? `, wzrost ÷ C/Z ${r2(s.st)}` : ""}; ` +
                 `przychody/akcję 5 lat ${f(s.rev, Math.round(s.rev * 1000) / 10 + " %/rok")}, EBIT/akcję 5 lat ${f(s.ebit, Math.round(s.ebit * 1000) / 10 + " %/rok")}; ` +
-                `kurs 6 m ${f(s.r6, Math.round(s.r6 * 100) + " %")}, 12 m ${f(s.r1, Math.round(s.r1 * 100) + " %")}${s.sp ? `; sygnały sprzedaży z metody: ${s.sp}` : ""}${ryz}`;
+                `kurs 6 m ${f(s.r6, Math.round(s.r6 * 100) + " %")}, 12 m ${f(s.r1, Math.round(s.r1 * 100) + " %")}${s.sp ? `; sygnały sprzedaży z metody: ${s.sp}` : ""}${ryz}` +
+                (kor && kor.srednia[s.t] != null ? `; średnia korelacja z resztą listy ${r2(kor.srednia[s.t])}` : "");
         }).join("\n");
-        return `Jesteś doświadczonym analitykiem giełdowym. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
+        const pary = kor && kor.pary.length ? kor.pary.filter((x) => x[2] >= 0.5).slice(0, 15) : [];
+        const korTxt = !kor || !kor.pary.length ? "brak danych o korelacji" : (pary.length
+            ? `pary najsilniej skorelowane (r ≥ 0,5): ${pary.map(([a, b, r]) => `${a}–${b} ${r2(r)}`).join(", ")}`
+            : "żadna para nie ma korelacji ≥ 0,5") + `; najniższa: ${(([a, b, r]) => `${a}–${b} ${r2(r)}`)(kor.pary[kor.pary.length - 1])}`;
+        return `Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
 
-Mam listę spółek, które przeszły moją metodę (sprawozdania finansowe z 5 lat, wycena, kurs) i moją analizę jakościową. Sprawozdania mam już policzone — NIE przepisuj liczb z bilansu, rachunku wyników ani przepływów. Potrzebuję od Ciebie dwóch rzeczy:
-1) ZEBRANIA FAKTÓW SPOZA SPRAWOZDAŃ o każdej spółce — wszystkiego, czego nie wyczytam z raportów finansowych, a co ma znaczenie dla decyzji (lista pól niżej). Szukaj w najnowszych źródłach: ${gpw ? "raporty bieżące ESPI/EBI, prezentacje wynikowe, czaty i konferencje zarządu, rekomendacje domów maklerskich, strefainwestorow.pl, bankier.pl, pb.pl, stooq, KNF, UOKiK" : "SEC EDGAR (8-K, Form 4, 13F, DEF 14A, 10-K Legal Proceedings), transkrypcje earnings call, prezentacje dla inwestorów, komunikaty prasowe, dane o krótkiej sprzedaży (FINRA / Nasdaq), prognozy wyników z rekomendacji, Reuters, Bloomberg, WSJ"}, opinie klientów i pracowników.
-2) SUGESTII kolejności — która spółka z tej listy wygląda dziś najlepiej do dalszej analizy przed zakupem, a która najsłabiej, i dlaczego.
+Poniżej spółki, które przeszły moją metodę (5 lat sprawozdań, wycena, kurs) i moją analizę jakościową. Na podstawie TYLKO tych danych i korelacji kursów doradź krótko, w które z nich warto inwestować i w jakiej kolejności. Nie szukaj nowych informacji i nie opisuj spółek — liczby już mam.
 
-ZASADY:
-- To tylko sugestia. Decyzję podejmuję sam. NIE proponuj liczby spółek, wielkości pozycji, cen wejścia ani wyjścia.
-- Każdy fakt musi mieć datę i link do źródła (najlepiej pierwotnego). Jeżeli nie znajdziesz potwierdzenia, wpisz "brak źródła" zamiast zgadywać. Nie wymyślaj liczb.
-- Oddziel fakty od opinii. Opinia analityka to opinia, nie fakt.
-- Z rekomendacji domów maklerskich bierz TYLKO prognozy przychodów i zysku oraz opisane szanse i zagrożenia. NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w mojej metodzie się ich nie bierze pod uwagę.
-- Daty w formacie RRRR-MM-DD (albo RRRR-MM, gdy dzień nieznany). Kwoty z walutą.
-- Uwzględnij moje liczby poniżej — nie powtarzaj ich, użyj ich do porównania. Gdy coś, co znajdziesz, im przeczy, napisz to w "uwagi".
-- Bądź surowy: przy każdej spółce podaj argumenty przeciw.
+Jak oceniać:
+- lepsze: więcej spełnionych warunków metody, wyższa moja ocena miękka, tańsza wycena (wyższe „wzrost ÷ C/Z”), szybszy i równy wzrost przychodów i EBIT, brak sygnałów sprzedaży i ryzyk trwałych;
+- korelacja: spółki mocno skorelowane (r ≥ 0,7) zachowują się podobnie — z takiej pary zwykle wystarczy lepsza; niska korelacja = lepsza dywersyfikacja; uwzględnij też ten sam sektor;
+- dla każdej spółki: "inwestuj", "obserwuj" (dobra, ale coś czeka — np. droga wycena albo ryzyko) albo "pomin" — i jedno krótkie zdanie dlaczego.
+To tylko rekomendacja — decyzję podejmuję sam. NIE proponuj liczby spółek, wielkości pozycji, cen wejścia ani wyjścia.
 
-MOJE DANE (z mojej aplikacji):
+MOJE DANE:
 ${wiersze}
 
-CO MASZ MI ODDAĆ: ${ZASADY_JSON} Dokładnie ten format (wszystkie spółki z listy, w tej samej pisowni tickerów):
+KORELACJA tygodniowych zmian kursu (${kor ? Math.round(kor.tygodni / 52) + " lata" : "–"}): ${korTxt}.
+
+CO MASZ MI ODDAĆ: ${ZASADY_JSON} Dokładnie ten format (wszystkie spółki z listy, ta sama pisownia tickerów):
 {
-  "typ": "porownanie_potwierdzonych",
-  "model": "nazwa i wersja modelu AI, który odpowiada",
+  "typ": "rekomendacja_potwierdzonych",
+  "model": "nazwa i wersja modelu AI",
   "data": "${dzis}",
-  "sugestia_kolejnosci": [
-    {"ticker": "…", "miejsce": 1, "dlaczego": "1–2 zdania", "za": ["…"], "przeciw": ["…"], "glowne_ryzyko": "…", "co_sprawdzic": "co konkretnie sprawdzić przed decyzją", "pewnosc": "wysoka | średnia | niska"}
+  "rekomendacja": [
+    {"ticker": "…", "miejsce": 1, "decyzja": "inwestuj | obserwuj | pomin", "dlaczego": "jedno krótkie zdanie"}
   ],
-  "spolki": [
-    {
-      "ticker": "…",
-      "podsumowanie": "2–3 zdania: co wiadomo o spółce spoza sprawozdań",
-      "czerwone_flagi": [{"flaga": "…", "data": "…", "zrodlo": "link"}],
-      "dane_spoza_raportow": {
-        "pozycja_rynkowa": {"udzial_w_rynku": "… (% i rok)", "pozycja": "lider | współlider | pretendent | nisza", "konkurenci": [{"nazwa": "…", "uwagi": "czy zyskuje / traci"}], "trend": "zyskuje | stabilnie | traci", "zrodlo": "link"},
-        "klienci": {"najwieksi": ["…"], "udzial_najwiekszego_proc": null, "udzial_top10_proc": null, "zmiany": "utraty / pozyskania ważnych klientów", "zrodlo": "link"},
-        "zamowienia": {"backlog": "kwota i data albo nie dotyczy", "zmiana_rr": "…", "book_to_bill": null, "zrodlo": "link"},
-        "sila_cenowa": {"ocena": "wysoka | średnia | niska", "dowody": ["podwyżki cen, marże vs konkurencja, z datą"], "zrodlo": "link"},
-        "produkty": [{"co": "produkt / usługa / projekt", "etap": "…", "data": "…", "znaczenie": "…", "zrodlo": "link"}],
-        "zarzad": {"prezes_od": "RRRR", "zmiany_12m": ["…"], "czy_dowozi_obietnice": "tak | częściowo | nie", "przyklady": ["obietnica → wynik, z datą"], "wynagrodzenie_powiazane_z": "…", "zrodlo": "link"},
-        "insiderzy": {"kupno": "liczba transakcji i kwota", "sprzedaz": "liczba transakcji i kwota", "okres": "12 m", "znaczace": ["kto, ile, kiedy"], "zrodlo": "link"},
-        "konsensus": {"rok": "RRRR", "przychody_mln": null, "zysk_netto_mln": null, "waluta": "…", "liczba_prognoz": null, "rewizje_3m": "w górę | bez zmian | w dół", "rewizje_opis": "co zmieniono w prognozach zysku", "szanse": ["…"], "zagrozenia": ["…"], "data": "…", "zrodlo": "link"},
-        "short_interest": {"proc_free_float": null, "dni_pokrycia": null, "trend": "rośnie | stabilnie | spada", "data": "…", "zrodlo": "link"},
-        "instytucje": {"udzial_proc": null, "zmiana_ostatni_kwartal": "…", "znaczace_ruchy": ["kto kupił / sprzedał"], "zrodlo": "link"},
-        "prawne": [{"sprawa": "…", "status": "…", "mozliwy_wplyw": "…", "data": "…", "zrodlo": "link"}],
-        "newsy": [{"data": "…", "news": "…", "znaczenie": "przełomowe | istotne | marginalne", "zrodlo": "link"}],
-        "terminy": [{"data": "…", "zdarzenie": "wyniki, dzień inwestora, decyzja regulatora, wygaśnięcie patentu …", "na_co_patrzec": "…"}],
-        "opinie": {"klienci": "…", "pracownicy": "np. Glassdoor / GoWork, ocena i trend", "zrodlo": "link"},
-        "inne": [{"fakt": "każda inna wiedza ważna dla decyzji", "data": "…", "zrodlo": "link"}]
-      },
-      "zrodla": ["link", "…"]
-    }
-  ],
-  "uwagi": "rozbieżności z moimi danymi, czego nie udało się ustalić"
+  "dywersyfikacja": "1–2 zdania: które spółki dublują się (korelacja, sektor) i co z tego wynika"
 }`;
     }
+
     /** Wspólny prompt prognoz dla kandydatów krótkiej listy (użytkownik, grudzień 2026: Finviz blokuje, analitykom nie ufać bez korekty).
         Pyta TYLKO o prognozę z rekomendacji skorygowaną o zarząd (s. 244–246) — bez cen docelowych i zaleceń. `spolki` = [{t, n, s, ind, mc, zysk, zysk_zr, wz, wz_zr}]
         (kwoty w jednostkach waluty), `rynek` = "USA" | "GPW". Odpowiedź → rozdzielPrognozy → ai_prog spółek. */
@@ -1002,16 +991,18 @@ ${ZASADY_JSON} Format:
         w.ai_prog = (w.ai_prog || []).filter((e) => e.model !== mk).concat([{ model: mk, data, kw: kw || "", ai: tekst }]);
         return w;
     }
-    /** Odczyt odpowiedzi na porównanie potwierdzonych → {model, data, kolejnosc [...], spolki {T: {...}}, uwagi} albo null. */
+    /** Odczyt odpowiedzi → {model, data, kolejnosc [{ticker, miejsce, decyzja, dlaczego}], dywersyfikacja} albo null.
+        Czyta też stare odpowiedzi (pole "sugestia_kolejnosci"). */
     function porownanie(tekst) {
-        const z = znajdzJSON(tekst, false, "sugestia_kolejnosci");
-        if (!z || !Array.isArray(z.dane.sugestia_kolejnosci)) return null;
-        const d = z.dane, T = (x) => String(x || "").trim().toUpperCase();
-        const kolejnosc = d.sugestia_kolejnosci.filter((x) => x && x.ticker).map((x, i) => Object.assign({}, x, { ticker: T(x.ticker), miejsce: Number(x.miejsce) || i + 1 }))
-            .sort((a, b) => a.miejsce - b.miejsce);
-        const spolki = {};
-        (Array.isArray(d.spolki) ? d.spolki : []).forEach((s) => { if (s && s.ticker) spolki[T(s.ticker)] = s; });
-        return { model: String(d.model || "").trim(), data: String(d.data || ""), kolejnosc, spolki, uwagi: String(d.uwagi || "") };
+        const z = znajdzJSON(tekst, false, "rekomendacja") || znajdzJSON(tekst, false, "sugestia_kolejnosci");
+        const d = z && z.dane, l = d && (Array.isArray(d.rekomendacja) ? d.rekomendacja : d.sugestia_kolejnosci);
+        if (!Array.isArray(l)) return null;
+        const T = (x) => String(x || "").trim().toUpperCase(), txt = (x) => x == null ? "" : String(x);
+        const kolejnosc = l.filter((x) => x && x.ticker).map((x, i) => {
+            const dec = bezOgonkow(x.decyzja).replace(/\s.*$/, "");
+            return { ticker: T(x.ticker), miejsce: Number(x.miejsce) || i + 1, decyzja: REKOMENDACJA[dec] ? dec : "", dlaczego: txt(x.dlaczego) };
+        }).sort((a, b) => a.miejsce - b.miejsce);
+        return { model: txt(d.model).trim(), data: txt(d.data), kolejnosc, dywersyfikacja: txt(d.dywersyfikacja || d.uwagi) };
     }
     /** Dowolna wartość z JSON-a AI → HTML (obiekt = lista „klucz: wartość”, tablica = punkty, linki klikalne, puste pomijane). */
     function wartoscHTML(v, esc) {
@@ -1028,32 +1019,21 @@ ${ZASADY_JSON} Format:
         if (jestLink(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`;
         return esc(s);
     }
-    /** Widok odpowiedzi: tabela sugerowanej kolejności (obok nasze „Razem”) i rozwijane fakty spoza sprawozdań dla każdej spółki. */
+    /** Widok: prosta tabela — miejsce, spółka (obok nasza pozycja), rekomendacja, dlaczego; pod spodem zdanie o dywersyfikacji. */
     function porownanieHTML(p, esc, nasze) {
         if (!p) return "";
         nasze = nasze || {};
         const wiersze = p.kolejnosc.map((x) => `<tr>
-            <td class="n"><b>${esc(x.miejsce)}</b></td>
-            <td><b>${esc(x.ticker)}</b>${nasze[x.ticker] ? `<br><small class="mut">u nas: ${esc(nasze[x.ticker])}</small>` : '<br><small class="mut">nie ma na mojej liście</small>'}</td>
-            <td>${esc(x.dlaczego || "")}${x.pewnosc ? `<br><small class="mut">pewność: ${esc(x.pewnosc)}</small>` : ""}</td>
-            <td>${wartoscHTML(x.za, esc)}</td><td>${wartoscHTML(x.przeciw, esc)}</td>
-            <td>${esc(x.glowne_ryzyko || "")}</td><td>${esc(x.co_sprawdzic || "")}</td></tr>`).join("");
-        const karty = Object.keys(p.spolki).map((t) => {
-            const s = p.spolki[t], d = s.dane_spoza_raportow || {};
-            const flagi = wartoscHTML(s.czerwone_flagi, esc);
-            const sekcje = DANE_SPOZA.map(([k, nazwa]) => { const h = wartoscHTML(d[k], esc); return h ? `<div class="porow-s"><b>${esc(nazwa)}</b><div>${h}</div></div>` : ""; }).join("");
-            const reszta = Object.keys(d).filter((k) => !DANE_SPOZA.some(([x]) => x === k)).map((k) => { const h = wartoscHTML(d[k], esc); return h ? `<div class="porow-s"><b>${esc(k.replace(/_/g, " "))}</b><div>${h}</div></div>` : ""; }).join("");
-            return `<details class="porow-k"><summary><b>${esc(t)}</b> — ${esc(s.podsumowanie || "")}${flagi ? ' <span class="ostrz">⚠ czerwone flagi</span>' : ""}</summary>
-              ${flagi ? `<div class="porow-s"><b>Czerwone flagi</b><div>${flagi}</div></div>` : ""}${sekcje}${reszta}
-              ${wartoscHTML(s.zrodla, esc) ? `<div class="porow-s"><b>Źródła</b><div>${wartoscHTML(s.zrodla, esc)}</div></div>` : ""}</details>`;
-        }).join("");
-        return `<p class="mut male">Odpowiedź: ${esc(p.model || "model ?")}${p.data ? " · " + esc(p.data) : ""}. Tylko sugestia — nie zmienia werdyktu, punktów ani kolejności listy. Sprawdzaj linki.</p>
-          <div class="tabela-wrap"><table><thead><tr><th class="n">#</th><th>Spółka</th><th>Dlaczego</th><th>Za</th><th>Przeciw</th><th>Główne ryzyko</th><th>Co sprawdzić</th></tr></thead><tbody>${wiersze}</tbody></table></div>
-          ${karty ? `<h4 style="margin:12px 0 6px">Fakty spoza sprawozdań</h4>${karty}` : ""}
-          ${p.uwagi ? `<p class="male"><b>Uwagi AI:</b> ${esc(p.uwagi)}</p>` : ""}`;
+            <td class="n" data-l="#"><b>${esc(x.miejsce)}</b></td>
+            <td class="c-firma" data-l="Spółka"><b>${esc(x.ticker)}</b>${nasze[x.ticker] ? ` <small class="mut">u nas ${esc(nasze[x.ticker])}</small>` : ' <small class="mut">nie ma na liście</small>'}</td>
+            <td data-l="Rekomendacja">${x.decyzja ? `<span class="pill ${REKOMENDACJA[x.decyzja][0]}">${REKOMENDACJA[x.decyzja][1]}</span>` : "–"}</td>
+            <td class="c-szer" data-l="Dlaczego">${esc(x.dlaczego || "")}</td></tr>`).join("");
+        return `<p class="mut male">Rekomendacja ${esc(p.model || "AI")}${p.data ? " · " + esc(p.data) : ""} — tylko podpowiedź z naszych liczb i korelacji, nie przymus. Nie zmienia werdyktu, punktów ani kolejności listy.</p>
+          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="n">#</th><th>Spółka</th><th>Rekomendacja</th><th>Dlaczego</th></tr></thead><tbody>${wiersze}</tbody></table></div>
+          ${p.dywersyfikacja ? `<p class="male"><b>Dywersyfikacja:</b> ${esc(p.dywersyfikacja)}</p>` : ""}`;
     }
 
-    const API = { FAKTY, faktySpoza, faktyEtykiety, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { FAKTY, faktySpoza, faktyEtykiety, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
