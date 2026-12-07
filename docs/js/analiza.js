@@ -25,6 +25,19 @@
     const ikona = (s) => (STATUS[s] || STATUS.brak);
     const kwartal = () => { const q = ((K.hist || {}).q || []).map((r) => r[0]).filter(Boolean).sort(); return q.length ? q[q.length - 1] : null; };
     const stanMiekki = () => AI.stan(moje(), kwartal());
+    // wspólna analiza AI: odpowiedź z pytaniami o pozycję („decyzja” — prompt z zakładki Analiza) trafia też do zakładki Analiza
+    const KEY_PRZ = "fundamenta_przeglad_v1";
+    function doPrzegladu(tekst, model) {
+        const z = AI.znajdzJSON(tekst);
+        if (!z || !("decyzja" in z.dane)) return;
+        const all = load(KEY_PRZ, {}), m = String(model || z.dane.model || "model").trim(), w = all[ID] || (all[ID] = { odp: [] });
+        w.odp = (w.odp || []).filter((o) => o.model !== m).concat([{ model: m, data: new Date().toISOString().slice(0, 10), kw: kwartal() || "", ai: tekst }]);
+        save(KEY_PRZ, all);
+    }
+    function zPrzegladuUsun(model) {
+        const all = load(KEY_PRZ, {});
+        if (all[ID] && all[ID].odp) { all[ID].odp = all[ID].odp.filter((o) => o.model !== model); save(KEY_PRZ, all); }
+    }
     const ryzykaNag = () => { const e = $("ryzyka-nag"); if (e) e.innerHTML = AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc); };
 
     function check(c, wartoscHTML, opis, slownik) {
@@ -518,7 +531,7 @@
         podlacz5();
     }
     function odswiez4() {
-        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML();
+        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
     }
@@ -529,6 +542,7 @@
             const nowy = Object.assign({}, my, { ai: e.target.value, ai_data: d, ai_kw: kwartal(), ai_model: "" }), n = AI.dane(nowy);
             const zm = n ? AI.zastosuj(n, my) : {};
             zapiszMoje(Object.assign({ ai: e.target.value, ai_data: d, ai_kw: kwartal(), ai_model: "" }, zm));
+            doPrzegladu(e.target.value);
             $("ai-data").textContent = e.target.value ? "zapisano " + d : "";
             odswiez4();
         });
@@ -538,17 +552,16 @@
             $("ai-inny-blad").textContent = "";
             if (!my.ai) { $("ai").value = tekst; $("ai").dispatchEvent(new window.Event("input")); $("ai-inny").value = ""; return; }   // pierwszy model
             const model = $("ai-inny-model").value.trim() || String(z.dane.model || "").trim() || "Model " + (AI.odpowiedzi(my).length + 1);
-            const inne = (my.ai_inne || []).filter((x) => x.model !== model).concat([{ model, data: d, kw: my.ai_kw || kwartal(), ai: tekst }]);
-            const n = AI.dane(Object.assign({}, my, { ai_inne: inne }));
-            zapiszMoje(Object.assign({ ai_inne: inne }, n ? AI.zastosuj(n, my) : {}));
+            const all = load(KEY, {}); all[ID] = AI.dodajOdpowiedz(my, tekst, model, my.ai_kw || kwartal() || "", d); save(KEY, all);
+            doPrzegladu(tekst, model);
             $("ai-inny").value = ""; $("ai-inny-model").value = "";
             odswiez4();
         });
         $("ai-modele").addEventListener("click", (e) => {
             const b = e.target.closest("[data-usun-model]");
-            if (!b || !window.confirm("Usunąć odpowiedź modelu " + b.dataset.usunModel + "?")) return;
-            const my = moje(), inne = (my.ai_inne || []).filter((x) => x.model !== b.dataset.usunModel), n = AI.dane(Object.assign({}, my, { ai_inne: inne }));
-            zapiszMoje(Object.assign({ ai_inne: inne }, n ? AI.zastosuj(n, my) : {}));
+            if (!b || !window.confirm("Usunąć odpowiedź modelu " + b.dataset.usunModel + "? Zniknie też z zakładki Analiza.")) return;
+            const all = load(KEY, {}); all[ID] = AI.usunModel(moje(), b.dataset.usunModel); save(KEY, all);
+            zPrzegladuUsun(b.dataset.usunModel);
             odswiez4();
         });
         $("ai-wynik").addEventListener("click", (e) => {

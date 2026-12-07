@@ -147,3 +147,22 @@ test("agreguj: kilka modeli — głos ważony pewnością, remis ostrożniej, �
     assert.strictEqual(AI.stan(wpis, "2026-09-30").modele, 2);
     assert.match(AI.znacznik(AI.stan(wpis, "2026-09-30"), String), /2 mod\./);
 });
+
+test("dodajOdpowiedz / usunModel: wspólny zapis odpowiedzi z karty i zakładki Analiza", () => {
+    const j = (model, ocena) => JSON.stringify({ model, decyzja: "trzymaj", oceny: { fosa: { ocena, pewnosc: "wysoka" } } });
+    let w = AI.dodajOdpowiedz(undefined, j("Claude", "nie"), "", "2026-09-30", "2026-12-07");
+    assert.strictEqual(w.ai_model, "Claude");
+    assert.strictEqual(w.d.fosa, "auto");                                                         // pewne „nie” przyjęte
+    w = AI.dodajOdpowiedz(w, j("Gemini", "tak"), "", "2026-09-30", "2026-12-07");
+    assert.deepStrictEqual(AI.odpowiedzi(w).map((o) => o.model), ["Claude", "Gemini"]);
+    assert.strictEqual(w.d.fosa, undefined);                                                      // modele się różnią → wraca do decyzji
+    w = AI.dodajOdpowiedz(w, j("Gemini", "nie"), "", "2026-09-30", "2026-12-08");                 // ten sam model zastępuje swoją odpowiedź
+    assert.strictEqual(w.ai_inne.length, 1);
+    assert.strictEqual(w.d.fosa, "auto");
+    w = AI.dodajOdpowiedz(w, j("GPT", "tak"), "", "2026-12-31", "2027-02-01");                    // nowy kwartał → nowa pierwsza odpowiedź
+    assert.strictEqual(w.ai_model, "GPT");
+    assert.deepStrictEqual(AI.odpowiedzi(w).map((o) => o.model), ["GPT"]);
+    w = AI.usunModel(w, "GPT");
+    assert.strictEqual(w.ai, "");
+    assert.strictEqual(AI.stan(w, "2026-12-31").s, "brak");
+});

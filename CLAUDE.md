@@ -159,7 +159,12 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   (3 / 2 / 1), spór when < 60 % agreement, sell signals counted per model next to the method's step-7 statuses, median target price, merged lists (×n).
   Stale (`PRZ.stan`) after a newer quarter in the card or 92 days for stocks off the list. Pasted JSON is cleaned when it does not parse (`oczysc` in przeglad.js and ai.js: HTML entities, markdown „\” line ends and escapes like
   `https\://` from ChatGPT copy). Never changes the verdict. Portfel accepts tickers without a card
-  (confirm) and links each row to the analysis.
+  (confirm) and links each row to the analysis. SHARED AI analysis (user, Dec 2026: „jak robię w analizie to nie pojawia się w raporcie … analiza AI musi być wspólna”): the Analiza prompt
+  includes the soft-analysis part (`AI.czescMiekka()` = {zasady, pola}, also used by `AI.prompt`; the position's own list is `nowe_ryzyka`, old answers with a
+  `ryzyka` array still read); a pasted answer with „oceny” is also written to `fundamenta_analiza_v1` via `AI.dodajOdpowiedz(wpis, tekst, model, kw, data)`
+  (first / newer quarter / same model as the first → `ai`, other models → `ai_inne`, then `zastosuj`), removal via `AI.usunModel` in both places; on the card,
+  an answer with „decyzja” goes to `fundamenta_przeglad_v1` (`doPrzegladu`). The Analiza list and detail show the soft score + risk markers (decisions are
+  still made on the card, step 5).
 - `metoda.html`: description of the 7 steps, GPW vs USA thresholds and our interpretations — keep in sync with `momentum/metoda.py`.
 - Phone (≤ 760 px): tables with class `mob-karty` (scanner, portfel) become cards — cells need `data-l` labels and `c-firma` / `c-gw` / `c-wd` / `c-szer` classes; other tables sit in `.tabela-wrap`; grids use `minmax(0, 1fr)` so charts never push the page sideways (user: „na telefonie wyjeżdża na prawo”).
 - Dataviz colors: series 1 `--s1` blue, series 2 `--s2` orange, losses `--strata`; dark theme via CSS variables in `css/styl.css`.
