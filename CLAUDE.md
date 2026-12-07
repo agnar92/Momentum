@@ -246,6 +246,13 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   ai.js with a new analiza.js → „AI.ryzykaWpisu is not a function”); keep script / style tags as plain `src="js/x.js"` so the sed matches. Waits 20 s after upload before deploying (the artifact registers with a delay → „No artifacts” otherwise), then retries `deploy-pages` once after 60 s (Nov 2026: GitHub Pages often failed with „No artifacts named github-pages were found” / „Deployment failed, try again later”; a re-run always worked).
 - `tests.yml`: ruff + pytest (`tests/test_ocena.py`), ESLint + `node --test` (`tests/js/wspolne.test.js`).
 
+## Next work (`PLAN.md`)
+
+User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),
+found and judged with AI sentiment, without entering at the end of the move. `PLAN.md` holds the step-by-step plan (rules to decide, hard momentum data,
+top-10 catalyst prompt, combined rule-based assessment, separate page, forward-test journal, position management) and the UI plan (name, charts, card,
+scanner). Follow it; open decisions are marked „?”.
+
 ## Workflow
 
 - After every pushed change ALWAYS open a new PR to `main` without asking (user, Nov 2026: „zawsze otwieraj nowy PR”); if the branch's PR is still open,
