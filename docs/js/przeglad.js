@@ -108,7 +108,7 @@
             bilans: { ocena: /^bezp/.test(ocenaBilansu) ? "bezpieczny" : /^ryzyk/.test(ocenaBilansu) ? "ryzykowny" : /^do ob|^obs/.test(ocenaBilansu) ? "obserwacja" : "",
                 uzasadnienie: txt(b.uzasadnienie) },
             sygnaly,
-            za: lista(d.za), przeciw: lista(d.przeciw), ryzyka: lista(d.ryzyka), katalizatory: lista(d.katalizatory), sledzic: lista(d.do_sledzenia),
+            za: lista(d.za), przeciw: lista(d.przeciw), ryzyka: lista(d.nowe_ryzyka || (Array.isArray(d.ryzyka) ? d.ryzyka : [])), katalizatory: lista(d.katalizatory), sledzic: lista(d.do_sledzenia),
             cel: { niska: liczba(c.niska), srednia: liczba(c.srednia), wysoka: liczba(c.wysoka), zrodlo: txt(c.zrodlo) },
             podsumowanie: txt(d.podsumowanie), zrodla: lista(d.zrodla),
         };
@@ -198,7 +198,9 @@ ${l(o.sprzedaz)}
     }
 
     /** Prompt dla jednej pozycji. p = {t, market, shares, cost, thesis, added}; karta = JSON karty lub null; x = {nazwa, kurs, waluta, waga, wynik}. */
-    function prompt(p, karta, x) {
+    /** `miekka` (opcjonalnie, z AI.czescMiekka()) = {zasady, pola}: ten sam prompt pyta też o analizę miękką — odpowiedź zapisuje się
+        wtedy także na karcie spółki (krok 5) i w skanerze (użytkownik, grudzień 2026: „analiza AI musi być wspólna”). */
+    function prompt(p, karta, x, miekka) {
         const usa = p.market !== "GPW", nazwa = (x && x.nazwa) || (karta && karta.n) || p.t;
         const wal = usa ? "USD" : "PLN", f = (v) => v == null ? "–" : String(+(+v).toFixed(2)).replace(".", ",");
         const zrodla = usa
@@ -227,7 +229,10 @@ Moje zasady (książka, na której opieram metodę):
 - jednorazowy słabszy kwartał, spadek kursu lub zysk netto obniżony zdarzeniem jednorazowym NIE są powodem do sprzedaży;
 - dokupuję, gdy teza jest aktualna, wyniki rosną, a wycena jest co najmniej odpowiednia (wzrost zysku % ÷ C/Z ≥ 0,8) — i gdy pozycja nie jest już zbyt duża.
 
-Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez tekstu przed ani po, bez markdown. Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
+${miekka ? `Oceń też sam biznes — analiza miękka, to czego nie ma w sprawozdaniach (pola "oceny", "ryzyka" i kolejne w formacie poniżej):
+${miekka.zasady}
+
+` : ""}Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez tekstu przed ani po, bez markdown. Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
 {
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "decyzja": "trzymaj | dokup | sprzedaj część | sprzedaj",
@@ -243,12 +248,12 @@ ${SYGNALY.map(([k, n]) => `    "${k}": {"wystepuje": "true | false", "uzasadnien
   },
   "za": ["argumenty za trzymaniem / dokupieniem"],
   "przeciw": ["argumenty za sprzedażą"],
-  "ryzyka": ["nowe ryzyka z ostatnich raportów"],
+  "nowe_ryzyka": ["nowe ryzyka z ostatnich raportów"],
   "katalizatory": ["zdarzenia w najbliższych 12 miesiącach"],
   "do_sledzenia": ["co sprawdzić w następnym raporcie kwartalnym"],
   "cena_docelowa": {"niska": 0, "srednia": 0, "wysoka": 0, "zrodlo": "konsensus / własna wycena — z datą"},
   "podsumowanie": "najwyżej 3 zdania",
-  "zrodla": ["dokument, data, link"]
+  "zrodla": ["dokument, data, link"]${miekka ? ",\n" + miekka.pola : ""}
 }`;
     }
 

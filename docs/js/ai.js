@@ -168,14 +168,10 @@
     }
 
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
-    function prompt(opis) {
-        const o = (k) => `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
-        return `Jesteś doświadczonym analitykiem giełdowym. Oceń spółkę ${opis}
-
-Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych i rekomendacji — z możliwie najnowszych.
-
-Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Opis zbuduje aplikacja.
-W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
+    /** Część miękka promptu (wspólna dla karty spółki i zakładki Analiza): {zasady, pola} — zasady oceny i pola JSON (bez nawiasów). */
+    function czescMiekka() {
+        const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
+        const zasady = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
 
 Oceniaj surowo — to ma odsiać przeciętne spółki, nie potwierdzić, że znana spółka jest dobra:
 - "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
@@ -190,13 +186,9 @@ Pytania (klucze w "oceny"):
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
 Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
-${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
-
-Format:
-{
-  "model": "nazwa i wersja modelu AI, który odpowiada",
-  "oceny": {
-${PYT_AI.map(([k]) => `    "${k}": ${o(k)}`).join(",\n")}
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}`;
+        const pola = `  "oceny": {
+${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   },
   "ryzyka": {
 ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwałe", "uzasadnienie": "…", "pewnosc": "wysoka | średnia | niska"}`).join(",\n")}
@@ -208,8 +200,56 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "kpi": ["co śledzić w raportach kwartalnych"],
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "czy_dowiezione": "tak | nie | w toku"}],
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}
+  "prognoza_zysku": {"zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "konsensus / rekomendacja / prognoza zarządu — z datą; null, jeśli brak"}`;
+        return { zasady, pola };
+    }
+
+    /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
+    function prompt(opis) {
+        const c = czescMiekka();
+        return `Jesteś doświadczonym analitykiem giełdowym. Oceń spółkę ${opis}
+
+Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych i rekomendacji — z możliwie najnowszych.
+
+Odpowiedz WYŁĄCZNIE jednym poprawnym obiektem JSON — bez żadnego tekstu przed ani po, bez markdown. Opis zbuduje aplikacja.
+${c.zasady}
+
+Format:
+{
+  "model": "nazwa i wersja modelu AI, który odpowiada",
+${c.pola}
 }`;
+    }
+
+    /** Wspólny zapis (karta spółki i zakładka Analiza — użytkownik, grudzień 2026: „analiza AI musi być wspólna”): dodaje odpowiedź modelu
+        do wpisu analizy miękkiej. Pierwsza odpowiedź, odpowiedź z nowszego kwartału albo ten sam model co pierwszy → pierwsza (ai);
+        inny model → ai_inne (ten sam model zastępuje swoją starą odpowiedź). Nakłada zastosuj. Zwraca nowy wpis. */
+    function dodajOdpowiedz(wpis, tekst, model, kw, data) {
+        const w = Object.assign({ t: {}, d: {}, r: {}, rd: {} }, wpis || {});
+        const z = znajdzJSON(tekst);
+        if (!z) return w;
+        const m = String(model || z.dane.model || "").trim();
+        const glowny = w.ai ? znajdzJSON(w.ai) : null, mGl = String(w.ai_model || (glowny && glowny.dane.model) || "").trim();
+        const nowyKw = kw && w.ai_kw && kw > w.ai_kw;
+        if (!w.ai || !glowny || nowyKw || (m && m === mGl)) Object.assign(w, { ai: tekst, ai_model: m, ai_data: data, ai_kw: kw || w.ai_kw || "" });
+        else w.ai_inne = (w.ai_inne || []).filter((e) => e.model !== m).concat([{ model: m || "Model " + ((w.ai_inne || []).length + 2), data, kw: w.ai_kw || kw || "", ai: tekst }]);
+        const n = dane(w);
+        return n ? Object.assign(w, zastosuj(n, w)) : w;
+    }
+    /** Usuwa odpowiedź modelu z wpisu analizy miękkiej (gdy to pierwsza — jej miejsce zajmuje kolejna z tego kwartału). */
+    function usunModel(wpis, model) {
+        if (!wpis) return wpis;
+        const w = Object.assign({}, wpis), inne = w.ai_inne || [];
+        if (inne.some((e) => e.model === model)) w.ai_inne = inne.filter((e) => e.model !== model);
+        else {
+            const gl = w.ai ? znajdzJSON(w.ai) : null;
+            if (String(w.ai_model || (gl && gl.dane.model) || "").trim() !== model) return w;
+            const nast = inne.find((e) => !w.ai_kw || !e.kw || e.kw === w.ai_kw);
+            if (nast) Object.assign(w, { ai: nast.ai, ai_model: nast.model, ai_data: nast.data, ai_inne: inne.filter((e) => e !== nast) });
+            else Object.assign(w, { ai: "", ai_model: "", ai_data: "" });
+        }
+        const n = dane(w);
+        return n ? Object.assign(w, zastosuj(n, w)) : w;
     }
 
     /** Stan analizy miękkiej spółki (wpis z localStorage, kw = koniec ostatniego kwartału w danych).
@@ -332,7 +372,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
     /** Analiza miękka spółki z wpisu (jeden model albo konsensus kilku) albo null. */
     const dane = (wpis) => agreguj(odpowiedzi(wpis));
 
-    const API = { odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

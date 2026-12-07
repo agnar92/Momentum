@@ -10,7 +10,7 @@
 <main class="main">
 <section class="karta">
   <h1>Analiza portfela: trzymać, dokupić czy sprzedać?</h1>
-  <p class="mut" style="max-width:780px">Dla każdej spółki z portfela — także spoza listy skanera — aplikacja buduje prompt z Twoją pozycją, tezą i wynikami metody. Model AI czyta najnowsze raporty (SEC: 10-K, 10-Q, 8-K; GPW: raporty okresowe i ESPI) i odpowiada samym JSON-em. Możesz wkleić odpowiedzi kilku modeli: aplikacja policzy konsensus ważony pewnością i pokaże, gdzie modele się nie zgadzają.</p>
+  <p class="mut" style="max-width:780px">Dla każdej spółki z portfela — także spoza listy skanera — aplikacja buduje prompt z Twoją pozycją, tezą i wynikami metody. Model AI czyta najnowsze raporty (SEC: 10-K, 10-Q, 8-K; GPW: raporty okresowe i ESPI) i odpowiada samym JSON-em. Ten sam prompt zawiera pytania analizy miękkiej — odpowiedź zapisuje się też w kroku 5 karty spółki i w skanerze (ocena miękka, ryzyka), więc nie musisz pytać AI dwa razy. Możesz wkleić odpowiedzi kilku modeli: aplikacja policzy konsensus ważony pewnością i pokaże, gdzie modele się nie zgadzają.</p>
   <details class="prz-modele"><summary>Który model AI wybrać?</summary>
     <ul class="male">
       <li><b>Potrzebny model z dostępem do internetu</b> (wyszukiwanie / tryb „research”) — bez tego nie przeczyta najnowszego 10-Q ani konferencji wynikowej i będzie opierał się na wiedzy sprzed miesięcy.</li>
@@ -29,5 +29,5 @@
 <section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Analiza AI to nasze usprawnienie, nie metoda z książki — nie zmienia werdyktu metody i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script>
 </body></html>

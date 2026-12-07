@@ -93,3 +93,18 @@ test("znajdzJSON: JSON skopiowany z ChatGPT jako markdown (\\ na końcu linii, &
     assert.strictEqual(n.zrodla[0], "SEC 10-Q — https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=1327567");
     assert.strictEqual(P.oczysc('{"a": "x\\"y \\\\ z"}'), '{"a": "x\\"y \\\\ z"}');   // poprawne ucieczki JSON zostają
 });
+
+test("prompt z częścią miękką: jedno pytanie do AI zapisuje się w obu miejscach; nowe_ryzyka zamiast ryzyka", () => {
+    const AI = require("../../docs/js/ai.js");
+    const t = P.prompt({ t: "XYZ", market: "USA", shares: 1, cost: 1 }, null, null, AI.czescMiekka());
+    assert.match(t, /"oceny"/);
+    assert.match(t, /"nowe_ryzyka"/);
+    assert.match(t, /"konkurent"/);
+    assert.match(t, /"decyzja"/);
+    assert.doesNotMatch(P.prompt({ t: "XYZ", market: "USA" }, null, null), /"oceny"/);
+    // odpowiedź wspólna: obie części się wczytują
+    const odp = JSON.stringify({ model: "M", decyzja: "trzymaj", nowe_ryzyka: ["A"], oceny: { fosa: { ocena: "tak" } }, ryzyka: { waluty: { ocena: "trwałe" } } });
+    assert.deepStrictEqual(P.normalizuj(P.znajdzJSON(odp)).ryzyka, ["A"]);
+    assert.strictEqual(AI.normalizuj(AI.znajdzJSON(odp).dane).ryzyka.waluty.ocena, "trwale");
+    assert.deepStrictEqual(P.normalizuj({ decyzja: "trzymaj", ryzyka: ["stare"] }).ryzyka, ["stare"]);   // stare odpowiedzi
+});
