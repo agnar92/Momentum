@@ -297,3 +297,21 @@ test("prompt dla listy momentum: dane, ranking, rozdzielenie na spółki, tylko 
     assert.ok(h.includes("niepotwierdzony"));
     assert.equal(AI.rozdzielListe("brak json", ["A"]), null);
 });
+
+test("porównanie potwierdzonych: prompt z formatem, odczyt i widok", () => {
+    const sp = [{ t: "AAA", n: "Alfa", s: "Technology", wd: "spełnia", pk: 16, pkMax: 17, ms: 7, msMax: 10, et: "odpowiednio", cz: 20.4, st: 0.9, rev: 0.12, ebit: 0.15, r6: 0.1, r1: null,
+        ryz: { trwale: ["Odgórne zmiany regulacyjne"], przejsciowe: [] } }];
+    const p = AI.promptPotwierdzone(sp, "USA", "2026-12-07");
+    assert.ok(p.includes("AAA — Alfa") && p.includes("12 %/rok") && p.includes("12 m brak") && p.includes("(trwałe)"));
+    assert.ok(p.includes('"sugestia_kolejnosci"') && p.includes("NIE proponuj liczby spółek") && p.includes("brak źródła"));
+    const odp = "Oto:\n```json\n" + JSON.stringify({ model: "M1", sugestia_kolejnosci: [{ ticker: "bbb", miejsce: 2, dlaczego: "x" }, { ticker: "aaa", miejsce: 1, dlaczego: "<b>" }],
+        spolki: [{ ticker: "aaa", podsumowanie: "s", dane_spoza_raportow: { konsensus: { cel_sredni: 120, zrodlo: "https://example.com/a" }, nowe_pole: "z" }, czerwone_flagi: [] }] }) + "\n```";
+    const w = AI.porownanie(odp);
+    assert.deepStrictEqual(w.kolejnosc.map((x) => x.ticker), ["AAA", "BBB"]);
+    assert.ok(w.spolki.AAA);
+    assert.strictEqual(AI.porownanie('{"oceny": {}}'), null);
+    const esc = (x) => String(x).replace(/</g, "&lt;");
+    const h = AI.porownanieHTML(w, esc, { AAA: "#1" });
+    assert.ok(h.includes("&lt;b>") && h.includes('href="https://example.com/a"') && h.includes("nowe pole") && h.includes("nie ma na mojej liście"));
+    assert.ok(!h.includes("czerwone flagi"));
+});

@@ -207,6 +207,7 @@
         $("lista-spoza").innerHTML = spoza.map((r) => wiersz(r, true)).join("");
         $("potw").hidden = !potw.length;
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
+        porownanie(potw, analizy);
         v = v.filter((r) => !r.potw);
         $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
@@ -233,6 +234,42 @@
         }).catch((e) => { rows = []; render(); $("err").hidden = false; $("err").textContent = "Nie udało się wczytać danych: " + e.message + ". Uruchom workflow „Dane spółek”."; });
     }
 
+    // porównanie potwierdzonych (użytkownik, grudzień 2026: „daj mi prompt do oceny tych wybranych w celach sugestii tylko … zbieranie danych,
+    // których nie możemy analizować przez raporty”) — jedna odpowiedź na rynek w fundamenta_porownanie_v1 {USA: {tekst, tickery, zapisano}}
+    const KEY_POROW = "fundamenta_porownanie_v1";
+    let potwTeraz = [];
+    function porownanie(potw, analizy) {
+        potwTeraz = potw;
+        const spolki = potw.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, wd: WERDYKT[r.wdU].t, pk: r.pk, pkMax: M.PUNKTY_MAX, ms: r.ms.suma, msMax: r.ms.max,
+            et: r.et && WYCENA[r.et] ? WYCENA[r.et].t : "", cz: r.cz, st: r.st, rev: r.rev, ebit: r.ebit, r6: r.r6, r1: r.r1, sp: r.sp, ryz: AI.ryzykaWpisu(analizy[rynek + ":" + r.t]) }));
+        $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, new Date().toISOString().slice(0, 10));
+        const zap = load(KEY_POROW, {})[rynek];
+        const p = zap ? AI.porownanie(zap.tekst) : null;
+        const nasze = {};
+        potw.forEach((r, i) => { nasze[r.t.toUpperCase()] = `#${i + 1} · razem ${num(r.razem, r.razem % 1 ? 1 : 0)}`; });
+        const teraz = potw.map((r) => r.t).sort().join(","), zmiana = zap && zap.tickery !== teraz;
+        $("porow-stan").innerHTML = p ? `<span class="ai-zn">${esc(p.model || "AI")}${p.data ? " · " + esc(p.data) : ""}</span>${zmiana ? ' <small class="ostrz">lista się zmieniła — odśwież</small>' : ""}` : "";
+        $("porow-wynik").innerHTML = p ? (zmiana ? '<p class="uwagi">Lista potwierdzonych zmieniła się od zapisu tej odpowiedzi — skopiuj prompt ponownie, gdy chcesz porównać aktualny skład.</p>' : "") + AI.porownanieHTML(p, esc, nasze) : "";
+        $("porow-usun").hidden = !zap;
+    }
+    $("porow-kopiuj").addEventListener("click", () => {
+        const b = $("porow-kopiuj"), t = $("porow-prompt").textContent;
+        const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("porow-prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
+    });
+    $("porow-zapisz").addEventListener("click", () => {
+        const t = $("porow-odp").value;
+        const ok = AI.porownanie(t);
+        $("porow-blad").hidden = !!ok;
+        if (!ok) { $("porow-blad").textContent = "Nie znalazłem JSON-a z polem „sugestia_kolejnosci”. Dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”."; return; }
+        const w = load(KEY_POROW, {});
+        w[rynek] = { tekst: t, tickery: potwTeraz.map((r) => r.t).sort().join(","), zapisano: new Date().toISOString().slice(0, 10) };
+        save(KEY_POROW, w); $("porow-odp").value = ""; render();
+    });
+    $("porow-usun").addEventListener("click", () => {
+        if (!window.confirm("Usunąć zapisaną odpowiedź porównania?")) return;
+        const w = load(KEY_POROW, {}); delete w[rynek]; save(KEY_POROW, w); render();
+    });
     document.querySelectorAll(".przelacznik button").forEach((b) => b.addEventListener("click", () => {
         rynek = b.dataset.r; history.replaceState(null, "", "?r=" + rynek.toLowerCase()); start();
     }));

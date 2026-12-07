@@ -382,7 +382,7 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .ai-kurs { margin-top: 14px; display: grid; gap: 8px; }
 .ai-kurs h3, .ai-kurs > p { margin: 0; }
 .ai-kurs ul { margin: 2px 0 6px; padding-left: 18px; }
-.prz-miekka { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--linia, #ddd); border-radius: 8px; }
+.prz-miekka { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--linia); border-radius: 8px; }
 .prz-miekka h3 { margin: 0 0 6px; }
 /* „co widzi rynek”: powody wzrostu, cel rynku, terminy raportów */
 .kurs-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; margin: 8px 0; }
@@ -426,3 +426,12 @@ dialog.kopia h2 { margin: 0 0 8px; font-size: 1.2em; }
 dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .kopia-x { float: right; margin: -6px -8px 0 0; }
 .kopia-x button { background: none; border: 0; font-size: 1.2em; cursor: pointer; color: inherit; }
+
+/* porównanie potwierdzonych (sugestia AI) */
+.porow { margin: 10px 0 4px; }
+.porow > summary { cursor: pointer; padding: 6px 0; }
+.porow-k { border: 1px solid var(--linia); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.porow-k > summary { cursor: pointer; }
+.porow-s { margin: 8px 0; }
+.porow-s > div { margin-top: 2px; font-size: 13px; }
+.porow-l { margin: 2px 0 2px 18px; padding: 0; }

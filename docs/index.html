@@ -52,6 +52,15 @@
       </tr></thead>
       <tbody id="lista-ai"></tbody>
     </table></div>
+    <details id="porow" class="porow">
+      <summary><b>Sugestia AI: porównanie potwierdzonych</b> <span class="mut male">— fakty spoza sprawozdań i sugerowana kolejność (tylko informacja)</span> <span id="porow-stan"></span></summary>
+      <p class="mut male" style="max-width:760px">Jeden prompt dla spółek z listy powyżej (z bieżącymi filtrami): nasze liczby + prośba o to, czego nie ma w raportach finansowych — pozycja rynkowa, klienci, zamówienia, siła cenowa, zarząd, insiderzy, konsensus i rewizje, krótka sprzedaż, instytucje, sprawy prawne, wiadomości, terminy, opinie — każdy fakt z datą i linkiem. Sugestia nie zmienia werdyktu, punktów ani kolejności listy; liczby pozycji i jej wielkości AI nie proponuje.</p>
+      <div class="prompt-box"><pre id="porow-prompt"></pre><button class="glowny" id="porow-kopiuj">Kopiuj prompt</button></div>
+      <label class="male" for="porow-odp">Wklej odpowiedź AI (JSON):</label>
+      <textarea id="porow-odp" rows="5" style="width:100%"></textarea>
+      <p><button id="porow-zapisz">Zapisz odpowiedź</button> <button id="porow-usun">Usuń</button> <span id="porow-blad" class="uwagi" hidden></span></p>
+      <div id="porow-wynik"></div>
+    </details>
     <h3 style="margin:18px 0 8px">Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   </div>
   <div id="spoza" hidden>

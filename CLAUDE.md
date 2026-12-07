@@ -286,6 +286,16 @@ matrix, dopytaj), the inline row detail in Analiza, the „Dziennik: czy AI traf
 (kwartal.js) and the scanner explanations of lost points. KEPT: soft analysis per stock on the card (steps 5 and 6), the Analiza tab (trzymać / dokupić /
 sprzedać per stock), momentum top 10 USA / GPW with the „co widzi rynek” prompt and hard movement data, the ⇅ data copy. Do not bring these back unasked.
 
+Porównanie potwierdzonych — a NEW explicit request after the revert (user, Dec 2026: „jak przeanalizuję i będę miał listę potwierdzonych, daj mi prompt do oceny
+tych wybranych w celach sugestii tylko … zbieranie danych, których nie możemy analizować przez raporty; każda wiedza o firmie jest kluczowa”): scanner `#porow`
+(`<details>` under the `#potw` table) — `AI.promptPotwierdzone(spolki, rynek, dzis)` = ONE prompt for the confirmed stocks shown (current filters) with our numbers
+(verdict, Warunki, the user's soft score, valuation, CAGR, 6 / 12 m, sell signals, risk markers) asking for facts NOT in financial statements (`AI.DANE_SPOZA`:
+market position, customers, backlog, pricing power, products, management, insiders, consensus + 3-month revisions, short interest, institutions, legal, news,
+dates, employee / customer opinions, other; each with date + link, else „brak źródła”), red flags and `sugestia_kolejnosci` [{ticker, miejsce, dlaczego, za,
+przeciw, glowne_ryzyko, co_sprawdzic, pewnosc}]; JSON only. `AI.porownanie(tekst)` parses, `AI.porownanieHTML` renders (order table next to our position,
+collapsible facts per stock). One answer per market in `fundamenta_porownanie_v1` {USA: {tekst, tickery, zapisano}}; „lista się zmieniła” when the confirmed set
+changed. SUGGESTION ONLY — never changes the verdict, points or list order; no position count / size / exits.
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),
