@@ -119,3 +119,31 @@ test("punkty: Twoje ◐ Częściowo liczy się za ½ (wcześniej ✓ na „czę�
     assert.strictEqual(AI.rozstrzygniecie(my, "powtarzalne"), "czesciowo");
     assert.strictEqual(AI.punkty(n, my).suma, 1.5);
 });
+
+test("agreguj: kilka modeli — głos ważony pewnością, remis ostrożniej, „nie” pewne tylko przy jednomyślności", () => {
+    const j = (model, oceny, ryzyka) => JSON.stringify({ model, oceny, ryzyka: ryzyka || {} });
+    const wpis = {
+        ai: j("Claude", { rynek: { ocena: "tak", pewnosc: "wysoka" }, fosa: { ocena: "nie", pewnosc: "wysoka" }, pole: { ocena: "tak", pewnosc: "niska" }, zarzad: { ocena: "nie", pewnosc: "wysoka" } },
+            { regulacje: { ocena: "przejściowe", pewnosc: "wysoka" } }),
+        ai_kw: "2026-09-30",
+        ai_inne: [
+            { model: "Gemini", kw: "2026-09-30", ai: j("Gemini", { rynek: { ocena: "częściowo", pewnosc: "średnia" }, fosa: { ocena: "nie", pewnosc: "wysoka" }, pole: { ocena: "nie", pewnosc: "niska" }, zarzad: { ocena: "nie", pewnosc: "średnia" } },
+                { regulacje: { ocena: "trwałe", pewnosc: "wysoka" } }) },
+            { model: "Stary", kw: "2026-06-30", ai: j("Stary", { rynek: { ocena: "nie", pewnosc: "wysoka" } }) },   // inny kwartał — pominięty
+        ],
+    };
+    assert.deepStrictEqual(AI.odpowiedzi(wpis).map((o) => o.model), ["Claude", "Gemini"]);
+    const n = AI.dane(wpis);
+    assert.deepStrictEqual(n.modele, ["Claude", "Gemini"]);
+    assert.strictEqual(n.oceny.rynek.ocena, "tak");                 // 3 (wysoka) vs 2 (średnia)
+    assert.strictEqual(n.oceny.rynek.pewnosc, "niska");             // modele się różnią
+    assert.strictEqual(n.oceny.pole.ocena, "nie");                  // remis 1:1 → ostrożniej
+    assert.strictEqual(n.oceny.fosa.pewnosc, "wysoka");             // jednomyślnie i pewnie
+    assert.strictEqual(n.oceny.zarzad.pewnosc, "srednia");          // jednomyślnie, ale Gemini średnio pewne
+    assert.strictEqual(n.ryzyka.regulacje.ocena, "trwale");         // remis 3:3 → gorsze ryzyko
+    assert.strictEqual(n.oceny.rynek.glosy.length, 2);
+    const z = AI.zastosuj(n, { t: {}, d: {}, r: {}, rd: {} });
+    assert.deepStrictEqual(z.d, { fosa: "auto" });                  // samo tylko jednomyślne, pewne „nie”
+    assert.strictEqual(AI.stan(wpis, "2026-09-30").modele, 2);
+    assert.match(AI.znacznik(AI.stan(wpis, "2026-09-30"), String), /2 mod\./);
+});

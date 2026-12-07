@@ -194,6 +194,7 @@ ${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 
 Format:
 {
+  "model": "nazwa i wersja modelu AI, który odpowiada",
   "oceny": {
 ${PYT_AI.map(([k]) => `    "${k}": ${o(k)}`).join(",\n")}
   },
@@ -217,10 +218,10 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
         Zwraca {s: "brak" | "stara" | "ok", pk: {suma, max} | null, data, czeka: liczba pytań do decyzji}. */
     function stan(wpis, kw) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
-        const z = znajdzJSON(wpis.ai), n = z ? normalizuj(z.dane) : null, pk = n ? punkty(n, wpis) : null;
+        const n = dane(wpis), pk = n ? punkty(n, wpis) : null;
         const czeka = n ? PYT_AI.filter(([k]) => !rozstrzygniecie(wpis, k)).length : 0;
         const granica = wpis.ai_kw || wpis.ai_data || "";
-        return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null, czeka };
+        return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null, czeka, modele: n ? n.modele.length : 0 };
     }
     const STAN = {
         brak: { i: "❔", t: "Niepotwierdzona", o: "brak analizy miękkiej — uruchom prompt AI w kroku 5 karty i sprawdź, czy spółka ma przewagę nie tylko w liczbach" },
@@ -233,7 +234,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
         const d = STAN[st.s];
         const pk = st.pk ? ` ${String(st.pk.suma).replace(".", ",")}/${st.pk.max}` : "";
         const tytul = d.o + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka (Twoje ✓) ${pk.trim()}, propozycja AI ${String(st.pk.ai).replace(".", ",")}/${st.pk.max}` : "") + (st.czeka ? `; ${st.czeka} pytań czeka na Twoją decyzję — liczą się dopiero po potwierdzeniu` : "");
-        return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "Miękka" + pk : d.t}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
+        return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "Miękka" + pk : d.t}${st.s === "ok" && st.modele > 1 ? ` · ${st.modele} mod.` : ""}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
     }
 
     /** Ryzyka z kroku 6 do znacznika (użytkownik, grudzień 2026: „same znaczniki bez ingerencji w ranking … może trzeba poczekać z zakupem
@@ -241,7 +242,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
     function ryzykaWpisu(wpis) {
         const out = { trwale: [], przejsciowe: [] };
         if (!wpis) return out;
-        const z = wpis.ai ? znajdzJSON(wpis.ai) : null, n = z ? normalizuj(z.dane) : null;
+        const n = dane(wpis);
         RYZ_AI.forEach(([k, nazwa]) => {
             const v = (wpis.r || {})[k] || (n && n.ryzyka[k] ? n.ryzyka[k].ocena : "");
             if (v === "trwale" || v === "przejsciowe") out[v].push(nazwa);
@@ -254,7 +255,84 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
             + (rz.przejsciowe.length ? ` <span class="ryz-zn przejsciowe" title="${esc("Ryzyko przejściowe (krok 6): " + rz.przejsciowe.join("; "))}">⏳ ryzyko przejściowe${rz.przejsciowe.length > 1 ? " ×" + rz.przejsciowe.length : ""}</span>` : "");
     }
 
-    const API = { rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    // ---- kilka modeli (użytkownik, grudzień 2026: „zrób też agregację kilku modeli dla analizy miękkiej”) ----
+    const WAGA = { wysoka: 3, srednia: 2, niska: 1 };
+    const PEW_RANGA = { niska: 0, srednia: 1, wysoka: 2 };
+    const RYZ_RANGA = { nie: 0, przejsciowe: 1, trwale: 2 };
+    const klucz = (x) => bezOgonkow(x).replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").slice(0, 48);
+    const unikalne = (l) => { const w = new Set(); return l.filter((x) => { const k = klucz(x); if (!k || w.has(k)) return false; w.add(k); return true; }); };
+    const mediana = (l) => {
+        const v = l.filter((x) => x != null && Number.isFinite(x)).sort((a, b) => a - b);
+        return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null;
+    };
+    // głos ważony pewnością; remis → ostrożniej (mniej punktów / gorsze ryzyko)
+    function glos(lista, ostrozniej) {
+        const w = {};
+        lista.forEach((g) => { if (g.ocena) w[g.ocena] = (w[g.ocena] || 0) + (WAGA[g.pewnosc] || 1); });
+        const suma = Object.values(w).reduce((a, b) => a + b, 0);
+        const naj = Object.keys(w).sort((a, b) => w[b] - w[a] || ostrozniej(a, b))[0] || "";
+        return { ocena: naj, zgoda: suma ? w[naj] / suma : 0 };
+    }
+    // pewność zbiorcza: wysoka tylko przy jednomyślności i wysokiej pewności każdego modelu; przy niezgodzie niska
+    function pewnoscZbiorcza(lista, ocena) {
+        if (lista.some((g) => g.ocena !== ocena)) return "niska";
+        const min = Math.min(...lista.map((g) => PEW_RANGA[g.pewnosc] ?? 0));
+        return ["niska", "srednia", "wysoka"][min];
+    }
+
+    /** Odpowiedzi z bieżącego kwartału: pierwsza (wpis.ai) + kolejne modele (wpis.ai_inne z tym samym kwartałem, ai_kw). Zwraca [{model, n, data}]. */
+    function odpowiedzi(wpis) {
+        if (!wpis) return [];
+        const lista = [];
+        const dodaj = (tekst, model, data) => { const z = tekst ? znajdzJSON(tekst) : null; if (z) lista.push({ model: model || String(z.dane.model || "").trim(), n: normalizuj(z.dane), data }); };
+        dodaj(wpis.ai, wpis.ai_model, wpis.ai_data);
+        (wpis.ai_inne || []).filter((e) => !wpis.ai_kw || !e.kw || e.kw === wpis.ai_kw).forEach((e) => dodaj(e.ai, e.model, e.data));
+        lista.forEach((o, i) => { if (!o.model) o.model = "Model " + (i + 1); });
+        return lista;
+    }
+
+    /** Łączy znormalizowane odpowiedzi kilku modeli w jedną (ten sam kształt co normalizuj + glosy, zgoda, modele). */
+    function agreguj(lista) {
+        if (!lista.length) return null;
+        if (lista.length === 1) {
+            const n = lista[0].n, m = lista[0].model;
+            Object.values(n.oceny).forEach((o) => { o.glosy = [{ model: m, ocena: o.ocena, pewnosc: o.pewnosc, uzasadnienie: o.uzasadnienie }]; o.zgoda = 1; });
+            return Object.assign(n, { modele: [m] });
+        }
+        const oceny = {}, ryzyka = {};
+        PYT_AI.forEach(([k]) => {
+            const g = lista.filter((o) => o.n.oceny[k]).map((o) => Object.assign({ model: o.model }, o.n.oceny[k]));
+            if (!g.length) return;
+            const v = glos(g, (a, b) => (PUNKT[a] || 0) - (PUNKT[b] || 0));
+            const wg = g.filter((x) => x.ocena === v.ocena).sort((a, b) => (WAGA[b.pewnosc] || 1) - (WAGA[a.pewnosc] || 1))[0];
+            oceny[k] = { ocena: v.ocena, pewnosc: pewnoscZbiorcza(g, v.ocena), uzasadnienie: wg.uzasadnienie, zrodla: unikalne(g.flatMap((x) => x.zrodla)),
+                glosy: g.map((x) => ({ model: x.model, ocena: x.ocena, pewnosc: x.pewnosc, uzasadnienie: x.uzasadnienie })), zgoda: v.zgoda };
+        });
+        RYZ_AI.forEach(([k]) => {
+            const g = lista.filter((o) => o.n.ryzyka[k] && o.n.ryzyka[k].ocena).map((o) => Object.assign({ model: o.model }, o.n.ryzyka[k]));
+            if (!g.length) return;
+            const v = glos(g, (a, b) => RYZ_RANGA[b] - RYZ_RANGA[a]);
+            const wg = g.find((x) => x.ocena === v.ocena);
+            ryzyka[k] = { ocena: v.ocena, pewnosc: pewnoscZbiorcza(g, v.ocena), uzasadnienie: g.map((x) => `${x.model}: ${x.uzasadnienie || x.ocena}`).join(" | ") || wg.uzasadnienie,
+                glosy: g.map((x) => ({ model: x.model, ocena: x.ocena, pewnosc: x.pewnosc })), zgoda: v.zgoda };
+        });
+        const ns = lista.map((o) => o.n), pierwszy = (f) => (ns.find((n) => f(n)) || ns[0]);
+        const sw = (k) => unikalne(ns.flatMap((n) => n.swot[k])).slice(0, 6);
+        const wz = glos(ns.map((n) => ({ ocena: n.wzrost.ocena })), (a, b) => (PUNKT[a] || 0) - (PUNKT[b] || 0));
+        return {
+            oceny, ryzyka, modele: lista.map((o) => o.model),
+            model: pierwszy((n) => n.model).model, czynniki: unikalne(ns.flatMap((n) => n.czynniki)), segmenty: pierwszy((n) => n.segmenty.length).segmenty,
+            swot: { mocne: sw("mocne"), slabe: sw("slabe"), szanse: sw("szanse"), zagrozenia: sw("zagrozenia") },
+            kpi: unikalne(ns.flatMap((n) => n.kpi)), obietnice: ns.flatMap((n) => n.obietnice).filter((p, i, a) => a.findIndex((x) => klucz(x.obietnica) === klucz(p.obietnica)) === i),
+            wzrost: { ocena: wz.ocena, przychody: mediana(ns.map((n) => n.wzrost.przychody)), uzasadnienie: lista.map((o) => o.n.wzrost.uzasadnienie ? `${o.model}: ${o.n.wzrost.uzasadnienie}` : "").filter(Boolean).join(" | ") },
+            prognoza: { zysk: mediana(ns.map((n) => n.prognoza.zysk)), wzrost: mediana(ns.map((n) => n.prognoza.wzrost)),
+                zrodlo: lista.map((o) => o.n.prognoza.zrodlo ? `${o.model}: ${o.n.prognoza.zrodlo}` : "").filter(Boolean).join(" | ") + (lista.length > 1 ? " (mediana modeli)" : "") },
+        };
+    }
+    /** Analiza miękka spółki z wpisu (jeden model albo konsensus kilku) albo null. */
+    const dane = (wpis) => agreguj(odpowiedzi(wpis));
+
+    const API = { odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
