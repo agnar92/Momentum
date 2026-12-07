@@ -320,6 +320,13 @@ listy”): scanner `<details id="prog">` — candidates = short-list conditions 
 `prognoza_zysku` per ticker (consensus corrected by guidance, no target prices), our current assumption is shown for checking; `AI.rozdzielPrognozy` →
 `AI.dodajPrognoze` → `wpis.ai_prog` [{model, data, kw, ai}] (does not create a soft analysis); `AI.prognozaWpisu(wpis)` = newer of the soft-analysis
 forecast and ai_prog (median of the newest answer per model); `AI.prognozaWyceny(wpis)` (now takes the WPIS) uses it; kopia merges ai_prog per model.
+Card prompts on top (user, Dec 2026: „prompty AI … lepiej dać na górze, żebym dodał i dopiero analizował, jak mam pełne dane”): section `#zbierz`
+„Najpierw zbierz dane z AI” right after the header (`zbierzHTML`) holds ALL card prompts + paste fields — missing numbers (`uz-*`, only when something is
+missing), soft analysis (`#prompt` / `#ai` / `#ai-inny`, status `#zb-st-ai`), momentum „co widzi rynek” (`mom-*`, `#zb-st-mom`); results stay in their steps
+(steps 1 / 5 / M only link up). Facts outside statements (user: „więcej danych zebrać przez AI … to co nie dają raporty … co rzeczywiście wpłynie
+pozytywnie”): the book prompt asks `fakty_spoza_raportow` {rynek, klienci, zamowienia, sila_cenowa, zarzad, kapital, prawne, terminy} (each with date +
+link, null when not found) as evidence for the step-5 questions → `AI.faktySpoza` (template / empty values dropped) → `n.fakty`, `dane().fakty` [{model, f}]
+(each model separately, no vote), card step 5 „Fakty spoza raportów” (`AI.FAKTY`, `faktyEtykiety`); informational, never points or verdict.
 JSON format (user, Dec 2026, a GPT answer with a comma before } did not load: „ma zwracać poprawny standard JSON … iso … w polu kod”): every prompt
 ends with `AI.ZASADY_JSON` (copies in przeglad.js / raport.js) = one ```json code block, valid per ISO/IEC 21778:2017 (= ECMA-404, RFC 8259), the common
 mistakes listed (no trailing comma, straight quotes, null, plain numbers, ISO 8601 dates); reading is tolerant anyway: `oczysc` / `znajdzJSON` drop a

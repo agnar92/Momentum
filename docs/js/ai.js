@@ -246,6 +246,7 @@
             .map((x) => ({ flaga: txt(x.flaga), wyjasnienie: txt(x.wyjasnienie), ocena: ({ zdrowe: "zdrowe", "do sprawdzenia": "sprawdz", grozne: "grozne" })[bezOgonkow(x.ocena)] || "", zrodla: tab(x.zrodla).map(txt).filter(Boolean) }));
         const alt = tab(d.dane_alternatywne).filter((x) => x && typeof x === "object" && txt(x.obserwacja).trim())
             .map((x) => ({ co: txt(x.co), obs: txt(x.obserwacja), data: txt(x.data), zrodlo: txt(x.zrodlo) }));
+        const fakty = faktySpoza(d.fakty_spoza_raportow);
         const kv = d.kurs_vs_fundamenty && typeof d.kurs_vs_fundamenty === "object" ? d.kurs_vs_fundamenty : null;
         const kurs = kv && txt(kv.co_widzi_rynek).trim() ? [{ co: txt(kv.co_widzi_rynek), charakter: charakter(kv.charakter), co_musi: txt(kv.co_musi_sie_stac),
             uzasadnione: ocena(kv.czy_uzasadnione),
@@ -263,7 +264,39 @@
             terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)), binarne: ocena(x.binarne) === "tak" } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false, binarne: false })
                 .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
         return { sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
-            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, wzrost, prognoza, kurs };
+            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, fakty, wzrost, prognoza, kurs };
+    }
+    /** Fakty spoza raportów: zostawia tylko pola z treścią (null, 0 z szablonu, „…” i puste listy wypadają). Kolejność i nazwy: FAKTY. */
+    const FAKTY = [["rynek", "Rynek i konkurenci"], ["klienci", "Klienci i przychody powtarzalne"], ["zamowienia", "Portfel zamówień"], ["sila_cenowa", "Siła cenowa"],
+        ["zarzad", "Zarząd i insiderzy"], ["kapital", "Emisje, przejęcia, dług"], ["prawne", "Sprawy prawne i regulacyjne"], ["terminy", "Najbliższe terminy"]];
+    const FAKTY_POLA = { wielkosc_mln: "wielkość rynku (mln)", wzrost_proc_rocznie: "wzrost rynku, % rocznie", udzial_spolki_proc: "udział spółki, %", udzial_proc: "udział, %",
+        najwiekszy_klient_proc: "największy klient, % przychodów", top10_proc: "10 największych klientów, %", przychody_powtarzalne_proc: "przychody powtarzalne, %",
+        wartosc_mln: "wartość (mln)", zmiana_rr_proc: "zmiana r/r, %", od_roku: "od roku", zalozyciel: "założyciel", udzial_zarzadu_proc: "udział zarządu w akcjach, %",
+        insiderzy_12m: "insiderzy (12 m)", przejecia: "przejęcia", zapadalnosc_dlugu: "zapadalność długu", mozliwy_wplyw: "możliwy wpływ", zrodlo: "źródło" };
+    /** Fakty z polskimi nazwami pól (do wartoscHTML). */
+    function faktyEtykiety(v) {
+        if (Array.isArray(v)) return v.map(faktyEtykiety);
+        if (v && typeof v === "object") { const o = {}; Object.entries(v).forEach(([k, x]) => { o[FAKTY_POLA[k] || k] = faktyEtykiety(x); }); return o; }
+        return v;
+    }
+    function faktySpoza(f) {
+        if (!f || typeof f !== "object") return null;
+        const czysc = (v) => {
+            if (v == null) return null;
+            if (Array.isArray(v)) { const l = v.map(czysc).filter((x) => x != null); return l.length ? l : null; }
+            if (typeof v === "object") {
+                const o = {};
+                Object.entries(v).forEach(([k, x]) => { const c = czysc(x); if (c != null) o[k] = c; });
+                const k = Object.keys(o);
+                return k.length && k.some((x) => !["data", "zrodlo", "waluta"].includes(x)) ? o : null;
+            }
+            if (typeof v === "number") return Number.isFinite(v) && v !== 0 ? v : null;
+            const t = String(v).trim();
+            return !t || /^(…|\.\.\.|null|brak|n\/a|-|–)$/i.test(t) || /^RRRR/.test(t) || t.includes(" | ") ? null : t;
+        };
+        const o = {};
+        FAKTY.forEach(([k]) => { const c = czysc(f[k]); if (c != null) o[k] = c; });
+        return Object.keys(o).length ? o : null;
     }
 
     /** Pewna odpowiedź = przyjmowana automatycznie: pewność wysoka i jednoznaczne „nie” (ryzyko: dowolna ocena); bez pytań o zrozumienie.
@@ -370,6 +403,16 @@ Zapowiedzi zarządu a wyniki (pola "prognozy_zarzadu" i "dowozi_zapowiedzi", s. 
 
 Dane alternatywne (pole "dane_alternatywne", s. 237): wygrane przetargi i kontrakty, trend wyszukiwań (Google Trends), liczba i ton opinii klientów, ruch w aplikacjach lub sklepach — co pokazują i czy potwierdzają rozwój. Tylko z datą i źródłem.
 
+Fakty spoza raportów (pole "fakty_spoza_raportow") — twarde dowody do pytań powyżej, których nie ma w sprawozdaniach finansowych. Tylko liczby i zdarzenia ze źródłem (link) i datą; czego nie znajdziesz, wpisz null — nie szacuj i nie uzupełniaj z pamięci:
+- rynek: wielkość rynku, na którym spółka zarabia, jego tempo wzrostu (raport branżowy lub dane zarządu), udział spółki i główni konkurenci z udziałami (do pytań o rosnący rynek, monopol / oligopol i pole do rozwoju);
+- klienci: udział największego klienta i 10 największych w przychodach, udział przychodów powtarzalnych (abonamenty, umowy wieloletnie, serwis), retencja lub odejścia klientów (do pytania o powtarzalne przychody);
+- zamówienia: portfel zamówień (backlog) i jego zmiana rok do roku, jeśli spółka go podaje;
+- siła cenowa: podwyżki cen w ostatnich 2 latach i czy klienci odeszli (do pytania o przewagę);
+- zarząd: prezes i od kiedy, czy założyciel, udział zarządu w akcjach, transakcje insiderów z 12 miesięcy (kupno / sprzedaż, kto, ile), zmiany w zarządzie (do pytania, czy zarząd dowozi);
+- kapitał: zapowiedziane emisje akcji, duże przejęcia, zapadalność długu w najbliższych 2 latach;
+- sprawy prawne i regulacyjne, które mogą realnie zmienić wyniki;
+- terminy: najbliższy raport kwartalny, walne, dzień inwestora.
+
 Pytania „dlaczego” do moich liczb (pole "wyjasnienia_flag" — wskaźnik nie myśli za inwestora, s. 255–266; jedna pozycja na każdą flagę, pole "flaga" dokładnie jak poniżej):
 ${(flagi && flagi.length ? flagi : []).concat([FLAGA_PRZEJECIA]).map((f) => `- ${f}`).join("\n")}${rz ? `
 
@@ -394,6 +437,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
   "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą; \"brak prognozy\", jeśli brak", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
   "dane_alternatywne": [{"co": "przetargi | Google Trends | opinie klientów | inne", "obserwacja": "co pokazują", "data": "RRRR-MM", "zrodlo": "link"}],
+  "fakty_spoza_raportow": {"rynek": {"wielkosc_mln": 0, "waluta": "USD | PLN", "wzrost_proc_rocznie": 0, "udzial_spolki_proc": 0, "konkurenci": [{"nazwa": "…", "udzial_proc": 0}], "data": "RRRR", "zrodlo": "link"}, "klienci": {"najwiekszy_klient_proc": 0, "top10_proc": 0, "przychody_powtarzalne_proc": 0, "retencja": "…", "data": "RRRR", "zrodlo": "link"}, "zamowienia": {"wartosc_mln": 0, "zmiana_rr_proc": 0, "data": "RRRR-MM", "zrodlo": "link"}, "sila_cenowa": {"opis": "podwyżki i reakcja klientów", "data": "RRRR-MM", "zrodlo": "link"}, "zarzad": {"prezes": "…", "od_roku": "RRRR", "zalozyciel": "tak | nie", "udzial_zarzadu_proc": 0, "insiderzy_12m": "kupują | sprzedają | brak transakcji — kto, ile", "zmiany": "…", "zrodlo": "link"}, "kapital": {"emisje": "…", "przejecia": "…", "zapadalnosc_dlugu": "…", "zrodlo": "link"}, "prawne": [{"sprawa": "…", "mozliwy_wplyw": "…", "status": "…", "zrodlo": "link"}], "terminy": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}]},
   "wyjasnienia_flag": [{"flaga": "…", "wyjasnienie": "dlaczego tak jest", "ocena": "zdrowe | do sprawdzenia | groźne", "zrodla": ["…"]}]${rz ? ",\n  " + sentPola + ",\n  " + kursPola : ""}`;
         return { zasady, pola };
     }
@@ -628,7 +672,7 @@ ${c.pola}
             Object.values(n.oceny).forEach((o) => { o.glosy = [{ model: m, ocena: o.ocena, pewnosc: o.pewnosc, uzasadnienie: o.uzasadnienie }]; o.zgoda = 1; });
             n.kurs.forEach((x) => { x.model = m; });
             n.flagi.forEach((x) => { x.model = m; });
-            return Object.assign(n, { modele: [m], sentyment: n.sentyment ? [Object.assign({ model: m, data: lista[0].data || "" }, n.sentyment)] : [] });
+            return Object.assign(n, { modele: [m], fakty: n.fakty ? [{ model: m, f: n.fakty }] : [], sentyment: n.sentyment ? [Object.assign({ model: m, data: lista[0].data || "" }, n.sentyment)] : [] });
         }
         const oceny = {}, ryzyka = {};
         PYT_AI.forEach(([k]) => {
@@ -672,6 +716,7 @@ ${c.pola}
             })(),
             flagi: lista.flatMap((o) => o.n.flagi.map((x) => Object.assign({ model: o.model }, x))),     // każdy model osobno — wyjaśnienie, nie głosowanie
             alt: ns.flatMap((n) => n.alt).filter((x, i, a) => a.findIndex((y) => klucz(y.obs) === klucz(x.obs)) === i),
+            fakty: lista.filter((o) => o.n.fakty).map((o) => ({ model: o.model, f: o.n.fakty })),     // każdy model osobno — fakty do sprawdzenia, nie głosowanie
         };
     }
     /** Prognoza z rekomendacji dla wpisu: z analizy miękkiej (ai / ai_inne) albo z wspólnego promptu prognoz listy (ai_prog [{model, data, kw, ai}]);
@@ -1008,7 +1053,7 @@ ${ZASADY_JSON} Format:
           ${p.uwagi ? `<p class="male"><b>Uwagi AI:</b> ${esc(p.uwagi)}</p>` : ""}`;
     }
 
-    const API = { ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { FAKTY, faktySpoza, faktyEtykiety, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, DANE_SPOZA, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

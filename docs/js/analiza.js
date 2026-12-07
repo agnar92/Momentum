@@ -213,15 +213,11 @@
         const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut ai-zr">Źródła: ${o.zrodla.map(linkuj).join(" · ")}</small>` : "";
         const ruch = M.ruchHTML(O.ruch), odp = AI.sentymentHTML(sl, esc) + (kl.length ? kursAIHTML({ kurs: kl }, zrodla) : "");
         if (!ruch && !rz && !odp) return '<div id="kmom"></div>';
-        const tekst = rz ? AI.promptKurs(opisSpolki(), rz) : "";
         return `<section class="karta krok krok-poza" id="kmom">
           <div class="krok-nag"><span class="nr">M</span><h2>Poza metodą z książki — Twoja strategia momentum</h2></div>
           <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. To nie jest część metody z książki: nie zmienia werdyktu, wyceny, oceny miękkiej ani kroków 1–8.</div>
           ${ruch}${kursRozjazdHTML()}${odp}
-          ${tekst ? `<details class="prompt-zw"><summary>Prompt „co widzi rynek” (AI)</summary>
-            <div class="prompt-box"><pre id="mom-prompt">${esc(tekst)}</pre><button class="glowny" id="mom-kopiuj">Kopiuj prompt</button></div>
-            <textarea class="notatki ai" id="mom-odp" placeholder="Wklej JSON od AI z polem kurs_vs_fundamenty"></textarea>
-            <p><label class="male">Model <input id="mom-model" type="text" placeholder="np. Claude" style="width:200px"></label> <button id="mom-zapisz">Zapisz odpowiedź</button> <span class="male minus" id="mom-blad"></span></p></details>` : ""}
+          ${rz ? '<p class="male">Prompt „co widzi rynek” i wklejanie odpowiedzi: <a href="#zbierz">na górze karty ↑</a></p>' : ""}
         </section>`;
     }
     function opisSpolki() {
@@ -247,6 +243,8 @@
                 const my = moje(), model = $("mom-model").value.trim() || String(z.dane.model || "").trim() || "Model";
                 const all = load(KEY, {}); all[ID] = AI.dodajOdpowiedz(my, tekst, model, kwartal() || "", new Date().toISOString().slice(0, 10)); save(KEY, all);
                 $("kmom").outerHTML = krokMomentum();
+                $("mom-odp").value = ""; $("mom-blad").textContent = "";
+                const n = AI.kursy(moje()).length, st = $("zb-st-mom"); st.className = "pill dobry"; st.textContent = "✓ modeli: " + n;
             }
         });
     }
@@ -388,10 +386,14 @@
                   <div class="liczba"><small>Wzrost przychodów i EBIT przez 3–5 lat</small><b>${ik(AI_ST[w.ocena])} ${AI_TXT[w.ocena]}${ok(w.przychody) ? ` <small class="mut">~${num(w.przychody, 0)}% rocznie</small>` : ""}</b></div></div>
                 ${w.uzasadnienie ? `<p class="mut male">${esc(w.uzasadnienie)}</p>` : ""}
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
-            reszta = { gora: reszta, dol: segmenty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + flagi + swot + obietnice + kpi + alt };
+            // fakty spoza raportów — twarde dowody do pytań i ryzyk; każdy model osobno, bez głosowania i bez wpływu na ocenę
+            const fakty = (a.fakty || []).length ? `<h3 style="margin-top:14px">Fakty spoza raportów</h3><p class="mut male">Dowody do Twoich decyzji ✓ / ✕ powyżej — sprawdź źródło i datę. Nie zmieniają oceny ani werdyktu.</p>${a.fakty.map((x) =>
+                `<details class="tabela"${a.fakty.length === 1 ? " open" : ""}><summary>${esc(x.model)}</summary><div class="porow-spoza">${AI.FAKTY.filter(([k]) => x.f[k] != null).map(([k, nazwa]) =>
+                    `<div class="porow-s"><b>${esc(nazwa)}</b><div>${AI.wartoscHTML(AI.faktyEtykiety(x.f[k]), esc)}</div></div>`).join("")}</div></details>`).join("")}` : "";
+            reszta = { gora: reszta, dol: segmenty + fakty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + flagi + swot + obietnice + kpi + alt };
         }
         return `${blad}<div class="ai-wynik">${reszta.gora || ""}
-            ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt powyżej."}</p><div class="ai-siatka">${czeka}</div>` : ""}
+            ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt na górze karty."}</p><div class="ai-siatka">${czeka}</div>` : ""}
             ${przyjete ? `<h3 style="margin-top:14px">Rozstrzygnięte</h3>${przyjete}` : ""}${reszta.dol || ""}</div>`;
     }
 
@@ -418,7 +420,6 @@
         const my = moje(), stanAI = stanMiekki();
         const dzw = O.historia[2];
         const n = K.n || T;
-        const prompt = AI.prompt(opisSpolki(), null, flagiTwarde());
         const q = encodeURIComponent;
         const linki = RYNEK === "GPW"
             ? [["Biznesradar — raporty", `https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/${q(T)}`], ["Biznesradar — rekomendacje", `https://www.biznesradar.pl/rekomendacje-spolki/${q(T)}`], ["Bankier — profil", `https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=${q(T)}`], ["Prezentacja wynikowa", `https://www.google.com/search?q=${q(n + " prezentacja wynikowa")}`], ["YouTube — wywiady i konferencje", `https://www.youtube.com/results?search_query=${q(n + " prezes wywiad wyniki")}`]]
@@ -429,16 +430,7 @@
             `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie ma w sprawozdaniach — sprawdzamy w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span><span id="ai-reset-box">${resetHTML()}</span></p>
              ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
-             <details class="prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary>Prompt do AI (ChatGPT, Claude, Gemini…)${stanAI.s === "ok" ? " — odpowiedź z tego kwartału już jest, rozwiń, by uruchomić ponownie" : ""}</summary>
-               <p class="mut male">Wszystkie pytania z tego kroku i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach poniżej na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
-               <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
-               <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
-               <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
-               <div id="ai-modele">${modeleHTML()}</div>
-               <h3 style="margin-top:10px">Kolejny model (opcjonalnie)</h3>
-               <p class="mut male">Wklej ten sam prompt do innego modelu (np. Claude, ChatGPT, Gemini) i dodaj jego JSON. Aplikacja połączy odpowiedzi: głos ważony pewnością, przy remisie ostrożniej; „nie” przyjmie się samo tylko wtedy, gdy wszystkie modele zgodnie i z wysoką pewnością mówią „nie”. Liczą się odpowiedzi z tego samego kwartału co pierwsza.</p>
-               <textarea class="notatki ai" id="ai-inny" placeholder="JSON od kolejnego modelu"></textarea>
-               <p><label class="male">Model <input id="ai-inny-model" type="text" placeholder="np. Gemini" style="width:200px"></label> <button id="ai-dodaj">Dodaj odpowiedź</button> <span class="male minus" id="ai-inny-blad"></span></p></details>
+             <p class="male">Prompt i wklejanie odpowiedzi AI: <a href="#zbierz">na górze karty, w „Najpierw zbierz dane z AI” ↑</a></p>
              <div id="ai-wynik">${aiWidok()}</div>${auto}
              <h3 style="margin-top:18px">Gdzie szukać informacji</h3><div class="linki">${linki.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`).join("")}</div>
              <h3 style="margin-top:18px">Dziennik: prognozy i obietnice zarządu</h3>
@@ -634,7 +626,7 @@
     }
     function odswiez4() {
         $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); $("ai-reset-box").innerHTML = resetHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
-        $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc);
+        $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc); $("zb-st-ai").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
         $("k7-zapowiedzi").innerHTML = zapowiedziHTML(); rysujWycene();
         const mom = $("kmom"); if (mom) mom.outerHTML = krokMomentum();
@@ -736,15 +728,50 @@
             ${(u.uwagi || []).length ? `<p class="male"><b>Uwagi modeli</b> (czym ich definicje różnią się od naszych):</p><ul class="male uz-uwagi">${u.uwagi.map(([r, m, t]) => `<li><b>${esc(r ? rokEt(r) : "?")}</b> · ${esc(m)}: ${esc(t)}</li>`).join("")}</ul>` : ""}
             ${nz ? `<p class="male minus">Liczby AI różne od naszych o ponad 5 % — sprawdź, czy definicje się zgadzają (zostają nasze):</p><ul class="male">${nz}</ul>` : ""}
             <details class="tabela"><summary>Źródła</summary><ul class="male">${u.zrodla.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("")}</ul></details>` : ""}
-          <details${odp.length ? "" : " open"}><summary>Prompt i odpowiedź AI</summary>
-            <p class="male mut">Skopiuj prompt do modelu z dostępem do internetu (np. ChatGPT, Claude, Gemini), wklej JSON poniżej. Kilka modeli = mediana, różnice ponad 5 % zaznaczone.</p>
+          <p class="male">Prompt i wklejanie odpowiedzi AI: <a href="#zbierz">na górze karty ↑</a></p></div>`;
+    }
+    // ---------- „Najpierw zbierz dane z AI” — wszystkie prompty karty w jednym miejscu na górze (użytkownik, grudzień 2026: „prompty AI dla
+    // poszczególnych sekcji … lepiej dać na górze, żebym dodał i dopiero analizował, jak mam pełne dane”). Wyniki zostają w swoich krokach. ----------
+    function zbierzHTML() {
+        const my = moje(), stanAI = stanMiekki(), czesci = [];
+        // 1. brakujące liczby (krok 1) — tylko gdy czegoś brakuje albo są już odpowiedzi
+        if (K0) {
+            const b = RAPORT.braki(K0), odp = (load(KEY_UZ, {})[ID] || {}).odp || [];
+            const brakSk = O.skaner.filter((c) => c.v == null && c.k !== "kapitalizacja");
+            if (b.puste.length || b.wczesniej || odp.length || brakSk.length) czesci.push(`<details class="zb-el"${odp.length ? "" : " open"}><summary><b>Brakujące liczby</b> <small class="mut">(krok 1)</small> <span class="pill ${odp.length ? "dobry" : "brak"}">${odp.length ? "✓ odpowiedzi: " + odp.length : "brak odpowiedzi"}</span></summary>
+            <p class="male mut">W naszych danych brakuje liczb potrzebnych w kroku 1 (szczegóły tam). Skopiuj prompt do modelu z dostępem do internetu (np. ChatGPT, Claude, Gemini), wklej JSON poniżej. Kilka modeli = mediana, różnice ponad 5 % zaznaczone.</p>
             <div class="prompt-box"><pre id="uz-prompt">${esc(RAPORT.promptUzupelnienia(K0, RYNEK))}</pre><button id="uz-kopiuj">Kopiuj prompt</button></div>
             <textarea id="uz-odp" rows="5" placeholder="Wklej odpowiedź AI (JSON z dane_finansowe)" style="width:100%;margin-top:8px"></textarea>
-            <p><button id="uz-dodaj" class="glowny">Dodaj odpowiedź</button> <span id="uz-blad" class="blad" hidden></span></p></details>
-          ${odp.length ? `<p class="male">Odpowiedzi: ${odp.map((o) => `${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button>`).join(" · ")} <button id="uz-reset">Usuń uzupełnienia</button></p>` : ""}</div>`;
+            <p><button id="uz-dodaj" class="glowny">Dodaj odpowiedź</button> <span id="uz-blad" class="blad" hidden></span></p>
+            ${odp.length ? `<p class="male">Odpowiedzi: ${odp.map((o) => `${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button>`).join(" · ")} <button id="uz-reset">Usuń uzupełnienia</button></p>` : ""}</details>`);
+        }
+        // 2. analiza miękka z książki (kroki 5–7)
+        const prompt = AI.prompt(opisSpolki(), null, flagiTwarde());
+        czesci.push(`<details class="zb-el prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary><b>Analiza miękka, ryzyka i prognoza zysku</b> <small class="mut">(kroki 5–7)</small> <span id="zb-st-ai">${AI.znacznik(stanAI, esc)}</span></summary>
+               <p class="mut male">Wszystkie pytania z kroku 5 i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach w kroku 5 na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
+               <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
+               <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
+               <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
+               <div id="ai-modele">${modeleHTML()}</div>
+               <h3 style="margin-top:10px">Kolejny model (opcjonalnie)</h3>
+               <p class="mut male">Wklej ten sam prompt do innego modelu (np. Claude, ChatGPT, Gemini) i dodaj jego JSON. Aplikacja połączy odpowiedzi: głos ważony pewnością, przy remisie ostrożniej; „nie” przyjmie się samo tylko wtedy, gdy wszystkie modele zgodnie i z wysoką pewnością mówią „nie”. Liczą się odpowiedzi z tego samego kwartału co pierwsza.</p>
+               <textarea class="notatki ai" id="ai-inny" placeholder="JSON od kolejnego modelu"></textarea>
+               <p><label class="male">Model <input id="ai-inny-model" type="text" placeholder="np. Gemini" style="width:200px"></label> <button id="ai-dodaj">Dodaj odpowiedź</button> <span class="male minus" id="ai-inny-blad"></span></p></details>`);
+        // 3. momentum — poza metodą
+        const rz = AI.rozjazd(O, true);
+        if (rz) {
+            const kl = AI.kursy(my);
+            czesci.push(`<details class="zb-el"><summary><b>Co widzi rynek</b> <small class="mut">(poza metodą — Twoja strategia momentum)</small> <span class="pill ${kl.length ? "dobry" : "brak"}" id="zb-st-mom">${kl.length ? "✓ modeli: " + kl.length : "brak odpowiedzi"}</span></summary>
+            <div class="prompt-box"><pre id="mom-prompt">${esc(AI.promptKurs(opisSpolki(), rz))}</pre><button class="glowny" id="mom-kopiuj">Kopiuj prompt</button></div>
+            <textarea class="notatki ai" id="mom-odp" placeholder="Wklej JSON od AI z polem kurs_vs_fundamenty"></textarea>
+            <p><label class="male">Model <input id="mom-model" type="text" placeholder="np. Claude" style="width:200px"></label> <button id="mom-zapisz">Zapisz odpowiedź</button> <span class="male minus" id="mom-blad"></span></p></details>`);
+        }
+        return `<section class="karta zbierz" id="zbierz"><h2>Najpierw zbierz dane z AI</h2>
+          <p class="mut male">Wszystkie prompty tej spółki w jednym miejscu. Wklej odpowiedzi, a potem przejdź kroki 1–8 — wyniki pojawią się w swoich krokach (liczby w kroku 1, pytania do Twojej decyzji w kroku 5, ryzyka w kroku 6, prognoza w wycenie). AI tylko zbiera dane — nie zmienia werdyktu metody.</p>
+          ${czesci.join("")}</section>`;
     }
     function podlaczUzup() {
-        const box = $("uzup");
+        const box = $("zbierz");
         if (!box) return;
         const zapisz = (f) => { const all = load(KEY_UZ, {}); const w = all[ID] || { odp: [] }; w.odp = f(w.odp || []); if (w.odp.length) all[ID] = w; else delete all[ID]; save(KEY_UZ, all); location.reload(); };
         box.addEventListener("click", (e) => {
@@ -803,7 +830,7 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = naglowek() + (K.zrodlo === "AI" ? raportAIHTML() : "") + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+        $("analiza").innerHTML = naglowek() + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div>';
         podlacz(); podlaczUzup(); podlaczMomentum(); rysujWycene();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });

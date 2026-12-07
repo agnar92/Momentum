@@ -453,3 +453,11 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 /* przyciski pod polami na odpowiedzi AI (pola.js) */
 .pole-akcje { display: flex; gap: 16px; justify-content: flex-end; margin: 4px 0 8px; }
 .pole-akcje button.link { font-size: 14px; padding: 6px 0; }
+/* karta: „Najpierw zbierz dane z AI” — prompty wszystkich sekcji na górze */
+.zbierz h2 { margin: 0 0 6px; }
+.zbierz .zb-el { border-top: 1px solid var(--linia); padding: 10px 0; }
+.zbierz .zb-el > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.zbierz .zb-el > summary { list-style: none; }
+.zbierz .zb-el > summary::-webkit-details-marker { display: none; }
+.zbierz .zb-el > summary::before { content: "▸"; color: var(--akcent-t); }
+.zbierz .zb-el[open] > summary::before { content: "▾"; }
