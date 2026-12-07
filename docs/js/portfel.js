@@ -12,14 +12,22 @@
     } catch { /* pusto */ }
     const zapisz = () => { try { localStorage.setItem(KEY, JSON.stringify(stan)); } catch { /* tryb prywatny */ } };
     const sciezka = (p) => p.market === "GPW" ? `data/gpw/spolki/${encodeURIComponent(p.t)}.json` : `data/spolki/${encodeURIComponent(p.t)}.json`;
+    const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    // spółka spoza naszej listy: karta z liczb przepisanych przez AI w zakładce Analiza (oznaczona „dane z AI”)
+    const kartaAI = (p) => indeksy.then((ix) => {
+        let odp = null;
+        try { odp = ((JSON.parse(localStorage.getItem("fundamenta_przeglad_v1")) || {})[p.market + ":" + p.t] || {}).odp; } catch { /* brak */ }
+        return odp && window.RAPORT ? RAPORT.zOdpowiedzi(odp, { t: p.t, rynek: p.market, n: p.t, indeksy: ix }, PRZ.znajdzJSON) : null;
+    });
     const karta = (p) => {
         const k = p.market + ":" + p.t;
         if (!karty[k]) karty[k] = fetch(sciezka(p), { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
         return karty[k];
     };
+    const kartaLubAI = (p) => karta(p).then((k) => k || kartaAI(p));
 
     async function render() {
-        const dane = await Promise.all(stan.pozycje.map(karta));
+        const dane = await Promise.all(stan.pozycje.map(kartaLubAI));
         const wiersze = stan.pozycje.map((p, i) => {
             const k = dane[i], m = (k && k.m) || {}, wal = p.market === "GPW" ? "PLN" : "USD";
             const kurs = wal === "USD" ? usdpln : 1, wart = ok(m.price) && p.shares ? m.price * p.shares : null;
@@ -37,13 +45,14 @@
         $("pozycje").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Werdykt</th><th>Wycena</th><th class="n">Akcje</th><th class="n">Śr. cena</th><th class="n">Kurs</th><th class="n">Wynik</th><th>Waga</th><th>Na co uważać</th><th></th></tr></thead><tbody>${wiersze.map((r, i) => {
             const o = r.k && r.k.metoda, w = o && o.wycena, waga = suma && r.wartPLN ? r.wartPLN / suma : null;
             const uwagi = [];
-            if (!r.k) uwagi.push("spoza listy skanera — analiza w zakładce Analiza");
+            if (!r.k) uwagi.push("spoza listy skanera — wklej odpowiedź AI z liczbami w zakładce Analiza");
+            else if (r.k.zrodlo === "AI") uwagi.push("spoza listy — werdykt z liczb przepisanych przez AI, sprawdź źródła na karcie");
             if (o) o.sprzedaz.filter((c) => c.s === "nie").forEach((c) => uwagi.push("⚠ " + c.n));
             if (waga && waga > 2 * rowna && w && ["drogo", "raczej_drogo"].includes(w.etykieta)) uwagi.push("duża waga przy wysokiej wycenie — rozważ stopniowe zmniejszanie");
             const wd = o ? o.werdykt : null;
             return `<tr>
               <td class="firma c-firma">${r.k ? `<a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc(r.k.n || r.p.t)}</b></a>` : `<b>${esc(r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}</small></td>
-              <td class="c-wd">${wd ? pill(WERDYKT, wd) : "–"}</td>
+              <td class="c-wd">${wd ? pill(WERDYKT, wd) + (r.k.zrodlo === "AI" ? ' <span class="ai-zn">dane z AI</span>' : "") : "–"}</td>
               <td data-l="Wycena">${w && w.etykieta ? pill(WYCENA, w.etykieta, WYCENA[w.etykieta].t) : "–"}</td>
               <td class="n" data-l="Akcje"><input type="number" min="0" step="any" value="${r.p.shares || ""}" data-i="${i}" data-pole="shares" style="width:90px" aria-label="Liczba akcji"></td>
               <td class="n" data-l="Śr. cena"><input type="number" min="0" step="any" value="${r.p.cost || ""}" data-i="${i}" data-pole="cost" style="width:90px" aria-label="Średnia cena"></td>
@@ -71,7 +80,7 @@
         if (!p.t) return;
         if (stan.pozycje.some((x) => x.t === p.t && x.market === p.market)) { $("pf-blad").hidden = false; $("pf-blad").textContent = "Ta spółka już jest w portfelu."; return; }
         // spółka spoza listy skanera też może być w portfelu (użytkownik: „mam parę spółek, które nie są na liście”) — analiza w zakładce Analiza
-        if (!(await karta(p)) && !window.confirm(`Spółki ${p.t} nie ma w danych rynku ${p.market}. Dodać ją mimo to? Werdyktu metody nie będzie — przeanalizujesz ją z AI w zakładce Analiza.`)) return;
+        if (!(await karta(p)) && !window.confirm(`Spółki ${p.t} nie ma w danych rynku ${p.market}. Dodać ją mimo to? W zakładce Analiza AI przepisze liczby z raportów, a aplikacja policzy z nich metodę (karta oznaczona „dane z AI”).`)) return;
         stan.pozycje.push(p); zapisz(); ["ticker", "shares", "cost"].forEach((id) => { $(id).value = ""; }); render();
     });
     fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; }).catch(() => {}).finally(render);

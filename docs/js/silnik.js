@@ -1,0 +1,379 @@
+/* Silnik metody w przeglądarce — wierne przeniesienie momentum/metoda.py (`ocena` i funkcje pomocnicze).
+   Po co: raporty z AI dla spółek spoza naszej listy (zakładka Analiza) liczą wszystkie kroki metody tym samym kodem co karty z danych.
+   Zgodność z Pythonem sprawdza tests/js/silnik.test.js na wszystkich kartach (statusy i liczby).
+   Ładowany jako window.SILNIK (wymaga window.M z metoda.js), w Node przez require(). */
+"use strict";
+(function (root) {
+    const M = (typeof module !== "undefined" && module.exports) ? require("./metoda.js") : root.M;
+    const PROGI = {
+        GPW: { przychody: 0.07, ebit: 0.07, kapitalizacja: 300e6, lata_wyplat: 4, wyplata: "dywidenda", waluta: "PLN" },
+        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, wyplata: "dywidenda lub skup", waluta: "USD" },
+    };
+    const LATA = 5, REGULARNY = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
+    const WZROST_MAX = 0.30, SKUP_TOLERANCJA = 0.01, LATA_WYPRZEDZENIA = 3, PODATEK = { GPW: 0.19, USA: 0.21 };
+    const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8];
+    const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
+
+    const jest = (x) => x !== null && x !== undefined;
+    const dni = (a, b) => Math.round((Date.parse(a.slice(0, 10) + "T00:00:00Z") - Date.parse(b.slice(0, 10) + "T00:00:00Z")) / 864e5);   // a − b w dniach
+    const ost = (l) => l[l.length - 1];
+    const kol = (r, i) => r && r.length > i ? r[i] : null;
+    const nz = (x) => jest(x) ? x : null;
+    const suma = (l) => l.reduce((a, b) => a + b, 0);
+    const mediana = (l) => { const s = [...l].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+    const pstdev = (l) => { const sr = suma(l) / l.length; return Math.sqrt(suma(l.map((x) => (x - sr) ** 2)) / l.length); };
+    const fmtZnak = (x, d) => { const s = x.toFixed(d); return x >= 0 && !s.startsWith("-") ? "+" + s : s; };
+    const chk = (k, n, s, v, o) => ({ k, n, s, v: v === undefined ? null : v, o: o === undefined ? null : o });
+
+    function cagr(a, b, lata) {
+        if (!jest(a) || !jest(b) || a <= 0 || b <= 0 || lata <= 0) return null;
+        return Math.pow(b / a, 1 / lata) - 1;
+    }
+    function lataWzrostu(wart) {
+        let w = 0, n = 0;
+        for (let i = 1; i < wart.length; i++) if (jest(wart[i - 1]) && jest(wart[i])) { n++; if (wart[i] > wart[i - 1]) w++; }
+        return [w, n];
+    }
+    function historia(hist) {
+        const y = (((hist || {}).y) || []).filter((r) => r && jest(r[1])).slice(-8);
+        return y.map((r) => ({ rok: r[0], przychody: r[1], zysk: kol(r, 2), ebit: kol(r, 5), skup: kol(r, 6), dywidenda: kol(r, 7), akcje: kol(r, 8),
+            marza: jest(kol(r, 5)) && r[1] ? kol(r, 5) / r[1] : null }));
+    }
+
+    // ---------- sprawozdania (informacyjnie) ----------
+    function dlugNa(hist, data, finLata) {
+        const kw = ((hist.q) || []).filter((q) => q && q.length > 5 && jest(q[5])).map((q) => [Math.abs(dni(q[0], data)), q[5]]).filter((x) => x[0] <= 100);
+        if (kw.length) { kw.sort((a, b) => a[0] - b[0] || a[1] - b[1]); return [kw[0][1], "dług finansowy"]; }
+        const r = finLata.find((x) => x.rok === data);
+        return r && jest(r.zobowiazania) ? [r.zobowiazania, "zobowiązania ogółem"] : [null, null];
+    }
+    function wyplatyZFcf(lata, hist) {
+        const y = {}; (hist.y || []).forEach((r) => { if (r) y[r[0]] = r; });
+        const okno = lata.slice(-LATA);
+        const wyp = okno.map((r) => [kol(y[r.rok] || [], 6), kol(y[r.rok] || [], 7)]);
+        if (okno.length < 3 || wyp.every(([s, d]) => !jest(s) && !jest(d))) return ["brak", null, null];
+        const W = suma(wyp.map(([s, d]) => (s || 0) + (d || 0)));
+        const fcf = okno.map((r) => r.fcf).filter(jest);
+        if (W <= 0) return ["brak", [0, fcf.length ? suma(fcf) : null, null], "spółka nie wypłacała gotówki akcjonariuszom"];
+        if (fcf.length < 3) return ["brak", [W, null, null], null];
+        const F = suma(fcf);
+        const start = lata.length > LATA ? lata[lata.length - LATA - 1].rok : okno[0].rok;
+        const [d0, rodzaj] = dlugNa(hist, start, lata), [d1] = dlugNa(hist, ost(okno).rok, lata);
+        const dD = jest(d0) && jest(d1) ? d1 - d0 : null, jaki = rodzaj || "dług";
+        if (W <= F) return ["ok", [W, F, dD], F > 0 ? `wypłaty z 5 lat to ${(W / F * 100).toFixed(0)}% wolnej gotówki` : null];
+        const luka = W - F;
+        if (jest(dD) && dD >= 0.5 * luka) return ["nie", [W, F, dD], `wypłaty większe niż FCF, a ${jaki} wzrósł — część skupu i dywidend sfinansowana kredytem`];
+        return ["czesc", [W, F, dD], "wypłaty większe niż FCF — różnica z gotówki w kasie" + (jest(dD) ? "" : " lub z długu (brak danych o długu)")];
+    }
+    function sprawozdania(karta) {
+        const m = karta.m || {}, hist = karta.hist || {}, fin = {};
+        (hist.fin || []).forEach((r) => { if (r) fin[r[0]] = Object.fromEntries(FIN_POLA.map((k, i) => [k, nz(r[i + 1])])); });
+        const lata = (hist.y || []).filter((r) => r && jest(r[1])).slice(-8).map((r) => {
+            const f = fin[r[0]] || {}, ocf = nz(f.ocf), capex = nz(f.capex), zob = nz(f.zob), eq = nz(f.eq);
+            return { rok: r[0], przychody: r[1], ebit: kol(r, 5), zysk: kol(r, 2), cfo: ocf, capex, fcf: jest(ocf) && jest(capex) ? ocf - capex : kol(r, 3),
+                aktywa: nz(f.assets), kapital: eq, zobowiazania: zob, aobr: nz(f.aobr), zob_kr: nz(f.lc), naleznosci: nz(f.nal), gotowka: nz(f.cash),
+                dlug_kapital: jest(zob) && eq && eq > 0 ? zob / eq : null, plynnosc: jest(f.aobr) && f.lc ? f.aobr / f.lc : null };
+        });
+        const os = lata.slice(-LATA);
+        let rzis = null;
+        if (lata.length && jest(ost(lata).ebit) && jest(ost(lata).zysk) && ost(lata).przychody) {
+            const x = ost(lata);
+            rzis = { rok: x.rok, przychody: x.przychody, koszty: x.przychody - x.ebit, ebit: x.ebit, finanse_podatek: x.ebit - x.zysk, zysk: x.zysk };
+        }
+        const pary = os.filter((r) => jest(r.cfo) && jest(r.zysk)).map((r) => [r.cfo, r.zysk]);
+        const sCfo = suma(pary.map((p) => p[0])), sNi = suma(pary.map((p) => p[1]));
+        let konw = pary.length >= 3 && sNi > 0 ? sCfo / sNi : null, zrodlo = "suma 5 lat";
+        if (!jest(konw) && jest(m.ocf_net_income)) { konw = m.ocf_net_income; zrodlo = "mediana 5 lat"; }
+        let st1 = !jest(konw) ? "brak" : konw >= GOTOWKA_ZYSK[0] ? "ok" : konw >= GOTOWKA_ZYSK[1] ? "czesc" : "nie";
+        if (sNi <= 0 && pary.length >= 3) st1 = sCfo > 0 ? "ok" : "nie";
+
+        const cfo = lata.slice(-(LATA + 1)).map((r) => r.cfo);
+        const [cw, cn] = lataWzrostu(cfo);
+        const ujemne = cfo.slice(-LATA).filter((v) => jest(v) && v <= 0).length;
+        const st2 = cn < 3 ? "brak" : (ujemne || cw < cn - 2) ? "nie" : cw >= Math.min(REGULARNY, cn - 1) ? "ok" : "czesc";
+
+        const fcf = os.map((r) => r.fcf).filter(jest);
+        const [fw, fn] = lataWzrostu(fcf);
+        let st3, op3;
+        if (fcf.length < 3) [st3, op3] = ["brak", null];
+        else if (ost(fcf) <= 0) [st3, op3] = ["czesc", "ujemny — nie musi oznaczać problemów, jeśli spółka inwestuje w rozwój; sprawdź, czy inwestycje mają realną szansę się zwrócić"];
+        else if (ost(fcf) > fcf[0] && fw >= fn - 1) [st3, op3] = ["ok", "rośnie — działalność przynosi coraz więcej gotówki po inwestycjach"];
+        else [st3, op3] = ["czesc", "dodatni, ale nie rośnie regularnie — sprawdź, skąd zmiany"];
+
+        let dk = nz(([...lata].reverse().find((r) => jest(r.dlug_kapital)) || {}).dlug_kapital);
+        const ujemnyKap = lata.length > 0 && jest(ost(lata).kapital) && ost(lata).kapital <= 0;
+        let op4 = "zobowiązania ogółem (kredyty, obligacje, faktury) ÷ kapitał własny";
+        if (!jest(dk) && !ujemnyKap && jest(m.de)) { dk = m.de; op4 = "dług finansowy ÷ kapitał własny (brak bilansu w danych rocznych)"; }
+        const st4 = ujemnyKap ? "nie" : !jest(dk) ? "brak" : dk < DLUG_KAPITAL[0] ? "ok" : dk < DLUG_KAPITAL[1] ? "czesc" : "nie";
+
+        let pl = nz(([...lata].reverse().find((r) => jest(r.plynnosc)) || {}).plynnosc);
+        if (!jest(pl) && jest(m.cr)) pl = m.cr;
+        const st5 = !jest(pl) ? "brak" : pl > PLYNNOSC_MIN ? "ok" : "nie";
+        const [st6, w6, op6] = wyplatyZFcf(lata, hist);
+        const kontrole = [
+            chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
+            chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], ujemne ? `ujemne CFO w ${ujemne} z ${os.length} lat` : null),
+            chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf.length ? ost(fcf) : null, op3),
+            chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, ujemnyKap ? "ujemny kapitał własny" : op4),
+            chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl),
+            chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
+        ];
+        return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
+    }
+
+    // ---------- skaner ----------
+    function naAkcje(lata, klucz) {
+        if (lata.length < LATA + 1) return [null, null];
+        const a = lata[lata.length - 1 - LATA], b = ost(lata);
+        if (!jest(a[klucz]) || !jest(b[klucz])) return [null, null];
+        if (a.akcje && b.akcje) return [cagr(a[klucz] / a.akcje, b[klucz] / b.akcje, LATA), true];
+        return [cagr(a[klucz], b[klucz], LATA), false];
+    }
+    function ttm(q, i, k) {
+        if (i < 3) return null;
+        const w = q.slice(i - 3, i + 1).map((r) => r.length > k ? r[k] : null);
+        if (w.some((v) => !jest(v))) return null;
+        const d = dni(q[i][0], q[i - 3][0]);
+        return d >= 240 && d <= 300 ? suma(w) : null;
+    }
+    function naAkcjeTtm(hist, lata, k) {
+        const q = ((hist || {}).q || []).filter((r) => r && r[0]).slice().sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+        if (q.length < 24) return null;
+        let i = q.length - 1;
+        while (i >= 23 && !jest(ttm(q, i, k)) && i > q.length - 3) i--;
+        const teraz = ttm(q, i, k);
+        if (!jest(teraz)) return null;
+        const d1 = q[i][0], celMs = Date.parse(d1.slice(0, 10) + "T00:00:00Z") - Math.round(LATA * 365.25) * 864e5;
+        const cel = new Date(celMs).toISOString().slice(0, 10);
+        let j = 0;
+        for (let x = 1; x < i; x++) if (Math.abs(dni(q[x][0], cel)) < Math.abs(dni(q[j][0], cel))) j = x;
+        if (Math.abs(dni(q[j][0], cel)) > 45) return null;
+        const przed = ttm(q, j, k);
+        if (!jest(przed)) return null;
+        const ltm = (hist || {}).ltm || [];
+        const a1 = ltm.length > 5 && ltm[5] && ltm[0] && Math.abs(dni(ltm[0], d1)) <= 100 ? ltm[5] : (lata.length ? nz(ost(lata).akcje) : null);
+        let a0 = null;
+        if (lata.length) {
+            const kand = lata.filter((r) => r.akcje).map((r) => [Math.abs(dni(r.rok, q[j][0])), r.akcje]).filter((x) => x[0] <= 200);
+            if (kand.length) { kand.sort((a, b) => a[0] - b[0] || a[1] - b[1]); a0 = kand[0][1]; }
+        }
+        if (a0 && a1) return [cagr(przed / a0, teraz / a1, LATA), true, q[i][0]];
+        return [cagr(przed, teraz, LATA), false, q[i][0]];
+    }
+    function skanerCagr(hist, lata, klucz) {
+        const t = naAkcjeTtm(hist, lata, klucz === "przychody" ? 1 : 6);
+        if (t) return [t[0], t[1], "ttm"];
+        const [c, ps] = naAkcje(lata, klucz);
+        return [c, ps, "lata"];
+    }
+    function zBiezacymRokiem(lata, hist) {
+        const ltm = (hist || {}).ltm;
+        if (!lata.length || !ltm || ltm.length < 5 || !ltm[0] || !ost(lata).rok) return lata;
+        const d = dni(ltm[0], ost(lata).rok);
+        if (!Number.isFinite(d)) return lata;
+        if (d < 270 || !((ltm[4] || 0) > 0 || (ltm[3] || 0) > 0)) return lata;
+        const akcje = ltm.length > 5 ? ltm[5] : null;
+        return lata.concat([{ rok: ltm[0], skup: ltm[3] || 0, dywidenda: ltm[4] || 0, akcje: akcje || nz(ost(lata).akcje) }]);
+    }
+    function lataWyplat(lata, rynek) {
+        let n = 0, odrz = 0;
+        const teraz = lata.length ? nz(ost(lata).akcje) : null;
+        for (let i = lata.length - 1; i >= 0; i--) {
+            const r = lata[i], d = nz(r.dywidenda), s = nz(r.skup);
+            if (!jest(d) && (rynek !== "USA" || !jest(s))) break;
+            let skup = false;
+            if (rynek === "USA" && (s || 0) > 0) {
+                const przed = i > 0 ? nz(lata[i - 1].akcje) : null;
+                skup = !(teraz && przed) || teraz <= przed * (1 + SKUP_TOLERANCJA);
+                odrz += (!skup && !((d || 0) > 0)) ? 1 : 0;
+            }
+            if (!((d || 0) > 0 || skup)) break;
+            n++;
+        }
+        return [n, odrz];
+    }
+
+    // ---------- kurs (s. 222–223) ----------
+    function zmiennosc(c, okno = ZM_OKNO) {
+        const zw = []; for (let i = 1; i < c.length; i++) zw.push(c[i - 1] ? c[i] / c[i - 1] - 1 : 0);
+        const out = c.map(() => null);
+        for (let i = okno; i < c.length; i++) out[i] = pstdev(zw.slice(i - okno, i)) * Math.sqrt(52);
+        return out;
+    }
+    const seria = (ceny) => (((ceny || {}).c) || []).filter((x) => x);
+    function stanRynku(c) {
+        if (c.length < 60) return null;
+        const dd = c.map((x, i) => x / Math.max(...c.slice(Math.max(0, i - 51), i + 1)) - 1);
+        let tyg = 0;
+        while (tyg < dd.length && dd[dd.length - 1 - tyg] <= KOREKTA) tyg++;
+        const teraz = ost(dd);
+        const stan = teraz <= BESSA && tyg > SPADEK_TYG ? "bessa" : teraz <= KOREKTA ? "korekta" : "spokoj";
+        const zm = zmiennosc(c).filter(jest);
+        return { od_szczytu: teraz, tyg_pod: tyg, stan, zm: zm.length ? ost(zm) : null, zm_med: zm.length ? mediana(zm) : null };
+    }
+    function kurs(ceny, indeks, nazwa) {
+        const c = seria(ceny);
+        if (c.length < 60) return null;
+        const zm = (k) => c.length > k && c[c.length - 1 - k] > 0 ? ost(c) / c[c.length - 1 - k] - 1 : null;
+        const zs = zmiennosc(c).filter(jest);
+        const i = indeks ? stanRynku(seria(indeks)) : null;
+        return { r1: zm(52), r3: zm(156), r5: c.length >= 250 ? ost(c) / c[0] - 1 : null, od_szczytu: ost(c) / Math.max(...c.slice(-52)) - 1,
+            spada: c.length > SPADEK_TYG && ost(c) < c[c.length - 1 - SPADEK_TYG], zm: zs.length ? ost(zs) : null, zm_med: zs.length ? mediana(zs) : null,
+            indeks: i ? nazwa : null, rynek: i };
+    }
+    const GORSZY = { ok: 0, czesc: 1, nie: 2, brak: 1 };
+    const indeksSpolki = (karta, rynek) => rynek === "USA" ? "S&P 500" : ["WIG20", "mWIG40", "sWIG80"].includes(karta.ind) ? karta.ind : null;
+    function opisTrendu(k) {
+        if (!k) return null;
+        const rn = k.rynek;
+        if (!rn) return "brak notowań indeksu";
+        const st = { spokoj: "rynek spokojny", korekta: "rynek w korekcie", bessa: "bessa" }[rn.stan];
+        return `${k.indeks}: ${fmtZnak(rn.od_szczytu * 100, 1)}% od szczytu 52 tyg. (${st})`;
+    }
+    function trendKursu(k) {
+        if (!k || !jest(k.r3)) return ["brak", {}];
+        const dl = k.r3 < 0 || (jest(k.r5) && k.r5 < 0) ? "nie" : "ok";
+        const rn = k.rynek || {};
+        let sp = "ok";
+        const prog = k.zm_med ? -SPADEK_SIGMA * k.zm_med : null;
+        if (jest(prog) && k.spada && k.od_szczytu < prog) {
+            if (!k.rynek) sp = "czesc";
+            else if (rn.stan === "spokoj") sp = "nie";
+            else {
+                const wzgS = k.od_szczytu / k.zm_med, wzgI = rn.zm_med ? rn.od_szczytu / rn.zm_med : null;
+                sp = jest(wzgI) && wzgS >= wzgI ? "ok" : "czesc";
+            }
+        }
+        let zmn = "ok";
+        if (k.zm && k.zm_med && k.zm > ZM_ODSTAJE * k.zm_med) zmn = rn.zm && rn.zm_med && rn.zm > ZM_ODSTAJE * rn.zm_med ? "ok" : "czesc";
+        const czesci = { dlugi: dl, spadek: sp, zmiennosc: zmn, prog_spadku: prog };
+        return [[dl, sp, zmn].reduce((a, x) => GORSZY[x] > GORSZY[a] ? x : a), czesci];
+    }
+
+    // ---------- kwartały, prognoza ----------
+    function kwartaly(hist, n = 8) {
+        const q = ((hist || {}).q || []).filter((r) => r && r[0]);
+        const idx = new Map(); q.forEach((r) => idx.set(r[0], r));
+        return q.slice(-n).map((r) => {
+            const [y, m] = r[0].split("-").map(Number);
+            let prev = null;
+            idx.forEach((v, k) => { const [ky, km] = k.split("-").map(Number); if (ky === y - 1 && Math.abs(km - m) <= 1) prev = v; });
+            const dyn = (i) => {
+                const a = prev && prev.length > i ? prev[i] : null, b = r.length > i ? r[i] : null;
+                if (!jest(a) || !jest(b)) return null;
+                return a > 0 ? b / a - 1 : (b > a ? 1.0 : -1.0);
+            };
+            return { kw: r[0], przychody: r[1], zysk: r[2], ebit: r.length > 6 ? r[6] : null, przychody_rr: dyn(1), zysk_rr: dyn(2), ebit_rr: dyn(6) };
+        });
+    }
+    function domyslnaPrognoza(m, lata, rynek) {
+        const mc = m.mcap;
+        let zysk = null, zrodlo = null;
+        if (rynek === "USA" && m.fpe && m.fpe > 0 && mc) [zysk, zrodlo] = [mc / m.fpe, "prognoza analityków (EPS na następny rok)"];
+        else if (m.ni_ttm) [zysk, zrodlo] = [m.ni_ttm, "zysk netto z ostatnich 4 kwartałów (brak prognoz — wpisz prognozę z rekomendacji)"];
+        else if (lata.length && ost(lata).zysk) [zysk, zrodlo] = [ost(lata).zysk, "zysk netto z ostatniego roku obrotowego"];
+        const ebit = jest(m.op_ttm) ? m.op_ttm : (lata.length ? ost(lata).ebit : null);
+        if (jest(zysk) && ebit && ebit > 0 && zysk > ebit && !(zrodlo || "").includes("analityków"))
+            [zysk, zrodlo] = [ebit * (1 - PODATEK[rynek]), "zysk operacyjny po podatku (zysk netto zawiera jednorazowe pozycje)"];
+        let wz = null, wzZr = null;
+        if (rynek === "USA" && jest(m.eps_next5)) [wz, wzZr] = [m.eps_next5, "prognoza analityków: wzrost EPS 5 lat (Finviz)"];
+        else {
+            const kand = [naAkcje(lata, "przychody")[0], naAkcje(lata, "ebit")[0]].filter(jest);
+            if (kand.length) [wz, wzZr] = [Math.min(...kand), "niższy z historycznych wzrostów przychodów i EBIT (5 lat)"];
+        }
+        if (jest(wz)) wz = Math.max(0, Math.min(WZROST_MAX, wz));
+        return [zysk, zrodlo, wz, wzZr];
+    }
+    function wycena(kap, zysk, wzrost, cena) {   // = metoda.wycena (M.wycena sprawdza `cena` tak samo — prawdziwość)
+        if (!kap || !jest(zysk) || zysk <= 0 || !jest(wzrost)) return null;
+        return M.wycena(kap, zysk, wzrost, cena);
+    }
+    const opisCagr = (naAk, zr) => {
+        const z = zr === "ttm" ? "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" : "lata obrotowe (brak kwartałów sprzed 5 lat)";
+        return naAk === null || naAk === true ? z : z + "; brak historii liczby akcji — wzrost łączny";
+    };
+
+    /** Pełna ocena spółki = metoda.ocena. `kursGotowy` (opcjonalnie) zastępuje kurs z tygodniowych notowań —
+        raporty z AI nie mają notowań, tylko kilka punktów kursu i ATR / ADR (SILNIK.kursZAI). */
+    function ocena(karta, rynek, rynekR1, indeksy, kursGotowy) {
+        rynek = String(rynek).toUpperCase() === "GPW" ? "GPW" : "USA";
+        const p = PROGI[rynek], m = karta.m || {}, lata = historia(karta.hist);
+        const [revC, revPs, revZr] = skanerCagr(karta.hist, lata, "przychody");
+        const [ebitC, ebitPs, ebitZr] = skanerCagr(karta.hist, lata, "ebit");
+        const lataW = zBiezacymRokiem(lata, karta.hist);
+        const [wyp, wypOdrz] = lataW.length ? lataWyplat(lataW, rynek) : [null, 0];
+        let akcjeZm = null;
+        if (wypOdrz && ost(lata).akcje) {
+            const przed = lata[lata.length - 1 - Math.min(lata.length - 1, wyp + 1)].akcje;
+            akcjeZm = przed ? ost(lata).akcje / przed - 1 : null;
+        }
+        const mc = nz(m.mcap);
+        const prog = (v, min) => !jest(v) ? null : v >= min;
+        const skaner = [
+            chk("przychody", "Dynamika przychodów na akcję 5Y CAGR", prog(revC, p.przychody), revC, opisCagr(revPs, revZr)),
+            chk("ebit", "Dynamika EBIT na akcję 5Y CAGR", prog(ebitC, p.ebit), ebitC, opisCagr(ebitPs, ebitZr)),
+            chk("kapitalizacja", "Kapitalizacja", prog(mc, p.kapitalizacja), mc),
+            chk("wyplaty", "Liczba lat z dywidendą" + (rynek === "USA" ? " lub skupem akcji" : ""), prog(wyp, p.lata_wyplat), wyp,
+                !wypOdrz ? null : "skup akcji nie liczy się, gdy liczba akcji mimo to rośnie (emisje dla pracowników, przejęcia za akcje)"
+                    + (jest(akcjeZm) ? ` — akcji przybyło ${fmtZnak(akcjeZm * 100, 0)}%` : "")),
+        ];
+        skaner.forEach((c) => { c.s = c.s === null ? "brak" : c.s ? "ok" : "nie"; });
+
+        const os = lata.slice(-(LATA + 1));
+        const [rw, rn] = lataWzrostu(os.map((r) => r.przychody)), [ew, en] = lataWzrostu(os.map((r) => r.ebit));
+        const straty = os.filter((r) => jest(r.ebit) && r.ebit <= 0).length;
+        const regularnosc = (w, n, cg, min, st = 0) => {
+            if (n < 3) return "brak";
+            if (st || w < n - 2 || (jest(cg) && cg < 0)) return "nie";
+            return w >= Math.min(REGULARNY, n - 1) && (!jest(cg) || cg >= min) ? "ok" : "czesc";
+        };
+        const m0 = nz((os.find((r) => jest(r.marza)) || {}).marza), m1 = os.length && jest(ost(os).marza) ? ost(os).marza : null;
+        const dzw = !jest(m0) || !jest(m1) || os.length < 3 ? null : m1 > m0 + 0.005 ? "ok" : m1 >= m0 - 0.005 ? "czesc" : "nie";
+        const ni = indeksSpolki(karta, rynek);
+        const k = kursGotowy !== undefined ? kursGotowy : kurs(karta.ceny, (indeksy || {})[ni], ni);
+        const [trend, czesci] = trendKursu(k);
+        if (k) Object.assign(k, czesci);
+        const historiaChk = [
+            chk("reg_przychody", "Regularny wzrost przychodów przez 5 lat", regularnosc(rw, rn, revC, p.przychody), [rw, rn]),
+            chk("reg_ebit", "Regularny wzrost zysku operacyjnego (EBIT)", regularnosc(ew, en, ebitC, p.ebit, straty), [ew, en],
+                straty ? `strata operacyjna w ${straty} z ${os.length} lat` : null),
+            chk("dzwignia", "Efekt dźwigni operacyjnej (rosnąca marża operacyjna)", dzw || "brak", [m0, m1]),
+            chk("trend", "Długoterminowy trend wzrostowy kursu", trend, k, opisTrendu(k)),
+        ];
+
+        const [zysk, zrodlo, wz, wzZr] = domyslnaPrognoza(m, lata, rynek);
+        let w = wycena(mc, zysk, wz, m.price);
+        if (w) Object.assign(w, { zysk, zysk_zrodlo: zrodlo, wzrost_zrodlo: wzZr });
+        else w = { zysk, zysk_zrodlo: zrodlo, wzrost: wz, wzrost_zrodlo: wzZr, brak: !zysk || zysk <= 0 ? "strata lub brak prognozy zysku" : "brak wzrostu do porównania" };
+
+        const kw = kwartaly(karta.hist), k4 = kw.slice(-4);
+        const zk = k4.filter((x) => jest(x.ebit_rr)).length >= 3 ? "ebit_rr" : "zysk_rr";
+        const gorsze = k4.filter((x) => (jest(x.przychody_rr) && x.przychody_rr < 0) || (jest(x[zk]) && x[zk] < 0));
+        const ocenione = k4.filter((x) => jest(x.przychody_rr) || jest(x[zk]));
+        const wyprz = nz(w.wyprzedza_lat);
+        const sprzedaz = [
+            chk("nie_dowozi", "Od 3–4 kwartałów wyniki gorsze niż rok wcześniej", ocenione.length < 3 ? "brak" : gorsze.length >= 3 ? "nie" : "ok", [gorsze.length, ocenione.length],
+                zk === "ebit_rr" ? "przychody lub zysk operacyjny (EBIT)" : "przychody lub zysk netto (brak kwartalnego EBIT)"),
+            chk("przewartosciowanie", "Wycena wyprzedza wartość o kilka lat nawet w optymistycznym scenariuszu", !jest(wyprz) ? "brak" : wyprz >= LATA_WYPRZEDZENIA ? "nie" : "ok", wyprz),
+        ];
+        const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
+        const werdykt = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
+            : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
+        return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
+            sprawozdania: sprawozdania(karta), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null };
+    }
+
+    /** Wiersz listy skanera (= metoda.wiersz_listy, bez `kw`) — do punktów (M.punkty) i krótkiej listy (M.krotka). */
+    function wierszListy(karta, o) {
+        const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
+        return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
+            sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
+            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1),
+            fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit) };
+    }
+
+    const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu,
+        kwartaly, domyslnaPrognoza, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
+    if (typeof module !== "undefined" && module.exports) module.exports = API;
+    else root.SILNIK = API;
+})(typeof window !== "undefined" ? window : this);

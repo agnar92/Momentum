@@ -24,10 +24,19 @@
 <section class="karta">
   <h2>Spółki w portfelu</h2>
   <div id="prz-lista"><p class="mut">Wczytywanie…</p></div>
-  <p class="mut male">Spółkę spoza listy skanera dodasz w zakładce <a href="portfel.html">Portfel</a>.</p>
+  <p class="mut male">Spółkę z portfela dodasz w zakładce <a href="portfel.html">Portfel</a>.</p>
+</section>
+<section class="karta">
+  <h2>Inne spółki do analizy (spoza portfela)</h2>
+  <p class="mut male" style="max-width:780px">Rozważasz zakup spółki, której nie ma w naszych danych (mniejsza kapitalizacja, spoza WIG20 / mWIG40 / sWIG80)? Dodaj ją tutaj. Dla spółek spoza naszej listy prompt prosi AI także o <b>twarde liczby z raportów</b> (6 lat, kwartały, bilans, przepływy, kurs i zmienność ADR / ATR) — ze źródłem każdej liczby. Aplikacja liczy z nich całą metodę tym samym kodem co dla spółek z listy i buduje pełną kartę oznaczoną „dane z AI”. Dla spółek z naszej listy nadrzędne są nasze dane — AI dokłada tylko analizę miękką.</p>
+  <form id="prz-obs-form" class="prz-obs-form"><label>Ticker <input id="prz-obs-t" type="text" required placeholder="np. CRWD albo DOM" style="width:140px" autocomplete="off"></label>
+    <label>Rynek <select id="prz-obs-r"><option value="USA">USA</option><option value="GPW">GPW</option></select></label>
+    <label>Nazwa (opcjonalnie) <input id="prz-obs-n" type="text" style="width:220px"></label>
+    <button class="glowny" type="submit">Dodaj do analizy</button></form>
+  <div id="prz-obs"></div>
 </section>
 <section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Analiza AI to nasze usprawnienie, nie metoda z książki — nie zmienia werdyktu metody i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script>
 </body></html>

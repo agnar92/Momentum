@@ -8,7 +8,22 @@
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
     let rynek = (params.get("r") || load("fundamenta_rynek", "GPW")).toUpperCase() === "USA" ? "USA" : "GPW";
-    let rows = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "pk", d: 1 });
+    let rows = [], rowsAI = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "pk", d: 1 });
+    const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    // spółki spoza naszej listy z raportem z AI (zakładka Analiza): wiersze z karty zbudowanej z liczb przepisanych przez AI
+    function wierszeAI(ix) {
+        const prz = load("fundamenta_przeglad_v1", {}), nazwy = {};
+        load("fundamenta_przeglad_obs_v1", []).forEach((o) => { nazwy[(o.market || "USA") + ":" + o.t] = o.n; });
+        const mamy = new Set(rows.map((r) => r.t));
+        return Object.keys(prz).filter((id) => id.startsWith(rynek + ":") && !mamy.has(id.slice(rynek.length + 1))).map((id) => {
+            const t = id.slice(rynek.length + 1), k = RAPORT.zOdpowiedzi(prz[id].odp, { t, rynek, n: nazwy[id] || t, indeksy: ix }, PRZ.znajdzJSON);
+            if (!k) return null;
+            const r = SILNIK.wierszListy(k, k.metoda), q = (k.hist.q || []).map((x) => x[0]).sort();
+            r.kw = q[q.length - 1] || null; r.ai = true;
+            przelicz(r); r.kl = false;
+            return r;
+        }).filter(Boolean);
+    }
 
     const progi = () => Object.assign({}, PROGI[rynek], (load(KEY_PROGI, {})[rynek]) || {});
     const WARUNKI = [
@@ -141,7 +156,7 @@
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
-              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
@@ -167,6 +182,11 @@
         const potw = rows.filter((r) => r.potw && (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!sek || r.s === sek) && (!ind || r.ind === ind)
             && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
             .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9) || (b.st ?? -9) - (a.st ?? -9));
+        rowsAI.forEach((r) => { const st = AI.stan(analizy[rynek + ":" + r.t], r.kw); r.ms = st.pk || { suma: 0, max: AI.PYT_AI.length }; r.czeka = st.czeka; r.razem = r.pk + r.ms.suma; });
+        const spoza = rowsAI.filter((r) => (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
+            .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9));
+        $("spoza").hidden = !spoza.length;
+        $("lista-spoza").innerHTML = spoza.map((r) => wiersz(r, true)).join("");
         $("potw").hidden = !potw.length;
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         v = v.filter((r) => !r.potw);
@@ -186,6 +206,8 @@
         warunkiHTML();
         fetch(rynek === "GPW" ? "data/gpw.json" : "data/lista.json", { cache: "no-cache" }).then((r) => { if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }).then((d) => {
             rows = (d.rows || []).filter((r) => r.wd); rows.forEach(przelicz); oznacz();
+            return indeksy.then((ix) => { try { rowsAI = wierszeAI(ix); } catch { rowsAI = []; } return d; });
+        }).then((d) => {
             $("asof").textContent = d.generated_at || "–";
             $("sektor").innerHTML = '<option value="">Wszystkie sektory</option>' + [...new Set(rows.map((r) => r.s).filter(Boolean))].sort().map((x) => `<option>${esc(x)}</option>`).join("");
             render();
@@ -198,7 +220,7 @@
     document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();
     }));
-    ["lista", "lista-ai"].forEach((el) => $(el).addEventListener("click", (e) => {
+    ["lista", "lista-ai", "lista-spoza"].forEach((el) => $(el).addEventListener("click", (e) => {
         const b = e.target.closest("[data-obs]");
         if (b) { const id = b.dataset.obs; obs = obs.includes(id) ? obs.filter((x) => x !== id) : [...obs, id]; save(KEY_OBS, obs); render(); return; }
         const tr = e.target.closest("tr[data-t]");

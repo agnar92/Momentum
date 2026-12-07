@@ -10,13 +10,17 @@
     const BIL = { bezpieczny: { t: "Bezpieczny", k: "dobry" }, obserwacja: { t: "Do obserwacji", k: "uwaga" }, ryzykowny: { t: "Ryzykowny", k: "zly" } };
     const PEW = { wysoka: "wysoka", srednia: "średnia", niska: "niska" };
 
-    let pozycje = [], usdpln = null, zapis = {};
+    const KEY_OBS = "fundamenta_przeglad_obs_v1";   // spółki spoza portfela: [{t, market, n, added}]
+    let pozycje = [], usdpln = null, zapis = {}, obs = [], IX = {};
     const karty = {};
     try {
         pozycje = ((JSON.parse(localStorage.getItem(KEY_PF)) || {}).pozycje || []).map((p) => ({ t: p.t, market: p.market || "USA", shares: +(p.shares ?? p.akcje ?? 0) || 0,
             cost: +(p.cost ?? p.koszt ?? 0) || 0, thesis: p.thesis ?? p.historia ?? "", added: p.added || null }));
     } catch { /* pusto */ }
     try { zapis = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { zapis = {}; }
+    try { obs = JSON.parse(localStorage.getItem(KEY_OBS)) || []; } catch { obs = []; }
+    const zapiszObs = () => { try { localStorage.setItem(KEY_OBS, JSON.stringify(obs)); } catch { /* tryb prywatny */ } };
+    const obsPoz = () => obs.map((o) => ({ t: o.t, market: o.market || "USA", n: o.n || "", shares: 0, cost: 0, thesis: o.thesis || "", added: o.added || null, obs: true }));
     const zapisz = () => { try { localStorage.setItem(KEY, JSON.stringify(zapis)); } catch { /* tryb prywatny */ } };
     // wspólna analiza AI (użytkownik, grudzień 2026: „analiza AI musi być wspólna”): część miękka odpowiedzi trafia do tego samego zapisu
     // co krok 5 karty spółki i skaner (fundamenta_analiza_v1) — przez AI.dodajOdpowiedz / AI.usunModel
@@ -35,16 +39,20 @@
     const p100 = (x) => x == null ? "–" : pct(x / 100);
     const lp = (s, k, t) => s[k] ? `<span class="pill ${s[k].k}">${s[k].i ? `<i aria-hidden="true">${s[k].i}</i>` : ""}${esc(t || s[k].t)}</span>` : '<span class="mut">–</span>';
 
+    // spółka spoza naszej listy: karta z liczb, które AI przepisało z raportów (RAPORT = ten sam silnik metody co dla danych)
+    const kartaAI = (p, k) => k ? null : RAPORT.zOdpowiedzi((zapis[id(p)] || {}).odp, { t: p.t, rynek: p.market, n: p.n || p.t, indeksy: IX }, PRZ.znajdzJSON);
     async function dane() {
-        const k = await Promise.all(pozycje.map(karta));
-        const w = pozycje.map((p, i) => {
-            const m = (k[i] && k[i].m) || {}, odp = odpowiedzi(p), ag = PRZ.agreguj(odp);
+        const wsz = pozycje.concat(obsPoz().filter((o) => !pozycje.some((p) => id(p) === id(o))));
+        const k = await Promise.all(wsz.map(karta));
+        const w = wsz.map((p, i) => {
+            const ai = kartaAI(p, k[i]), kk = k[i] || ai;
+            const m = (kk && kk.m) || {}, odp = odpowiedzi(p), ag = PRZ.agreguj(odp);
             const kurs = ok(m.price) ? m.price : ag && ag.kurs;
             const wart = kurs && p.shares ? kurs * p.shares * (p.market === "GPW" ? 1 : usdpln || 0) : null;
-            return { p, k: k[i], kurs, wart, wynik: kurs && p.cost ? kurs / p.cost - 1 : null, odp, ag, st: PRZ.stan(zapis[id(p)], ostKw(k[i]), dzis()) };
+            return { p, k: k[i], ai, kk, kurs, wart, wynik: kurs && p.cost ? kurs / p.cost - 1 : null, odp, ag, st: PRZ.stan(zapis[id(p)], ostKw(k[i]), dzis()) };
         });
-        const suma = w.reduce((a, r) => a + (r.wart || 0), 0);
-        w.forEach((r) => { r.waga = suma && r.wart ? r.wart / suma : null; });
+        const suma = w.filter((r) => !r.p.obs).reduce((a, r) => a + (r.wart || 0), 0);
+        w.forEach((r) => { r.waga = !r.p.obs && suma && r.wart ? r.wart / suma : null; });
         return w;
     }
 
@@ -59,30 +67,33 @@
         return AI.znacznik(AI.stan(w, ostKw(r.k)), esc) + AI.znacznikRyzyk(AI.ryzykaWpisu(w), esc);
     };
 
+    const link = (r) => `spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}`;
+    const zAI = '<span class="ai-zn" title="Liczby przepisane przez AI z raportów — sprawdź źródła na karcie">dane z AI</span>';
+    function wierszHTML(r) {
+        const o = r.kk && r.kk.metoda, syg = o ? o.sprzedaz.filter((c) => c.s === "nie").length : 0;
+        return `<tr>
+              <td class="firma c-firma">${r.kk ? `<a href="${link(r)}"><b>${esc(r.kk.n || r.p.t)}</b></a>` : `<b>${esc(r.p.n || r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}${r.k ? "" : " · spoza listy"}</small></td>
+              ${r.p.obs ? "" : `<td class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}" data-l="Wynik">${pct(r.wynik)}</td>
+              <td data-l="Waga">${r.waga ? pct(r.waga, 1, false) : "–"}</td>`}
+              <td class="c-wd" data-l="Metoda">${o ? pill(WERDYKT, o.werdykt) + (r.ai ? " " + zAI : "") + (syg ? ` <small class="minus">⚠ ${syg} sygn. sprzedaży</small>` : "") : `<span class="mut">${r.k ? "brak danych" : "brak — wklej odpowiedź AI z liczbami"}</span>`}</td>
+              <td data-l="AI">${konsensus(r.ag)}</td>
+              <td data-l="Analiza">${lp(STAN, r.st)}</td>
+              <td data-l="Analiza miękka">${miekkaHTML(r)}</td>
+              <td class="c-gw"><button class="glowny" data-otworz="${esc(id(r.p))}">Analizuj</button>${r.p.obs ? ` <button class="link" data-usun-obs="${esc(id(r.p))}" aria-label="Usuń z listy">usuń</button>` : ""}</td></tr>`;
+    }
     async function render() {
-        const w = await dane();
+        const wsz = await dane(), w = wsz.filter((r) => !r.p.obs), wo = wsz.filter((r) => r.p.obs);
+        $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map(wierszHTML).join("")}</tbody></table></div>` : "";
         const n = w.length, akt = w.filter((r) => r.st === "ok").length, dosp = w.filter((r) => r.ag && ["sprzedaj", "czesc"].includes(r.ag.decyzja)).length;
         $("prz-podsum").innerHTML = `
           <div class="liczba"><small>Spółki w portfelu</small><b>${n}</b></div>
           <div class="liczba"><small>Aktualna analiza AI</small><b>${akt} / ${n}</b></div>
           <div class="liczba"><small>AI: sprzedaj lub sprzedaj część</small><b class="${dosp ? "minus" : ""}">${dosp}</b></div>
           <div class="liczba"><small>Spoza listy skanera</small><b>${w.filter((r) => !r.k).length}</b></div>`;
-        if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>'; return; }
-        $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map((r) => {
-            const o = r.k && r.k.metoda, syg = o ? o.sprzedaz.filter((c) => c.s === "nie").length : 0;
-            return `<tr>
-              <td class="firma c-firma">${r.k ? `<a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc(r.k.n || r.p.t)}</b></a>` : `<b>${esc(r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}${r.k ? "" : " · spoza listy"}</small></td>
-              <td class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}" data-l="Wynik">${pct(r.wynik)}</td>
-              <td data-l="Waga">${r.waga ? pct(r.waga, 1, false) : "–"}</td>
-              <td class="c-wd" data-l="Metoda">${o ? pill(WERDYKT, o.werdykt) + (syg ? ` <small class="minus">⚠ ${syg} sygn. sprzedaży</small>` : "") : '<span class="mut">brak danych</span>'}</td>
-              <td data-l="AI">${konsensus(r.ag)}</td>
-              <td data-l="Analiza">${lp(STAN, r.st)}</td>
-              <td data-l="Analiza miękka">${miekkaHTML(r)}</td>
-              <td class="c-gw"><button class="glowny" data-otworz="${esc(id(r.p))}">Analizuj</button></td></tr>`;
-        }).join("")}</tbody></table></div>`;
-        const wybr = decodeURIComponent(location.hash.slice(1));
-        const r = w.find((x) => id(x.p) === wybr);
+        const wybr = decodeURIComponent(location.hash.slice(1)), r = wsz.find((x) => id(x.p) === wybr);
         if (r) szczegoly(r); else $("prz-szczegoly").hidden = true;
+        if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>'; return; }
+        $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map(wierszHTML).join("")}</tbody></table></div>`;
     }
 
     function lista(tytul, l, klasa) {
@@ -91,9 +102,10 @@
     }
 
     function szczegoly(r) {
-        const s = $("prz-szczegoly"), p = r.p, o = r.k && r.k.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
-        const nazwa = (r.k && r.k.n) || p.t;
-        const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka());
+        const s = $("prz-szczegoly"), p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
+        const nazwa = (r.kk && r.kk.n !== p.t && r.kk.n) || p.n || p.t;
+        // spoza naszej listy → prompt prosi też o twarde liczby z raportów (pełny raport z AI)
+        const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(), r.k ? null : RAPORT.czescDane(p.market));
         const uwagi = [];
         if (ag && o) {
             const sm = o.sprzedaz.filter((c) => c.s === "nie");
@@ -101,6 +113,7 @@
             if (!sm.length && o.werdykt === "spelnia" && ["sprzedaj", "czesc"].includes(ag.decyzja)) uwagi.push("Metoda nie widzi sygnału sprzedaży w liczbach — AI opiera się na czymś spoza sprawozdań; sprawdź, na czym.");
         }
         if (ag && ag.decyzja === "dokup" && r.waga && r.waga > 2 / CEL) uwagi.push(`Pozycja ma już ${pct(r.waga, 1, false)} portfela — ponad dwa razy więcej niż równa waga przy ${CEL} spółkach.`);
+        if (!r.k && ag && !r.ai) uwagi.push("Odpowiedź nie zawiera pola „dane_finansowe” — skopiuj aktualny prompt (prosi o liczby z raportów) i wklej odpowiedź ponownie, żeby powstała karta z metodą.");
         if (r.st === "stara") uwagi.push("Od ostatniej analizy był nowy raport kwartalny (lub minął kwartał) — uruchom prompt ponownie.");
         const syg = SYGNALY.map(([k, n]) => {
             const m = o && o.sprzedaz.find((c) => c.k === k), a = ag && ag.sygnaly[k];
@@ -119,12 +132,13 @@
         s.hidden = false;
         s.innerHTML = `
           <div class="prz-nag"><h2>${esc(nazwa)} <small class="mut">${esc(p.t)} · ${p.market}</small></h2>${lp(STAN, r.st)}
-            ${r.k ? `<a href="spolka.html?t=${encodeURIComponent(p.t)}&r=${p.market.toLowerCase()}">karta spółki →</a>` : ""}
+            ${r.kk ? `<a href="${link(r)}">karta spółki${r.ai ? " (dane z AI)" : ""} →</a>` : ""}
+            ${r.odp.length || (miekkie()[id(p)] || {}).ai ? '<button class="link" id="prz-reset" title="Usuwa odpowiedzi wszystkich modeli tej spółki — tu i w analizie miękkiej na karcie">↺ Resetuj analizę AI</button>' : ""}
             ${p.market !== "GPW" ? `<a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(p.t)}&type=10-&owner=include&count=40" target="_blank" rel="noopener">raporty SEC →</a>` : ""}</div>
           ${ag ? `<div class="prz-wynik">
               <div class="liczba"><small>Konsensus AI</small><b>${lp(DECYZJA, ag.decyzja)}</b><small>${ag.n > 1 ? `${Math.round(ag.zgoda * 100)}% zgody (ważone pewnością) · ${Object.entries(ag.glosy).map(([k, v]) => `${DECYZJA[k].t} ${v}`).join(", ")}` : "jedna odpowiedź — dodaj drugi model, żeby sprawdzić zgodność"}</small></div>
-              <div class="liczba"><small>Metoda (liczby z raportów)</small><b>${o ? pill(WERDYKT, o.werdykt) : '<span class="mut">spoza listy</span>'}</b></div>
-              <div class="liczba"><small>Analiza miękka (krok 5)</small><b>${miekkaHTML(r)}</b><small>${r.k ? `<a href="spolka.html?t=${encodeURIComponent(p.t)}&r=${p.market.toLowerCase()}#k4">potwierdź odpowiedzi na karcie →</a>` : "spółka spoza listy — ocena zapisana, bez karty"}</small></div>
+              <div class="liczba"><small>Metoda (liczby z raportów${r.ai ? " przepisane przez AI" : ""})</small><b>${o ? pill(WERDYKT, o.werdykt) + (r.ai ? " " + zAI : "") : '<span class="mut">spoza listy — brak liczb w odpowiedzi</span>'}</b>${r.ai ? `<small>${r.ai.ai.kontrole.filter((x) => x.s === "uwaga").length} uwag do spójności liczb · <a href="${link(r)}">sprawdź na karcie →</a></small>` : ""}</div>
+              <div class="liczba"><small>Analiza miękka (krok 5)</small><b>${miekkaHTML(r)}</b><small>${r.kk ? `<a href="${link(r)}#k4">potwierdź odpowiedzi na karcie →</a>` : "spółka spoza listy — wklej odpowiedź z liczbami, powstanie karta"}</small></div>
               <div class="liczba"><small>Teza · wycena · bilans</small><b>${lp(TEZA, ag.teza.wartosc)} ${lp(WYC, ag.wycena.wartosc)} ${lp(BIL, ag.bilans.wartosc)}</b></div>
               <div class="liczba"><small>Cena docelowa (mediana) vs kurs</small><b>${ag.cel.srednia != null ? cena(ag.cel.srednia, wal) : "–"}</b><small>${ag.cel.niska != null ? `${cena(ag.cel.niska, wal)} – ${cena(ag.cel.wysoka, wal)}` : ""}${ag.cel.srednia != null && r.kurs ? ` · ${pct(ag.cel.srednia / r.kurs - 1)} od ${cena(r.kurs, wal)}` : ""}</small></div>
             </div>` : ""}
@@ -150,11 +164,28 @@
         s.dataset.kw = ostKw(r.k);
     }
 
-    $("prz-lista").addEventListener("click", (e) => {
+    const otworz = (e) => {
+        const u = e.target.closest("[data-usun-obs]");
+        if (u) {
+            if (!window.confirm("Usunąć spółkę z listy do analizy? Zapisane odpowiedzi AI zostaną (wrócą po ponownym dodaniu).")) return;
+            obs = obs.filter((o) => (o.market || "USA") + ":" + o.t !== u.dataset.usunObs); zapiszObs(); render(); return;
+        }
         const b = e.target.closest("[data-otworz]");
         if (!b) return;
         location.hash = encodeURIComponent(b.dataset.otworz);
         setTimeout(() => $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }), 50);
+    };
+    $("prz-lista").addEventListener("click", otworz);
+    $("prz-obs").addEventListener("click", otworz);
+    $("prz-obs-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const t = $("prz-obs-t").value.trim().toUpperCase().replace(/\.WA$/, ""), market = $("prz-obs-r").value;
+        if (!t) return;
+        if (!obs.some((o) => o.t === t && (o.market || "USA") === market)) obs.push({ t, market, n: $("prz-obs-n").value.trim(), added: dzis() });
+        zapiszObs();
+        $("prz-obs-t").value = ""; $("prz-obs-n").value = "";
+        location.hash = encodeURIComponent(market + ":" + t);
+        render();
     });
     $("prz-szczegoly").addEventListener("click", (e) => {
         const s = $("prz-szczegoly"), k = s.dataset.id;
@@ -174,6 +205,12 @@
             // ta sama odpowiedź z częścią miękką („oceny”) → analiza miękka na karcie i w skanerze
             if (AI.znajdzJSON(ai)) zapiszMiekka(k, AI.dodajOdpowiedz(miekkie()[k], ai, model, s.dataset.kw || "", data));
             render();
+        } else if (e.target.id === "prz-reset") {
+            if (!window.confirm("Zresetować analizę AI tej spółki? Usunę odpowiedzi wszystkich modeli — tutaj i w analizie miękkiej na karcie (krok 5). Potem wklejasz nowe od zera.")) return;
+            const decyzje = window.confirm("Usunąć też Twoje decyzje w analizie miękkiej (✓ / ½ / ✕ i oceny ryzyk)?\nOK = usuń wszystko, Anuluj = zostaw Twoje decyzje.");
+            delete zapis[k]; zapisz();
+            const wm = miekkie()[k]; if (wm) zapiszMiekka(k, AI.resetuj(wm, decyzje));
+            render();
         } else if (e.target.dataset.usunOdp != null) {
             const w = zapis[k], x = w && w.odp[+e.target.dataset.usunOdp];
             if (x && window.confirm(`Usunąć odpowiedź modelu ${x.model}? Zniknie też z analizy miękkiej na karcie spółki.`)) {
@@ -184,5 +221,8 @@
         }
     });
     window.addEventListener("hashchange", render);
-    fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; }).catch(() => {}).finally(render);
+    Promise.all([
+        fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; }).catch(() => {}),
+        fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { IX = d || {}; }).catch(() => {}),
+    ]).finally(render);
 })();

@@ -200,7 +200,9 @@ ${l(o.sprzedaz)}
     /** Prompt dla jednej pozycji. p = {t, market, shares, cost, thesis, added}; karta = JSON karty lub null; x = {nazwa, kurs, waluta, waga, wynik}. */
     /** `miekka` (opcjonalnie, z AI.czescMiekka()) = {zasady, pola}: ten sam prompt pyta też o analizę miękką — odpowiedź zapisuje się
         wtedy także na karcie spółki (krok 5) i w skanerze (użytkownik, grudzień 2026: „analiza AI musi być wspólna”). */
-    function prompt(p, karta, x, miekka) {
+    /** `dane` (opcjonalnie, z RAPORT.czescDane()) = {zasady, pola}: spółka spoza naszej listy — AI przepisuje też twarde liczby z raportów,
+        z których aplikacja liczy całą metodę (pełny raport z AI). `p.obs` = spółka spoza portfela (rozważam zakup). */
+    function prompt(p, karta, x, miekka, dane) {
         const usa = p.market !== "GPW", nazwa = (x && x.nazwa) || (karta && karta.n) || p.t;
         const wal = usa ? "USD" : "PLN", f = (v) => v == null ? "–" : String(+(+v).toFixed(2)).replace(".", ",");
         const zrodla = usa
@@ -210,15 +212,19 @@ ${l(o.sprzedaz)}
             : `- ostatni raport okresowy (kwartalny / półroczny / roczny) i raporty bieżące ESPI/EBI z ostatnich 12 miesięcy,
 - prezentacja wynikowa i konferencja / czat zarządu po ostatnich wynikach, strategia i prognozy zarządu,
 - rekomendacje biur maklerskich i konsensus z ostatnich 6 miesięcy.`;
-        return `Jesteś doświadczonym analitykiem giełdowym. Mam w portfelu akcje ${nazwa} (ticker ${p.t}, ${usa ? "giełda USA" : "GPW"}) i chcę zdecydować: trzymać, dokupić czy sprzedać.
+        const wstep = p.obs
+            ? `Jesteś doświadczonym analitykiem giełdowym. Nie mam jeszcze akcji ${nazwa} (ticker ${p.t}, ${usa ? "giełda USA" : "GPW"}) i rozważam zakup. W polu "decyzja" odpowiedz z perspektywy kogoś, kto mógłby je mieć: „dokup” = warto kupić teraz, „trzymaj” = dobra spółka, ale poczekaj (np. na cenę), „sprzedaj” / „sprzedaj część” = nie kupuj.
+${txt(p.thesis).trim() ? `\nMoja teza: ${txt(p.thesis).trim()}\n` : ""}`
+            : `Jesteś doświadczonym analitykiem giełdowym. Mam w portfelu akcje ${nazwa} (ticker ${p.t}, ${usa ? "giełda USA" : "GPW"}) i chcę zdecydować: trzymać, dokupić czy sprzedać.
 
 Moja pozycja:
 - ${f(p.shares)} akcji, średnia cena zakupu ${f(p.cost)} ${wal}${x && x.kurs ? `, kurs w moich danych ${f(x.kurs)} ${wal}` : ""}${x && x.wynik != null ? ` (wynik ${p100(x.wynik)})` : ""}
 - udział w portfelu: ${x && x.waga != null ? p100(x.waga).replace("+", "") : "nieznany"}; portfel docelowo 12–15 spółek, więc jedna pozycja to zwykle 7–8 %
 - kupione: ${p.added || "nieznana data"}
 - moja teza: ${txt(p.thesis).trim() || "(nie zapisałem — oceń, czy biznes nadal rozwija się zdrowo)"}
-
-${fakty(karta)}
+`;
+        return `${wstep}
+${dane ? dane.zasady : fakty(karta)}
 
 Przeczytaj i wykorzystaj (podaj, które dokumenty i z jaką datą przeczytałeś):
 ${zrodla}
@@ -253,7 +259,7 @@ ${SYGNALY.map(([k, n]) => `    "${k}": {"wystepuje": "true | false", "uzasadnien
   "do_sledzenia": ["co sprawdzić w następnym raporcie kwartalnym"],
   "cena_docelowa": {"niska": 0, "srednia": 0, "wysoka": 0, "zrodlo": "konsensus / własna wycena — z datą"},
   "podsumowanie": "najwyżej 3 zdania",
-  "zrodla": ["dokument, data, link"]${miekka ? ",\n" + miekka.pola : ""}
+  "zrodla": ["dokument, data, link"]${miekka ? ",\n" + miekka.pola : ""}${dane ? ",\n" + dane.pola : ""}
 }`;
     }
 

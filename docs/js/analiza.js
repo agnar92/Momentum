@@ -193,7 +193,7 @@
         const tr = O.historia[3], k = O.kurs || {}, rn = k.rynek || null, ix = k.indeks && IX[k.indeks];
         const STAN = { spokoj: "rynek spokojny (indeks mniej niż 10% pod szczytem)", korekta: "korekta (indeks 10–20% pod szczytem)", bessa: "bessa (indeks ponad 20% pod szczytem, dłużej niż 2 miesiące)" };
         // 1) miesięczny kurs spółki i indeks przeskalowany do ceny spółki z pierwszego wspólnego miesiąca
-        let wykK = '<p class="mut">Brak notowań.</p>';
+        let wykK = k.z_ai ? '<p class="mut">Raport z AI — bez notowań tygodniowych: kurs z kilku punktów podanych przez AI (dziś, 9 tygodni, 1, 3 i 5 lat temu, maksimum 52 tygodni), zmienność z ADR / ATR.</p>' : '<p class="mut">Brak notowań.</p>';
         if (c.length > 10) {
             const ms = miesieczne(d, c), mi = ix ? miesieczne(ix.d, ix.c) : new Map(), klucze = [...ms.keys()];
             const k0 = klucze.find((x) => mi.has(x)), skala = k0 ? ms.get(k0)[1] / mi.get(k0)[1] : null;
@@ -218,7 +218,7 @@
                 : `${STAN[rn.stan]}: liczy się, czy spółka spada mniej niż rynek (w jednostkach własnej zmienności); czy zareaguje na odbicie, będzie wiadomo, gdy rynek odbije`;
         const checki = check(czesc(k.dlugi, "Kurs wyżej niż 3 i 5 lat temu"), `${pct(k.r3, 0)} / ${pct(k.r5, 0)}`, "spółka rośnie przez ostatnie trzy czy pięć lat (s. 222)")
             + check(czesc(k.spadek, "Brak nienormalnego spadku na tle rynku"), `${pct(k.od_szczytu, 0)} <small class="mut">próg ${prog}</small>`, opisSpadku)
-            + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
+            + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", k.z_ai ? "ADR / ATR z ostatnich 20 sesji wyższy niż 1,5× typowy z 5 lat = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)" : "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
         return krok(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
             `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
@@ -329,6 +329,8 @@
         return `<p class="male"><b>Modele w analizie (${lista.length}):</b> ${lista.map((o, i) => `${esc(o.model)} <span class="mut">${esc(o.data || "")}</span>${i ? ` <button class="link" data-usun-model="${esc(o.model)}" aria-label="Usuń ${esc(o.model)}">usuń</button>` : ""}`).join(" · ")}
             ${pom.length ? `<br><span class="mut">Pominięte (z wcześniejszego kwartału): ${pom.map((e) => `${esc(e.model)} <button class="link" data-usun-model="${esc(e.model)}">usuń</button>`).join(" · ")}</span>` : ""}</p>`;
     }
+    // reset analizy miękkiej — widoczny także wtedy, gdy blok promptu jest zwinięty (odpowiedź z tego kwartału już jest)
+    const resetHTML = () => { const my = moje(); return my.ai || (my.ai_inne || []).length ? ' <button class="link" id="ai-reset" title="Usuwa odpowiedzi wszystkich modeli — potem wklejasz nowy JSON od zera">↺ Resetuj analizę miękką</button>' : ""; };
     function krok4() {
         const my = moje(), stanAI = stanMiekki();
         const dzw = O.historia[2];
@@ -348,7 +350,7 @@
             ${K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`;
         return krok(5, "k4", "Biznes i przyszłość — analiza miękka", null,
             `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie ma w sprawozdaniach — sprawdzamy w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
-            `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span></p>
+            `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span><span id="ai-reset-box">${resetHTML()}</span></p>
              ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
              <details class="prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary>Prompt do AI (ChatGPT, Claude, Gemini…)${stanAI.s === "ok" ? " — odpowiedź z tego kwartału już jest, rozwiń, by uruchomić ponownie" : ""}</summary>
                <p class="mut male">Wszystkie pytania z tego kroku i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu, segmenty, SWOT, prognoza zysku. AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach poniżej na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
@@ -493,8 +495,8 @@
         let zdanie = wd.o;
         if (O.werdykt === "spelnia" && w) zdanie = `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).`;
         return `<section class="karta">
-          <div class="hero"><div><small>${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small><h1>${esc(K.n || T)}</h1>
-            <div class="mut">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · dane z ${esc(K.generated_at || "–")}</div></div>
+          <div class="hero"><div><small>${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small><h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
+            <div class="mut">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div></div>
             <div style="text-align:right">${pill(WERDYKT, O.werdykt, wd.t).replace('class="pill', 'class="pill duza')}
               <div style="margin-top:6px"><a href="#k4" id="miekka-nag">${AI.znacznik(stanMiekki(), esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
               <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div></div></div>
@@ -531,7 +533,7 @@
         podlacz5();
     }
     function odswiez4() {
-        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
+        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); $("ai-reset-box").innerHTML = resetHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
     }
@@ -556,6 +558,15 @@
             doPrzegladu(tekst, model);
             $("ai-inny").value = ""; $("ai-inny-model").value = "";
             odswiez4();
+        });
+        $("ai-reset-box").addEventListener("click", (e) => {
+            if (e.target.id === "ai-reset") {
+                if (!window.confirm("Zresetować analizę miękką " + T + "? Usunę odpowiedzi wszystkich modeli i automatycznie przyjęte oceny — potem wklejasz nowy JSON od zera. Notatki i założenia wyceny zostają.")) return;
+                const decyzje = window.confirm("Usunąć też Twoje decyzje (✓ / ½ / ✕ i oceny ryzyk)?\nOK = usuń wszystko, Anuluj = zostaw Twoje decyzje.");
+                const all = load(KEY, {}); all[ID] = AI.resetuj(moje(), decyzje); save(KEY, all);
+                $("ai").value = ""; $("ai-data").textContent = "";
+                odswiez4();
+            }
         });
         $("ai-modele").addEventListener("click", (e) => {
             const b = e.target.closest("[data-usun-model]");
@@ -603,13 +614,40 @@
         });
     }
 
+    // spółka spoza naszej listy: karta z liczb przepisanych przez AI w zakładce Analiza (RAPORT + SILNIK = ten sam kod metody)
+    function kartaAI(ix) {
+        const p = load(KEY_PRZ, {})[ID], o = (load("fundamenta_przeglad_obs_v1", []).find((x) => (x.market || "USA") + ":" + x.t === ID)) || {};
+        return p ? RAPORT.zOdpowiedzi(p.odp, { t: T, rynek: RYNEK, n: o.n || T, indeksy: ix }, PRZ.znajdzJSON) : null;
+    }
+    function raportAIHTML() {
+        const a = K.ai, uw = a.kontrole.filter((x) => x.s === "uwaga"), n = a.notowania || {};
+        const rozb = a.rozbieznosci.slice(0, 30).map((r) => `<li>${esc(r.gdzie)} · ${esc(r.pole)}: ${r.wartosci.map(([m, v]) => `${esc(m)} ${num(v, 1)}`).join(", ")} → mediana ${num(r.mediana, 1)}</li>`).join("");
+        const zr = (l) => l.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("");
+        return `<section class="karta ai-raport"><h2>Raport z AI — sprawdź źródła</h2>
+          <p>Tej spółki nie ma w naszych danych. Liczby przepisał${a.modele.length > 1 ? "y modele" : " model"} <b>${esc(a.modele.join(", ") || "AI")}</b> (${esc(a.data || "")}) z raportów spółki; wszystkie kroki metody liczy aplikacja tym samym kodem co dla spółek z listy.${a.modele.length > 1 ? " Każda liczba to mediana modeli." : " Dodaj drugi model w zakładce Analiza — różnice ponad 5 % zostaną zaznaczone."}</p>
+          <p class="mut male">Kurs i zmienność: z kilku punktów od AI (kurs 9 tyg., 1, 3 i 5 lat temu, maksimum 52 tyg.) i ADR / ATR przeliczonego na zmienność roczną (nasze przybliżenie: średni dzienny zakres ÷ 1,6 × √252), stan rynku z naszych notowań indeksu.${a.przeliczenie && a.przeliczenie.z ? ` Kwoty przeliczone z ${esc(a.przeliczenie.z)} po kursie ${num(a.przeliczenie.kurs, 4)}.` : ""}${n.zrodlo ? " Notowania: " + esc(n.zrodlo) + "." : ""}</p>
+          <ul class="male">${a.kontrole.map((x) => `<li class="${x.s === "uwaga" ? "minus" : ""}">${x.s === "uwaga" ? "⚠" : "✓"} ${esc(x.t)}</li>`).join("")}</ul>
+          ${uw.length ? "" : '<p class="male plus">Liczby przeszły kontrole spójności.</p>'}
+          ${rozb ? `<details class="tabela"><summary>Różnice między modelami (${a.rozbieznosci.length})</summary><ul class="male">${rozb}</ul></details>` : ""}
+          <details class="tabela"><summary>Źródła liczb</summary><h4>Lata obrotowe</h4><ul class="male">${zr(a.zrodla_lat)}</ul><h4>Kwartały</h4><ul class="male">${zr(a.zrodla_kw)}</ul>
+            ${a.prognoza && a.prognoza.zrodlo ? `<p class="male"><b>Prognoza:</b> ${esc(a.prognoza.zrodlo)}</p>` : ""}</details>
+          <p class="male"><a href="przeglad.html#${encodeURIComponent(ID)}">Odpowiedzi modeli w zakładce Analiza →</a></p></section>`;
+    }
+
     const sciezka = RYNEK === "GPW" ? `data/gpw/spolki/${encodeURIComponent(T)}.json` : `data/spolki/${encodeURIComponent(T)}.json`;
     const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
-    fetch(sciezka, { cache: "no-cache" }).then((r) => { if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }).then((k) => indeksy.then((ix) => { IX = ix || {}; return k; })).then((k) => {
+    fetch(sciezka, { cache: "no-cache" }).then((r) => r.ok ? r.json() : r.status === 404 ? null : Promise.reject(Error("HTTP " + r.status)))
+        .then((k) => indeksy.then((ix) => {
+            IX = ix || {};
+            if (k) return k;
+            const a = kartaAI(IX);          // nasze dane są nadrzędne — raport z AI tylko dla spółek spoza listy
+            if (!a) throw Error("tej spółki nie ma w naszych danych. Dodaj ją w zakładce Analiza (Inne spółki do analizy) i wklej odpowiedź AI z liczbami — powstanie karta z danych z AI");
+            return a;
+        })).then((k) => {
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = naglowek() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7()
+        $("analiza").innerHTML = naglowek() + (K.zrodlo === "AI" ? raportAIHTML() : "") + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div>';
         podlacz(); rysujWycene();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });

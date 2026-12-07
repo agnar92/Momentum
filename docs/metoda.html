@@ -56,6 +56,16 @@
     <li>GPW: brak historycznej liczby akcji — CAGR na akcję liczony z wartości całkowitych (zaznaczone na karcie).</li>
   </ul>
 </section>
+<section class="karta">
+  <h2>Spółki spoza naszej listy — raport z AI</h2>
+  <p>Dla spółki, której nie ma w naszych danych (mniejsza kapitalizacja, spoza WIG20 / mWIG40 / sWIG80), zakładka <a href="przeglad.html">Analiza</a> prosi AI także o <b>twarde liczby z raportów</b>, każdą ze źródłem: 6 lat obrotowych (przychody, EBIT, zysk netto, liczba akcji, dywidendy, skup, CFO, CapEx, bilans), kolejne kwartały (najlepiej 24, co najmniej 8), wypłaty z ostatnich 12 miesięcy, kurs dziś, 9 tygodni, 1, 3 i 5 lat temu, maksimum 52 tygodni, zmienność ADR / ATR i konsensus analityków. Aplikacja składa z nich kartę i liczy <b>wszystkie kroki metody tym samym kodem</b> co dla spółek z listy (zgodność z danymi z SEC / biznesradar sprawdzają testy na wszystkich kartach). Karta jest oznaczona „dane z AI”.</p>
+  <ul>
+    <li><b>Kontrole spójności</b>: 4 kwartały sumują się do roku, EBIT nie większy niż przychody, aktywa = zobowiązania + kapitał (±5%), kapitalizacja ≈ kurs × liczba akcji, kolejne lata obrotowe, źródło przy każdym roku.</li>
+    <li><b>Kilka modeli</b>: każda liczba to mediana; gdy modele różnią się o ponad 5%, liczba jest wypisana na karcie do sprawdzenia w raporcie.</li>
+    <li><b>Kurs bez notowań tygodniowych</b> (nasze przybliżenie): trend z punktów kursu, spadek od szczytu względem zmienności rocznej z ADR (średni dzienny zakres ÷ 1,6 × √252, wzór Parkinsona), zmienność „odstaje”, gdy ADR z 20 sesji &gt; 1,5 × typowy z 5 lat; stan rynku z naszych notowań indeksu.</li>
+    <li>Dla spółek z naszej listy nadrzędne są nasze dane — AI dokłada tylko analizę miękką. Raporty z AI nie wchodzą do lejka ani krótkiej listy; w skanerze są w osobnej tabeli „Spoza listy — raporty z AI”.</li>
+  </ul>
+</section>
 <div class="stopka">Fundamenta — narzędzie informacyjne, nie rekomendacja inwestycyjna.</div>
 </main>
 <script src="js/theme.js"></script>
