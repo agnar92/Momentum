@@ -106,7 +106,8 @@
         rozwSekcja = maja.includes(otwarte.sekcja) ? otwarte.sekcja : maja[0] || "";
         momHTML(wsz);
         await zadHTML(wsz);
-        $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th title="Do zadania zbiorczego dla AI">AI</th><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map((x) => wierszHTML(x, "obs")).join("")}</tbody></table></div>` : "";
+        await dziennikHTML();
+        $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="c-zad" title="Do zadania zbiorczego dla AI">AI</th><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map((x) => wierszHTML(x, "obs")).join("")}</tbody></table></div>` : "";
         const n = w.length, akt = w.filter((r) => r.st === "ok").length, dosp = w.filter((r) => r.ag && ["sprzedaj", "czesc"].includes(r.ag.decyzja)).length;
         $("prz-podsum").innerHTML = `
           <div class="liczba"><small>Spółki w portfelu</small><b>${n}</b></div>
@@ -114,10 +115,32 @@
           <div class="liczba"><small>AI: sprzedaj lub sprzedaj część</small><b class="${dosp ? "minus" : ""}">${dosp}</b></div>
           <div class="liczba"><small>Spoza listy skanera</small><b>${w.filter((r) => !r.k).length}</b></div>`;
         if (!n) $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>';
-        else $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th title="Do zadania zbiorczego dla AI">AI</th><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map((x) => wierszHTML(x, "pf")).join("")}</tbody></table></div>`;
+        else $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="c-zad" title="Do zadania zbiorczego dla AI">AI</th><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map((x) => wierszHTML(x, "pf")).join("")}</tbody></table></div>`;
         if (przewin) { przewin = false; const el = document.querySelector(".prz-otw"); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 30); }
     }
     let przewin = false;
+
+    // ---- dziennik testu w przód (PLAN.md etap 6; użytkownik, grudzień 2026: „mierzyć zamiast dobudowywać”) — zapis i wyniki bez pracy użytkownika ----
+    const pr1 = (v) => v == null ? "–" : `<span class="${v >= 0 ? "plus" : "minus"}">${pct(v)}</span>`;
+    async function dziennikHTML() {
+        const mk = miekkie(), ids = [...new Set(Object.keys(mk).concat(Object.keys(zapis)))];
+        DZ.dopisz(localStorage, ids.flatMap((idx) => DZ.zWpisu(idx, mk[idx], ((zapis[idx] || {}).odp || []).map((o) => { const d = PRZ.znajdzJSON(o.ai); return { model: o.model, data: o.data, decyzja: d ? PRZ.normalizuj(d).decyzja : "" }; }))));
+        const l = DZ.wpisy(localStorage), el = $("prz-dz-tresc");
+        if (!el) return;
+        if (!l.length) { el.innerHTML = '<p class="mut">Jeszcze nic — dziennik zapełni się sam, gdy wkleisz pierwsze odpowiedzi AI (karta spółki, krok 5, albo Analiza).</p>'; return; }
+        const idsL = [...new Set(l.map((x) => x.id))], kk = await Promise.all(idsL.map((idx) => { const [market, t] = idx.split(":"); return karta({ t, market }); }));
+        const karty = Object.fromEntries(idsL.map((x, i) => [x, kk[i]]));
+        const indeks = (idx, k) => idx.startsWith("USA:") ? "S&P 500" : (k && k.metoda && k.metoda.kurs && k.metoda.kurs.indeks) || "WIG20";
+        const wyn = DZ.wyniki(l, karty, IX, indeks), dojrz = wyn.filter((x) => x.dni >= 182).length, gr = DZ.grupy(wyn).filter((g) => g.tak.n || g.przeciw.n);
+        const st = (s) => s.n ? `${s.n} · ${pr1(s.nad)}${s.bije != null ? ` <small class="mut">(${Math.round(s.bije * 100)}% bije indeks)</small>` : ""}` : '<span class="mut">–</span>';
+        const co = (x) => [x.obs ? (x.obs === "obserwuj" ? "obserwuj" : "nie obserwuj") : "", x.pot != null ? `potencjał ${x.pot}/5` : "", x.miejsce != null ? `miejsce ${x.miejsce}` : "", x.ai10 != null ? `miękka ${x.ai10}/10` : "", x.decyzja ? `raport: ${x.decyzja}` : ""].filter(Boolean).join(", ") || "–";
+        el.innerHTML = `<p class="male">${l.length} prognoz AI dla ${idsL.length} spółek, z ceną: ${wyn.length}; starszych niż pół roku: <b>${dojrz}</b>. ${dojrz < 40 ? '<span class="mut">Za mało, żeby coś wnioskować — wyniki poniżej to na razie szum. Wiarygodnie: ≥ 20 prognoz w każdej grupie, starszych niż 6–12 miesięcy.</span>' : ""}</p>
+          ${gr.length ? `<div class="tabela-wrap"><table><thead><tr><th>Co AI powiedziało</th><th>Chwaliło: liczba · mediana względem indeksu</th><th>Ganiło: liczba · mediana względem indeksu</th></tr></thead><tbody>
+            ${gr.map((g) => `<tr><td>${esc(g.nazwa)}</td><td>${st(g.tak)}</td><td>${st(g.przeciw)}</td></tr>`).join("")}</tbody></table></div>
+            <p class="mut male">AI ma sens, jeśli „chwaliło” wypada wyraźnie lepiej niż „ganiło” — i tak przez kolejne kwartały. Mediana zmiany kursu od tygodnia odpowiedzi do ostatniego notowania, minus zmiana indeksu (S&amp;P 500, dla GPW indeks spółki).</p>` : ""}
+          <details><summary>Wszystkie prognozy (${wyn.length})</summary><div class="tabela-wrap"><table><thead><tr><th>Data</th><th>Spółka</th><th>Model</th><th>Co powiedziało AI</th><th class="n">Kurs od tamtej pory</th><th class="n">Względem indeksu</th></tr></thead><tbody>
+            ${wyn.slice().sort((a, b) => b.data.localeCompare(a.data)).map((x) => `<tr><td>${esc(x.data)}</td><td>${esc(x.id.split(":")[1])}</td><td>${esc(x.model)}</td><td class="male">${esc(co(x))}</td><td class="n">${pr1(x.r)}</td><td class="n">${pr1(x.nad)}</td></tr>`).join("")}</tbody></table></div></details>`;
+    }
 
     // ---- zadanie zbiorcze dla AI (plik): wybrane spółki → plik zadania → plik wyników rozdzielony na spółki ----
     const ZAKRES_TXT = { kurs: "co widzi rynek + sentyment", miekka: "analiza miękka + sentyment", pelna: "analiza miękka + co widzi rynek + sentyment" };
@@ -206,7 +229,7 @@
               <td class="c-wd" data-l="Metoda">${w ? pill(WERDYKT, w.wd) : '<span class="mut">–</span>'}</td><td class="n" data-l="Kurs 6 m">${w && ok(w.r6) ? pct(w.r6) : "–"}</td>
               <td data-l="Najbliżej (r)">${top(e.t) || '<span class="mut">–</span>'}</td></tr>`;
         }).join("");
-        return `<h4>Ranking AI${(x.ranking || []).length ? "" : " — model nie podał rankingu"}</h4>
+        return `<h4>Ranking AI${(x.ranking || []).length ? "" : " — model nie podał rankingu"} <small class="mut">(opinia modelu, niesprawdzona — czy trafia, pokaże Dziennik)</small></h4>
           <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="n">#</th><th>Spółka</th><th>Dlaczego (AI)</th><th class="n" title="Potencjał dalszego wzrostu wg AI, 1–5">Pot.</th><th>Nasza metoda</th><th class="n">6 m</th><th title="Spółka z zadania o najwyższej korelacji tygodniowych zmian kursu">Najbliżej (r)</th></tr></thead><tbody>${rows}</tbody></table></div>
           ${x.metodologia ? `<p class="mut male">Kryterium modelu: ${esc(x.metodologia)}</p>` : ""}`;
     }
@@ -345,7 +368,7 @@
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
         const wszystkie = top.every((w) => ZAD.wybrane(localStorage).includes(rynek + ":" + w.t));
         return `<p class="male"><button class="link" data-zad-lista="${rynek}" data-zaznacz="${wszystkie ? "0" : "1"}">${wszystkie ? "Odznacz listę w zadaniu AI" : `Zaznacz całą listę do zadania AI (${top.length})`}</button></p>
-          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th title="Do zadania zbiorczego dla AI">AI</th><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
+          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="c-zad" title="Do zadania zbiorczego dla AI">AI</th><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
             const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
             const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
             return `<tr class="${otwarte.id === rynek + ":" + w.t && rozwSekcja === "mom-" + rk ? "prz-otw" : ""}">${zazn(rynek + ":" + w.t)}<td data-l="#">${i + 1}</td>

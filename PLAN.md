@@ -111,6 +111,12 @@ analityków / liczba akcji / SMA10 / ceny scenariuszy, przepisane pola wejściow
 prompt „dopytaj o braki” do tego samego czatu (uzupełnienie łączy się z poprzednią odpowiedzią); w Analizie „Podsumowanie analizy zbiorczej” z naszą
 macierzą korelacji tygodniowych zmian kursu (52 tygodnie).
 
+### ⏸ Grudzień 2026: warstwa AI zamrożona
+
+Użytkownik: „nie za dużo? … nie chcę tracić czasu ani tokenów”. Nie dobudowujemy nic do AI (etapy 4–5 i dalsze czekają), dopóki dziennik w Analizie
+(„Dziennik: czy AI trafia?”, zapis automatyczny) nie pokaże, że spółki chwalone przez AI wypadają lepiej niż ganione — ≥ 20 prognoz w grupie, starszych
+niż 6–12 miesięcy. Codziennie: analiza miękka na karcie (krok 5) tylko dla krótkiej listy i portfela, raz na kwartał. Zadanie zbiorcze wstrzymane.
+
 ### Etap 4. Ocena łączna „czy jeszcze wchodzić”
 
 Proste, jawne reguły zamiast czarnej skrzynki:

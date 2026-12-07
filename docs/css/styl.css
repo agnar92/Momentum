@@ -459,3 +459,8 @@ table.kor td.kor-d { background: var(--karta2); color: var(--tekst2); }
 .kor-leg i { display: inline-block; width: 70px; height: 10px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--s2) 70%, var(--karta)), var(--karta)); border: 1px solid var(--linia); }
 .kor-leg i.poz { background: linear-gradient(90deg, var(--karta), color-mix(in srgb, var(--s1) 70%, var(--karta))); }
 #zad-zakres { max-width: 100%; }
+/* zadanie zbiorcze wstrzymane (użytkownik, grudzień 2026: „nie mogę tego zmusić do działania, nie chcę tracić czasu ani tokenów”) — kolumny i przyciski
+   wyboru ukryte; kod zostaje, żeby dało się wrócić (usuń te reguły) */
+.c-zad, button[data-zad-lista], button.zad-btn, #skan-zad { display: none !important; }
+.zad-wstrzymane > summary { cursor: pointer; }
+.prz-jak { background: var(--karta2); border-radius: 12px; padding: 10px 14px; max-width: 980px; }

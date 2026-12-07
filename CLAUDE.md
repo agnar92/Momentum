@@ -326,6 +326,22 @@ trailing commas, `AI.oczysc` fallback; a shorter ranking only adds reasons in pl
 ask for a smaller package, plain text → ask for a .json file, JSON without stocks → which fields it has). „Jeszcze bez wyniku” counts answers of that
 model saved from earlier packages.
 
+## AI layer FROZEN + forward-test journal (user, Dec 2026)
+
+User agreed: „nie za dużo?” → 1) freeze the AI layer: NO new AI fields, prompts or AI-driven features until the journal shows the AI ratings predict
+anything; 2) measure instead of building; 3) simple daily work: soft analysis on the card (step 5) only for the krótka lista and the portfolio, once a
+quarter after reports; 4) AI = assistant that collects facts with sources, never the decision („nie chcę tracić czasu ani tokenów”). Journal:
+`docs/js/dziennik.js` (window.DZ, tests `tests/js/dziennik.test.js`), localStorage `fundamenta_dziennik_v1` {"id|model|data|zr": {id, model, data,
+zr miekka / kurs / raport, ai10 (AI's own soft „tak” points), obs, pot, miejsce, decyzja}} — filled automatically on every Analiza render from
+`fundamenta_analiza_v1` (`AI.odpowiedzi`, `AI.kursy` osobno) and `fundamenta_przeglad_v1` decisions (`DZ.zWpisu` → `DZ.dopisz`, existing keys never
+overwritten, nothing deleted, so a newer answer of the same model keeps the old prediction); `DZ.wyniki` = price change from the weekly close ≤ answer
+date (card `ceny`) to the last close, minus the index (S&P 500; GPW = card `metoda.kurs.indeks`, indeksy.json); `DZ.grupy` = praised vs criticised
+(obserwuj / nie, potencjał 4–5 / 1–2, ranking 1–3 / rest, soft AI ≥ 7 / ≤ 4, raport dokup / sprzedaj): n, median vs index, % beating it. Analiza
+section `#prz-dz` „Dziennik: czy AI trafia?” (reliable only with ≥ 20 per group older than 6–12 months). The batch task section `#prz-zad` moved to the
+bottom inside a closed `<details>` („wstrzymane”; loaded results, summary and correlation stay); selection UI hidden by CSS (`.c-zad`,
+`[data-zad-lista]`, `.zad-btn`, `#skan-zad` — remove those rules to bring it back). Analiza intro box `.prz-jak` = the 4 rules; AI ranking labelled
+„opinia modelu, niesprawdzona”.
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),
