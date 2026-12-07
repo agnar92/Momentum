@@ -334,6 +334,18 @@ NASDAQ_SEKTORY = {"Finance": "Financial", "Health Care": "Healthcare", "Consumer
                   "Basic Materials": "Basic Materials"}
 
 
+# Nie akcje zwykłe spółki (użytkownik, grudzień 2026: „wyrzuć obligacje”): obligacje / noty, akcje uprzywilejowane, warranty, prawa, jednostki
+# hybrydowe. Zostają ADR-y (także na akcje uprzywilejowane, np. ITUB — to główny papier spółki) i jednostki spółek komandytowych (MPLX, BEP).
+NIE_AKCJE = re.compile(r"\b(notes?|debentures?|bonds?|preferred|preference|warrants?|rights|tangible equity units?|corporate units?)\b", re.I)
+ADR = re.compile(r"american depositary|\bADR\b", re.I)
+
+
+def nie_akcja(nazwa):
+    """Czy instrument z listy Nasdaq to papier dłużny lub inny niż akcje zwykłe / ADR / jednostki spółki komandytowej."""
+    n = nazwa or ""
+    return bool(NIE_AKCJE.search(n)) and not ADR.search(n)
+
+
 def nasdaq_lista():
     """Wszystkie spółki z giełd USA (NYSE, Nasdaq, AMEX) z kapitalizacją, w formacie wierszy Finviz (kapitalizacja w mln USD).
     Spółki z sektorem „Miscellaneous” lub bez sektora dostają sektor z kart / yfinance później; tu zostają bez wykluczenia."""
@@ -349,6 +361,9 @@ def nasdaq_lista():
         except ValueError:
             continue
         if mc <= 0 or cena <= 0:
+            continue
+        if nie_akcja(x.get("name")):
+            out[t] = dict(ticker=t, nie_akcja=True, marketCap=0)    # znacznik: usuwany też z wierszy odtworzonych z kart
             continue
         out[t] = dict(ticker=t, company=(x.get("name") or t).replace(" Common Stock", "").replace(" Class A", "").strip(),
                       sector=NASDAQ_SEKTORY.get(x.get("sector") or ""), industry=x.get("industry") or None, country=x.get("country") or None,
@@ -395,11 +410,11 @@ def dolacz_nasdaq(fv, nq, mapa=None, profil=None, log=print):
     `profil(tickery)` → {t: info yfinance}: sektor i prognozowane C/Z (zamiast sektora Nasdaq)."""
     if len(nq) < 3000:
         return fv
-    fv = dict(fv)
+    fv = {t: r for t, r in fv.items() if not (nq.get(t) or {}).get("nie_akcja")}
     ciki = {mapa.get(t) for t in fv if mapa and mapa.get(t)}
     nowe = []
     for t, r in sorted(nq.items(), key=lambda kv: -kv[1]["marketCap"]):
-        if t in fv or r["marketCap"] < MIN_MCAP_M:
+        if t in fv or r.get("nie_akcja") or r["marketCap"] < MIN_MCAP_M:
             continue
         cik = mapa.get(t) if mapa else None
         if mapa is not None and not cik:

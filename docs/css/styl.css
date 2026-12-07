@@ -346,3 +346,7 @@ a:has(> .miekka) { text-decoration: none; }
 .prz-blok { background: var(--karta2); border-radius: 12px; padding: 10px 14px; } .prz-blok h4 { margin: 0 0 6px; } .prz-blok ul { margin: 0; padding-left: 18px; }
 .prz-n { font-size: 12px; font-weight: 700; color: var(--akcent-t); }
 .prz-prompt { margin-top: 18px; } .prz-prompt textarea { width: 100%; }
+.ai-dec { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.ai-dec button { font-size: 13px; padding: 4px 12px; }
+.ai-dec button[data-dec$=":tak"] { border-color: var(--dobry); color: var(--dobry); }
+.ai-dec button[data-dec$=":nie"] { border-color: var(--zly); color: var(--zly); }

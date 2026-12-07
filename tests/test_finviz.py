@@ -47,3 +47,18 @@ def test_dolacz_nasdaq_uzupelnia_liste_po_kapitalizacji():
     assert set(out) == {"GOOGL", "V", "NEW"}
     assert out["V"]["sector"] == "Financial" and out["V"]["forwardPE"] == 25.0
     assert [r["ticker"] for r in spolki.wybierz(out)] == ["GOOGL", "V", "NEW"]       # wszystkie sektory, próg 2 mld
+
+
+def test_nie_akcja_wyrzuca_obligacje_zostawia_adr_i_jednostki():
+    import spolki
+    for n in ("Brookfield Infrastructure Corporation 5.000% Subordinated Notes due 2081", "Algonquin Power & Utilities Corp. 6.200% Fixed-to-Floating Subordinated Notes",
+              "AGNC Investment Corp. Depositary Shares, each representing a 1/1000th interest in a share of 7.75% Series G Preferred Stock",
+              "Core Scientific, Inc. Tranche 2 Warrants", "PPL Corporation 2026 Corporate Units", "Entergy New Orleans First Mortgage Bonds"):
+        assert spolki.nie_akcja(n), n
+    for n in ("Itau Unibanco Banco Holding SA American Depositary Shares (Each repstg 500 Preferred shares)", "MPLX LP Common Units Representing Limited Partner Interests",
+              "Apple Inc. Common Stock", "Brookfield Renewable Partners L.P."):
+        assert not spolki.nie_akcja(n), n
+    fv = {"BIPJ": dict(ticker="BIPJ", marketCap=3_000), "A": dict(ticker="A", marketCap=30_000)}     # zapas z kart: obligacja z dawnej karty
+    nq = {f"X{i}": dict(ticker=f"X{i}", marketCap=1_000, price=10.0) for i in range(3000)}
+    nq["BIPJ"] = dict(ticker="BIPJ", nie_akcja=True, marketCap=0)
+    assert set(spolki.dolacz_nasdaq(fv, nq, {}, log=lambda *_: None)) == {"A"}
