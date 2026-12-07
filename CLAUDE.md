@@ -278,46 +278,23 @@ Normalized kurs item: `kat` (potwierdzony = model says so AND an http link), `fu
 phase), „Ryzyka końca ruchu” (AI numbers vs ours, ⚠ when > 5 % / 2 pp apart); `kursSkrot` adds potencjal (median), kat, obserwuj count. The card shows
 kurs answers even without a soft analysis.
 
-## Zbiorcza analiza AI przez plik (`docs/js/zadanie.js`, window.ZAD, tests `tests/js/zadanie.test.js`)
+## Reverted AI extras (user, Dec 2026)
 
-User, Dec 2026: „generujmy jakiś plik json … z tych promptów i poprośmy AI o zrobienie z tego planu (listy do przeanalizowania)”, „chcę zbiorczo robić
-te momentum”. Selection `fundamenta_zadanie_wybor_v1` ["USA:T", …] (device setting in `KOPIA.USTAWIENIA`): button „AI” next to ★ in the scanner (bar
-`#skan-zad` → Analiza), column „AI” checkboxes in every Analiza table + „Zaznacz całą listę” per top-10. Analiza section `#prz-zad`: `ZAD.zbuduj(spolki,
-dzis)` = task file `fundamenta-zadanie-<id>.json` {typ "zadanie_ai", zadanie id, jak_pracowac (plan first, packages ≤ `PACZKA` 5 kurs-only / 3 with
-soft analysis, „dalej” between packages, final downloadable `fundamenta-wyniki-<id>.json` with ranking), zasady / pola ONCE (from
-`AI.czescMiekka(...).czesci` {miekka, kurs, sentyment}), format_odpowiedzi, spolki [{ticker, rynek, nazwa, zakres (JSON parts), opis, kurs,
-moja_metoda, niespelnione, moje_twarde_dane}]}; zakres auto = top-10 or current soft analysis → kurs + sentyment, else soft analysis (+ kurs when
-`AI.rozjazd`), or forced for all (`mom.zakres`). `ZAD.wiadomosc(z, zTekstem)` = chat message (with the whole task as text for phones) with an explicit
-„CO MASZ MI ODDAĆ” block (also `co_oddac` in the file): plan as text, then every package as a DOWNLOADABLE FILE `fundamenta-wyniki-<id>-pN.json` made with
-the file / code tool (fallback: one ```json block), final `fundamenta-wyniki-<id>.json`, no prose summaries (user, Dec 2026: „model GPT musi to oddać w
-pliku … zawsze musisz napisać, co chcesz dostać w zamian” — EVERY prompt must state exactly what to return and in what form); the results input takes
-several files at once. Tasks remembered
-in `fundamenta_zadania_v1` (last 10). Results: file or pasted packages → `ZAD.rozdziel` (all JSON objects with „spolki”, matched to the task's stocks
-by ticker / rynek / .US .WA suffix, ranking → `miejsce`, `brak` / `obce`) → `AI.dodajOdpowiedz` per stock (with „oceny” = soft analysis, else ai_kurs).
-Analiza: the detail opens INLINE under the clicked row (`tr.prz-rozw`, „Analizuj ▼ / Zwiń ▲”; user: „zamiast pokazywać na dole panel … rozwiń w
-liście”), hash = market:ticker, `otwarte.sekcja` = pf / obs / mom-usa / mom-gpw.
-Tło i powiązania (user, Dec 2026: „wychwycić niuanse zależności jak między ASML i półprzewodnikami oraz Nvidią i AVGO … tło w postaci relacji … nastroje
-rynkowe”): the task file asks a top-level `tlo` (`TLO_ZASADY` / `TLO_POLA`: podsumowanie, nastroje {rynek, sektory}, tematy [{temat, spolki, faza rośnie /
-szczyt / słabnie, wplyw, co_by_zakonczylo}], relacje [{a, b, typ dostawca / klient / konkurent / partner, opis, sila, zrodlo}], koncentracja [{spolki,
-czynnik}]) per package and complete after the last one → `ZAD.normTlo` / `scalTlo` (later package wins), `ZAD.zapiszTlo` → `fundamenta_tlo_v1`
-{"<zadanie>|<model>": {zadanie, model, data, tlo, spolki}} (last 10); `ZAD.tloHTML` in Analiza (`#prz-zad`, newest open) and on the card step 5
-(`ZAD.tloSpolki(st, T)` = relations / themes / concentration with that ticker, box `.tlo-box`; spolka.html loads zadanie.js). Informational, never the verdict.
-Comparison + more data (user, Dec 2026, after the first GPT-6 file had no tlo, a ranking without reasons and nulls in targets / share counts / SMA10 /
-scenario prices: „nie widzę … podsumowania, co jest lepszą inwestycją … czy coś na coś wpływa … prompty są za ogólne … wykorzystajmy AI maksymalnie”):
-task file `wersja` 2 adds `wymagania` (`ZAD.WYMAGANIA`: one named aggregator beats null, where to find analyst targets / share counts (10-Q cover) /
-SMA10 (computed with code) / insiders / report dates, scenario prices = close × (1 + %), ≥ 5 news, no echo of input fields) and top-level
-`porownanie` (`PORO_ZASADY` / `PORO_POLA`: kryterium, podsumowanie, najlepsze 3 [{ticker, dlaczego, przewaga_nad, glowne_ryzyko, co_musi_sie_stac,
-do_kiedy}], najslabsze, wplywy [{z, na, kierunek razem / przeciwnie, sila, mechanizm, sygnal, przyklad, zrodlo}], rozne_zrodla, wspolne_ryzyka);
-`ranking` = [{ticker, miejsce, dlaczego}] of ALL stocks (old string lists still read, `ZAD.rankingZ`). `rozdziel` drops echoed input fields
-(`bezEcha`: nazwa, opis, … and `*_wejsciowe`), returns porownanie (`normPor` / `scalPor`), ranking, metodologia, uwagi, `uzupelnienie`.
-`fundamenta_tlo_v1` records now also hold porownanie, ranking, metodologia, uwagi (`zapiszTlo`; a shorter ranking only adds reasons).
-Follow-up: `ZAD.braki(odp)` lists missing fields per stock, `ZAD.dopytaj(rec, braki, dzis)` = prompt for the SAME chat asking only for the gaps
-(+ ranking reasons / porownanie / tlo when missing) → file `fundamenta-wyniki-<id>-uzup.json` with `"uzupelnienie": true`; on import
-`ZAD.scalZWpisem` deep-merges it into that model's previous answer (`scalOdp`: empty / „brak źródła” never overwrite). Analiza section
-„Podsumowanie analizy zbiorczej” (`zbiorczaSekcja` in przeglad-widok.js, newest open): missing-data box + „Kopiuj prompt: dopytaj o braki”, AI
-ranking table (reason, else grey co_widzi_rynek / soft score; potencjał, our verdict, 6 m, most correlated peer), porównanie (`ZAD.porHTML`, our r next
-to each AI influence pair), OUR correlation matrix of weekly log returns over 52 weeks from the cards' `ceny` (`ZAD.korelacje` / `ZAD.pary`, null under
-20 common weeks; diverging --s2 / surface / --s1 cells with numbers and data-tip), tło, model notes. Card step 5 box adds the AI rank and influences.
+User: „cofnij te wszystkie fanaberie … to co mieliśmy wcześniej bez tych zbiorczych analiz, a pojedyncze analizowanie punktu 5 i 6 w raportach i ta analiza
+momentum i karta analizy”. The code went back to the state of PR #508: REMOVED the batch AI task file (zadanie.js: packages, tło, porównanie, correlation
+matrix, dopytaj), the inline row detail in Analiza, the „Dziennik: czy AI trafia?” journal (dziennik.js), the „Przegląd” queue / short prompts / decisions
+(kwartal.js) and the scanner explanations of lost points. KEPT: soft analysis per stock on the card (steps 5 and 6), the Analiza tab (trzymać / dokupić /
+sprzedać per stock), momentum top 10 USA / GPW with the „co widzi rynek” prompt and hard movement data, the ⇅ data copy. Do not bring these back unasked.
+
+Porównanie potwierdzonych — a NEW explicit request after the revert (user, Dec 2026: „jak przeanalizuję i będę miał listę potwierdzonych, daj mi prompt do oceny
+tych wybranych w celach sugestii tylko … zbieranie danych, których nie możemy analizować przez raporty; każda wiedza o firmie jest kluczowa”): scanner `#porow`
+(`<details>` under the `#potw` table) — `AI.promptPotwierdzone(spolki, rynek, dzis)` = ONE prompt for the confirmed stocks shown (current filters) with our numbers
+(verdict, Warunki, the user's soft score, valuation, CAGR, 6 / 12 m, sell signals, risk markers) asking for facts NOT in financial statements (`AI.DANE_SPOZA`:
+market position, customers, backlog, pricing power, products, management, insiders, consensus + 3-month revisions, short interest, institutions, legal, news,
+dates, employee / customer opinions, other; each with date + link, else „brak źródła”), red flags and `sugestia_kolejnosci` [{ticker, miejsce, dlaczego, za,
+przeciw, glowne_ryzyko, co_sprawdzic, pewnosc}]; JSON only. `AI.porownanie(tekst)` parses, `AI.porownanieHTML` renders (order table next to our position,
+collapsible facts per stock). One answer per market in `fundamenta_porownanie_v1` {USA: {tekst, tickery, zapisano}}; „lista się zmieniła” when the confirmed set
+changed. SUGGESTION ONLY — never changes the verdict, points or list order; no position count / size / exits.
 
 ## Next work (`PLAN.md`)
 

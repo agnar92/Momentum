@@ -79,15 +79,9 @@
 
     const link = (r) => `spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}`;
     const zAI = '<span class="ai-zn" title="Liczby przepisane przez AI z raportów — sprawdź źródła na karcie">dane z AI</span>';
-    // zaznaczenie do zadania zbiorczego (plik dla AI) i rozwinięcie analizy pod wierszem
-    // (użytkownik, grudzień 2026: „zamiast pokazywać na dole panel to może rozwiń w liście tę analizę”)
-    let otwarte = { id: "", sekcja: "" }, rozwSekcja = "";
-    const zazn = (idx) => `<td class="c-zad" data-l="Do zadania AI"><input type="checkbox" data-zad="${esc(idx)}"${ZAD.wybrane(localStorage).includes(idx) ? " checked" : ""} aria-label="Dodaj do zadania AI" title="Dodaj do zadania zbiorczego dla AI"></td>`;
-    const btnAnalizuj = (idx, sekcja) => { const ot = otwarte.id === idx && rozwSekcja === sekcja; return `<button class="${ot ? "" : "glowny"}" data-otworz="${esc(idx)}" data-sekcja="${sekcja}" aria-expanded="${ot}">${ot ? "Zwiń ▲" : "Analizuj ▼"}</button>`; };
-    const rozwiniecie = (r, sekcja, kol) => r && otwarte.id === id(r.p) && rozwSekcja === sekcja ? `<tr class="prz-rozw"><td colspan="${kol}" class="c-szer">${szczegoly(r)}</td></tr>` : "";
-    function wierszHTML(r, sekcja) {
+    function wierszHTML(r) {
         const o = r.kk && r.kk.metoda, syg = o ? o.sprzedaz.filter((c) => c.s === "nie").length : 0;
-        return `<tr class="${otwarte.id === id(r.p) && rozwSekcja === sekcja ? "prz-otw" : ""}">${zazn(id(r.p))}
+        return `<tr>
               <td class="firma c-firma">${r.kk ? `<a href="${link(r)}"><b>${esc(r.kk.n || r.p.t)}</b></a>` : `<b>${esc(r.p.n || r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}${r.k ? "" : " · spoza listy"}</small></td>
               ${r.p.obs ? "" : `<td class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}" data-l="Wynik">${pct(r.wynik)}</td>
               <td data-l="Waga">${r.waga ? pct(r.waga, 1, false) : "–"}</td>`}
@@ -95,211 +89,23 @@
               <td data-l="AI">${konsensus(r.ag)}</td>
               <td data-l="Analiza">${lp(STAN, r.st)}</td>
               <td data-l="Analiza miękka">${miekkaHTML(r)}</td>
-              <td class="c-gw">${btnAnalizuj(id(r.p), sekcja)}${r.p.obs ? ` <button class="link" data-usun-obs="${esc(id(r.p))}" aria-label="Usuń z listy">usuń</button>` : ""}</td></tr>${rozwiniecie(r, sekcja, r.p.obs ? 7 : 9)}`;
+              <td class="c-gw"><button class="glowny" data-otworz="${esc(id(r.p))}">Analizuj</button>${r.p.obs ? ` <button class="link" data-usun-obs="${esc(id(r.p))}" aria-label="Usuń z listy">usuń</button>` : ""}</td></tr>`;
     }
     async function render() {
         const wsz = await dane(), w = wsz.filter((r) => !r.p.obs), wo = wsz.filter((r) => r.p.obs && !r.p.mom);
-        otwarte.id = decodeURIComponent(location.hash.slice(1));
-        // w której tabeli rozwinąć: tam, gdzie kliknięto, inaczej w pierwszej, która ma tę spółkę
-        const sekcje = [["pf", w], ["obs", wo], ["mom-usa", topMom("USA").map((x) => ({ p: { t: x.t, market: "USA" } }))], ["mom-gpw", topMom("GPW").map((x) => ({ p: { t: x.t, market: "GPW" } }))]];
-        const maja = sekcje.filter(([, l]) => l.some((x) => id(x.p) === otwarte.id)).map(([k]) => k);
-        rozwSekcja = maja.includes(otwarte.sekcja) ? otwarte.sekcja : maja[0] || "";
         momHTML(wsz);
-        await zadHTML(wsz);
-        $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th title="Do zadania zbiorczego dla AI">AI</th><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map((x) => wierszHTML(x, "obs")).join("")}</tbody></table></div>` : "";
+        $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map(wierszHTML).join("")}</tbody></table></div>` : "";
         const n = w.length, akt = w.filter((r) => r.st === "ok").length, dosp = w.filter((r) => r.ag && ["sprzedaj", "czesc"].includes(r.ag.decyzja)).length;
         $("prz-podsum").innerHTML = `
           <div class="liczba"><small>Spółki w portfelu</small><b>${n}</b></div>
           <div class="liczba"><small>Aktualna analiza AI</small><b>${akt} / ${n}</b></div>
           <div class="liczba"><small>AI: sprzedaj lub sprzedaj część</small><b class="${dosp ? "minus" : ""}">${dosp}</b></div>
           <div class="liczba"><small>Spoza listy skanera</small><b>${w.filter((r) => !r.k).length}</b></div>`;
-        if (!n) $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>';
-        else $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th title="Do zadania zbiorczego dla AI">AI</th><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map((x) => wierszHTML(x, "pf")).join("")}</tbody></table></div>`;
-        if (przewin) { przewin = false; const el = document.querySelector(".prz-otw"); if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 30); }
+        const wybr = decodeURIComponent(location.hash.slice(1)), r = wsz.find((x) => id(x.p) === wybr);
+        if (r) szczegoly(r); else $("prz-szczegoly").hidden = true;
+        if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>'; return; }
+        $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map(wierszHTML).join("")}</tbody></table></div>`;
     }
-    let przewin = false;
-
-    // ---- zadanie zbiorcze dla AI (plik): wybrane spółki → plik zadania → plik wyników rozdzielony na spółki ----
-    const ZAKRES_TXT = { kurs: "co widzi rynek + sentyment", miekka: "analiza miękka + sentyment", pelna: "analiza miękka + co widzi rynek + sentyment" };
-    let zadInfo = "", zadOst = null;
-    const wiersz = (idx) => { const [rk, t] = idx.split(":"); return (wiersze[rk] || []).find((w) => w.t === t) || null; };
-    async function zadSpolki(wsz) {
-        const ids = ZAD.wybrane(localStorage);
-        const k = await Promise.all(ids.map((idx) => { const [market, t] = idx.split(":"); const r = wsz.find((x) => id(x.p) === idx); return r ? Promise.resolve(r.kk) : karta({ t, market }); }));
-        return ids.map((idx, i) => {
-            const [rynek, t] = idx.split(":"), kk = k[i], w = wiersz(idx), o = kk && kk.metoda;
-            const wTopie = topMom(rynek).some((x) => x.t === t), st = AI.stan(miekkie()[idx], (w && w.kw) || ostKw(kk));
-            const zakres = mom.zakres === "kurs" || mom.zakres === "pelna" ? mom.zakres : wTopie || st.s === "ok" ? "kurs" : AI.rozjazd(o) ? "pelna" : "miekka";
-            const rz = (o && AI.rozjazd(o, true)) || (w ? { r6: w.r6 ?? null, r1: w.r1 ?? null, r3: null, werdykt: w.wd || "", slabe: [], ruch: null } : null);
-            const nazwa = (kk && kk.n) || (w && w.n) || t, sek = (kk && kk.sector) || (w && w.s), ind = (kk && kk.industry) || (w && w.ind);
-            const sk = (o && o.skaner) || [], v = (j) => sk[j] && ok(sk[j].v) ? sk[j].v : null;
-            const fakty = [ok(v(0)) ? `przychody na akcję rosły średnio ${pct(v(0))} rocznie przez 5 lat` : "", ok(v(1)) ? `EBIT na akcję ${pct(v(1))} rocznie` : ""].filter(Boolean).join(", ");
-            return { id: idx, t, rynek, nazwa, zakres, rz, w_portfelu: pozycje.some((p) => id(p) === idx), stan: st.s,
-                opis: `${nazwa} (${t}, ${rynek === "GPW" ? "GPW" : "giełda USA"}${sek ? ", sektor " + sek : ""}${ind ? " / " + ind : ""}${kk && kk.www ? ", " + kk.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}` };
-        });
-    }
-    async function zadHTML(wsz) {
-        const l = await zadSpolki(wsz), ile = (z) => l.filter((x) => x.zakres === z).length;
-        const paczki = Math.ceil(ile("kurs") / ZAD.PACZKA.kurs) + Math.ceil((l.length - ile("kurs")) / ZAD.PACZKA.pelna);
-        $("prz-zad-tresc").innerHTML = `${l.length ? `<div class="zad-lista">${l.map((x) => `<span class="zad-chip"><b>${esc(x.t)}</b> ${esc(x.nazwa !== x.t ? x.nazwa : "")} <small class="mut">${x.rynek} · ${ZAKRES_TXT[x.zakres]}${x.w_portfelu ? " · w portfelu" : ""}</small> <button class="link" data-zad-usun="${esc(x.id)}" aria-label="Usuń ${esc(x.t)} z zadania">✕</button></span>`).join("")}</div>
-            <p class="male"><label>Zakres <select id="zad-zakres">
-              <option value="auto"${!mom.zakres || mom.zakres === "auto" ? " selected" : ""}>automatycznie: lista top 10 i spółki z aktualną analizą — tylko co widzi rynek; pozostałe — pełna analiza miękka</option>
-              <option value="kurs"${mom.zakres === "kurs" ? " selected" : ""}>wszystkie: tylko co widzi rynek + sentyment (szybko, paczki po ${ZAD.PACZKA.kurs})</option>
-              <option value="pelna"${mom.zakres === "pelna" ? " selected" : ""}>wszystkie: pełna analiza miękka + co widzi rynek (paczki po ${ZAD.PACZKA.pelna})</option></select></label>
-              <span class="mut"> · ${l.length} spółek, ok. ${paczki} ${paczki === 1 ? "paczka" : paczki < 5 ? "paczki" : "paczek"} (każda po Twoim „dalej”)</span></p>
-            <p><button class="glowny" id="zad-pobierz">Pobierz plik zadania</button> <button id="zad-kopiuj">Kopiuj wiadomość do czatu</button>
-              <button id="zad-tekst" title="Gdy nie możesz dołączyć pliku (np. na telefonie): wiadomość i całe zadanie jako jeden tekst">Kopiuj zadanie jako tekst</button>
-              <button class="link" id="zad-wyczysc">Wyczyść wybór</button> <span class="mut male" id="zad-kop"></span></p>
-            <p class="mut male">1. Pobierz plik i dołącz go w czacie modelu z wyszukiwaniem w sieci, 2. wklej wiadomość, 3. po planie i każdej paczce pisz „dalej”, 4. model oddaje każdą paczkę jako plik <code>fundamenta-wyniki-…-p1.json</code>, a na końcu plik ze wszystkimi spółkami — wczytaj pliki poniżej (kilka naraz) albo wklej JSON z czatu.</p>`
-            : '<p class="mut">Nic nie zaznaczono. Zaznacz spółki w kolumnie „AI” tabel poniżej („Zaznacz całą listę” przy top 10) albo przyciskiem „AI” w skanerze.</p>'}
-          <details class="prz-prompt zad-wyniki"${zadInfo ? " open" : ""}><summary>Wczytaj wyniki od AI (plik albo wklejone paczki)</summary>
-            <p class="male"><input type="file" id="zad-plik" accept=".json,application/json,text/plain" multiple> (możesz zaznaczyć kilka plików paczek naraz) albo wklej odpowiedź (może być kilka paczek naraz):</p>
-            <textarea class="ai" id="zad-odp" placeholder='{"zadanie": "Z…", "model": "…", "spolki": [{"ticker": "…", "rynek": "USA", …}]}'></textarea>
-            <p><label class="male">Model <input id="zad-model" type="text" placeholder="np. ChatGPT 5 Thinking" style="width:220px"></label>
-              <button class="glowny" id="zad-wczytaj">Dodaj wyniki</button></p>
-            <p class="blad" id="zad-blad" hidden></p><p class="male plus" id="zad-wynik">${esc(zadInfo)}</p>
-          </details>${await zbiorczaSekcja()}`;
-        return l;
-    }
-    // tło rynkowe i powiązania z ostatnich analiz zbiorczych (najnowsza rozwinięta)
-    const linkuj = (t) => { const rk = ["USA", "GPW"].find((x) => (wiersze[x] || []).some((w) => w.t === t)); return rk ? `spolka.html?t=${encodeURIComponent(t)}&r=${rk.toLowerCase()}` : ""; };
-    // podsumowanie analiz zbiorczych (użytkownik, grudzień 2026: „nie widzę żadnego panelu z informacjami o korelacji … podsumowania, co jest lepszą
-    // inwestycją z przebadanych i czy coś na coś wpływa … wykorzystajmy AI maksymalnie”): ranking AI z uzasadnieniem, porównanie, nasza korelacja kursów,
-    // tło, braki w odpowiedzi + prompt „dopytaj o braki”
-    const brakiZapisu = (x) => {
-        const b = {};
-        (x.spolki || []).forEach((idx) => { const o = ZAD.odpModelu(miekkie()[idx], x.model); b[idx] = o ? ZAD.braki(ZAD.czytajJSON(o.tekst)) : [{ pole: "całość", co: "brak odpowiedzi dla tej spółki" }]; });
-        return b;
-    };
-    const kolorR = (r) => r == null ? "var(--karta2)" : `color-mix(in srgb, var(${r >= 0 ? "--s1" : "--s2"}) ${Math.round(Math.min(1, Math.abs(r)) * 70)}%, var(--karta))`;
-    const r2 = (r) => r == null ? "–" : r.toFixed(2).replace(".", ",").replace("-", "−");
-    async function korelacjaHTML(ids) {
-        if (ids.length < 2) return { html: "", k: null };
-        const kk = await Promise.all(ids.map((idx) => { const [market, t] = idx.split(":"); return karta({ t, market }); }));
-        const serie = ids.map((idx, i) => ({ t: idx.split(":")[1], d: ((kk[i] || {}).ceny || {}).d || [], c: ((kk[i] || {}).ceny || {}).c || [] }));
-        const bez = serie.filter((x) => x.d.length < 21).map((x) => x.t), sr = serie.filter((x) => x.d.length >= 21);
-        if (sr.length < 2) return { html: "", k: null };
-        const k = ZAD.korelacje(sr, 52), pr = ZAD.pary(k);
-        const sr0 = pr.length ? pr.reduce((a, x) => a + x.r, 0) / pr.length : null;
-        const tab = `<div class="tabela-wrap"><table class="kor"><thead><tr><th></th>${k.t.map((t) => `<th>${esc(t)}</th>`).join("")}</tr></thead><tbody>${k.t.map((a, i) => `<tr><th>${esc(a)}</th>${k.t.map((b, j) => i === j
-            ? '<td class="kor-d">—</td>'
-            : `<td style="background:${kolorR(k.m[i][j])}" data-tip="${esc(`${a} i ${b}: r = ${r2(k.m[i][j])} (${k.n[i][j]} tygodni)`)}">${r2(k.m[i][j])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-        const p = (l) => l.map((x) => `${esc(x.a)}–${esc(x.b)} <b>${r2(x.r)}</b>`).join(", ");
-        return { k, html: `<h4>Ruszają się razem? Korelacja tygodniowych zmian kursu <small class="mut">(nasze dane, 52 tygodnie)</small></h4>
-          <p class="mut male" style="max-width:820px">r = 1: kursy rosną i spadają w tych samych tygodniach, 0: niezależnie, ujemne: przeciwnie. Wysokie r w kilku spółkach = de facto jedna pozycja. Korelacja nie mówi, co jest przyczyną — mechanizm opisuje AI w „Co na co wpływa”.</p>
-          ${tab}<div class="kor-leg male" aria-hidden="true"><span>−1 przeciwnie</span><i></i><span>0</span><i class="poz"></i><span>+1 razem</span></div>
-          <p class="male">${pr.length ? `Najsilniej razem: ${p(pr.slice(0, 3))}. Najmniej powiązane: ${p(pr.slice(-3).reverse())}. Średnia korelacja par: <b>${r2(sr0)}</b>.` : ""}${bez.length ? ` <span class="mut">Bez notowań w naszych danych: ${esc(bez.join(", "))}.</span>` : ""}</p>` };
-    }
-    async function rankingHTML(x, k) {
-        const l = (x.ranking || []).length ? x.ranking : (x.spolki || []).map((idx) => ({ t: idx.split(":")[1], dlaczego: "" }));
-        if (!l.length) return "";
-        const top = (t) => { if (!k) return ""; const i = k.t.indexOf(t); if (i < 0) return ""; const j = k.m[i].reduce((a, v, jj) => jj !== i && v != null && (a < 0 || v > k.m[i][a]) ? jj : a, -1); return j < 0 ? "" : `${esc(k.t[j])} ${r2(k.m[i][j])}`; };
-        const rows = l.map((e, i) => {
-            const idx = (x.spolki || []).find((s) => s.split(":")[1] === e.t) || "USA:" + e.t, w = wiersz(idx), kur = AI.kursy(miekkie()[idx]).find((y) => y.model === x.model);
-            // bez uzasadnienia w rankingu: co widzi rynek albo propozycja z analizy miękkiej tego modelu (szary tekst = nie z rankingu)
-            const mk = AI.odpowiedzi(miekkie()[idx]).find((y) => y.model === x.model), skr = (v) => v.length > 180 ? v.slice(0, 180) + "…" : v;
-            const zast = kur && kur.co ? skr(kur.co) : mk ? `Analiza miękka: AI ${AI.punkty(mk.n).ai}/10 „tak”${mk.n.wzrost.uzasadnienie ? ". " + skr(mk.n.wzrost.uzasadnienie) : ""}` : "";
-            const dl = e.dlaczego ? esc(e.dlaczego) : zast ? `<span class="mut">${esc(zast)}</span>` : '<span class="mut">–</span>';
-            const u = linkuj(e.t);
-            return `<tr><td class="n" data-l="#">${(x.ranking || []).length ? i + 1 : "–"}</td><td class="c-firma" data-l="Spółka">${u ? `<a href="${esc(u)}"><b>${esc(e.t)}</b></a>` : `<b>${esc(e.t)}</b>`}${w && w.n ? `<br><small class="mut">${esc(w.n)}</small>` : ""}</td>
-              <td class="c-szer" data-l="Dlaczego (AI)">${dl}</td><td class="n" data-l="Potencjał 1–5">${kur && kur.potencjal != null ? kur.potencjal : "–"}</td>
-              <td class="c-wd" data-l="Metoda">${w ? pill(WERDYKT, w.wd) : '<span class="mut">–</span>'}</td><td class="n" data-l="Kurs 6 m">${w && ok(w.r6) ? pct(w.r6) : "–"}</td>
-              <td data-l="Najbliżej (r)">${top(e.t) || '<span class="mut">–</span>'}</td></tr>`;
-        }).join("");
-        return `<h4>Ranking AI${(x.ranking || []).length ? "" : " — model nie podał rankingu"}</h4>
-          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="n">#</th><th>Spółka</th><th>Dlaczego (AI)</th><th class="n" title="Potencjał dalszego wzrostu wg AI, 1–5">Pot.</th><th>Nasza metoda</th><th class="n">6 m</th><th title="Spółka z zadania o najwyższej korelacji tygodniowych zmian kursu">Najbliżej (r)</th></tr></thead><tbody>${rows}</tbody></table></div>
-          ${x.metodologia ? `<p class="mut male">Kryterium modelu: ${esc(x.metodologia)}</p>` : ""}`;
-    }
-    async function zbiorczaSekcja() {
-        const l = ZAD.tla(localStorage);
-        if (!l.length) return "";
-        const wpisy = await Promise.all(l.map(async (x, i) => {
-            const kor = i ? { html: "", k: null } : await korelacjaHTML(x.spolki || []);
-            const b = brakiZapisu(x), nb = Object.values(b).reduce((a, v) => a + v.length, 0), sb = Object.values(b).filter((v) => v.length).length;
-            const bezPor = !x.porownanie, bezTla = !x.tlo, bezRank = !(x.ranking || []).some((e) => e.dlaczego);
-            const brakiTxt = [bezRank ? "uzasadnień rankingu" : "", bezPor ? "porównania spółek" : "", bezTla ? "tła i powiązań" : "", nb ? `${nb} pól przy ${sb} spółkach` : ""].filter(Boolean);
-            return `<details class="tlo-wpis zb-wpis"${i ? "" : " open"}><summary>${esc(x.data)} · ${esc(x.model || "model")}${x.zadanie ? " · " + esc(x.zadanie) : ""} · ${(x.spolki || []).length} spółek</summary>
-              ${brakiTxt.length ? `<div class="prz-uwaga male">W odpowiedzi brakuje: ${esc(brakiTxt.join(", "))}. <button data-dopytaj="${esc(x.zadanie + "|" + x.model)}">Kopiuj prompt: dopytaj o braki</button> <span class="mut" data-dopytaj-info="${esc(x.zadanie + "|" + x.model)}"></span>
-                <details><summary>Lista braków</summary><ul>${Object.entries(b).filter(([, v]) => v.length).map(([k, v]) => `<li><b>${esc(k.split(":")[1])}</b>: ${esc(v.map((y) => y.pole.replace(/^kurs_vs_fundamenty\./, "")).join(", "))}</li>`).join("")}</ul></details>
-                <small class="mut">Wklej prompt w TEN SAM czat (ten sam model), a plik <code>…-uzup.json</code> wczytaj wyżej — uzupełnienie połączy się z poprzednią odpowiedzią.</small></div>` : ""}
-              ${await rankingHTML(x, kor.k)}
-              ${x.porownanie ? `<h3 class="zb-h">Porównanie spółek</h3>${ZAD.porHTML(x.porownanie, esc, { linkuj, kor: (a, b) => { const k = kor.k, i = k ? k.t.indexOf(a) : -1, j = k ? k.t.indexOf(b) : -1; return i >= 0 && j >= 0 ? k.m[i][j] : null; } })}` : ""}
-              ${kor.html}
-              ${x.tlo ? `<h3 class="zb-h">Tło rynkowe i powiązania</h3>${ZAD.tloHTML(x, esc, { linkuj })}` : ""}
-              ${(x.uwagi || []).length ? `<details class="male"><summary>Uwagi modelu do metody (${x.uwagi.length})</summary><ul>${x.uwagi.map((u) => `<li>${esc(u)}</li>`).join("")}</ul></details>` : ""}
-            </details>`;
-        }));
-        return `<h3 style="margin-top:18px">Podsumowanie analizy zbiorczej</h3>
-          <p class="mut male" style="max-width:820px">Która z przebadanych spółek wygląda teraz najlepiej według AI i dlaczego, co na co wpływa, nasza korelacja kursów (twarde dane), tło rynkowe i powiązania. Dodatek do analizy każdej spółki — nie zmienia werdyktu metody. Powiązania spółki widać też na jej karcie (krok 5).</p>
-          ${wpisy.join("")}`;
-    }
-    async function zadanieTeraz() {
-        const l = await zadSpolki(momWsz), klucz = JSON.stringify(l.map((x) => [x.id, x.zakres]));
-        if (zadOst && zadOst.klucz === klucz) return zadOst.z;
-        const z = ZAD.zbuduj(l, dzis());
-        ZAD.zapamietaj(localStorage, z);
-        zadOst = { klucz, z };
-        return z;
-    }
-    const kopiuj = (tekst) => (navigator.clipboard ? navigator.clipboard.writeText(tekst) : Promise.reject()).catch(() => {
-        const t = document.createElement("textarea"); t.value = tekst; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
-    });
-    async function wczytajWyniki(tekst) {
-        const bl = $("zad-blad");
-        const znane = ZAD.wybrane(localStorage).concat(momWsz.map((r) => id(r.p)));
-        const roz = ZAD.rozdziel(tekst, ZAD.zadania(localStorage), znane);
-        if (!roz || !roz.wpisy.length) {
-            bl.hidden = false;
-            bl.textContent = roz ? `W wynikach nie ma spółek z zadania${roz.obce.length ? " (pominięte: " + roz.obce.join(", ") + ")" : ""}.` : "Nie znalazłem JSON-a z polem „spolki”. Wczytaj plik wyników albo wklej całą odpowiedź modelu.";
-            return;
-        }
-        const model = $("zad-model").value.trim() || roz.model || "model";
-        const kw = await Promise.all(roz.wpisy.map((x) => { const w = wiersz(x.id); if (w && w.kw) return w.kw; const [market, t] = x.id.split(":"); return karta({ t, market }).then(ostKw); }));
-        // uzupełnienie („dopytaj o braki”) łączy się z poprzednią odpowiedzią tego modelu — puste pola nie kasują starych
-        roz.wpisy.forEach((x, i) => { const w = miekkie()[x.id]; zapiszMiekka(x.id, AI.dodajOdpowiedz(w, roz.uzupelnienie ? ZAD.scalZWpisem(w, model, x.tekst) : x.tekst, model, kw[i] || "", dzis())); });
-        const tl = ZAD.zapiszTlo(localStorage, roz, model, dzis());
-        zadInfo = `${roz.uzupelnienie ? "Uzupełniono" : "Dodano"} wyniki modelu ${model} dla ${roz.wpisy.length} spółek: ${roz.wpisy.map((x) => x.id.split(":")[1]).join(", ")}.`
-            + (roz.brak.length ? ` Jeszcze bez wyniku: ${roz.brak.map((x) => x.split(":")[1]).join(", ")}.` : "")
-            + (roz.obce.length ? ` Pominięte (spoza zadania): ${roz.obce.join(", ")}.` : "")
-            + (roz.ranking.length ? ` Ranking: ${roz.ranking.length} spółek${roz.ranking.some((x) => x.dlaczego) ? " z uzasadnieniem" : " bez uzasadnień"}.` : "")
-            + (roz.porownanie ? ` Porównanie: ${roz.porownanie.najlepsze.length} najlepszych, ${roz.porownanie.wplywy.length} wpływów.` : "")
-            + (tl && tl.tlo ? ` Tło: ${tl.tlo.relacje.length} powiązań, ${tl.tlo.tematy.length} tematów rynkowych.` : "")
-            + (!roz.uzupelnienie && (!roz.tlo || !roz.porownanie) ? " Czego brakuje — zobacz „Podsumowanie analizy zbiorczej” niżej (przycisk „dopytaj o braki”)." : "")
-            + (roz.zadanie && !roz.znaneZadanie ? ` Zadanie ${roz.zadanie} nie pochodzi z tej przeglądarki — dopasowano po zaznaczonych spółkach.` : "");
-        render();
-    }
-    $("prz-zad-tresc").addEventListener("click", async (e) => {
-        const t = e.target;
-        if (t.dataset.zadUsun) { ZAD.przelacz(localStorage, t.dataset.zadUsun); render(); return; }
-        if (t.dataset.dopytaj) {
-            const x = ZAD.tla(localStorage).find((y) => y.zadanie + "|" + y.model === t.dataset.dopytaj);
-            if (!x) return;
-            await kopiuj(ZAD.dopytaj(x, brakiZapisu(x), dzis()));
-            const inf = [...document.querySelectorAll("[data-dopytaj-info]")].find((e) => e.dataset.dopytajInfo === t.dataset.dopytaj);
-            if (inf) inf.textContent = "Skopiowano — wklej w ten sam czat.";
-            return;
-        }
-        if (t.id === "zad-wyczysc") { if (window.confirm("Wyczyścić wybór spółek do zadania AI?")) { ZAD.ustaw(localStorage, []); render(); } return; }
-        if (t.id === "zad-pobierz") {
-            const z = await zadanieTeraz(), a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([JSON.stringify(z, null, 1)], { type: "application/json" }));
-            a.download = `fundamenta-zadanie-${z.zadanie}.json`; document.body.appendChild(a); a.click(); a.remove();
-            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-            $("zad-kop").textContent = `Pobrano zadanie ${z.zadanie} — teraz skopiuj wiadomość do czatu.`;
-        } else if (t.id === "zad-kopiuj" || t.id === "zad-tekst") {
-            const z = await zadanieTeraz();
-            await kopiuj(ZAD.wiadomosc(z, t.id === "zad-tekst"));
-            $("zad-kop").textContent = t.id === "zad-tekst" ? `Skopiowano wiadomość z całym zadaniem ${z.zadanie}.` : `Skopiowano wiadomość (zadanie ${z.zadanie}) — dołącz do niej pobrany plik.`;
-        } else if (t.id === "zad-wczytaj") {
-            $("zad-blad").hidden = true;
-            const f = [...$("zad-plik").files];
-            wczytajWyniki(f.length ? (await Promise.all(f.map((x) => x.text()))).join("\n") : $("zad-odp").value);
-        }
-    });
-    $("prz-zad-tresc").addEventListener("change", (e) => {
-        if (e.target.id === "zad-zakres") { mom.zakres = e.target.value; zapiszMom(); render(); }
-        else if (e.target.id === "zad-plik" && e.target.files.length) { $("zad-blad").hidden = true; Promise.all([...e.target.files].map((f) => f.text())).then((l) => wczytajWyniki(l.join("\n"))); }
-    });
 
     function lista(tytul, l, klasa) {
         if (!l.length) return "";
@@ -341,24 +147,22 @@
             <button class="glowny" data-lista-dodaj="${rynek}">Dodaj odpowiedź dla listy</button></p>
           <p class="blad" id="prz-lista-blad-${rk}" hidden></p><p class="male plus" id="prz-lista-info-${rk}">${esc(listaInfo[rk] || "")}</p></details>`;
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
-        const wszystkie = top.every((w) => ZAD.wybrane(localStorage).includes(rynek + ":" + w.t));
-        return `<p class="male"><button class="link" data-zad-lista="${rynek}" data-zaznacz="${wszystkie ? "0" : "1"}">${wszystkie ? "Odznacz listę w zadaniu AI" : `Zaznacz całą listę do zadania AI (${top.length})`}</button></p>
-          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th title="Do zadania zbiorczego dla AI">AI</th><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
+        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
             const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
             const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
-            return `<tr class="${otwarte.id === rynek + ":" + w.t && rozwSekcja === "mom-" + rk ? "prz-otw" : ""}">${zazn(rynek + ":" + w.t)}<td data-l="#">${i + 1}</td>
+            return `<tr><td data-l="#">${i + 1}</td>
               <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")}${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
               <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
               <td data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
               <td data-l="Co widzi rynek">${x ? `<small>${sk.potencjal != null || sk.kat ? `${sk.potencjal != null ? `potencjał <b>${String(sk.potencjal).replace(".", ",")}/5</b>` : ""}${sk.kat ? ` · katalizator ${sk.kat.potwierdzony ? '<b class="plus">✓</b>' : '<b class="minus" title="bez linku do źródła">?</b>'}${sk.kat.typ === "binarny" ? " binarny" : ""}` : ""}${sk.modeli ? ` · obserwuj ${sk.obserwuj}/${sk.modeli}` : ""}<br>` : ""}${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.obs && x.obs.decyzja ? `<br>AI: <b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : "nie"}</b>` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
               <td data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
-              <td class="c-gw">${btnAnalizuj(rynek + ":" + w.t, "mom-" + rk)}</td></tr>${rozwiniecie(r, "mom-" + rk, 10)}`;
+              <td class="c-gw"><button class="glowny" data-otworz="${esc(rynek + ":" + w.t)}">Analizuj</button></td></tr>`;
         }).join("")}</tbody></table></div>${promptListy}`;
     }
 
     function szczegoly(r) {
-        const p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
+        const s = $("prz-szczegoly"), p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
         const nazwa = (r.kk && r.kk.n !== p.t && r.kk.n) || p.n || p.t;
         // spoza naszej listy → prompt prosi też o twarde liczby z raportów (pełny raport z AI)
         // analiza miękka już aktualna (np. zrobiona na karcie) → nie pytamy o nią drugi raz, tylko „co widzi rynek”
@@ -404,7 +208,8 @@
             <td>${lp(BIL, x.bilans.ocena)}</td>
             <td class="n">${x.cel.srednia != null ? cena(x.cel.srednia, wal) : "–"}</td>
             <td class="c-gw"><button data-usun-odp="${x._i}" aria-label="Usuń odpowiedź">✕</button></td></tr>`).join("");
-        return `<div id="prz-szczegoly" class="prz-szczegoly" data-id="${esc(id(p))}" data-kw="${esc(ostKw(r.k))}">
+        s.hidden = false;
+        s.innerHTML = `
           <div class="prz-nag"><h2>${esc(nazwa)} <small class="mut">${esc(p.t)} · ${p.market}</small></h2>${lp(STAN, r.st)}
             ${r.kk ? `<a href="${link(r)}">karta spółki${r.ai ? " (dane z AI)" : ""} →</a>` : ""}
             ${r.odp.length || (miekkie()[id(p)] || {}).ai ? '<button class="link" id="prz-reset" title="Usuwa odpowiedzi wszystkich modeli tej spółki — tu i w analizie miękkiej na karcie">↺ Resetuj analizę AI</button>' : ""}
@@ -434,8 +239,9 @@
             <p><label class="male">Model <input id="prz-model" type="text" placeholder="np. Claude, ChatGPT, Gemini" style="width:220px"></label>
               <button class="glowny" id="prz-dodaj">Dodaj odpowiedź</button></p>
             <p class="blad" id="prz-blad" hidden></p>
-          </details>
-          <p><button data-otworz="${esc(id(p))}" data-sekcja="${rozwSekcja}">Zwiń analizę ▲</button></p></div>`;
+          </details>`;
+        s.dataset.id = id(p);
+        s.dataset.kw = ostKw(r.k);
     }
 
     const otworz = (e) => {
@@ -444,22 +250,10 @@
             if (!window.confirm("Usunąć spółkę z listy do analizy? Zapisane odpowiedzi AI zostaną (wrócą po ponownym dodaniu).")) return;
             obs = obs.filter((o) => (o.market || "USA") + ":" + o.t !== u.dataset.usunObs); zapiszObs(); render(); return;
         }
-        const z = e.target.closest("[data-zad]");
-        if (z) { ZAD.przelacz(localStorage, z.dataset.zad); render(); return; }
-        const zl = e.target.closest("[data-zad-lista]");
-        if (zl) {
-            const ids = topMom(zl.dataset.zadLista).map((w) => zl.dataset.zadLista + ":" + w.t), l = ZAD.wybrane(localStorage);
-            ZAD.ustaw(localStorage, zl.dataset.zaznacz === "1" ? l.concat(ids) : l.filter((x) => !ids.includes(x)));
-            render(); return;
-        }
         const b = e.target.closest("[data-otworz]");
         if (!b) return;
-        const ot = otwarte.id === b.dataset.otworz && rozwSekcja === b.dataset.sekcja;
-        otwarte.sekcja = b.dataset.sekcja || "";
-        przewin = true;
-        if (ot) history.replaceState(null, "", location.pathname + location.search);
-        else history.replaceState(null, "", "#" + encodeURIComponent(b.dataset.otworz));
-        render();
+        location.hash = encodeURIComponent(b.dataset.otworz);
+        setTimeout(() => $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }), 50);
     };
     $("prz-lista").addEventListener("click", otworz);
     $("prz-obs").addEventListener("click", otworz);
@@ -497,14 +291,11 @@
         if (!obs.some((o) => o.t === t && (o.market || "USA") === market)) obs.push({ t, market, n: $("prz-obs-n").value.trim(), added: dzis() });
         zapiszObs();
         $("prz-obs-t").value = ""; $("prz-obs-n").value = "";
-        history.replaceState(null, "", "#" + encodeURIComponent(market + ":" + t));
-        otwarte.sekcja = "obs"; przewin = true;
+        location.hash = encodeURIComponent(market + ":" + t);
         render();
     });
-    document.addEventListener("click", (e) => {
-        const s = e.target.closest("#prz-szczegoly");
-        if (!s || e.target.closest("[data-otworz]")) return;
-        const k = s.dataset.id;
+    $("prz-szczegoly").addEventListener("click", (e) => {
+        const s = $("prz-szczegoly"), k = s.dataset.id;
         if (e.target.id === "prz-kopiuj") {
             const t = $("prz-prompt");
             (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => { t.select(); document.execCommand("copy"); })

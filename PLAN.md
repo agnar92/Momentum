@@ -100,17 +100,6 @@ Jeden prompt na 10 spółek naraz, żeby model porównywał je między sobą, pl
 
 Istniejące pola (`powody_wzrostu`, `cel_rynku`, `kiedy_sprawdzic`, `sentyment`, `pozycja_spekulacyjna`) wchodzą do tego promptu. Nie dublujemy ich.
 
-### Etap 3b. Zadanie zbiorcze przez plik ✅ (grudzień 2026)
-
-Zaznaczone spółki (skaner: „AI”, Analiza: kolumna „AI”, „Zaznacz całą listę” przy top 10) → jeden plik zadania JSON. Model układa plan, robi paczki po
-5 (sam kurs) albo 3 (z analizą miękką), po każdej czeka na „dalej” i na końcu oddaje plik wyników. Aplikacja rozdziela wyniki na spółki. Analiza
-rozwija się w wierszu listy, a nie w panelu na dole. Tło: relacje między spółkami (dostawca / klient / konkurent), wspólne tematy rynkowe z fazą
-(rośnie / szczyt / słabnie), nastroje w sektorach i koncentracja (kilka spółek = jedna teza) — w Analizie i na karcie spółki. Pierwsza prawdziwa odpowiedź (GPT-6, szybki model): format i plik OK, ale bez tła, ranking bez uzasadnień, puste cele
-analityków / liczba akcji / SMA10 / ceny scenariuszy, przepisane pola wejściowe. Poprawki: w zadaniu „wymagania” (skąd brać każdą liczbę, jedno nazwane
-źródło lepsze niż null), obowiązkowe „porownanie” (najlepsze z uzasadnieniem, najsłabsze, co na co wpływa, wspólne ryzyka) i ranking z uzasadnieniem;
-prompt „dopytaj o braki” do tego samego czatu (uzupełnienie łączy się z poprzednią odpowiedzią); w Analizie „Podsumowanie analizy zbiorczej” z naszą
-macierzą korelacji tygodniowych zmian kursu (52 tygodnie).
-
 ### Etap 4. Ocena łączna „czy jeszcze wchodzić”
 
 Proste, jawne reguły zamiast czarnej skrzynki:

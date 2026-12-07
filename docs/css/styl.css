@@ -382,7 +382,7 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .ai-kurs { margin-top: 14px; display: grid; gap: 8px; }
 .ai-kurs h3, .ai-kurs > p { margin: 0; }
 .ai-kurs ul { margin: 2px 0 6px; padding-left: 18px; }
-.prz-miekka { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--linia, #ddd); border-radius: 8px; }
+.prz-miekka { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--linia); border-radius: 8px; }
 .prz-miekka h3 { margin: 0 0 6px; }
 /* „co widzi rynek”: powody wzrostu, cel rynku, terminy raportów */
 .kurs-siatka { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; margin: 8px 0; }
@@ -426,36 +426,12 @@ dialog.kopia h2 { margin: 0 0 8px; font-size: 1.2em; }
 dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .kopia-x { float: right; margin: -6px -8px 0 0; }
 .kopia-x button { background: none; border: 0; font-size: 1.2em; cursor: pointer; color: inherit; }
-/* zadanie zbiorcze dla AI (plik) i analiza rozwijana w wierszu (zakładka Analiza) */
-.zad-lista { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.zad-chip { background: var(--karta2); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
-.zad-chip button { padding: 0 2px; }
-td.c-zad { width: 28px; text-align: center; } td.c-zad input { width: 18px; height: 18px; cursor: pointer; }
-tr.prz-otw > td { background: var(--karta2); }
-tr.prz-rozw > td { padding: 4px 10px 18px; border-left: 3px solid var(--akcent-t); }
-.prz-szczegoly { max-width: 1400px; white-space: normal; }
-.skan-zad { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--karta2); border-radius: 12px; padding: 8px 12px; margin: 8px 0; }
-button.zad-btn { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--linia); background: transparent; color: var(--tekst2); cursor: pointer; margin-left: 2px; }
-button.zad-btn.wl { background: var(--akcent); border-color: var(--akcent); color: #fff; }
-tr.prz-otw { scroll-margin-top: 70px; }
-/* tło rynkowe i powiązania (analiza zbiorcza) */
-.tlo h4 { margin: 12px 0 6px; }
-.tlo-nast ul { margin: 6px 0 0; padding-left: 18px; }
-.tlo-tematy { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 10px; }
-.tlo-temat { background: var(--karta2); border-radius: 12px; padding: 10px 12px; border-left: 3px solid var(--linia); }
-.tlo-temat.poz { border-left-color: var(--dobry); } .tlo-temat.neg { border-left-color: var(--zly); } .tlo-temat.mix { border-left-color: var(--uwaga); }
-.tlo-temat p { margin: 6px 0 0; }
-.tlo-rel { padding-left: 18px; } .tlo-rel li { margin: 4px 0; overflow-wrap: anywhere; }
-.tlo-wpis { margin: 8px 0; } .tlo-wpis > summary { cursor: pointer; color: var(--akcent-t); font-weight: 600; }
-.tlo-box { margin-top: 12px; }
-/* podsumowanie analizy zbiorczej: macierz korelacji (nasze dane) — rozbieżna skala: pomarańczowy (przeciwnie) · tło · niebieski (razem) */
-.zb-wpis > *:not(summary) { margin-top: 10px; }
-.zb-h { margin: 18px 0 4px; font-size: 16px; }
-table.kor { border-collapse: separate; border-spacing: 2px; width: auto; }
-table.kor th { padding: 4px 6px; font-size: 11px; text-align: center; }
-table.kor td { padding: 5px 6px; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; font-size: 12px; border-radius: 4px; color: var(--tekst); cursor: default; }
-table.kor td.kor-d { background: var(--karta2); color: var(--tekst2); }
-.kor-leg { display: flex; align-items: center; gap: 6px; margin: 6px 0; color: var(--tekst2); }
-.kor-leg i { display: inline-block; width: 70px; height: 10px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--s2) 70%, var(--karta)), var(--karta)); border: 1px solid var(--linia); }
-.kor-leg i.poz { background: linear-gradient(90deg, var(--karta), color-mix(in srgb, var(--s1) 70%, var(--karta))); }
-#zad-zakres { max-width: 100%; }
+
+/* porównanie potwierdzonych (sugestia AI) */
+.porow { margin: 10px 0 4px; }
+.porow > summary { cursor: pointer; padding: 6px 0; }
+.porow-k { border: 1px solid var(--linia); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.porow-k > summary { cursor: pointer; }
+.porow-s { margin: 8px 0; }
+.porow-s > div { margin-top: 2px; font-size: 13px; }
+.porow-l { margin: 2px 0 2px 18px; padding: 0; }
