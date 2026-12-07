@@ -26,6 +26,9 @@ test("plik zadania: zasady raz, zakres i twarde dane przy spółce", () => {
     assert.match(z.pola.analiza_miekka, /"oceny"/);
     assert.deepEqual(z.podsumowanie, { spolek: 3, tylko_kurs: 1, z_analiza_miekka: 2 });
     assert.match(Z.wiadomosc(z), /W załączniku plik zadania Z1/);
+    assert.match(Z.wiadomosc(z), /PLIK DO POBRANIA fundamenta-wyniki-Z1-p1\.json/);
+    assert.match(Z.wiadomosc(z), /```json/);
+    assert.match(z.co_oddac[3], /fundamenta-wyniki-Z1\.json/);
     assert.match(Z.wiadomosc(z, true), /"zadanie": "Z1"/);
 });
 

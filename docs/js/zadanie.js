@@ -51,12 +51,19 @@
         return {
             aplikacja: "fundamenta", typ: "zadanie_ai", wersja: 1, zadanie: id, utworzono: dzis,
             dla_modelu: `To jest zadanie analizy ${spolki.length} spółek giełdowych. Pracuj według pola "jak_pracowac". Dziś jest ${dzis}.`,
+            co_oddac: [
+                "1. Teraz: krótki PLAN zwykłym tekstem (podział na paczki, przy każdej spółce jedno zdanie: co i gdzie sprawdzisz).",
+                `2. Zaraz po planie: paczka 1 jako plik do pobrania fundamenta-wyniki-${id}-p1.json (jeden obiekt JSON według "format_odpowiedzi"; bez pliku — jeden blok \`\`\`json).`,
+                `3. Po każdym moim „dalej”: kolejna paczka tak samo (-p2, -p3 …).`,
+                `4. Na końcu: plik fundamenta-wyniki-${id}.json — wszystkie spółki, "ranking" i pełne "tlo".`,
+                "Poza planem żadnych streszczeń ani analiz zwykłym tekstem — wszystko w pliku JSON.",
+            ],
             jak_pracowac: [
                 `Najpierw przeczytaj cały plik i odpowiedz krótkim PLANEM (zwykły tekst): podział spółek na paczki — najwyżej ${PACZKA.kurs} spółek, jeśli wszystkie w paczce mają zakres tylko "kurs_vs_fundamenty" + "sentyment", a najwyżej ${PACZKA.pelna}, jeśli którakolwiek ma "analiza_miekka"; przy każdej spółce jednym zdaniem, co sprawdzisz i gdzie (źródła). Spółki z tej samej branży lub z podobnym katalizatorem daj do jednej paczki, żeby je porównać.`,
                 "Zaraz po planie zrób paczkę 1. Dla KAŻDEJ spółki osobno przeszukaj sieć (raporty i komunikaty spółki, rejestry, decyzje regulatorów, media finansowe) i przygotuj dokładnie te części, które są w jej polu \"zakres\", według \"zasady\" i \"pola\".",
-                "Wynik każdej paczki podaj jako JEDEN poprawny obiekt JSON według \"format_odpowiedzi\" (tylko spółki z tej paczki), bez tekstu przed ani po. Potem czekaj na moje „dalej” i rób następną paczkę.",
+                "Wynik każdej paczki oddaj jako PLIK DO POBRANIA fundamenta-wyniki-" + id + "-pN.json (N = numer paczki), utworzony narzędziem do plików / kodu (np. Python: json.dump(dane, plik, ensure_ascii=False, indent=1)). Plik = JEDEN poprawny obiekt JSON według \"format_odpowiedzi\" (tylko spółki z tej paczki). Gdy nie możesz utworzyć pliku: ten sam JSON w jednym bloku ```json, bez komentarzy, bez skrótów „…” i bez tekstu w środku. Nie opisuj wyników zwykłym tekstem — wszystko, także uzasadnienia, jest w polach JSON-a. Potem czekaj na moje „dalej” i rób następną paczkę.",
                 "W każdej paczce dodaj pole \"tlo\" (zasady \"tlo\") dla jej spółek — relacje szukaj też z wcześniejszymi paczkami i ze spółkami spoza zadania.",
-                "Po ostatniej paczce porównaj wszystkie spółki z częścią \"kurs_vs_fundamenty\" i ułóż \"ranking\" od największego do najmniejszego potencjału dalszego wzrostu. Zbuduj pełne \"tlo\" dla WSZYSTKICH spółek zadania naraz (połącz relacje i tematy z paczek, uzupełnij powiązania między paczkami). Potem utwórz plik do pobrania fundamenta-wyniki-" + id + ".json ze WSZYSTKIMI spółkami (połącz paczki, dołącz ranking). Jeśli nie możesz utworzyć pliku, wypisz pełny JSON.",
+                "Po ostatniej paczce porównaj wszystkie spółki z częścią \"kurs_vs_fundamenty\" i ułóż \"ranking\" od największego do najmniejszego potencjału dalszego wzrostu. Zbuduj pełne \"tlo\" dla WSZYSTKICH spółek zadania naraz (połącz relacje i tematy z paczek, uzupełnij powiązania między paczkami). Potem utwórz plik do pobrania fundamenta-wyniki-" + id + ".json ze WSZYSTKIMI spółkami (połącz paczki, dołącz ranking i pełne \"tlo\"). Jeśli nie możesz utworzyć pliku, wypisz pełny JSON w jednym bloku ```json.",
                 "Tylko potwierdzone fakty ze źródłami (link i data). Czego nie da się potwierdzić — \"brak źródła\" albo \"nie wiem\". Nie zmyślaj liczb ani dat. Pole \"ticker\" i \"rynek\" przepisz dokładnie z zadania, pole \"zadanie\" = " + id + ".",
                 "Nie proponuj liczby pozycji, ich wielkości ani poziomów wyjścia — o tym decyduję sam.",
             ],
@@ -69,8 +76,17 @@
     }
 
     /** Krótka wiadomość do wklejenia w czacie razem z plikiem (albo z całym zadaniem jako tekstem — `zTekstem`). */
+    // użytkownik, grudzień 2026: „model GPT musi to oddać w pliku … bo robi to jako tekst, zawsze musisz napisać, co chcesz dostać w zamian”
     function wiadomosc(z, zTekstem) {
-        const w = `Jesteś doświadczonym analitykiem giełdowym z dostępem do internetu. ${zTekstem ? "Poniżej" : "W załączniku"} plik zadania ${z.zadanie} (${z.spolki.length} spółek). Przeczytaj go w całości i pracuj dokładnie według pola "jak_pracowac": najpierw krótki plan z podziałem na paczki, potem paczka 1 jako sam JSON. Odpowiadaj po polsku.`;
+        const id = z.zadanie;
+        const w = `Jesteś doświadczonym analitykiem giełdowym z dostępem do internetu. ${zTekstem ? "Poniżej" : "W załączniku"} plik zadania ${id} (JSON, ${z.spolki.length} spółek). Przeczytaj go w całości i pracuj według pól "jak_pracowac", "zasady" i "pola".
+
+CO MASZ MI ODDAĆ (ważne — nie opisuj wyników zwykłym tekstem):
+1. Teraz: krótki PLAN zwykłym tekstem — podział spółek na paczki i przy każdej spółce jedno zdanie, co i gdzie sprawdzisz.
+2. Zaraz po planie: wynik paczki 1 jako PLIK DO POBRANIA fundamenta-wyniki-${id}-p1.json. Utwórz go narzędziem do plików / kodu (np. Python: json.dump(dane, plik, ensure_ascii=False, indent=1)). Plik to JEDEN obiekt JSON dokładnie w formacie z pola "format_odpowiedzi" zadania, z polem "zadanie": "${id}". Jeśli nie możesz utworzyć pliku, wypisz ten sam JSON w jednym bloku \`\`\`json — bez komentarzy, bez skrótów „…”, bez tekstu w środku.
+3. Po każdym moim „dalej”: następna paczka tak samo (plik -p2, -p3 …).
+4. Na końcu: plik fundamenta-wyniki-${id}.json ze WSZYSTKIMI spółkami, polem "ranking" i pełnym polem "tlo" (powiązania, tematy, nastroje, koncentracja).
+Poza planem nie pisz streszczeń ani analiz tekstem — uzasadnienia i źródła mają być w polach JSON-a. Odpowiadaj po polsku.`;
         return zTekstem ? w + "\n\n" + JSON.stringify(z, null, 1) : w;
     }
 
