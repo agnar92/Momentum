@@ -518,3 +518,10 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .fk-l { margin: 2px 0 0 16px; padding: 0; }
 .fk-l li { margin: 3px 0; overflow-wrap: anywhere; }
 .fk-st { margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; }
+/* podsumowanie AI (pełna analiza spółki) — sugestia, nigdy werdykt */
+.pods-nag { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; }
+.pods-m { margin: 8px 0; }
+.pods-g { margin-bottom: 4px; }
+.pods-zp ul { margin-top: 2px; }
+.sug-zn { font-size: 12px; margin-top: 4px; white-space: nowrap; }
+a:has(> .sug-zn) { text-decoration: none; }

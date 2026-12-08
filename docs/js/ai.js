@@ -264,7 +264,7 @@
             terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)), binarne: ocena(x.binarne) === "tak" } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false, binarne: false })
                 .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
         return { sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
-            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, fakty, wzrost, prognoza, kurs };
+            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, fakty, wzrost, prognoza, kurs, podsumowanie: podsumowanieZ(d.podsumowanie) };
     }
     /** Fakty spoza raportów: zostawia tylko pola z treścią (null, 0 z szablonu, „…” i puste listy wypadają). Kolejność i nazwy: FAKTY. */
     const FAKTY = [["rynek", "Rynek i konkurenci"], ["klienci", "Klienci i przychody powtarzalne"], ["zamowienia", "Portfel zamówień"], ["sila_cenowa", "Siła cenowa"],
@@ -490,19 +490,20 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
     /** Prompt: sam JSON, bez opisu (opis buduje aplikacja). `opis` = spółka i fakty z danych. */
     /** Prompt analizy miękkiej (karta, kroki 5–6): pytania z książki; `flagi` = nasze twarde flagi z pytaniem „dlaczego”;
         `rz` tylko w zakładce Analiza (osobna część momentum — na karcie nie). Sam JSON, bez opisu (opis buduje aplikacja). */
-    function prompt(opis, rz, flagi) {
-        const c = czescMiekka(rz, false, flagi);
+    /** `raport` (opcjonalnie, AI.raportTwardy) = nasz pełny twardy raport → prompt prosi też o pole "podsumowanie" (pełna analiza spółki, sugestia AI). */
+    function prompt(opis, rz, flagi, raport) {
+        const c = czescMiekka(rz, false, flagi), ps = raport ? czescPodsumowania() : null;
         return `Jesteś doświadczonym analitykiem giełdowym. Oceń spółkę ${opis}
 
-Interesuje mnie wyłącznie to, czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy wyników — oraz wyjaśnienie moich liczb, które budzą pytania. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych, rekomendacji domów maklerskich (tylko prognozy wyników oraz szanse i zagrożenia — bez cen docelowych) — z możliwie najnowszych.
+${raport ? "Zbierz przede wszystkim to," : "Interesuje mnie wyłącznie to,"} czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy wyników — oraz wyjaśnienie moich liczb, które budzą pytania. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych, rekomendacji domów maklerskich (tylko prognozy wyników oraz szanse i zagrożenia — bez cen docelowych) — z możliwie najnowszych.${raport ? " Liczb ze sprawozdań nie zbieraj — masz je w moim raporcie poniżej; na końcu połącz je z tym, co ustalisz, w jedno podsumowanie spółki." : ""}
 
-${ZASADY_JSON} Opis zbuduje aplikacja.
-${c.zasady}
+${raport ? raport + "\n\n" : ""}${ZASADY_JSON} Opis zbuduje aplikacja.
+${c.zasady}${ps ? `\n\n${ps.zasady}` : ""}
 
 Format:
 {
   "model": "nazwa i wersja modelu AI, który odpowiada",
-${c.pola}
+${c.pola}${ps ? ",\n  " + ps.pola : ""}
 }`;
     }
 
@@ -676,6 +677,126 @@ ${c.pola}
             + (rz.przejsciowe.length ? ` <span class="ryz-zn przejsciowe" title="${esc("Ryzyko przejściowe (krok 6): " + rz.przejsciowe.join("; "))}">⏳ ryzyko przejściowe${rz.przejsciowe.length > 1 ? " ×" + rz.przejsciowe.length : ""}</span>` : "");
     }
 
+    // ---- pełna analiza: twardy raport + odpowiedzi miękkie → podsumowanie i sugestia AI (użytkownik, grudzień 2026: „połączyć analizę twardą
+    // + miękką i dać summary i werdykt … jak to się ma do sentymentu i czy to dobra inwestycja jako sugestia. Nie porada inwestycyjna”).
+    // Sugestia NIGDY nie zmienia werdyktu metody, punktów ani kolejności list — to tylko znacznik do sprawdzenia.
+    const SUGESTIA = { dobra: ["dobry", "✓", "Dobra inwestycja", "AI: dobra"], obserwuj: ["uwaga", "◐", "Obserwuj", "AI: obserwuj"], slaba: ["zly", "✕", "Raczej nie", "AI: raczej nie"] };
+    const SUG_RANGA = { slaba: 0, obserwuj: 1, dobra: 2 };
+    const RELACJA = { fundamenty: "fundamenty lepsze niż sentyment", zgodne: "fundamenty i sentyment zgodne", sentyment: "sentyment lepszy niż fundamenty" };
+    const ST_TXT = { ok: "spełnione", czesc: "częściowo", nie: "NIE", brak: "brak danych", nd: "nie dotyczy" };
+    const P1 = (v, znak) => v == null || !Number.isFinite(+v) ? "–" : `${znak && v > 0 ? "+" : ""}${(Math.round(v * 1000) / 10).toString().replace(".", ",")}%`;
+    const MLN = (v, wal) => v == null || !Number.isFinite(+v) ? "–" : `${Math.round(v / 1e6).toLocaleString("pl-PL")} mln ${wal}`;
+    const PROC_K = ["przychody", "ebit", "dzwignia"];
+    /** Wartość punktu kontrolnego metody jako krótki tekst (kształt `v` zależy od punktu — patrz metoda.py). */
+    function wartoscKontroli(c, wal) {
+        const v = c.v;
+        if (v == null) return "";
+        if (c.k === "kapitalizacja") return MLN(v, wal);
+        if (c.k === "wyplaty") return `${v} lat`;
+        if (c.k === "dzwignia" && Array.isArray(v)) return `marża EBIT ${P1(v[0])} → ${P1(v[1])}`;
+        if (c.k === "wyplaty_fcf" && Array.isArray(v)) return `wypłaty 5 lat ${MLN(v[0], wal)}, FCF 5 lat ${MLN(v[1], wal)}${v[2] != null ? `, zmiana długu ${MLN(v[2], wal)}` : ""}`;
+        if (c.k === "fcf") return `FCF ${MLN(v, wal)}`;
+        if (c.k === "przewartosciowanie") return `${String(Math.round(v * 10) / 10).replace(".", ",")} lat`;
+        if (Array.isArray(v) && v.length === 2 && v.every((x) => Number.isInteger(x))) return `${v[0]} z ${v[1]}`;
+        if (typeof v === "number") return PROC_K.includes(c.k) ? `${P1(v)} rocznie` : String(Math.round(v * 100) / 100).replace(".", ",");
+        return "";
+    }
+    /** Twardy raport naszej metody jako tekst do promptu: o = karta.metoda, x = {waluta, punkty, krotka, wycena {cz, stosunek, etykieta, wzrost, zr, gzr}}. */
+    function raportTwardy(o, x) {
+        if (!o) return "";
+        x = x || {};
+        const wal = x.waluta || (o.progi && o.progi.waluta) || "", tab = (l) => Array.isArray(l) ? l : [];
+        const linie = (l) => tab(l).map((c) => { const w = wartoscKontroli(c, wal); return `  - ${c.n}: ${ST_TXT[c.s] || c.s}${w ? ` (${w})` : ""}${c.o && typeof c.o === "string" ? ` — ${c.o}` : ""}`; }).join("\n");
+        const lata = tab(o.lata).slice(-6).map((r) => `  - ${String(r.rok).slice(0, 10)}: przychody ${MLN(r.przychody, wal)}, EBIT ${MLN(r.ebit, wal)}, zysk netto ${MLN(r.zysk, wal)}, marża EBIT ${P1(r.marza)}`).join("\n");
+        const sp = (o.sprawozdania && o.sprawozdania.kontrole) || [];
+        const w = Object.assign({}, o.wycena || {}, x.wycena || {}), k = o.kurs || {}, rn = k.rynek || {};
+        const kw = tab(o.kwartaly).slice(-4).map((q) => `${q.kw} ${P1(q.przychody_rr, true)} / ${P1(q.ebit_rr, true)} / ${P1(q.zysk_rr, true)}`).join("; ");
+        const STAN = { spokoj: "rynek spokojny", korekta: "korekta rynku", bessa: "bessa" };
+        return `Mój twardy raport (liczone z raportów finansowych${x.dzis ? `, stan na ${x.dzis}` : ""}; nie licz tego od nowa — jeśli Twoje dane wyraźnie się różnią, wpisz to w "podsumowanie.rozbieznosci"):
+- werdykt metody: ${WERDYKT_TXT[o.werdykt] || o.werdykt}${x.punkty != null ? `; warunki metody ${String(x.punkty).replace(".", ",")} z ${x.punktyMax || 17}` : ""}${x.krotka ? `; ${x.krotka}` : ""}
+- krok 1, skaner (5 lat, na akcję):
+${linie(o.skaner)}
+- krok 2, historia:
+${linie(tab(o.historia).filter((c) => c.k !== "trend"))}
+- roczne wyniki (ostatnie lata obrotowe):
+${lata || "  - brak"}
+- krok 3, sprawozdania (informacyjnie):
+${linie(sp)}
+- krok 4, kurs: 1 rok ${P1(k.r1, true)}, 3 lata ${P1(k.r3, true)}, 5 lat ${P1(k.r5, true)}, od szczytu 52 tyg. ${P1(k.od_szczytu)}, zmienność ${P1(k.zm)} (mediana ${P1(k.zm_med)})${k.indeks ? `; ${k.indeks} ${P1(rn.od_szczytu)} od szczytu (${STAN[rn.stan] || "?"})` : ""}; długi trend: ${ST_TXT[k.dlugi] || "–"}, spadek: ${ST_TXT[k.spadek] || "–"}
+- krok 7, wycena: C/Z do prognozowanego zysku ${w.cz != null ? String(Math.round(w.cz * 10) / 10).replace(".", ",") : "–"}, wzrost zysku ${P1(w.wzrost)} rocznie, wzrost ÷ C/Z ${w.stosunek != null ? String(Math.round(w.stosunek * 100) / 100).replace(".", ",") : "–"} → „${w.etykieta || "–"}”${w.zr ? ` (zysk: ${w.zr})` : ""}${w.gzr ? ` (wzrost: ${w.gzr})` : ""}
+- krok 8, sygnały sprzedaży:
+${linie(o.sprzedaz)}${kw ? `
+- ostatnie kwartały r/r (przychody / EBIT / zysk netto): ${kw}` : ""}`;
+    }
+    /** Część promptu: podsumowanie całej spółki (twarde + miękkie) i sugestia. {zasady, pola}. */
+    function czescPodsumowania() {
+        const zasady = `Podsumowanie całej spółki (pole "podsumowanie") — na końcu, gdy masz już odpowiedzi powyżej:
+- połącz mój twardy raport (liczby z raportów) z tym, co ustaliłeś poza raportami (rynek, przewaga, zarząd, ryzyka, prognozy);
+- "sugestia": "dobra inwestycja", "obserwuj" albo "raczej nie" — Twoja sugestia na lata, NIE porada inwestycyjna; bez wielkości pozycji, cen docelowych i momentów wyjścia;
+- "teza": 2–3 zdania — dlaczego ta spółka mogłaby zarabiać dla akcjonariuszy przez lata (albo dlaczego nie);
+- "za" i "przeciw": po 2–4 najważniejsze argumenty z liczbami; w "przeciw" najmocniejszy kontrargument, nawet przy sugestii "dobra inwestycja";
+- "zgodnosc_z_metoda": czy zgadzasz się z werdyktem mojej metody i dlaczego (np. metoda odrzuca przez jednorazową stratę, a biznes jest zdrowy — albo odwrotnie);
+- "fundamenty_vs_sentyment": jak nastawienie rynku i newsy z ostatnich 6 miesięcy mają się do fundamentów — czy dobre lub złe wiadomości są już w cenie, i czy sentyment jest lepszy, gorszy czy zgodny z fundamentami (OSOBNY punkt — nie zmienia oceny metody);
+- "co_zmieni_ocene": konkretne liczby lub zdarzenia z datą, które zmieniłyby sugestię (np. „marża EBIT poniżej 20% w raporcie za Q2 2027”);
+- "rozbieznosci": gdzie Twoje dane różnią się od mojego raportu (liczba, moja wartość, Twoja, źródło); pusta lista, gdy się zgadzają;
+- oceniaj surowo: przeciętna spółka to "obserwuj", nie "dobra inwestycja".`;
+        const pola = `"podsumowanie": {"sugestia": "dobra inwestycja | obserwuj | raczej nie", "pewnosc": "wysoka | średnia | niska", "teza": "2–3 zdania", "za": ["…"], "przeciw": ["…"], "zgodnosc_z_metoda": {"ocena": "tak | częściowo | nie", "dlaczego": "…"}, "fundamenty_vs_sentyment": {"nastawienie": "pozytywne | neutralne | negatywne", "relacja": "fundamenty lepsze | zgodne | sentyment lepszy", "w_cenie": "tak | częściowo | nie", "opis": "…", "zrodla": ["link"]}, "co_zmieni_ocene": [{"co": "…", "kiedy": "RRRR-MM"}], "rozbieznosci": [{"liczba": "…", "moja": "…", "twoja": "…", "zrodlo": "link"}]}`;
+        return { zasady, pola };
+    }
+    function podsumowanieZ(x) {
+        if (!x || typeof x !== "object") return null;
+        const t = (v) => v == null ? "" : String(v).trim(), l = (v) => (Array.isArray(v) ? v : []).map((y) => y && typeof y === "object" ? y : t(y)).filter(Boolean);
+        const b = bezOgonkow(x.sugestia);
+        const sugestia = /\|/.test(b) ? "" : /^(dobr|tak|kup|warto)/.test(b) ? "dobra" : /^(obs|czek|neutr)/.test(b) ? "obserwuj" : /^(racz|nie|slab|unik|odrz)/.test(b) ? "slaba" : "";
+        const fs = x.fundamenty_vs_sentyment && typeof x.fundamenty_vs_sentyment === "object" ? x.fundamenty_vs_sentyment : null;
+        const rel = fs ? bezOgonkow(fs.relacja) : "";
+        const zm = x.zgodnosc_z_metoda && typeof x.zgodnosc_z_metoda === "object" ? x.zgodnosc_z_metoda : { ocena: x.zgodnosc_z_metoda };
+        const r = { sugestia, pewnosc: pewnosc(x.pewnosc), teza: t(x.teza), za: l(x.za).filter((y) => typeof y === "string"), przeciw: l(x.przeciw).filter((y) => typeof y === "string"),
+            zgodnosc: { ocena: ocena(zm.ocena), dlaczego: t(zm.dlaczego) },
+            sent: fs ? { nast: sentyment({ nastawienie: fs.nastawienie, podsumowanie: "x" }).nast, relacja: /^fund/.test(rel) ? "fundamenty" : /^zgod/.test(rel) ? "zgodne" : /^sent/.test(rel) ? "sentyment" : "",
+                w_cenie: ocena(fs.w_cenie), opis: t(fs.opis), zrodla: l(fs.zrodla).filter((y) => typeof y === "string") } : null,
+            zmieni: l(x.co_zmieni_ocene).map((y) => typeof y === "object" ? { co: t(y.co), kiedy: t(y.kiedy) } : { co: y, kiedy: "" }).filter((y) => y.co && !/^…$/.test(y.co)),
+            rozb: l(x.rozbieznosci).filter((y) => typeof y === "object").map((y) => ({ liczba: t(y.liczba), moja: t(y.moja), twoja: t(y.twoja), zrodlo: t(y.zrodlo) })).filter((y) => y.liczba && y.liczba !== "…") };
+        if (/\|/.test(t(x.sugestia)) || /^2–3 zdania$/.test(r.teza)) return null;     // przepisany szablon
+        return r.sugestia || r.teza ? r : null;
+    }
+    /** Sugestia zbiorcza z kilku modeli: głos ważony pewnością, remis → ostrożniej. {s, zgoda, n, lista} albo null. */
+    function sugestia(a) {
+        const l = a && Array.isArray(a.podsumowanie) ? a.podsumowanie.filter((x) => x.sugestia) : [];
+        if (!l.length) return null;
+        const v = glos(l.map((x) => ({ ocena: x.sugestia, pewnosc: x.pewnosc })), (p, q) => SUG_RANGA[p] - SUG_RANGA[q]);
+        return { s: v.ocena, zgoda: v.zgoda, n: l.length, lista: l };
+    }
+    function znacznikSugestii(s, esc) {
+        if (!s) return "";
+        const [k, i, , krotki] = SUGESTIA[s.s];
+        const tyt = `Sugestia AI z pełnej analizy (${s.lista.map((x) => `${x.model}: ${SUGESTIA[x.sugestia][2].toLowerCase()}`).join("; ")}) — nie porada inwestycyjna; nie zmienia werdyktu metody ani kolejności.`;
+        return ` <span class="pill ${k} sug-zn" title="${esc(tyt)}"><i aria-hidden="true">${i}</i>${esc(krotki)}${s.n > 1 ? ` <small>${s.zgoda < 1 ? "spór" : s.n + " mod."}</small>` : ""}</span>`;
+    }
+    /** Widok podsumowania na karcie: sugestia zbiorcza + każdy model osobno (teza, za / przeciw, zgodność z metodą, sentyment, co zmieni ocenę, rozbieżności). */
+    function podsumowanieHTML(a, esc, linkuj) {
+        const s = sugestia(a);
+        const lista = a && Array.isArray(a.podsumowanie) ? a.podsumowanie : [];
+        if (!lista.length) return "";
+        const lk = linkuj || ((z) => jestLink(z) ? `<a href="${esc(String(z).trim())}" target="_blank" rel="noopener noreferrer" title="${esc(String(z).trim())}">${esc(String(z).trim().replace(/^https?:\/\/(www\.)?/, "").split(/[/?#]/)[0])}</a>` : esc(z));
+        const ul = (l) => l.length ? `<ul class="male">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+        const OC = { tak: "zgadza się z metodą", czesciowo: "częściowo zgadza się z metodą", nie: "NIE zgadza się z metodą", nie_wiem: "nie wie" };
+        const model = (x) => `<div class="pods-m">
+            <div class="pods-g"><b>${esc(x.model)}</b>${x.sugestia ? ` <span class="pill ${SUGESTIA[x.sugestia][0]}">${esc(SUGESTIA[x.sugestia][2])}</span>` : ""}${x.pewnosc ? ` <small class="mut">pewność ${esc(({ wysoka: "wysoka", srednia: "średnia", niska: "niska" })[x.pewnosc] || x.pewnosc)}</small>` : ""}</div>
+            ${x.teza ? `<p>${esc(x.teza)}</p>` : ""}
+            <div class="dwa pods-zp"><div><b class="plus">Za</b>${ul(x.za)}</div><div><b class="minus">Przeciw</b>${ul(x.przeciw)}</div></div>
+            ${x.zgodnosc.ocena || x.zgodnosc.dlaczego ? `<p class="male"><b>Metoda z książki:</b> ${esc(OC[x.zgodnosc.ocena] || "")}${x.zgodnosc.dlaczego ? ` — ${esc(x.zgodnosc.dlaczego)}` : ""}</p>` : ""}
+            ${x.sent ? `<p class="male"><b>Fundamenty vs sentyment:</b> ${[x.sent.nast ? "nastawienie " + (NASTAWIENIE[x.sent.nast] || x.sent.nast) : "", RELACJA[x.sent.relacja] || "", x.sent.w_cenie ? "w cenie: " + ({ tak: "tak", czesciowo: "częściowo", nie: "nie" })[x.sent.w_cenie] : ""].filter(Boolean).map(esc).join(" · ")}${x.sent.opis ? `<br>${esc(x.sent.opis)}` : ""}${x.sent.zrodla.length ? ` <small class="mut">${x.sent.zrodla.map(lk).join(", ")}</small>` : ""}</p>` : ""}
+            ${x.zmieni.length ? `<p class="male" style="margin-bottom:0"><b>Co zmieni ocenę:</b></p><ul class="male" style="margin-top:2px">${x.zmieni.map((y) => `<li>${y.kiedy ? `<b>${esc(y.kiedy)}</b> ` : ""}${esc(y.co)}</li>`).join("")}</ul>` : ""}
+            ${x.rozb.length ? `<p class="male" style="margin-bottom:0"><b>⚠ Dane AI różnią się od naszych:</b></p><ul class="male" style="margin-top:2px">${x.rozb.map((y) => `<li>${esc(y.liczba)}: u nas ${esc(y.moja || "–")}, AI ${esc(y.twoja || "–")}${y.zrodlo ? ` <small class="mut">${lk(y.zrodlo)}</small>` : ""}</li>`).join("")}</ul>` : ""}
+          </div>`;
+        return `<div class="pods">
+            <div class="pods-nag">${s ? `<span class="pill ${SUGESTIA[s.s][0]} duza"><i aria-hidden="true">${SUGESTIA[s.s][1]}</i>${esc(SUGESTIA[s.s][2])}</span>${s.n > 1 ? ` <small class="mut">${s.zgoda < 1 ? `spór modeli (zgoda ${Math.round(s.zgoda * 100)}%)` : `zgodnie ${s.n} modele`}</small>` : ""}` : ""}
+              <small class="mut">Sugestia AI z Twoich liczb i analizy miękkiej — nie porada inwestycyjna. Nie zmienia werdyktu metody, punktów ani kolejności list.</small></div>
+            ${lista.length > 1 ? lista.map((x, i) => `<details class="tabela"${i === 0 ? " open" : ""}><summary>${esc(x.model)}${x.sugestia ? " — " + esc(SUGESTIA[x.sugestia][2].toLowerCase()) : ""}</summary>${model(x)}</details>`).join("") : model(lista[0])}
+          </div>`;
+    }
+
     // ---- kilka modeli (użytkownik, grudzień 2026: „zrób też agregację kilku modeli dla analizy miękkiej”) ----
     const WAGA = { wysoka: 3, srednia: 2, niska: 1 };
     const PEW_RANGA = { niska: 0, srednia: 1, wysoka: 2 };
@@ -720,7 +841,7 @@ ${c.pola}
             Object.values(n.oceny).forEach((o) => { o.glosy = [{ model: m, ocena: o.ocena, pewnosc: o.pewnosc, uzasadnienie: o.uzasadnienie }]; o.zgoda = 1; });
             n.kurs.forEach((x) => { x.model = m; });
             n.flagi.forEach((x) => { x.model = m; });
-            return Object.assign(n, { modele: [m], fakty: n.fakty ? [{ model: m, f: n.fakty }] : [], sentyment: n.sentyment ? [Object.assign({ model: m, data: lista[0].data || "" }, n.sentyment)] : [] });
+            return Object.assign(n, { modele: [m], podsumowanie: n.podsumowanie ? [Object.assign({ model: m, data: lista[0].data || "" }, n.podsumowanie)] : [], fakty: n.fakty ? [{ model: m, f: n.fakty }] : [], sentyment: n.sentyment ? [Object.assign({ model: m, data: lista[0].data || "" }, n.sentyment)] : [] });
         }
         const oceny = {}, ryzyka = {};
         PYT_AI.forEach(([k]) => {
@@ -764,7 +885,8 @@ ${c.pola}
             })(),
             flagi: lista.flatMap((o) => o.n.flagi.map((x) => Object.assign({ model: o.model }, x))),     // każdy model osobno — wyjaśnienie, nie głosowanie
             alt: ns.flatMap((n) => n.alt).filter((x, i, a) => a.findIndex((y) => klucz(y.obs) === klucz(x.obs)) === i),
-            fakty: lista.filter((o) => o.n.fakty).map((o) => ({ model: o.model, f: o.n.fakty })),     // każdy model osobno — fakty do sprawdzenia, nie głosowanie
+            fakty: lista.filter((o) => o.n.fakty).map((o) => ({ model: o.model, f: o.n.fakty })),
+            podsumowanie: lista.filter((o) => o.n.podsumowanie).map((o) => Object.assign({ model: o.model, data: o.data || "" }, o.n.podsumowanie)),     // każdy model osobno; sugestia zbiorcza: AI.sugestia     // każdy model osobno — fakty do sprawdzenia, nie głosowanie
         };
     }
     /** Prognoza z rekomendacji dla wpisu: z analizy miękkiej (ai / ai_inne) albo z wspólnego promptu prognoz listy (ai_prog [{model, data, kw, ai}]);
@@ -1111,7 +1233,7 @@ ${ZASADY_JSON} Format:
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
