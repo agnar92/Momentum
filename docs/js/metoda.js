@@ -85,7 +85,7 @@
     // jak inwestor, który je odhacza — spełniony (✓) = 1, częściowo (◐) = ½, niespełniony / brak danych = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
     // + sprawozdania (6) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
     const PUNKTY_MAX = 17;
-    const pkt = (s) => s === "ok" ? 1 : s === "czesc" ? 0.5 : 0;
+    const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
         return suma(sk || r.sk) + suma(r.h) + ((kl || krotka(r)).rok_po_roku ? 1 : 0) + suma((r.fz || []).slice(0, 6))
@@ -110,6 +110,7 @@
         czesc: { t: "Częściowo", k: "uwaga", i: "◐" },
         nie: { t: "Nie spełnia", k: "zly", i: "✕" },
         brak: { t: "Brak danych", k: "brak", i: "?" },
+        nd: { t: "Nie dotyczy", k: "neutr", i: "–" },
     };
     const SPRZEDAZ = { ok: { t: "Brak sygnału", k: "dobry", i: "✓" }, nie: { t: "Sygnał ostrzegawczy", k: "zly", i: "!" }, brak: { t: "Brak danych", k: "brak", i: "?" } };
 

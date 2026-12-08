@@ -65,6 +65,8 @@
         if (jest(dD) && dD >= 0.5 * luka) return ["nie", [W, F, dD], `wypłaty większe niż FCF, a ${jaki} wzrósł — część skupu i dywidend sfinansowana kredytem`];
         return ["czesc", [W, F, dD], "wypłaty większe niż FCF — różnica z gotówki w kasie" + (jest(dD) ? "" : " lub z długu (brak danych o długu)")];
     }
+    const SEKTORY_FINANSOWE = ["Financial", "Financial Services"];
+    const finansowa = (karta) => SEKTORY_FINANSOWE.includes(karta.sector);
     function sprawozdania(karta) {
         const m = karta.m || {}, hist = karta.hist || {}, fin = {};
         (hist.fin || []).forEach((r) => { if (r) fin[r[0]] = Object.fromEntries(FIN_POLA.map((k, i) => [k, nz(r[i + 1])])); });
@@ -104,18 +106,21 @@
         const ujemnyKap = lata.length > 0 && jest(ost(lata).kapital) && ost(lata).kapital <= 0;
         let op4 = "zobowiązania ogółem (kredyty, obligacje, faktury) ÷ kapitał własny";
         if (!jest(dk) && !ujemnyKap && jest(m.de)) { dk = m.de; op4 = "dług finansowy ÷ kapitał własny (brak bilansu w danych rocznych)"; }
-        const st4 = ujemnyKap ? "nie" : !jest(dk) ? "brak" : dk < DLUG_KAPITAL[0] ? "ok" : dk < DLUG_KAPITAL[1] ? "czesc" : "nie";
+        let st4 = ujemnyKap ? "nie" : !jest(dk) ? "brak" : dk < DLUG_KAPITAL[0] ? "ok" : dk < DLUG_KAPITAL[1] ? "czesc" : "nie";
 
         let pl = nz(([...lata].reverse().find((r) => jest(r.plynnosc)) || {}).plynnosc);
         if (!jest(pl) && jest(m.cr)) pl = m.cr;
-        const st5 = !jest(pl) ? "brak" : pl > PLYNNOSC_MIN ? "ok" : "nie";
+        let st5 = !jest(pl) ? "brak" : pl > PLYNNOSC_MIN ? "ok" : "nie";
+        // spółki finansowe: oba wskaźniki bilansowe „nie dotyczy” (metoda.py: finansowa)
+        if (finansowa(karta)) { st4 = "nd"; op4 = "nie dotyczy spółek finansowych — zobowiązania (depozyty, rezerwy ubezpieczeniowe) to ich surowiec działalności"; st5 = "nd"; }
         const [st6, w6, op6] = wyplatyZFcf(lata, hist);
         const kontrole = [
             chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
             chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], ujemne ? `ujemne CFO w ${ujemne} z ${os.length} lat` : null),
             chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf.length ? ost(fcf) : null, op3),
-            chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, ujemnyKap ? "ujemny kapitał własny" : op4),
-            chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl),
+            chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, ujemnyKap && st4 !== "nd" ? "ujemny kapitał własny" : op4),
+            chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl,
+                st5 === "nd" ? "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" : null),
             chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
         ];
         return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
@@ -292,18 +297,16 @@
     function domyslnaPrognoza(m, lata, rynek) {
         const mc = m.mcap;
         let zysk = null, zrodlo = null;
-        if (rynek === "USA" && m.fpe && m.fpe > 0 && mc) [zysk, zrodlo] = [mc / m.fpe, "prognoza analityków (EPS na następny rok)"];
+        if (rynek === "USA" && m.fpe && m.fpe > 0 && mc) [zysk, zrodlo] = [mc / m.fpe, "konsensus analityków na następny rok (C/Z z Yahoo Finance) — sprawdź i popraw promptem AI"];
         else if (m.ni_ttm) [zysk, zrodlo] = [m.ni_ttm, "zysk netto z ostatnich 4 kwartałów (brak prognoz — wpisz prognozę z rekomendacji)"];
         else if (lata.length && ost(lata).zysk) [zysk, zrodlo] = [ost(lata).zysk, "zysk netto z ostatniego roku obrotowego"];
         const ebit = jest(m.op_ttm) ? m.op_ttm : (lata.length ? ost(lata).ebit : null);
         if (jest(zysk) && ebit && ebit > 0 && zysk > ebit && !(zrodlo || "").includes("analityków"))
             [zysk, zrodlo] = [ebit * (1 - PODATEK[rynek]), "zysk operacyjny po podatku (zysk netto zawiera jednorazowe pozycje)"];
         let wz = null, wzZr = null;
-        if (rynek === "USA" && jest(m.eps_next5)) [wz, wzZr] = [m.eps_next5, "prognoza analityków: wzrost EPS 5 lat (Finviz)"];
-        else {
-            const kand = [naAkcje(lata, "przychody")[0], naAkcje(lata, "ebit")[0]].filter(jest);
-            if (kand.length) [wz, wzZr] = [Math.min(...kand), "niższy z historycznych wzrostów przychodów i EBIT (5 lat)"];
-        }
+        // wzrost z historii także dla USA (bez prognozy 5-letniej z Finviz; metoda.py: domyslna_prognoza)
+        const kand = [naAkcje(lata, "przychody")[0], naAkcje(lata, "ebit")[0]].filter(jest);
+        if (kand.length) [wz, wzZr] = [Math.min(...kand), "niższy z historycznych wzrostów przychodów i EBIT (5 lat) — wpisz prognozę lub użyj promptu AI"];
         if (jest(wz)) wz = Math.max(0, Math.min(WZROST_MAX, wz));
         return [zysk, zrodlo, wz, wzZr];
     }

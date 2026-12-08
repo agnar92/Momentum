@@ -52,7 +52,7 @@
     const wartosc = (r, k) => ({ przychody: r.rev, ebit: r.ebit, kapitalizacja: r.mc, lata_wyplat: r.wyp })[k];
 
     // wycena od prognozy zysku z rekomendacji, skorygowanej o zarząd, zebranej przez AI na karcie (krok 5) — tak liczy autor (s. 244–246); oba rynki
-    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: USA konsensus Finviz, GPW zysk z 4 kwartałów i wzrost z historii.
+    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: USA konsensus z Yahoo Finance + wzrost z historii, GPW zysk z 4 kwartałów i wzrost z historii.
     let analizy = load("fundamenta_analiza_v1", {});
     function wycenaZAI(r) {
         if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
@@ -285,7 +285,7 @@
         sel.value = String(Math.min(byla, Math.max(0, n - 1)));
         const i = +sel.value || 0, paczka = progKand.slice(i * PACZKA, (i + 1) * PACZKA);
         $("prog-ile").textContent = `${progKand.length} spółek${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
-        const zr = rynek === "USA" ? ["konsensus analityków z Finviz — może być nieaktualny", "prognoza analityków EPS 5 lat z Finviz"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
+        const zr = rynek === "USA" ? ["konsensus analityków z Yahoo Finance (C/Z na następny rok)", "z historii przychodów i EBIT"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
         $("prog-prompt").textContent = paczka.length ? AI.promptPrognozy(paczka.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc,
             zysk: r.w0 && r.w0.cz > 0 ? r.mc / r.w0.cz : null, zysk_zr: zr[0], wz: r.w0 ? r.w0.wz : null, wz_zr: zr[1] })), rynek, new Date().toISOString().slice(0, 10))
             : "Wszyscy kandydaci mają prognozę z ostatnich 3 miesięcy — odznacz „pomiń”, aby odświeżyć.";

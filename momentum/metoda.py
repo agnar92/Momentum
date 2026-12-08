@@ -177,6 +177,14 @@ def wiersze_fin(lata, serie):
     return out
 
 
+SEKTORY_FINANSOWE = ("Financial", "Financial Services")
+
+
+def finansowa(karta):
+    """Bank, ubezpieczyciel, firma płatnicza — sektor z karty (USA „Financial”, GPW „Financial Services”)."""
+    return karta.get("sector") in SEKTORY_FINANSOWE
+
+
 def sprawozdania(karta):
     """Krok „Sprawozdania finansowe”: rachunek zysków i strat (ostatni rok), CFO vs zysk netto, FCF, bilans.
     Informacyjnie — autor: „żaden wskaźnik finansowy nie myśli za inwestora”."""
@@ -245,6 +253,11 @@ def sprawozdania(karta):
     if pl is None and m.get("cr") is not None:
         pl = m["cr"]
     st5 = "brak" if pl is None else ("ok" if pl > PLYNNOSC_MIN else "nie")
+    # banki, ubezpieczyciele, firmy płatnicze: zobowiązania (depozyty, rezerwy) to surowiec działalności, a bilans nie dzieli się na obrotowy
+    # i trwały — oba wskaźniki dla nich nic nie mówią, więc „nie dotyczy” zamiast kary (audyt, grudzień 2026)
+    if finansowa(karta):
+        st4, op4 = "nd", "nie dotyczy spółek finansowych — zobowiązania (depozyty, rezerwy ubezpieczeniowe) to ich surowiec działalności"
+        st5 = "nd"
 
     # 6. skąd pieniądze na wypłaty (skup + dywidendy): z wolnej gotówki czy z długu (s. 263: FCF można przeznaczyć m.in. na skup lub dywidendę)
     st6, w6, op6 = _wyplaty_z_fcf(lata, hist)
@@ -253,8 +266,9 @@ def sprawozdania(karta):
         _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
         _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
         _chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf[-1] if fcf else None, op3),
-        _chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, "ujemny kapitał własny" if ujemny_kap else op4),
-        _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl),
+        _chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, "ujemny kapitał własny" if ujemny_kap and st4 != "nd" else op4),
+        _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl,
+             "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" if st5 == "nd" else None),
         _chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
@@ -668,7 +682,7 @@ def domyslna_prognoza(m, lata, rynek):
     mc = m.get("mcap")
     zysk, zrodlo = None, None
     if rynek == "USA" and m.get("fpe") and m["fpe"] > 0 and mc:
-        zysk, zrodlo = mc / m["fpe"], "prognoza analityków (EPS na następny rok)"
+        zysk, zrodlo = mc / m["fpe"], "konsensus analityków na następny rok (C/Z z Yahoo Finance) — sprawdź i popraw promptem AI"
     elif m.get("ni_ttm"):
         zysk, zrodlo = m["ni_ttm"], "zysk netto z ostatnich 4 kwartałów (brak prognoz — wpisz prognozę z rekomendacji)"
     elif lata and lata[-1].get("zysk"):
@@ -678,12 +692,10 @@ def domyslna_prognoza(m, lata, rynek):
         # zysk netto wyższy niż zysk operacyjny = jednorazowe zyski poza podstawową działalnością
         zysk, zrodlo = ebit * (1 - PODATEK[rynek]), "zysk operacyjny po podatku (zysk netto zawiera jednorazowe pozycje)"
     wz, wz_zrodlo = None, None
-    if rynek == "USA" and m.get("eps_next5") is not None:
-        wz, wz_zrodlo = m["eps_next5"], "prognoza analityków: wzrost EPS 5 lat (Finviz)"
-    else:
-        kand = [x for x in (_na_akcje(lata, "przychody")[0], _na_akcje(lata, "ebit")[0]) if x is not None]
-        if kand:
-            wz, wz_zrodlo = min(kand), "niższy z historycznych wzrostów przychodów i EBIT (5 lat)"
+    # wzrost: historia jak na GPW — bez prognozy 5-letniej z Finviz (grudzień 2026: Finviz blokuje, użytkownik wpisuje prognozę sam lub z promptu AI)
+    kand = [x for x in (_na_akcje(lata, "przychody")[0], _na_akcje(lata, "ebit")[0]) if x is not None]
+    if kand:
+        wz, wz_zrodlo = min(kand), "niższy z historycznych wzrostów przychodów i EBIT (5 lat) — wpisz prognozę lub użyj promptu AI"
     if wz is not None:
         wz = max(0.0, min(WZROST_MAX, wz))
     return zysk, zrodlo, wz, wz_zrodlo

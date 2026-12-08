@@ -226,7 +226,7 @@
             ok(wart(0)) ? `przychody na akcję rosły średnio ${pct(wart(0))} rocznie przez 5 lat` : null,
             ok(wart(1)) ? `EBIT na akcję ${pct(wart(1))} rocznie` : null,
             ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
-            zAnalitykow(wyc.zysk_zrodlo) && ok(wyc.zysk) ? `konsensus analityków z Finviz${K.fv_data ? " (stan na " + K.fv_data + ")" : ""}: zysk netto na następny rok ${num(wyc.zysk / 1e6, 0)} mln USD${zAnalitykow(wyc.wzrost_zrodlo) && ok(wyc.wzrost) ? `, wzrost EPS 5 lat ${num(ok(K.m.eps_next5) ? K.m.eps_next5 * 100 : wyc.wzrost * 100, 1)}% rocznie` : ""} — sprawdź go i skoryguj o wypowiedzi zarządu w polu "prognoza_zysku"` : null,
+            zAnalitykow(wyc.zysk_zrodlo) && ok(wyc.zysk) ? `konsensus analityków z Yahoo Finance (C/Z na następny rok): zysk netto na następny rok ${num(wyc.zysk / 1e6, 0)} mln USD — sprawdź go i skoryguj o wypowiedzi zarządu w polu "prognoza_zysku"` : null,
         ].filter(Boolean).join(", ");
         return `${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`;
     }
@@ -459,7 +459,7 @@
     // ---------- 6. Wycena ----------
     // s. 244–246: C/Z liczymy od PROGNOZY zysku z rekomendacji domów maklerskich, skorygowanej o wypowiedzi zarządu. Prognoza zebrana przez AI
     // w kroku 5 wchodzi do wyceny sama na OBU rynkach (użytkownik, grudzień 2026: „dla USA tak samo … nie ufaj trochę analitykom, lepiej to skorygować”).
-    // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (USA: konsensus Finviz; GPW: zysk z 4 kwartałów / wzrost z historii).
+    // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (USA: konsensus z Yahoo Finance + wzrost z historii; GPW: zysk z 4 kwartałów / wzrost z historii).
     const zAnalitykow = (zr) => /analityków/.test(zr || "");
     function stanWyceny() {
         const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(moje()) || {};
@@ -495,7 +495,7 @@
         $("w-zysk-zr").textContent = s.zr || "brak danych — wpisz prognozę";
         $("w-wzrost-zr").textContent = s.gzr || "brak danych — wpisz własny szacunek";
         $("w-bez").innerHTML = s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę) albo wpisz ją powyżej.</p>`
-            : s.bezKorekty ? `<p class="uwagi">Wycena od konsensusu analityków z danych${K.fv_data ? " (odczyt " + esc(K.fv_data) + ")" : ""}, bez korekty o wypowiedzi zarządu — dane z Finviz bywają nieaktualne (Finviz blokuje pobieranie), a analitycy zbyt optymistyczni. Uruchom analizę AI w <a href="#k4">kroku 5</a>: sprawdzi konsensus z guidance zarządu i jej prognoza zastąpi tę liczbę.</p>` : "";
+            : s.bezKorekty ? `<p class="uwagi">Wycena od konsensusu analityków z Yahoo Finance i wzrostu z historii, bez korekty o wypowiedzi zarządu — analitycy bywają zbyt optymistyczni. Uruchom analizę AI w <a href="#k4">kroku 5</a>: sprawdzi konsensus z guidance zarządu i jej prognoza zastąpi tę liczbę.</p>` : "";
         if (!w) {
             $("w-wynik").innerHTML = `<div class="uwagi">Nie da się policzyć wyceny: ${ok(s.zysk) && s.zysk <= 0 ? "spółka ma stratę — metoda dotyczy spółek zarabiających." : "brak prognozy zysku lub wzrostu. Wpisz je powyżej."}</div>`;
             ["w-zwrot", "w-kanal", "w-tabela"].forEach((id) => { $(id).innerHTML = ""; });

@@ -953,7 +953,7 @@ Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk 
 
 ZASADY:
 - NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę.
-- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (dane z Finviz bywają stare) — sprawdź je, nie kopiuj.
+- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (konsensus z Yahoo Finance, wzrost z historii) — sprawdź je, nie kopiuj.
 - Jeśli dla spółki nie ma żadnej rekomendacji ani prognozy zarządu, wpisz null i "brak prognozy" w źródle — nie licz prognozy sam z historii. Nie zmyślaj liczb.
 - Każda spółka z listy musi mieć wpis, "ticker" dokładnie jak na liście.
 
