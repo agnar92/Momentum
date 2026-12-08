@@ -525,3 +525,13 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .pods-zp ul { margin-top: 2px; }
 .sug-zn { font-size: 12px; margin-top: 4px; white-space: nowrap; }
 a:has(> .sug-zn) { text-decoration: none; }
+
+/* Skaner awaryjny (AI) */
+.awa-czeka { display: block; font-size: 11px; color: var(--tekst2); margin-top: 2px; }
+.awa-prompt { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+#awa-odp { width: 100%; }
+.awa-s-ok { color: var(--dobry); font-weight: 600; }
+.awa-s-czesc { color: var(--uwaga); font-weight: 600; }
+.awa-s-nie { color: var(--zly); font-weight: 600; }
+.awa-s-brak { color: var(--tekst2); }
+.awa-alarm { border-left: 4px solid var(--uwaga); }

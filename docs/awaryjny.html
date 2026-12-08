@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Skaner awaryjny (AI) · Fundamenta</title>
+<script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
+<link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png"></head>
+<body class="szeroki">
+<header class="gora"><div class="w">
+  <a class="logo" href="index.html">Funda<span>menta</span></a>
+  <nav><a href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a href="przeglad.html">Analiza</a><a class="akt" href="awaryjny.html">Awaryjny</a><a href="metoda.html">Metoda</a></nav>
+</div></header>
+<main class="main">
+<section class="karta awa-alarm">
+  <h1>Skaner awaryjny: dane zbiera AI, liczy aplikacja</h1>
+  <p class="mut" style="max-width:100%">Na wypadek, gdyby przestało działać automatyczne pobieranie danych (SEC, Yahoo Finance, biznesradar). Idziesz po tych samych kafelkach co w skanerze, a każdy kafelek ma <b>własny prompt</b> tylko dla spółek, które przeszły poprzedni. AI <b>nie ocenia</b> spółek — przepisuje surowe liczby z raportów ze źródłami. Wzrosty na akcję, progi, regularność, kurs, wycenę i sygnały sprzedaży liczy aplikacja <b>tym samym kodem</b> co normalny skaner, więc wynik jest porównywalny. Werdykt z liczb od AI ma gwiazdkę — sprawdź źródła, zanim na nim oprzesz decyzję.</p>
+  <p class="male mut" style="max-width:100%">Używaj modelu z dostępem do internetu. Kafelki bez promptu (regularny wzrost, rok po roku, dźwignia, brak sygnału) liczą się same z danych zebranych wcześniej. Duże etapy idą paczkami — po wklejeniu odpowiedzi prompt pokaże następną paczkę. Wszystko zapisuje się tylko w tej przeglądarce (przenosisz to przyciskiem ⇅).</p>
+  <p><label>Rynek <select id="awa-rynek"><option value="USA">USA</option><option value="GPW">GPW</option></select></label>
+    <button type="button" id="awa-reset" class="male" style="margin-left:12px">Zacznij od nowa (ten rynek)</button></p>
+</section>
+<section class="karta">
+  <h2>Lejek metody</h2>
+  <div class="lejek" id="awa-lejek"></div>
+  <h2 style="margin-top:18px">Od „spełnia metodę” do krótkiej listy</h2>
+  <div class="lejek" id="awa-lejek2"></div>
+</section>
+<section class="karta" id="awa-panel"></section>
+<section class="karta">
+  <h2>Spółki</h2>
+  <p class="mut male" style="max-width:100%">Kolor liczby = status warunku policzony przez aplikację (zielony spełnia, czerwony nie). „Gdzie stoi”: ⏳ czeka na dane tego etapu, ✕ odpadła na tym etapie. * werdykt z liczb od AI.</p>
+  <div id="awa-tabela"></div>
+</section>
+<section class="karta">
+  <h2>Wklejone odpowiedzi</h2>
+  <div id="awa-odpowiedzi"></div>
+</section>
+<div class="stopka">Tryb awaryjny: liczby pochodzą od modeli AI i mogą zawierać błędy — sprawdzaj źródła. Nie jest to rekomendacja inwestycyjna.</div>
+</main>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/awaryjny.js"></script><script src="js/awaryjny-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+</body></html>

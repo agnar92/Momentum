@@ -1,0 +1,78 @@
+"use strict";
+const { test } = require("node:test");
+const assert = require("node:assert");
+const A = require("../../docs/js/awaryjny.js");
+const K = require("../../docs/js/kopia.js");
+
+const j = (o) => "```json\n" + JSON.stringify(o) + "\n```";
+const lata = (f) => [2020, 2021, 2022, 2023, 2024, 2025].map((r, i) => Object.assign({ koniec: r + "-12-31" }, f(i)));
+const szablon = (p) => { const od = p.indexOf("```json\n{") + 8; return JSON.parse(p.slice(od, p.indexOf("\n```", od))); };
+
+function przejdz() {
+    const s = { odp: [] };
+    A.dodaj(s, j({ model: "m", etap: "start", spolki: [{ ticker: "AAA", nazwa: "A Inc", kapitalizacja_mln: 30000 }, { ticker: "bbb.us", kapitalizacja_mln: 3000 }] }), null, "2026-12-01");
+    A.dodaj(s, j({ model: "m", etap: "przychody", spolki: [{ ticker: "AAA", lata: lata((i) => ({ przychody: 1000 * 1.2 ** i, akcje_mln: 100 })) }, { ticker: "BBB", lata: lata(() => ({ przychody: 1000, akcje_mln: 100 })) }] }), null, "2026-12-02");
+    return s;
+}
+
+test("awaryjny: kandydaci z etapu start i ręczne, tickery znormalizowane", () => {
+    const s = przejdz(); s.reczne = ["ccc"];
+    assert.deepStrictEqual(A.kandydaci(s).map((k) => k.t), ["AAA", "BBB", "CCC"]);
+});
+
+test("awaryjny: lejek liczy statusy naszym silnikiem etap po etapie", () => {
+    const s = przejdz();
+    let lj = A.lejek(s, "USA", {});
+    assert.deepStrictEqual(lj.wyniki.map((w) => [w.t, w.p.etap, w.p.s]), [["AAA", 1, "czeka"], ["BBB", 0, "odpada"]]);
+    assert.strictEqual(lj.liczby[0], 1);
+    assert.strictEqual(lj.czeka[1], 1);
+    // paczka następnego etapu: tylko AAA, z datami końca lat z poprzedniego etapu
+    const p = A.paczka(lj, 1);
+    assert.deepStrictEqual(p.lista.map((x) => x.t), ["AAA"]);
+    assert.strictEqual(p.lista[0].lata.length, 6);
+    A.dodaj(s, j({ model: "m", etap: "ebit", spolki: [{ ticker: "AAA", lata: lata((i) => ({ ebit: 200 * 1.25 ** i, zysk_netto: 150 * 1.25 ** i })) }] }), null, "2026-12-03");
+    A.dodaj(s, j({ model: "m", etap: "kapitalizacja", spolki: [{ ticker: "AAA", notowania: { data: "2026-12-05", cena: 300, kapitalizacja: 30000, akcje_mln: 100 } }] }), null, "2026-12-04");
+    A.dodaj(s, j({ model: "m", etap: "wyplaty", spolki: [{ ticker: "AAA", lata: lata(() => ({ dywidendy: 50, skup_akcji: 0 })) }] }), null, "2026-12-05");
+    lj = A.lejek(s, "USA", {});
+    const w = lj.wyniki[0];
+    assert.deepStrictEqual(w.p.k.metoda.skaner.map((c) => c.s), ["ok", "ok", "ok", "ok"]);
+    assert.strictEqual(A.ETAPY[w.p.etap].id, "spelnia");   // regularny wzrost policzony sam, czeka na notowania
+    A.dodaj(s, j({ model: "m", etap: "spelnia", spolki: [{ ticker: "AAA", notowania: { cena: 300, cena_9_tyg_temu: 280, cena_1_rok_temu: 220, cena_3_lata_temu: 150, cena_5_lat_temu: 100, maks_52_tyg: 310, adr_proc_teraz: 2, adr_proc_typowy_5l: 2 } }] }), null, "2026-12-06");
+    lj = A.lejek(s, "USA", {});
+    assert.strictEqual(lj.wyniki[0].p.k.metoda.werdykt, "spelnia");
+    assert.strictEqual(A.ETAPY[lj.wyniki[0].p.etap].id, "wycena");
+    // kapitalizacja z etapu kapitalizacja nie zniknęła po etapie kursu (null / brak pola nie kasuje liczby)
+    assert.ok(lj.wyniki[0].p.k.metoda.skaner.find((c) => c.k === "kapitalizacja").v > 2e9);
+});
+
+test("awaryjny: ta sama odpowiedź modelu dla tego samego etapu zastępuje poprzednią", () => {
+    const s = przejdz();
+    const n = s.odp.length;
+    A.dodaj(s, j({ model: "m", etap: "przychody", spolki: [{ ticker: "BBB", lata: lata(() => ({ przychody: 1000, akcje_mln: 100 })) }, { ticker: "AAA", lata: lata(() => ({ przychody: 1, akcje_mln: 1 })) }] }), null, "2026-12-07");
+    assert.strictEqual(s.odp.length, n);
+    assert.strictEqual(A.dodaj(s, "bez json", "ebit").ok, false);
+    assert.strictEqual(A.dodaj(s, j({ spolki: [{ ticker: "AAA" }] }), null).ok, false);   // nie wiadomo, który etap
+    assert.strictEqual(A.dodaj(s, j({ spolki: [{ ticker: "AAA" }] }), "ebit").etap, "ebit");
+});
+
+test("awaryjny: każdy prompt ma poprawny szablon JSON i listę kontrolną na końcu", () => {
+    const lista = [{ t: "AAA", n: "A Inc", lata: ["2025-12-31"] }];
+    const prompty = [A.promptStart("USA", "2026-12-08"), A.promptStart("GPW", "2026-12-08")]
+        .concat(A.ETAPY.filter((e) => e.pola).flatMap((e) => ["USA", "GPW"].map((r) => A.promptEtapu(e.id, lista, r, "2026-12-08"))));
+    prompty.forEach((p) => {
+        const t = szablon(p);
+        assert.ok(Array.isArray(t.spolki) && t.etap);
+        assert.ok(p.trim().split("\n").pop().startsWith("Przed wysłaniem sprawdź"));
+    });
+    assert.match(A.promptEtapu("wycena", lista, "GPW", "2026-12-08"), /mln PLN/);
+    assert.match(A.promptEtapu("przychody", lista, "USA", "2026-12-08"), /AAA — A Inc \(lata obrotowe kończą się: 2025-12-31\)/);
+});
+
+test("kopia: skaner awaryjny łączy odpowiedzi i tickery z obu urządzeń", () => {
+    const a = { odp: [{ etap: "start", model: "m", tekst: "x" }], reczne: ["AAA"] };
+    const b = { odp: [{ etap: "start", model: "m", tekst: "x" }, { etap: "ebit", model: "m", tekst: "y" }], reczne: ["BBB"] };
+    const w = K.polacz({ fundamenta_awaryjny_v1: { USA: a } }, { fundamenta_awaryjny_v1: { USA: b, GPW: a } }).fundamenta_awaryjny_v1;
+    assert.strictEqual(w.USA.odp.length, 2);
+    assert.deepStrictEqual(w.USA.reczne, ["AAA", "BBB"]);
+    assert.ok(w.GPW);
+});
