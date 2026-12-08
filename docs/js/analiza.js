@@ -42,7 +42,7 @@
         if (all[ID] && all[ID].odp) { all[ID].odp = all[ID].odp.filter((o) => o.model !== model); save(KEY_PRZ, all); }
     }
     const ryzykaNag = () => { const e = $("ryzyka-nag"); if (e) e.innerHTML = AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc); zpOdswiez(); };
-    const zpOdswiez = () => { const e = $("bok-zp"); if (e) e.innerHTML = zaPrzeciwHTML(); };
+    const zpOdswiez = () => bokOdswiez();
 
     function check(c, wartoscHTML, opis, slownik) {
         const s = (slownik || STATUS)[c.s] || STATUS.brak;
@@ -579,7 +579,7 @@
         if (w && w.wyprzedza_lat != null && w.wyprzedza_lat >= M.LATA_WYPRZEDZENIA) syg.push("wycena wyprzedza wartość o kilka lat");
         if (syg.length) przeciw.push("Sygnał sprzedaży: " + syg.join("; ").toLowerCase());
         if (ryz.trwale.length) przeciw.push("Ryzyko trwałe: " + ryz.trwale.join(", ").toLowerCase());
-        if (w && (w.etykieta === "drogo" || w.etykieta === "raczej_drogo")) przeciw.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+        if (w && (w.etykieta === "drogo" || w.etykieta === "raczej_drogo")) przeciw.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
         sk.filter((x) => x.s === "nie").forEach((x) => przeciw.push("Skaner: " + x.n.toLowerCase()));
         hi.filter((x) => x.s === "nie").forEach((x) => przeciw.push(x.n));
         spr.filter((x) => x.s === "nie").forEach((x) => przeciw.push(x.n));
@@ -590,7 +590,7 @@
         // za: skaner, regularny wzrost, dźwignia, wycena, gotówka, Twoje „tak”
         const tak = decyzje("tak");
         if (tak.length) za.push("Potwierdziłeś w kroku 5: " + tak.slice(0, 3).join(", ") + (tak.length > 3 ? ` i ${tak.length - 3} więcej` : ""));
-        if (w && (w.etykieta === "bardzo_tanio" || w.etykieta === "atrakcyjnie")) za.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+        if (w && (w.etykieta === "bardzo_tanio" || w.etykieta === "atrakcyjnie")) za.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
         if (O.skaner_ok === 4) za.push(`Skaner 4 z 4 — przychody na akcję ${pct(c(sk, "przychody").v, 1)}, EBIT ${pct(c(sk, "ebit").v, 1)} rocznie przez 5 lat`);
         const rp = c(hi, "reg_przychody"), re = c(hi, "reg_ebit");
         if (rp.s === "ok" && Array.isArray(rp.v)) za.push(`Przychody rosły ${rp.v[0]} z ${rp.v[1]} lat${re.s === "ok" && Array.isArray(re.v) ? `, EBIT ${re.v[0]} z ${re.v[1]}` : ""}`);
@@ -632,18 +632,45 @@
         });
     }
     const MAPA_ST = { dobry: "spełnione", uwaga: "częściowo", zly: "nie spełnia", brak: "brak danych", neutr: "do oceny" };
-    function naglowek() {
-        const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik, stM = stanMiekki();
+    // części panelu zależne od wyceny i analizy miękkiej — odświeżane po każdej zmianie (bokOdswiez), nie tylko przy otwarciu karty
+    // (grudzień 2026: po wklejeniu prognozy z AI panel pokazywał starą wycenę „drogo”, a krok 7 już „bardzo tanio”)
+    function zdanieBoku(w) {
+        return O.werdykt === "spelnia" && w ? `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).` : WERDYKT[O.werdykt].o;
+    }
+    function liczbyBoku(w) {
+        const m = K.m, zAI = stanWyceny().aiZ && !ok((moje().wycena || {}).zysk);
+        return `<div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
+            <div class="liczba"><small>Kapitalizacja</small><b>${kwota(m.mcap, WAL)}</b></div>
+            <div class="liczba"><small>C/Z do prognozy${zAI ? ' <span class="ai-zn" title="Od prognozy zysku zebranej przez AI (krok 7)">AI</span>' : ""}</small><b>${w ? num(w.cz, 1) : "–"}</b></div>
+            <div class="liczba"><small>Wzrost zysku</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
+            <div class="liczba"><small>Zwrot z zysków</small><b>${w && w.zwrot_lat ? w.zwrot_lat + ". rok" : "–"}</b></div>
+            <div class="liczba"><small>Kurs 12 m</small><b class="${ok(O.kurs && O.kurs.r1) ? (O.kurs.r1 >= 0 ? "plus" : "minus") : ""}">${ok(O.kurs && O.kurs.r1) ? pct(O.kurs.r1, 0) : "–"}</b></div>`;
+    }
+    function mapaBoku(w, stM) {
         const kroki = [["Skaner", O.skaner_ok === 4 ? "dobry" : O.skaner_ok === 3 ? "uwaga" : "zly"],
             ["Historia", ikona(zbiorczy(O.historia.slice(0, 3).map((c) => c.s))).k],
             ["Sprawozdania", O.sprawozdania ? ikona(zbiorczy(O.sprawozdania.kontrole.map((c) => c.s))).k : "brak"], ["Kurs", ikona(O.historia[3].s).k],
             ["Biznes", stM.s === "ok" ? (stM.czeka ? "uwaga" : "dobry") : stM.s === "stara" ? "uwaga" : "neutr"], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
         const opisKroku = (i, k) => i === 4 ? (stM.s === "ok" ? (stM.czeka ? `${stM.czeka} pytań do decyzji` : "rozstrzygnięte") : stM.s === "stara" ? "do odświeżenia" : "brak analizy")
-            : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase() : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
+            : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "") : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
+        const akt = (document.querySelector(".bok .mapa a.akt") || {}).hash || "";
+        return `<a href="#zbierz" class="mapa-ai${akt === "#zbierz" ? " akt" : ""}"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
+            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`; }).join("")}`;
+    }
+    function bokOdswiez() {
+        if (!$("bok-zp")) return;
+        const w = stanWyceny().wynik, stM = stanMiekki();
+        $("bok-zdanie").textContent = zdanieBoku(w);
+        $("bok-zp").innerHTML = zaPrzeciwHTML();
+        $("bok-liczby").innerHTML = liczbyBoku(w);
+        $("bok-krotka").innerHTML = krotkaHTML(w);
+        $("bok-mapa").innerHTML = mapaBoku(w, stM);
+        $("miekka-nag").innerHTML = AI.znacznik(stM, esc);
+    }
+    function naglowek() {
+        const wd = WERDYKT[O.werdykt], w = stanWyceny().wynik, stM = stanMiekki();
         const pf = load(KEY_PF, { pozycje: [] }), wPf = (pf.pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
         const obs = load(KEY_OBS, []), wObs = obs.includes(ID);
-        let zdanie = wd.o;
-        if (O.werdykt === "spelnia" && w) zdanie = `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).`;
         return `<aside class="bok"><section class="karta bok-karta">
           ${nawigacjaHTML()}
           <small class="mut">${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small>
@@ -652,21 +679,11 @@
           <div class="bok-wd">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, wd.t).replace('class="pill', 'class="pill duza')}</div>
           <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
           <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>
-          <p class="bok-zdanie">${esc(zdanie)}</p>
+          <p class="bok-zdanie" id="bok-zdanie">${esc(zdanieBoku(w))}</p>
           <div class="bok-zp" id="bok-zp">${zaPrzeciwHTML()}</div>
-          <div class="liczby">
-            <div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
-            <div class="liczba"><small>Kapitalizacja</small><b>${kwota(m.mcap, WAL)}</b></div>
-            <div class="liczba"><small>C/Z do prognozy</small><b>${w ? num(w.cz, 1) : "–"}</b></div>
-            <div class="liczba"><small>Wzrost zysku</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
-            <div class="liczba"><small>Zwrot z zysków</small><b>${w && w.zwrot_lat ? w.zwrot_lat + ". rok" : "–"}</b></div>
-            <div class="liczba"><small>Kurs 12 m</small><b class="${ok(O.kurs && O.kurs.r1) ? (O.kurs.r1 >= 0 ? "plus" : "minus") : ""}">${ok(O.kurs && O.kurs.r1) ? pct(O.kurs.r1, 0) : "–"}</b></div>
-          </div>
-          ${krotkaHTML(w)}
-          <nav class="mapa" aria-label="Kroki analizy">
-            <a href="#zbierz" class="mapa-ai"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
-            ${kroki.map(([n, k], i) => `<a href="#${["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]}"><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`).join("")}
-          </nav>
+          <div class="liczby" id="bok-liczby">${liczbyBoku(w)}</div>
+          <div id="bok-krotka">${krotkaHTML(w)}</div>
+          <nav class="mapa" id="bok-mapa" aria-label="Kroki analizy">${mapaBoku(w, stM)}</nav>
         </section></aside>`;
     }
     // podświetlenie kroku, który właśnie czytasz (lewy panel)
@@ -674,7 +691,8 @@
         const linki = [...document.querySelectorAll(".bok .mapa a")];
         if (!("IntersectionObserver" in window) || !linki.length) return;
         const io = new window.IntersectionObserver((wpisy) => {
-            wpisy.filter((e) => e.isIntersecting).forEach((e) => linki.forEach((a) => a.classList.toggle("akt", a.getAttribute("href") === "#" + e.target.id)));
+            // linki szukane za każdym razem — mapa przerysowuje się po zmianie wyceny (bokOdswiez)
+            wpisy.filter((e) => e.isIntersecting).forEach((e) => document.querySelectorAll(".bok .mapa a").forEach((a) => a.classList.toggle("akt", a.getAttribute("href") === "#" + e.target.id)));
         }, { rootMargin: "-30% 0px -60% 0px" });
         linki.forEach((a) => { const el = document.getElementById(a.getAttribute("href").slice(1)); if (el) io.observe(el); });
     }

@@ -282,6 +282,35 @@ def test_lista_z_kart_bez_wskaznikow_finviz(tmp_path):
     assert abs(mm["fpe"] - 22) < 1e-9 and mm["eps_next5"] is None
 
 
+def test_lista_z_kart_zachowuje_swieze_cz_yahoo(tmp_path):
+    """C/Z z Yahoo z poprzedniego tygodnia zostaje, gdy Yahoo tym razem nie odpowie; starsze niż 30 dni — nie."""
+    import datetime as dt
+    import json as js
+    import spolki
+    d = tmp_path / "spolki"
+    d.mkdir()
+    dzis = dt.date.today()
+    for t, dni in (("AAA", 7), ("BBB", 40)):
+        m = dict(price=100.0, mcap=1e9, fpe=18.0, fpe_data=(dzis - dt.timedelta(days=dni)).isoformat())
+        (d / f"{t}.json").write_text(js.dumps(dict(t=t, n=t, sector="Technology", m=m)))
+    fv = spolki.lista_z_kart(str(tmp_path))
+    assert fv["AAA"]["forwardPE"] == 18.0 and "forwardPE" not in fv["BBB"]
+
+
+def test_profil_yf_ponawia_puste_odpowiedzi(tmp_path):
+    """Pusta odpowiedź Yahoo (limit zapytań) nie trafia do cache i jest ponawiana w kolejnej rundzie."""
+    import spolki
+    proby = {}
+
+    def pobierz(t):
+        proby[t] = proby.get(t, 0) + 1
+        return {"forwardPE": 20.0, "currentPrice": 10.0, "sector": "Technology"} if proby[t] > 1 or t == "AAA" else {"forwardPE": None}
+
+    out = spolki.profil_yf(["AAA", "BBB"], cache=str(tmp_path), log=lambda *_: None, pauza=0, pobierz=pobierz)
+    assert out["BBB"]["forwardPE"] == 20.0 and proby == {"AAA": 1, "BBB": 2}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["AAA.pr.json", "BBB.pr.json"]
+
+
 def test_lynch_listy():
     """Rozdz. 8, 9, 13, 15: listy liczą się z danych; punkty jakościowe zostają do oceny własnej (None)."""
     m = dict(pe=15.0, pe_med5=20.0, peg=0.8, inst_proc=0.4, ins_kupujacy=2, ins_kupno_12m=2e6, akcje_3l=-0.05, zysk_lata=5, de=0.2, net_cash=1e9,

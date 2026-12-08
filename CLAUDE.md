@@ -406,4 +406,9 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   soft analysis vs the user's „tak”, cheap valuation, skaner 4/4, years up, margin, CFO + debt — rules only, no new AI prompt, never the verdict;
   refreshed by `ryzykaNag` / `rysujWycene`. (6) forecast packages with „pomiń” also skip stocks whose current soft analysis (`AI.stan` ok) has a
   `prognoza_zysku`.
+- Card panel is live (user, Dec 2026: panel „drogo C/Z 38,7” vs step 7 „bardzo tanio 15,6” after pasting an AI forecast): `bokOdswiez` (called from
+  `rysujWycene` / `ryzykaNag`) redraws `#bok-zdanie`, `#bok-zp`, `#bok-liczby` (badge „AI” when C/Z comes from the AI forecast), `#bok-krotka`,
+  `#bok-mapa` (keeps the highlighted step) and `#miekka-nag`. Yahoo profile (`profil_yf`): an empty answer (rate limit → dict of None) is no longer
+  cached for 6 days; up to 2 retry rounds (`pauza` 60 s, 2 threads, 1 s between requests); `fpe_data` (date) in the row and `m`; `lista_z_kart` keeps
+  the card's `fpe` ≤ `FPE_DNI` (30) days old when Yahoo fails (rescaled by `aktualizuj_ceny`). Run 2026-12-08 had C/Z for only 1183 of 1961 stocks.
 - The book method itself was never backtested (126 research stages tested other rules); a point-in-time test needs /home/user/ndx data.
