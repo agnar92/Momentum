@@ -397,3 +397,31 @@ test("fakty spoza raportów: w prompcie z książki, szablon i puste pola wypada
     const dwa = AI.dane({ ai: z("A", "Jan"), ai_kw: "2026-09-30", ai_inne: [{ model: "B", kw: "2026-09-30", ai: z("B", "Anna") }] });
     assert.deepStrictEqual(dwa.fakty.map((x) => [x.model, x.f.zarzad.prezes]), [["A", "Jan"], ["B", "Anna"]]);
 });
+
+test("rekomendacjaProsta: reguły bez AI — sygnał / ryzyko trwałe / drogo → pomiń, dobra wycena → inwestuj, skorelowana → obserwuj", () => {
+    const brak = { trwale: [], przejsciowe: [] };
+    const sp = [
+        { t: "A", etK: "atrakcyjnie", sp: 0, ryz: brak },
+        { t: "B", etK: "odpowiednio", sp: 0, ryz: brak },              // kurs jak A → obserwuj
+        { t: "C", etK: "bardzo_tanio", sp: 1, ryz: brak },             // sygnał sprzedaży
+        { t: "D", etK: "atrakcyjnie", sp: 0, ryz: { trwale: ["regulacje"], przejsciowe: [] } },
+        { t: "E", etK: "raczej_drogo", sp: 0, ryz: brak },
+        { t: "F", etK: "drogo", sp: 0, ryz: brak },
+        { t: "G", etK: "atrakcyjnie", sp: 0, ryz: brak },              // słabo skorelowana z A → inwestuj
+    ];
+    const kor = { pary: [["A", "B", 0.82], ["A", "G", 0.3]], srednia: { A: 0.5, G: 0.3 } };
+    const w = AI.rekomendacjaProsta(sp, kor), d = Object.fromEntries(w.kolejnosc.map((x) => [x.ticker, x.decyzja]));
+    assert.deepEqual(d, { A: "inwestuj", B: "obserwuj", C: "pomin", D: "pomin", E: "obserwuj", F: "pomin", G: "inwestuj" });
+    assert.match(w.kolejnosc[1].dlaczego, /jak A \(korelacja 0,82\)/);
+    assert.match(w.dywersyfikacja, /A, G/);
+    assert.equal(AI.rekomendacjaProsta(sp.slice(0, 2), null).kolejnosc[1].decyzja, "inwestuj");   // bez korelacji nie wiemy, że są podobne
+});
+
+test("stan: „do odświeżenia” tylko gdy pilnujemy (krótka lista, portfel); inaczej starsza analiza zostaje aktualna", () => {
+    const wpis = { ai: JSON.stringify({ oceny: { rynek: { ocena: "tak", pewnosc: "wysoka" } } }), ai_kw: "2026-06-30", ai_data: "2026-08-01" };
+    assert.equal(AI.stan(wpis, "2026-09-30").s, "stara");
+    const s = AI.stan(wpis, "2026-09-30", false);
+    assert.equal(s.s, "ok"); assert.equal(s.dawna, true);
+    assert.match(AI.znacznik(s, (x) => x), /wcześniejszego kwartału/);
+    assert.equal(AI.stan(wpis, "2026-06-30", false).dawna, false);
+});

@@ -263,44 +263,23 @@ def test_gpw_biznesradar_tabela_i_dywidendy():
     assert abs(m["pe"] - 10e6 / 170_000) < 1e-6                 # P/E z kapitalizacji ÷ zysk 12 mies., gdy yfinance nie podaje
 
 
-def test_finviz_ponawia_po_rate_limit(monkeypatch):
-    """Finviz 429 może być chwilowy, więc czekamy i ponawiamy."""
-    import spolki
-    monkeypatch.setattr(spolki.time, "sleep", lambda s: None)
-    strona = '<script type="application/json" data-ssr-props="x">{"data": {"rows": [{"text": {"ticker": "AAA"}, "numbers": {"marketCap": 1}}], "totalCount": 1}}</script>'
-
-    class R:
-        def __init__(self, kod):
-            self.status_code, self.text = kod, strona if kod == 200 else ""
-
-        def raise_for_status(self):
-            if self.status_code != 200:
-                raise RuntimeError(self.status_code)
-    kody = iter([429, 200] + [200] * 10)
-    params = []
-    def get(*args, **kwargs):
-        params.append(kwargs["params"])
-        return R(next(kody))
-    out = spolki.finviz(log=lambda *a: None, get=get, pause=0)
-    assert "AAA" in out
-    assert params and all(p["f"] == "cap_midover" for p in params)
-
-
-def test_finviz_zapas_z_kart(tmp_path):
-    """Finviz blokuje: wiersze odtworzone z kart, wskaźniki cena / X przeliczone z nowej ceny."""
+def test_lista_z_kart_bez_wskaznikow_finviz(tmp_path):
+    """Zapas i źródło sektorów: spółki z ostatnich kart, bez starych wskaźników Finviz; ceny i kapitalizacja z nowej ceny."""
     import json as js
     import spolki
     d = tmp_path / "spolki"
     d.mkdir()
-    m = dict(price=100.0, mcap=1e9, pe=20.0, ps=5.0, pfcf=25.0, div=0.02, eps_next5=0.1, gm=0.5, de=0.3)
+    m = dict(price=100.0, mcap=1e9, pe=20.0, fpe=18.0, eps_next5=0.1)
     (d / "AAA.json").write_text(js.dumps(dict(t="AAA", n="Aaa Inc", sector="Technology", m=m, generated_at="2026-11-20")))
-    fv = spolki.finviz_z_kart(str(tmp_path))
+    fv = spolki.lista_z_kart(str(tmp_path))
     r = fv["AAA"]
-    assert r["marketCap"] == 1000 and r["estLTGrowth"] == 10 and r["grossMargin"] == 50 and r["fv_data"] == "2026-11-20"
+    assert r["marketCap"] == 1000 and r["sector"] == "Technology" and "forwardPE" not in r and "estLTGrowth" not in r
+    spolki.dolacz_profil(fv, {"AAA": {"forwardPE": 20.0, "currentPrice": 100.0, "sector": "Healthcare"}})
+    assert r["forwardPE"] == 20.0 and r["sector"] == "Technology"      # sektor z karty zostaje, C/Z z Yahoo
     spolki.aktualizuj_ceny(fv, {"AAA": (["2026-11-27"], [110.0], [])})
-    assert abs(r["PE"] - 22) < 1e-9 and abs(r["marketCap"] - 1100) < 1e-9 and abs(r["dividendYield"] - 2 / 1.1) < 1e-9 and r["price"] == 110
+    assert abs(r["forwardPE"] - 22) < 1e-9 and abs(r["marketCap"] - 1100) < 1e-9 and r["price"] == 110
     mm, _ = O.metryki({}, r)
-    assert abs(mm["pe"] - 22) < 1e-9 and abs(mm["peg"] - 2.2) < 1e-9
+    assert abs(mm["fpe"] - 22) < 1e-9 and mm["eps_next5"] is None
 
 
 def test_lynch_listy():

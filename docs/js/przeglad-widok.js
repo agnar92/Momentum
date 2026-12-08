@@ -20,6 +20,8 @@
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
     const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
+    // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
+    const pilnuj = (p) => !p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl);
     const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
     const karty = {};
     try {
@@ -74,7 +76,7 @@
     // ocena miękka (krok 5) z tego samego zapisu co karta spółki i skaner
     const miekkaHTML = (r) => {
         const w = miekkie()[id(r.p)];
-        return AI.znacznik(AI.stan(w, ostKw(r.k)), esc) + AI.znacznikRyzyk(AI.ryzykaWpisu(w), esc);
+        return AI.znacznik(AI.stan(w, ostKw(r.k), pilnuj(r.p)), esc) + AI.znacznikRyzyk(AI.ryzykaWpisu(w), esc);
     };
 
     const link = (r) => `spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}`;
@@ -85,7 +87,7 @@
               <td class="firma c-firma">${r.kk ? `<a href="${link(r)}"><b>${esc(r.kk.n || r.p.t)}</b></a>` : `<b>${esc(r.p.n || r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}${r.k ? "" : " · spoza listy"}</small></td>
               ${r.p.obs ? "" : `<td class="n ${ok(r.wynik) ? (r.wynik >= 0 ? "plus" : "minus") : ""}" data-l="Wynik">${pct(r.wynik)}</td>
               <td data-l="Waga">${r.waga ? pct(r.waga, 1, false) : "–"}</td>`}
-              <td class="c-wd" data-l="Metoda">${o ? pill(WERDYKT, o.werdykt) + (r.ai ? " " + zAI : "") + (syg ? ` <small class="minus">⚠ ${syg} sygn. sprzedaży</small>` : "") : `<span class="mut">${r.k ? "brak danych" : "brak — wklej odpowiedź AI z liczbami"}</span>`}</td>
+              <td class="c-wd" data-l="Metoda">${o ? M.werdyktPill(o.werdykt, r.ai) + (r.ai ? " " + zAI : "") + (syg ? ` <small class="minus">⚠ ${syg} sygn. sprzedaży</small>` : "") : `<span class="mut">${r.k ? "brak danych" : "brak — wklej odpowiedź AI z liczbami"}</span>`}</td>
               <td class="c-szer" data-l="AI">${konsensus(r.ag)}</td>
               <td data-l="Analiza">${lp(STAN, r.st)}</td>
               <td class="c-szer" data-l="Analiza miękka">${miekkaHTML(r)}</td>
@@ -169,9 +171,8 @@
         // spoza naszej listy → prompt prosi też o twarde liczby z raportów (pełny raport z AI)
         // analiza miękka już aktualna (np. zrobiona na karcie) → nie pytamy o nią drugi raz, tylko „co widzi rynek”
         // (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana jak Allegro”)
-        const wm = miekkie()[id(p)], stM = AI.stan(wm, ostKw(r.k)), akt = stM.s === "ok", rz = AI.rozjazd(o, wTop(p)), kl = AI.kursy(wm);
+        const wm = miekkie()[id(p)], stM = AI.stan(wm, ostKw(r.k), pilnuj(p)), akt = stM.s === "ok", rz = AI.rozjazd(o, wTop(p)), kl = AI.kursy(wm);
         const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(rz, akt), r.k ? null : RAPORT.czescDane(p.market));
-        const tekstKurs = akt && rz ? AI.promptKurs(`${nazwa} (ticker ${p.t}, ${p.market === "GPW" ? "GPW" : "giełda USA"}).`, rz) : "";
         const zr = (x) => x.zrodla && x.zrodla.length ? `<small class="mut ai-zr">Źródła: ${x.zrodla.map((z) => /^https?:\/\//.test(z) ? `<a href="${esc(z)}" target="_blank" rel="noopener">${esc(z)}</a>` : esc(z)).join(" · ")}</small>` : "";
         const sl = AI.sentymenty(wm);
         const blokMiekki = (wm && wm.ai) || kl.length || sl.length || rz ? `<div class="prz-miekka"><h3>Analiza miękka i co widzi rynek</h3>
@@ -180,13 +181,7 @@
             ${kl.length ? `<div class="ai-kurs">${AI.kursKarty(kl, esc, zr, r.kurs, null, r.kk && r.kk.metoda && r.kk.metoda.ruch)}</div>
               ${kl.filter((x) => x.osobno).map((x) => `<button class="link" data-usun-kurs="${esc(x.model)}">usuń wyjaśnienie ${esc(x.model)}</button>`).join(" ")}`
             : rz ? `<p class="mut male">Kurs ${pct(rz.r6 ?? rz.r1, 0)} w ${rz.r6 != null ? "6" : "12"} miesięcy — jeszcze nie pytano AI, co widzi rynek.</p>` : ""}
-            ${tekstKurs ? `<details class="prz-prompt" ${kl.length ? "" : "open"}><summary>${kl.length ? "Odśwież lub dodaj model: co widzi rynek" : "Zapytaj AI tylko: co widzi rynek (krótki prompt)"}</summary>
-              <textarea class="ai" id="prz-kurs-prompt" readonly>${esc(tekstKurs)}</textarea>
-              <p><button id="prz-kurs-kopiuj">Kopiuj prompt</button> <span class="mut male" id="prz-kurs-kop"></span></p>
-              <textarea class="ai" id="prz-kurs-odp" placeholder='{"model": "…", "kurs_vs_fundamenty": {…}}'></textarea>
-              <p><label class="male">Model <input id="prz-kurs-model" type="text" placeholder="np. Claude, ChatGPT, Gemini" style="width:220px"></label>
-                <button class="glowny" id="prz-kurs-dodaj">Dodaj wyjaśnienie</button></p>
-              <p class="blad" id="prz-kurs-blad" hidden></p></details>` : ""}</div>` : "";
+            ${rz && !kl.length ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem pod listą top 10 wg zwrotu z 6 miesięcy (${p.market === "GPW" ? "GPW" : "USA"}).</p>` : ""}</div>` : "";
         const uwagi = [];
         if (ag && o) {
             const sm = o.sprzedaz.filter((c) => c.s === "nie");
@@ -219,7 +214,7 @@
             ${p.market !== "GPW" ? `<a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(p.t)}&type=10-&owner=include&count=40" target="_blank" rel="noopener">raporty SEC →</a>` : ""}</div>
           ${ag ? `<div class="prz-wynik">
               <div class="liczba"><small>Konsensus AI</small><b>${lp(DECYZJA, ag.decyzja)}</b><small>${ag.n > 1 ? `${Math.round(ag.zgoda * 100)}% zgody (ważone pewnością) · ${Object.entries(ag.glosy).map(([k, v]) => `${DECYZJA[k].t} ${v}`).join(", ")}` : "jedna odpowiedź — dodaj drugi model, żeby sprawdzić zgodność"}</small></div>
-              <div class="liczba"><small>Metoda (liczby z raportów${r.ai ? " przepisane przez AI" : ""})</small><b>${o ? pill(WERDYKT, o.werdykt) + (r.ai ? " " + zAI : "") : '<span class="mut">spoza listy — brak liczb w odpowiedzi</span>'}</b>${r.ai ? `<small>${r.ai.ai.kontrole.filter((x) => x.s === "uwaga").length} uwag do spójności liczb · <a href="${link(r)}">sprawdź na karcie →</a></small>` : ""}</div>
+              <div class="liczba"><small>Metoda (liczby z raportów${r.ai ? " przepisane przez AI" : ""})</small><b>${o ? M.werdyktPill(o.werdykt, r.ai) + (r.ai ? " " + zAI : "") : '<span class="mut">spoza listy — brak liczb w odpowiedzi</span>'}</b>${r.ai ? `<small>${r.ai.ai.kontrole.filter((x) => x.s === "uwaga").length} uwag do spójności liczb · <a href="${link(r)}">sprawdź na karcie →</a></small>` : ""}</div>
               <div class="liczba"><small>Analiza miękka (krok 5)</small><b>${miekkaHTML(r)}</b><small>${r.kk ? `<a href="${link(r)}#k4">potwierdź odpowiedzi na karcie →</a>` : "spółka spoza listy — wklej odpowiedź z liczbami, powstanie karta"}</small></div>
               <div class="liczba"><small>Teza · wycena · bilans</small><b>${lp(TEZA, ag.teza.wartosc)} ${lp(WYC, ag.wycena.wartosc)} ${lp(BIL, ag.bilans.wartosc)}</b></div>
               <div class="liczba"><small>Cena docelowa (mediana) vs kurs</small><b>${ag.cel.srednia != null ? cena(ag.cel.srednia, wal) : "–"}</b><small>${ag.cel.niska != null ? `${cena(ag.cel.niska, wal)} – ${cena(ag.cel.wysoka, wal)}` : ""}${ag.cel.srednia != null && r.kurs ? ` · ${pct(ag.cel.srednia / r.kurs - 1)} od ${cena(r.kurs, wal)}` : ""}</small></div>
@@ -234,7 +229,7 @@
               <p><b>Teza:</b> ${esc(x.teza.uzasadnienie)}<br><b>Wyniki:</b> ${esc(x.wyniki.komentarz)}<br><b>Prognozy zarządu:</b> ${esc(x.prognozy.guidance)} ${x.prognozy.zmiana ? `(${esc(x.prognozy.zmiana)})` : ""}<br><b>Wycena:</b> ${esc(x.wycena.uzasadnienie)}<br><b>Bilans:</b> ${esc(x.bilans.uzasadnienie)}</p>
               ${SYGNALY.map(([k, n]) => x.sygnaly[k] ? `<p><b>${esc(n)}:</b> ${x.sygnaly[k].jest ? "tak" : x.sygnaly[k].jest === false ? "nie" : "?"} — ${esc(x.sygnaly[k].uzasadnienie)}</p>` : "").join("")}
               ${x.zrodla.length ? `<ul>${x.zrodla.map((z) => `<li>${/^https?:\/\//.test(z) ? `<a href="${esc(z)}" target="_blank" rel="noopener">${esc(z)}</a>` : esc(z)}</li>`).join("")}</ul>` : '<p class="minus">Model nie podał źródeł — traktuj odpowiedź ostrożnie.</p>'}</div>`).join("")}</details>` : ""}
-          <details class="prz-prompt" ${(ag && r.st === "ok") || (p.mom && tekstKurs) ? "" : "open"}><summary>${ag ? "Dodaj kolejny model lub odśwież analizę" : p.mom && tekstKurs ? "Pełna analiza: czy kupić (decyzja, wyniki, wycena)" : "1. Skopiuj prompt i wklej do modelu AI z dostępem do internetu"}${akt ? " — bez ponownej analizy miękkiej" : ""}</summary>
+          <details class="prz-prompt" ${(ag && r.st === "ok") || p.mom ? "" : "open"}><summary>${ag ? "Dodaj kolejny model lub odśwież analizę" : p.mom ? "Pełna analiza: czy kupić (decyzja, wyniki, wycena)" : "1. Skopiuj prompt i wklej do modelu AI z dostępem do internetu"}${akt ? " — bez ponownej analizy miękkiej" : ""}</summary>
             <textarea class="ai" id="prz-prompt" readonly>${esc(tekst)}</textarea>
             <p><button id="prz-kopiuj">Kopiuj prompt</button> <span class="mut male" id="prz-kop"></span></p>
             <p class="male">2. Wklej odpowiedź (sam JSON albo całą odpowiedź — aplikacja znajdzie JSON):</p>
@@ -308,16 +303,6 @@
             const t = $("prz-prompt");
             (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => { t.select(); document.execCommand("copy"); })
                 .finally(() => { $("prz-kop").textContent = "skopiowano"; });
-        } else if (e.target.id === "prz-kurs-kopiuj") {
-            const t = $("prz-kurs-prompt");
-            (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => { t.select(); document.execCommand("copy"); })
-                .finally(() => { $("prz-kurs-kop").textContent = "skopiowano"; });
-        } else if (e.target.id === "prz-kurs-dodaj") {
-            const ai = $("prz-kurs-odp").value, z = AI.znajdzJSON(ai, false, "kurs_vs_fundamenty"), bl = $("prz-kurs-blad");
-            if (!z) { bl.hidden = false; bl.textContent = "Nie znalazłem JSON-a z polem „kurs_vs_fundamenty”. Wklej całą odpowiedź modelu."; return; }
-            const model = $("prz-kurs-model").value.trim() || String(z.dane.model || "").trim() || "model";
-            zapiszMiekka(k, AI.dodajOdpowiedz(miekkie()[k], ai, model, s.dataset.kw || "", dzis()));
-            render();
         } else if (e.target.dataset.usunKurs != null) {
             const wm = miekkie()[k], m = e.target.dataset.usunKurs;
             if (wm && window.confirm(`Usunąć wyjaśnienie „co widzi rynek” modelu ${m}?`)) { zapiszMiekka(k, Object.assign({}, wm, { ai_kurs: (wm.ai_kurs || []).filter((x) => x.model !== m) })); render(); }
@@ -357,5 +342,10 @@
         fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; wiersze.USA = d.rows || []; }).catch(() => {}),
         fetch("data/gpw.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { wiersze.GPW = d.rows || []; }).catch(() => {}),
         fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { IX = d || {}; }).catch(() => {}),
-    ]).finally(render);
+    ]).finally(() => {
+        render();
+        // link z karty („co widzi rynek” → lista top 10): przewiń do sekcji po jej narysowaniu
+        const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        if (el) setTimeout(() => el.scrollIntoView(), 50);
+    });
 })();

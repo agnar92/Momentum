@@ -52,7 +52,7 @@
     const wartosc = (r, k) => ({ przychody: r.rev, ebit: r.ebit, kapitalizacja: r.mc, lata_wyplat: r.wyp })[k];
 
     // wycena od prognozy zysku z rekomendacji, skorygowanej o zarząd, zebranej przez AI na karcie (krok 5) — tak liczy autor (s. 244–246); oba rynki
-    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: USA konsensus Finviz, GPW zysk z 4 kwartałów i wzrost z historii.
+    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: USA konsensus z Yahoo Finance + wzrost z historii, GPW zysk z 4 kwartałów i wzrost z historii.
     let analizy = load("fundamenta_analiza_v1", {});
     function wycenaZAI(r) {
         if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
@@ -200,7 +200,7 @@
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
-              <td class="c-wd">${pill(WERDYKT, r.wdU, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
+              <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
@@ -215,9 +215,12 @@
               <td class="n ${M.ok(r.r6) ? (r.r6 >= 0 ? "plus" : "minus") : ""}" data-l="Kurs 6 m">${M.ok(r.r6) ? M.pct(r.r6, 0) : '<span class="mut">–</span>'}</td>
             </tr>`;
         };
+        // „do odświeżenia” po nowym kwartale tylko na krótkiej liście i w portfelu (audyt, grudzień 2026) — reszta zostaje potwierdzona
+        const pf = new Set((load("fundamenta_portfel", { pozycje: [] }).pozycje || []).map((p) => (p.market || "USA") + ":" + p.t));
+        const pilnuj = (r) => !!r.kl || pf.has(rynek + ":" + r.t);
         // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
         rows.forEach((r) => {
-            const st = AI.stan(analizy[rynek + ":" + r.t], r.kw);
+            const st = AI.stan(analizy[rynek + ":" + r.t], r.kw, pilnuj(r));
             r.potw = st.s === "ok" && !!st.pk;
             r.ms = st.pk || { suma: 0, max: AI.PYT_AI.length };
             r.czeka = st.czeka;
@@ -285,7 +288,7 @@
         sel.value = String(Math.min(byla, Math.max(0, n - 1)));
         const i = +sel.value || 0, paczka = progKand.slice(i * PACZKA, (i + 1) * PACZKA);
         $("prog-ile").textContent = `${progKand.length} spółek${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
-        const zr = rynek === "USA" ? ["konsensus analityków z Finviz — może być nieaktualny", "prognoza analityków EPS 5 lat z Finviz"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
+        const zr = rynek === "USA" ? ["konsensus analityków z Yahoo Finance (C/Z na następny rok)", "z historii przychodów i EBIT"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
         $("prog-prompt").textContent = paczka.length ? AI.promptPrognozy(paczka.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc,
             zysk: r.w0 && r.w0.cz > 0 ? r.mc / r.w0.cz : null, zysk_zr: zr[0], wz: r.w0 ? r.w0.wz : null, wz_zr: zr[1] })), rynek, new Date().toISOString().slice(0, 10))
             : "Wszyscy kandydaci mają prognozę z ostatnich 3 miesięcy — odznacz „pomiń”, aby odświeżyć.";
@@ -334,18 +337,23 @@
             et: r.et && WYCENA[r.et] ? WYCENA[r.et].t : "", cz: r.cz, st: r.st, rev: r.rev, ebit: r.ebit, r6: r.r6, r1: r.r1, sp: r.sp, ryz: AI.ryzykaWpisu(analizy[rynek + ":" + r.t]) }));
         const dzis = new Date().toISOString().slice(0, 10);
         $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, dzis);
+        // rekomendacja z reguł (bez AI) — najpierw bez korelacji, po wczytaniu cen z korelacją
+        const doReguly = potw.map((r) => ({ t: r.t, etK: r.et, sp: r.sp, ryz: AI.ryzykaWpisu(analizy[rynek + ":" + r.t]) }));
+        const nasze = {};
+        potw.forEach((r, i) => { nasze[r.t.toUpperCase()] = `#${i + 1}`; });
+        const reguly = (kor) => { $("porow-reguly").innerHTML = potw.length ? AI.porownanieHTML(AI.rekomendacjaProsta(doReguly, kor), esc, nasze) : '<p class="mut">Brak potwierdzonych spółek.</p>'; };
+        reguly(null);
         $("porow-kor").textContent = potw.length > 1 ? "Liczę korelację kursów…" : "";
         if (potw.length > 1) cenyPotw(potw).then((ceny) => {
             if (potwTeraz !== potw) return;          // lista zmieniła się w międzyczasie
             const kor = AI.korelacje(ceny);
             $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, dzis, kor);
+            reguly(kor);
             const mocne = kor.pary.filter((x) => x[2] >= 0.7);
-            $("porow-kor").innerHTML = kor.pary.length ? `Korelacja kursów (2 lata): ${mocne.length ? `mocno skorelowane pary — ${mocne.slice(0, 8).map(([a, b, r]) => `<b>${esc(a)}–${esc(b)}</b> ${num(r, 2)}`).join(", ")}` : "żadna para nie ma korelacji ≥ 0,7"}. Dane są w prompcie.` : "";
+            $("porow-kor").innerHTML = kor.pary.length ? `Korelacja kursów (2 lata): ${mocne.length ? `mocno skorelowane pary — ${mocne.slice(0, 8).map(([a, b, r]) => `<b>${esc(a)}–${esc(b)}</b> ${num(r, 2)}`).join(", ")}` : "żadna para nie ma korelacji ≥ 0,7"}.` : "";
         });
         const zap = load(KEY_POROW, {})[rynek];
         const p = zap ? AI.porownanie(zap.tekst) : null;
-        const nasze = {};
-        potw.forEach((r, i) => { nasze[r.t.toUpperCase()] = `#${i + 1}`; });
         const teraz = potw.map((r) => r.t).sort().join(","), zmiana = zap && zap.tickery !== teraz;
         $("porow-stan").innerHTML = p ? `<span class="ai-zn">${esc(p.model || "AI")}${p.data ? " · " + esc(p.data) : ""}</span>${zmiana ? ' <small class="ostrz">lista się zmieniła — odśwież</small>' : ""}` : "";
         $("porow-wynik").innerHTML = p ? (zmiana ? '<p class="uwagi">Lista potwierdzonych zmieniła się od zapisu tej odpowiedzi — skopiuj prompt ponownie, gdy chcesz porównać aktualny skład.</p>' : "") + AI.porownanieHTML(p, esc, nasze) : "";

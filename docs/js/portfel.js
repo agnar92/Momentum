@@ -2,7 +2,7 @@
 "use strict";
 (() => {
     const $ = (id) => document.getElementById(id);
-    const { esc, pct, kwota, cena, pill, WERDYKT, WYCENA, ok } = M;
+    const { esc, pct, kwota, cena, pill, WYCENA, ok } = M;
     const KEY = "fundamenta_portfel", CEL = [12, 15];
     let stan = { pozycje: [] }, usdpln = null;
     const karty = {};
@@ -52,7 +52,7 @@
             const wd = o ? o.werdykt : null;
             return `<tr>
               <td class="firma c-firma">${r.k ? `<a href="spolka.html?t=${encodeURIComponent(r.p.t)}&r=${r.p.market.toLowerCase()}"><b>${esc(r.k.n || r.p.t)}</b></a>` : `<b>${esc(r.p.t)}</b>`}<small>${esc(r.p.t)} · ${r.p.market}</small></td>
-              <td class="c-wd">${wd ? pill(WERDYKT, wd) + (r.k.zrodlo === "AI" ? ' <span class="ai-zn">dane z AI</span>' : "") : "–"}</td>
+              <td class="c-wd">${wd ? M.werdyktPill(wd, r.k.zrodlo === "AI") : "–"}</td>
               <td data-l="Wycena">${w && w.etykieta ? pill(WYCENA, w.etykieta, WYCENA[w.etykieta].t) : "–"}</td>
               <td class="n" data-l="Akcje"><input type="number" min="0" step="any" value="${r.p.shares || ""}" data-i="${i}" data-pole="shares" style="width:90px" aria-label="Liczba akcji"></td>
               <td class="n" data-l="Śr. cena"><input type="number" min="0" step="any" value="${r.p.cost || ""}" data-i="${i}" data-pole="cost" style="width:90px" aria-label="Średnia cena"></td>

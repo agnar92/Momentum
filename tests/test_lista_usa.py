@@ -1,38 +1,7 @@
-import pytest
-import requests
-
 import spolki
 
 
-class _Forbidden:
-    status_code = 403
-    text = ""
-
-    def raise_for_status(self):
-        raise requests.HTTPError("403 Forbidden")
-
-
-def test_finviz_does_not_retry_forbidden_response(monkeypatch):
-    calls = []
-    sleeps = []
-    logs = []
-
-    def get(*args, **kwargs):
-        calls.append((args, kwargs))
-        return _Forbidden()
-
-    monkeypatch.setattr(spolki.time, "sleep", lambda seconds: sleeps.append(seconds))
-
-    with pytest.raises(requests.HTTPError):
-        spolki.finviz(get=get, log=logs.append)
-
-    assert len(calls) == 1
-    assert sleeps == []
-    assert any("403" in message for message in logs)
-
-
 def test_dolacz_nasdaq_uzupelnia_liste_po_kapitalizacji():
-    import spolki
     fv = {"GOOGL": dict(ticker="GOOGL", marketCap=3_000_000, sector="Communication Services")}
     nq = {f"X{i}": dict(ticker=f"X{i}", marketCap=1_000, sector=None, price=10.0) for i in range(3000)}   # małe — poniżej progu
     nq.update({
@@ -50,7 +19,6 @@ def test_dolacz_nasdaq_uzupelnia_liste_po_kapitalizacji():
 
 
 def test_nie_akcja_wyrzuca_obligacje_zostawia_adr_i_jednostki():
-    import spolki
     for n in ("Brookfield Infrastructure Corporation 5.000% Subordinated Notes due 2081", "Algonquin Power & Utilities Corp. 6.200% Fixed-to-Floating Subordinated Notes",
               "AGNC Investment Corp. Depositary Shares, each representing a 1/1000th interest in a share of 7.75% Series G Preferred Stock",
               "Core Scientific, Inc. Tranche 2 Warrants", "PPL Corporation 2026 Corporate Units", "Entergy New Orleans First Mortgage Bonds"):

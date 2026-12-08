@@ -85,7 +85,7 @@
     // jak inwestor, który je odhacza — spełniony (✓) = 1, częściowo (◐) = ½, niespełniony / brak danych = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
     // + sprawozdania (6) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
     const PUNKTY_MAX = 17;
-    const pkt = (s) => s === "ok" ? 1 : s === "czesc" ? 0.5 : 0;
+    const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
         return suma(sk || r.sk) + suma(r.h) + ((kl || krotka(r)).rok_po_roku ? 1 : 0) + suma((r.fz || []).slice(0, 6))
@@ -110,12 +110,21 @@
         czesc: { t: "Częściowo", k: "uwaga", i: "◐" },
         nie: { t: "Nie spełnia", k: "zly", i: "✕" },
         brak: { t: "Brak danych", k: "brak", i: "?" },
+        nd: { t: "Nie dotyczy", k: "neutr", i: "–" },
     };
     const SPRZEDAZ = { ok: { t: "Brak sygnału", k: "dobry", i: "✓" }, nie: { t: "Sygnał ostrzegawczy", k: "zly", i: "!" }, brak: { t: "Brak danych", k: "brak", i: "?" } };
 
     const pill = (slownik, klucz, tekst) => {
         const s = slownik[klucz] || STATUS.brak;
         return `<span class="pill ${s.k}">${s.i ? `<i aria-hidden="true">${s.i}</i>` : ""}${esc(tekst || s.t)}</span>`;
+    };
+
+    // werdykt policzony z liczb od AI (raport spoza listy albo braki uzupełnione z AI) → „Spełnia metodę*” z dopiskiem: niepotwierdzony,
+    // dopóki nie sprawdzisz źródeł (audyt, grudzień 2026: AI ma odpowiadać na pytania, nie dostarczać liczb do werdyktu bez oznaczenia)
+    const werdyktPill = (wd, zAI, tekst) => {
+        const gw = zAI && wd !== "odrzuc", s = WERDYKT[wd] || WERDYKT.odrzuc;
+        return pill(WERDYKT, wd, (tekst || s.t) + (gw ? "*" : ""))
+            + (gw ? ' <small class="ai-gw" title="Werdykt policzony z liczb podanych przez AI — niepotwierdzony, dopóki nie sprawdzisz źródeł (sekcja „Raport z AI” lub krok 1 na karcie)">* liczby od AI</small>' : "");
     };
 
     // --- ruch kursu dla list momentum (metoda.ruch / SILNIK.ruch; etap 2 planu satelity) — fakty, nie werdykt ---
@@ -161,7 +170,7 @@
           <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

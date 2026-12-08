@@ -589,12 +589,15 @@ ${c.pola}
         Użytkownik, grudzień 2026: bez analizy miękkiej ocena jest niepotwierdzona; „ocena miękka resetuje się co kwartał,
         kiedy są konferencje zarządu” → po raporcie za kwartał nowszy niż ten, który był w danych przy zapisie, analiza jest nieaktualna.
         Zwraca {s: "brak" | "stara" | "ok", pk: {suma, max} | null, data, czeka: liczba pytań do decyzji}. */
-    function stan(wpis, kw) {
+    /** Stan analizy miękkiej. `pilnuj` = false (spółka spoza krótkiej listy i portfela; audyt, grudzień 2026: odświeżać co kwartał tylko tam,
+        gdzie decyzja jest blisko) → starsza analiza dalej liczy się jako aktualna, z dopiskiem `dawna` w podpowiedzi. */
+    function stan(wpis, kw, pilnuj = true) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
         const n = dane(wpis), pk = n ? punkty(n, wpis) : null;
         const czeka = n ? PYT_AI.filter(([k]) => !rozstrzygniecie(wpis, k)).length : 0;
         const granica = wpis.ai_kw || wpis.ai_data || "";
-        return { s: kw && granica && kw > granica ? "stara" : "ok", pk, data: wpis.ai_data || null, czeka, modele: n ? n.modele.length : 0 };
+        const stara = !!(kw && granica && kw > granica);
+        return { s: stara && pilnuj ? "stara" : "ok", dawna: stara && !pilnuj, pk, data: wpis.ai_data || null, czeka, modele: n ? n.modele.length : 0 };
     }
     const STAN = {
         brak: { i: "❔", t: "Niepotwierdzona", o: "brak analizy miękkiej — uruchom prompt AI w kroku 5 karty i sprawdź, czy spółka ma przewagę nie tylko w liczbach" },
@@ -606,7 +609,7 @@ ${c.pola}
     function znacznik(st, esc) {
         const d = STAN[st.s];
         const pk = st.pk ? ` ${String(st.pk.suma).replace(".", ",")}/${st.pk.max}` : "";
-        const tytul = d.o + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka (Twoje ✓) ${pk.trim()}, propozycja AI ${String(st.pk.ai).replace(".", ",")}/${st.pk.max}` : "") + (st.czeka ? `; ${st.czeka} pytań czeka na Twoją decyzję — liczą się dopiero po potwierdzeniu` : "");
+        const tytul = (st.dawna ? "analiza miękka z wcześniejszego kwartału — odświeżanie co kwartał pilnujemy tylko na krótkiej liście i w portfelu" : d.o) + (st.data ? ` (zapisana ${st.data})` : "") + (st.pk ? `; ocena miękka (Twoje ✓) ${pk.trim()}, propozycja AI ${String(st.pk.ai).replace(".", ",")}/${st.pk.max}` : "") + (st.czeka ? `; ${st.czeka} pytań czeka na Twoją decyzję — liczą się dopiero po potwierdzeniu` : "");
         return `<span class="miekka ${st.s}" title="${esc(tytul)}">${d.i} ${st.s === "ok" ? "Miękka" + pk : d.t}${st.s === "ok" && st.modele > 1 ? ` · ${st.modele} mod.` : ""}${st.s === "ok" && st.czeka ? ` · ${st.czeka}?` : ""}</span>`;
     }
 
@@ -953,7 +956,7 @@ Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk 
 
 ZASADY:
 - NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę.
-- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (dane z Finviz bywają stare) — sprawdź je, nie kopiuj.
+- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (konsensus z Yahoo Finance, wzrost z historii) — sprawdź je, nie kopiuj.
 - Jeśli dla spółki nie ma żadnej rekomendacji ani prognozy zarządu, wpisz null i "brak prognozy" w źródle — nie licz prognozy sam z historii. Nie zmyślaj liczb.
 - Każda spółka z listy musi mieć wpis, "ticker" dokładnie jak na liście.
 
@@ -1033,7 +1036,37 @@ ${ZASADY_JSON} Format:
           ${p.dywersyfikacja ? `<p class="male"><b>Dywersyfikacja:</b> ${esc(p.dywersyfikacja)}</p>` : ""}`;
     }
 
-    const API = { FAKTY, faktySpoza, faktyEtykiety, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    /** Rekomendacja bez AI z naszych liczb (audyt, grudzień 2026; użytkownik: „daj mi alternatywę w postaci AI … fajnie to porównać”).
+        `spolki` w kolejności listy potwierdzonych (punkty metody + Twoja ocena miękka): {t, etK (klucz wyceny), sp (sygnały sprzedaży), ryz {trwale, przejsciowe}}.
+        Reguły (nasze, tylko podpowiedź): sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio”
+        i bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak wyżej postawiona spółka „inwestuj” (korelacja ≥ 0,7) → obserwuj; reszta → obserwuj. */
+    const WYCENA_DOBRA = ["bardzo_tanio", "atrakcyjnie", "odpowiednio"];
+    const KOR_PROG = 0.7;
+    function rekomendacjaProsta(spolki, kor) {
+        const r = {};
+        ((kor && kor.pary) || []).forEach(([a, b, v]) => { r[a + "|" + b] = v; r[b + "|" + a] = v; });
+        const wybrane = [], NAZWY = { bardzo_tanio: "bardzo tanio", atrakcyjnie: "atrakcyjna wycena", odpowiednio: "wycena odpowiednia", raczej_drogo: "raczej drogo", drogo: "drogo" };
+        const kolejnosc = (spolki || []).map((x, i) => {
+            const ryz = x.ryz || { trwale: [], przejsciowe: [] }, wyc = NAZWY[x.etK] || "brak wyceny";
+            let decyzja, dlaczego;
+            if (x.sp) [decyzja, dlaczego] = ["pomin", `sygnał sprzedaży (krok 8: ${x.sp})`];
+            else if (ryz.trwale.length) [decyzja, dlaczego] = ["pomin", `ryzyko trwałe: ${ryz.trwale.join(", ")} — poczekaj na wyjaśnienie`];
+            else if (x.etK === "drogo") [decyzja, dlaczego] = ["pomin", "drogo — wzrost zysku najwyżej połowa C/Z"];
+            else if (!WYCENA_DOBRA.includes(x.etK)) [decyzja, dlaczego] = ["obserwuj", `${wyc} — poczekaj na lepszą cenę`];
+            else if (ryz.przejsciowe.length) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale ryzyko przejściowe: ${ryz.przejsciowe.join(", ")}`];
+            else {
+                const podobna = wybrane.map((t) => [t, r[x.t + "|" + t]]).filter(([, v]) => v != null && v >= KOR_PROG).sort((a, b) => b[1] - a[1])[0];
+                if (podobna) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale kurs chodzi jak ${podobna[0]} (korelacja ${podobna[1].toFixed(2).replace(".", ",")}) — mniejsza dywersyfikacja`];
+                else { [decyzja, dlaczego] = ["inwestuj", `${wyc}, bez sygnałów sprzedaży i ryzyk${i < 3 ? ", wysoko w rankingu" : ""}`]; wybrane.push(x.t); }
+            }
+            return { ticker: x.t, miejsce: i + 1, decyzja, dlaczego };
+        });
+        const sr = kor && kor.srednia ? wybrane.map((t) => kor.srednia[t]).filter((v) => v != null) : [];
+        const dyw = wybrane.length ? `Do inwestowania: ${wybrane.join(", ")}.${sr.length ? ` Średnia korelacja z pozostałymi potwierdzonymi ${(sr.reduce((a, b) => a + b, 0) / sr.length).toFixed(2).replace(".", ",")}.` : ""}` : "Żadna spółka nie spełnia teraz reguł „inwestuj”.";
+        return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
+    }
+
+    const API = { rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

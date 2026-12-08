@@ -1,9 +1,9 @@
-"""Dane strony „Fundamenta — jakość vs wycena”: spółki mid-cap i większe z rynku USA (Finviz, kapitalizacja ≥ 2 mld USD)
-+ raporty SEC + ceny tygodniowe (yfinance) -> docs/data/lista.json i docs/data/spolki/<TICKER>.json.
+"""Dane strony Fundamenta: wszystkie spółki z giełd USA o kapitalizacji ≥ 2 mld USD (lista Nasdaq) + raporty SEC + ceny tygodniowe
+i profil (sektor, prognozowane C/Z) z yfinance -> docs/data/lista.json i docs/data/spolki/<TICKER>.json.
 
-Uruchamiany co tydzień przez workflow „Dane spółek” (i ręcznie). Kolejność: sito Finviz cap_midover (widoki 111 / 121 / 161, wszystkie strony),
-spółki o kapitalizacji ≥ 2 mld USD bez sektorów: finanse, surowce, energia, użyteczność publiczna, nieruchomości; CIK z listy SEC;
-companyfacts każdej spółki (4 wątki); ceny tygodniowe 5 lat; wskaźniki i oceny (momentum/ocena.py)."""
+Uruchamiany co tydzień przez workflow „Dane spółek” (i ręcznie). Bez Finviz (grudzień 2026: blokuje serwery; użytkownik: „zrezygnujemy
+z Finviz … prognozę będę sam wpisywał lub użyję prompta”): lista Nasdaq (zapas: ostatnie karty), CIK z listy SEC, companyfacts każdej
+spółki (4 wątki), ceny tygodniowe 5 lat, wskaźniki (momentum/ocena.py), metoda (momentum/metoda.py)."""
 import argparse
 import datetime as dt
 import json
@@ -18,50 +18,9 @@ import requests
 from momentum import fundamenty, indeksy, metoda, ocena, zdarzenia
 
 OUT = os.path.join("docs", "data")
-URL = "https://finviz.com/screener/stocks"
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 UA = {"User-Agent": os.environ.get("SEC_UA") or "Fundamenta research bot admin@example.com"}
-VIEWS = ("111", "121", "161")
 MIN_MCAP_M = 2_000  # USA od mid cap: minimum 2 mld USD kapitalizacji (użytkownik, grudzień 2026)
-
-
-def ssr_rows(page):
-    m = re.search(r'<script type="application/json" data-ssr-props="[^"]*">(.*?)</script>', page, re.S)
-    if not m:
-        return [], None
-    data = json.loads(m.group(1)).get("data") or {}
-    rows = [{**(r.get("text") or {}), **(r.get("numbers") or {})} for r in data.get("rows") or []]
-    return [r for r in rows if r.get("ticker")], data.get("totalCount")
-
-
-def finviz(filters="cap_midover", log=print, get=None, pause=0.7):
-    get = get or requests.Session().get
-    out, total = {}, None
-    for v in VIEWS:
-        off = 1
-        for _ in range(200):
-            r = None
-            for proba, czekaj in enumerate((0, 60, 180, 420)):      # 429 / 503 mogą być chwilowe; 403 zwykle oznacza blokadę dostępu z runnera
-                if czekaj:
-                    log(f"Finviz odmówił ({r.status_code}), ponawiam za {czekaj} s (próba {proba + 1})")
-                    time.sleep(czekaj)
-                r = get(URL, params={"v": v, "f": filters, "r": off}, headers=HEADERS, timeout=30)
-                if r.status_code == 403:
-                    log("Finviz zwrócił 403 — nie ponawiam blokowanego żądania, przechodzę do danych zapasowych.")
-                    break
-                if r.status_code not in (429, 503):
-                    break
-            r.raise_for_status()
-            rows, t = ssr_rows(r.text)
-            total = t if t is not None else total
-            for x in rows:
-                out.setdefault(x["ticker"], {}).update({k: val for k, val in x.items() if val is not None})
-            off += 20
-            if not rows or (total and off > total):
-                break
-            time.sleep(pause)
-        log(f"Finviz widok {v}: {len(out)} spółek")
-    return out
 
 
 def sec_get(url, tries=5):
@@ -307,23 +266,18 @@ def zwroty(c):
     return {"1t": f(1), "1m": f(4), "1r": f(52), "5l": v[-1] / v[0] - 1 if v[0] > 0 else None}
 
 
-def finviz_z_kart(out=OUT):
-    """Zapas, gdy Finviz blokuje serwery GitHuba (403, listopad 2026): wiersze w formacie Finviz odtworzone z ostatnich kart spółek
-    (wskaźniki rynkowe i prognoza EPS z ostatniego udanego odczytu; ceny i wskaźniki zależne od ceny aktualizuje `aktualizuj_ceny`)."""
+def lista_z_kart(out=OUT):
+    """Zapas, gdy lista Nasdaq jest niedostępna, i źródło sektorów: spółki z ostatnich kart (nazwa, sektor, cena, kapitalizacja).
+    Bez starych wskaźników Finviz — prognozowane C/Z dokłada `profil_yf`, ceny i kapitalizację aktualizuje `aktualizuj_ceny`."""
     d = os.path.join(out, "spolki")
     fv = {}
-    pr = lambda x: None if x is None else x * 100        # noqa: E731 — Finviz podaje procenty
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         k = json.load(open(os.path.join(d, f)))
         m = k.get("m") or {}
         if not m.get("mcap") or not m.get("price"):
             continue
-        fv[k["t"]] = dict(ticker=k["t"], company=k.get("n"), sector=k.get("sector"), industry=k.get("industry"), country=k.get("country"), www=k.get("www"),
-                          price=m["price"], marketCap=m["mcap"] / 1e6, PE=m.get("pe"), forwardPE=m.get("fpe"), PS=m.get("ps"), PB=m.get("pb"), PC=m.get("pc"),
-                          PFCF=m.get("pfcf"), dividendYield=pr(m.get("div")), estLTGrowth=pr(m.get("eps_next5")), epsYoY1=pr(m.get("eps_ny")),
-                          grossMargin=pr(m.get("gm")), operMargin=pr(m.get("om")), netMargin=pr(m.get("nm")), roe=pr(m.get("roe")), roa=pr(m.get("roa")),
-                          roi=pr(m.get("roic_fv")), curRatio=m.get("cr"), quickRatio=m.get("qr"), debtEq=m.get("de"),
-                          sales5Years=pr(m.get("rev_cagr5")) if m.get("zrodlo_wzrostu") == "Finviz" else None, fv_data=k.get("fv_data") or k.get("generated_at"))
+        fv[k["t"]] = dict(ticker=k["t"], company=k.get("n"), sector=k.get("sector"), industry=k.get("industry"), country=k.get("country"),
+                          www=k.get("www"), price=m["price"], marketCap=m["mcap"] / 1e6)
     return fv
 
 
@@ -347,7 +301,7 @@ def nie_akcja(nazwa):
 
 
 def nasdaq_lista():
-    """Wszystkie spółki z giełd USA (NYSE, Nasdaq, AMEX) z kapitalizacją, w formacie wierszy Finviz (kapitalizacja w mln USD).
+    """Wszystkie spółki z giełd USA (NYSE, Nasdaq, AMEX) z kapitalizacją (w mln USD).
     Spółki z sektorem „Miscellaneous” lub bez sektora dostają sektor z kart / yfinance później; tu zostają bez wykluczenia."""
     r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&download=true", headers=HEADERS, timeout=60)
     r.raise_for_status()
@@ -367,15 +321,15 @@ def nasdaq_lista():
             continue
         out[t] = dict(ticker=t, company=(x.get("name") or t).replace(" Common Stock", "").replace(" Class A", "").strip(),
                       sector=NASDAQ_SEKTORY.get(x.get("sector") or ""), industry=x.get("industry") or None, country=x.get("country") or None,
-                      price=cena, marketCap=mc / 1e6, fv_data=None, zrodlo="Nasdaq")
+                      price=cena, marketCap=mc / 1e6, zrodlo="Nasdaq")
     return out
 
 
-YF_SEKTORY = {"Financial Services": "Financial"}   # Yahoo = nazwy sektorów jak w Finviz, poza tym jednym
+YF_SEKTORY = {"Financial Services": "Financial"}   # nazwy sektorów jak na dotychczasowych kartach, poza tym jednym
 
 
 def profil_yf(tickers, cache=None, log=print, watki=8):
-    """Sektor, branża i prognozowane C/Z z yfinance dla spółek spoza Finviz (sektory z Nasdaq bywają inne: Visa = „Consumer Discretionary”)."""
+    """Sektor, branża i prognozowane C/Z (konsensus na następny rok) z yfinance (sektory z Nasdaq bywają inne: Visa = „Consumer Discretionary”)."""
     import yfinance as yf
     zad, out, lock = list(tickers), {}, threading.Lock()
     def praca():
@@ -399,15 +353,16 @@ def profil_yf(tickers, cache=None, log=print, watki=8):
     th = [threading.Thread(target=praca) for _ in range(watki)]
     [x.start() for x in th]
     [x.join() for x in th]
-    log(f"yfinance profil: {sum(1 for v in out.values() if v.get('sector'))} z {len(out)} nowych spółek z sektorem")
+    log(f"yfinance profil: {len(out)} spółek, z sektorem {sum(1 for v in out.values() if v.get('sector'))}, "
+        f"z prognozowanym C/Z {sum(1 for v in out.values() if v.get('forwardPE'))}")
     return out
 
 
 def dolacz_nasdaq(fv, nq, mapa=None, profil=None, log=print):
-    """Uzupełnia wiersze (Finviz lub zapas z kart) o spółki z listy Nasdaq z kapitalizacją ≥ progu, których brakuje —
-    lista USA nie jest już zamrożona na 500 spółkach z ostatnich kart (użytkownik: „po kapitalizacji jak w filtrze”).
-    Jedna spółka = jeden ticker: przy kilku klasach akcji (GOOGL / GOOG) zostaje ta z kart albo większa z listy.
-    `profil(tickery)` → {t: info yfinance}: sektor i prognozowane C/Z (zamiast sektora Nasdaq)."""
+    """Uzupełnia wiersze z ostatnich kart o spółki z listy Nasdaq z kapitalizacją ≥ progu, których brakuje
+    (użytkownik: „po kapitalizacji jak w filtrze”). Jedna spółka = jeden ticker: przy kilku klasach akcji (GOOGL / GOOG)
+    zostaje ta z kart albo większa z listy. `profil(tickery)` → {t: info yfinance}: dla nowych spółek sektor, branża, nazwa
+    (zamiast sektora Nasdaq), dla wszystkich prognozowane C/Z."""
     if len(nq) < 3000:
         return fv
     fv = {t: r for t, r in fv.items() if not (nq.get(t) or {}).get("nie_akcja")}
@@ -423,21 +378,28 @@ def dolacz_nasdaq(fv, nq, mapa=None, profil=None, log=print):
             continue
         ciki.add(cik)
         nowe.append(dict(r))
-    info = profil([r["ticker"] for r in nowe]) if profil and nowe else {}
     for r in nowe:
-        i = info.get(r["ticker"]) or {}
-        if i.get("sector"):
-            r["sector"] = YF_SEKTORY.get(i["sector"], i["sector"])
-            r["industry"] = i.get("industry") or r.get("industry")
-        r["country"] = i.get("country") or r.get("country")
-        r["www"] = i.get("website")
-        if i.get("longName"):
-            r["company"] = i["longName"]
-        if i.get("forwardPE") and i.get("currentPrice"):
-            r["forwardPE"] = i["forwardPE"] * r["price"] / i["currentPrice"]   # C/Z przeliczone na cenę z listy (potem aktualizuj_ceny)
         fv[r["ticker"]] = r
     log(f"Nasdaq: {len(nq)} spółek na liście; dołączono {len(nowe)} spółek ≥ {MIN_MCAP_M / 1000:.0f} mld USD spoza dotychczasowej listy.")
+    if profil:
+        dolacz_profil(fv, profil([r["ticker"] for r in wybierz(fv)]), {r["ticker"] for r in nowe})
     return fv
+
+
+def dolacz_profil(fv, info, nowe=()):
+    """Profil yfinance: sektor / branża / nazwa dla nowych spółek (i tych bez sektora), prognozowane C/Z dla wszystkich."""
+    for t, r in fv.items():
+        i = info.get(t) or {}
+        if i.get("sector") and (t in nowe or not r.get("sector")):
+            r["sector"] = YF_SEKTORY.get(i["sector"], i["sector"])
+            r["industry"] = i.get("industry") or r.get("industry")
+        if t in nowe:
+            r["country"] = i.get("country") or r.get("country")
+            r["www"] = i.get("website")
+            if i.get("longName"):
+                r["company"] = i["longName"]
+        if i.get("forwardPE") and i["forwardPE"] > 0 and i.get("currentPrice"):
+            r["forwardPE"] = i["forwardPE"] * r["price"] / i["currentPrice"]   # C/Z przeliczone na cenę z listy (potem aktualizuj_ceny)
 
 
 def aktualizuj_ceny(fv, px):
@@ -478,7 +440,7 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
         m["dcf"] = dcf["base"]["wartosc"] if dcf else None
         m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
         m["pe_med5"] = ocena.pe_mediana(hist, px.get(t), m.get("shares"))
-        rows.append(dict(t=t, fv_data=r.get("fv_data"), n=r.get("company", t), sector=r.get("sector"),
+        rows.append(dict(t=t, n=r.get("company", t), sector=r.get("sector"),
                          industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
                          m=m, hist=hist, dcf=dcf, ceny=px.get(t),
                          zw=zwroty(px.get(t))))
@@ -532,11 +494,9 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r.get("ceny") else None
         karta["generated_at"] = today.isoformat()
         karta["dcf_param"] = ocena.DCF
-        karta["fv_data"] = r.get("fv_data") or today.isoformat()
         json.dump(_czysc(karta), open(os.path.join(out, "spolki", f"{r['t']}.json"), "w"),
                   ensure_ascii=False, separators=(",", ":"))
-    fvd = min((r.get("fv_data") or today.isoformat() for r in rows), default=today.isoformat())
-    json.dump(_czysc(dict(generated_at=today.isoformat(), fv_data=fvd, usdpln=usdpln,
+    json.dump(_czysc(dict(generated_at=today.isoformat(), usdpln=usdpln,
                           n=len(lista), rows=lista, sectors=sorted({x["s"] for x in lista if x.get("s")}))),
               open(os.path.join(out, "lista.json"), "w"), ensure_ascii=False, separators=(",", ":"))
 
@@ -547,23 +507,20 @@ def main(argv=None):
     ap.add_argument("--cache", default=None, help="katalog podręczny wyciągów SEC")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
-    try:
-        fv = finviz()
-    except requests.RequestException as e:
-        print(f"Finviz niedostępny ({e}).")
-        fv = {}
-    zapas = len(fv) < 400
-    if zapas:
-        fv = finviz_z_kart(a.out)
-        print(f"Zapas: {len(fv)} spółek z ostatnich kart (wskaźniki Finviz z {min((r['fv_data'] for r in fv.values() if r.get('fv_data')), default='?')}).")
-        if len(fv) < 400:
-            print("Za mało spółek w zapasie — nic nie zapisuję.")
-            return 1
+    fv = lista_z_kart(a.out)
     mapa = cik_mapa()
     try:
-        fv = dolacz_nasdaq(fv, nasdaq_lista(), mapa, profil=lambda ts: profil_yf(ts, a.cache))
+        nq = nasdaq_lista()
     except (requests.RequestException, ValueError) as e:
-        print(f"Lista Nasdaq niedostępna ({e}) — zostaje lista z Finviz / kart.")
+        print(f"Lista Nasdaq niedostępna ({e}) — zostaje lista z ostatnich kart.")
+        nq = {}
+    if len(nq) >= 3000:
+        fv = dolacz_nasdaq(fv, nq, mapa, profil=lambda ts: profil_yf(ts, a.cache))
+    else:
+        dolacz_profil(fv, profil_yf([r["ticker"] for r in wybierz(fv)], a.cache))
+    if len(wybierz(fv)) < 400:
+        print("Za mało spółek (lista Nasdaq i ostatnie karty) — nic nie zapisuję.")
+        return 1
     kandydaci = wybierz(fv, a.top + 200 if a.top is not None else None)
     tickers = [r["ticker"] for r in kandydaci]
     if a.cache:
@@ -573,8 +530,7 @@ def main(argv=None):
         print("Za mało danych SEC — nic nie zapisuję.")
         return 1
     px = ceny(tickers)
-    if zapas:
-        aktualizuj_ceny(fv, px)
+    aktualizuj_ceny(fv, px)
     rows = buduj(fv, ex, px, a.top, kandydaci=tickers)
     pln = kursy(["PLN"]).get("PLN")
     zapisz(rows, a.out, usdpln=1 / pln if pln else None)
