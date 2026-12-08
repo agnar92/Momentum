@@ -5,7 +5,7 @@
 <body class="szeroki">
 <header class="gora"><div class="w">
   <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a href="index.html">Skaner</a><a class="akt" href="portfel.html">Portfel</a><a href="przeglad.html">Analiza</a><a href="metoda.html">Metoda</a></nav>
+  <nav><a href="index.html">Skaner</a><a class="akt" href="portfel.html">Portfel</a><a href="momentum.html">Momentum</a><a href="metoda.html">Metoda</a></nav>
 </div></header>
 <main class="main">
 <section class="karta">
@@ -35,7 +35,22 @@
   <h2>Pozycje</h2>
   <div id="pozycje"><p class="mut">Wczytywanie…</p></div>
 </section>
-<div class="stopka">Portfel zapisuje się tylko w tej przeglądarce. Wartości USA przeliczone na złote po kursie z danych.</div>
+<section class="karta">
+  <h2>Analiza AI pozycji: trzymać, dokupić czy sprzedać?</h2>
+  <p class="mut" style="max-width:100%">Dla każdej spółki z portfela — także spoza listy skanera — aplikacja buduje prompt z Twoją pozycją, tezą i wynikami metody. Model AI czyta najnowsze raporty (SEC: 10-K, 10-Q, 8-K; GPW: raporty okresowe i ESPI) i odpowiada samym JSON-em. Ten sam prompt zawiera pytania analizy miękkiej — odpowiedź zapisuje się też w kroku 5 karty spółki i w skanerze, więc nie musisz pytać AI dwa razy. Możesz wkleić odpowiedzi kilku modeli: aplikacja policzy konsensus ważony pewnością i pokaże, gdzie modele się nie zgadzają.</p>
+  <details class="prz-modele"><summary>Który model AI wybrać?</summary>
+    <ul class="male">
+      <li><b>Potrzebny model z dostępem do internetu</b> (wyszukiwanie / tryb „research”) — bez tego nie przeczyta najnowszego 10-Q ani konferencji wynikowej i będzie opierał się na wiedzy sprzed miesięcy.</li>
+      <li><b>Najlepiej 2–3 modele różnych firm</b>, np. Claude (z wyszukiwaniem lub trybem Research), ChatGPT (tryb Deep Research lub myślący z wyszukiwaniem) i Gemini (Deep Research). Każdy myli się inaczej — zgodność kilku modeli jest mocniejsza niż pewność jednego, a rozbieżność to sygnał, żeby samemu przeczytać raport.</li>
+      <li>Do jednej spółki wystarczy jeden mocny model z wyszukiwaniem; drugi i trzeci dodawaj przy decyzji o sprzedaży lub dokupieniu.</li>
+      <li>Sprawdzaj pole „źródła”: odpowiedź bez dat i dokumentów z ostatniego kwartału traktuj jak niepewną.</li>
+    </ul>
+  </details>
+  <div class="liczby" id="prz-podsum"></div>
+  <div id="prz-lista"><p class="mut">Wczytywanie…</p></div>
+</section>
+<section class="karta" id="prz-szczegoly" hidden></section>
+<div class="stopka">Analiza AI to nasze usprawnienie, nie metoda z książki — nie zmienia werdyktu. Portfel zapisuje się tylko w tej przeglądarce. Wartości USA przeliczone na złote po kursie z danych.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/xtb.js"></script><script src="js/portfel.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/xtb.js"></script><script src="js/portfel.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>

@@ -221,7 +221,7 @@
           <div class="krok-nag"><span class="nr">M</span><h2>Poza metodą z książki — Twoja strategia momentum</h2></div>
           <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. To nie jest część metody z książki: nie zmienia werdyktu, wyceny, oceny miękkiej ani kroków 1–8.</div>
           ${ruch}${kursRozjazdHTML()}${odp}
-          ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="przeglad.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Analiza →</a></p>` : ""}
+          ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
         </section>`;
     }
     function opisSpolki() {
@@ -769,7 +769,7 @@
         });
         $("ai-modele").addEventListener("click", (e) => {
             const b = e.target.closest("[data-usun-model]");
-            if (!b || !window.confirm("Usunąć odpowiedź modelu " + b.dataset.usunModel + "? Zniknie też z zakładki Analiza.")) return;
+            if (!b || !window.confirm("Usunąć odpowiedź modelu " + b.dataset.usunModel + "? Zniknie też z analizy AI w Portfelu / skanerze.")) return;
             const all = load(KEY, {}); all[ID] = AI.usunModel(moje(), b.dataset.usunModel); save(KEY, all);
             zPrzegladuUsun(b.dataset.usunModel);
             odswiez4();
@@ -960,14 +960,14 @@
         const rozb = a.rozbieznosci.slice(0, 30).map((r) => `<li>${esc(r.gdzie)} · ${esc(r.pole)}: ${r.wartosci.map(([m, v]) => `${esc(m)} ${num(v, 1)}`).join(", ")} → mediana ${num(r.mediana, 1)}</li>`).join("");
         const zr = (l) => l.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("");
         return `<section class="karta ai-raport"><h2>Raport z AI — sprawdź źródła</h2>
-          <p>Tej spółki nie ma w naszych danych. Liczby przepisał${a.modele.length > 1 ? "y modele" : " model"} <b>${esc(a.modele.join(", ") || "AI")}</b> (${esc(a.data || "")}) z raportów spółki; wszystkie kroki metody liczy aplikacja tym samym kodem co dla spółek z listy.${a.modele.length > 1 ? " Każda liczba to mediana modeli." : " Dodaj drugi model w zakładce Analiza — różnice ponad 5 % zostaną zaznaczone."}</p>
+          <p>Tej spółki nie ma w naszych danych. Liczby przepisał${a.modele.length > 1 ? "y modele" : " model"} <b>${esc(a.modele.join(", ") || "AI")}</b> (${esc(a.data || "")}) z raportów spółki; wszystkie kroki metody liczy aplikacja tym samym kodem co dla spółek z listy.${a.modele.length > 1 ? " Każda liczba to mediana modeli." : " Dodaj drugi model w skanerze (Spółki spoza naszej listy) — różnice ponad 5 % zostaną zaznaczone."}</p>
           <p class="mut male">Kurs i zmienność: z kilku punktów od AI (kurs 9 tyg., 1, 3 i 5 lat temu, maksimum 52 tyg.) i ADR / ATR przeliczonego na zmienność roczną (nasze przybliżenie: średni dzienny zakres ÷ 1,6 × √252), stan rynku z naszych notowań indeksu.${a.przeliczenie && a.przeliczenie.z ? ` Kwoty przeliczone z ${esc(a.przeliczenie.z)} po kursie ${num(a.przeliczenie.kurs, 4)}.` : ""}${n.zrodlo ? " Notowania: " + esc(n.zrodlo) + "." : ""}</p>
           <ul class="male">${a.kontrole.map((x) => `<li class="${x.s === "uwaga" ? "minus" : ""}">${x.s === "uwaga" ? "⚠" : "✓"} ${esc(x.t)}</li>`).join("")}</ul>
           ${uw.length ? "" : '<p class="male plus">Liczby przeszły kontrole spójności.</p>'}
           ${rozb ? `<details class="tabela"><summary>Różnice między modelami (${a.rozbieznosci.length})</summary><ul class="male">${rozb}</ul></details>` : ""}
           <details class="tabela"><summary>Źródła liczb</summary><h4>Lata obrotowe</h4><ul class="male">${zr(a.zrodla_lat)}</ul><h4>Kwartały</h4><ul class="male">${zr(a.zrodla_kw)}</ul>
             ${a.prognoza && a.prognoza.zrodlo ? `<p class="male"><b>Prognoza:</b> ${esc(a.prognoza.zrodlo)}</p>` : ""}</details>
-          <p class="male"><a href="przeglad.html#${encodeURIComponent(ID)}">Odpowiedzi modeli w zakładce Analiza →</a></p></section>`;
+          <p class="male"><a href="index.html#${encodeURIComponent(ID)}">Odpowiedzi modeli w skanerze →</a></p></section>`;
     }
 
     const sciezka = RYNEK === "GPW" ? `data/gpw/spolki/${encodeURIComponent(T)}.json` : `data/spolki/${encodeURIComponent(T)}.json`;
@@ -981,7 +981,7 @@
                 return odp && odp.length && k.metoda ? RAPORT.uzupelnij(k, RYNEK, odp, IX, k.metoda.rynek_r1) : k;
             }
             const a = kartaAI(IX);          // nasze dane są nadrzędne — raport z AI tylko dla spółek spoza listy
-            if (!a) throw Error("tej spółki nie ma w naszych danych. Dodaj ją w zakładce Analiza (Inne spółki do analizy) i wklej odpowiedź AI z liczbami — powstanie karta z danych z AI");
+            if (!a) throw Error("tej spółki nie ma w naszych danych. Dodaj ją w skanerze (sekcja „Spółki spoza naszej listy”) i wklej odpowiedź AI z liczbami — powstanie karta z danych z AI");
             return a;
         })).then((k) => {
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";

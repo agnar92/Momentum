@@ -45,7 +45,7 @@
         $("pozycje").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Werdykt</th><th>Wycena</th><th class="n">Akcje</th><th class="n">Śr. cena</th><th class="n">Kurs</th><th class="n">Wynik</th><th>Waga</th><th>Na co uważać</th><th></th></tr></thead><tbody>${wiersze.map((r, i) => {
             const o = r.k && r.k.metoda, w = o && o.wycena, waga = suma && r.wartPLN ? r.wartPLN / suma : null;
             const uwagi = [];
-            if (!r.k) uwagi.push("spoza listy skanera — wklej odpowiedź AI z liczbami w zakładce Analiza");
+            if (!r.k) uwagi.push("spoza listy skanera — wklej odpowiedź AI z liczbami w analizie AI poniżej");
             else if (r.k.zrodlo === "AI") uwagi.push("spoza listy — werdykt z liczb przepisanych przez AI, sprawdź źródła na karcie");
             if (o) o.sprzedaz.filter((c) => c.s === "nie").forEach((c) => uwagi.push("⚠ " + c.n));
             if (waga && waga > 2 * rowna && w && ["drogo", "raczej_drogo"].includes(w.etykieta)) uwagi.push("duża waga przy wysokiej wycenie — rozważ stopniowe zmniejszanie");
@@ -61,7 +61,7 @@
               <td data-l="Waga">${waga ? `<div class="waga ${waga > 2 * rowna ? "duza" : ""}" title="${pct(waga, 1, false)}"><i style="width:${Math.min(100, waga / (3 * rowna) * 100)}%"></i></div><small class="mut">${pct(waga, 1, false)}</small>` : '<span class="mut">–</span>'}</td>
               <td class="male c-szer" data-l="Na co uważać">${uwagi.length ? uwagi.map(esc).join("<br>") : '<span class="mut">teza aktualna?</span>'}
                 <textarea class="teza" data-i="${i}" placeholder="Teza inwestycyjna: dlaczego ta spółka, co ma dowieźć…">${esc(r.p.thesis)}</textarea></td>
-              <td class="c-gw"><a class="male" href="przeglad.html#${encodeURIComponent(r.p.market + ":" + r.p.t)}" title="Trzymać, dokupić czy sprzedać — analiza AI">Analiza AI</a> <button data-usun="${i}" aria-label="Usuń ${esc(r.p.t)}">✕</button></td></tr>`;
+              <td class="c-gw"><a class="male" href="#${encodeURIComponent(r.p.market + ":" + r.p.t)}" title="Trzymać, dokupić czy sprzedać — analiza AI">Analiza AI</a> <button data-usun="${i}" aria-label="Usuń ${esc(r.p.t)}">✕</button></td></tr>`;
         }).join("")}</tbody></table></div>`;
     }
 
@@ -80,7 +80,7 @@
         if (!p.t) return;
         if (stan.pozycje.some((x) => x.t === p.t && x.market === p.market)) { $("pf-blad").hidden = false; $("pf-blad").textContent = "Ta spółka już jest w portfelu."; return; }
         // spółka spoza listy skanera też może być w portfelu (użytkownik: „mam parę spółek, które nie są na liście”) — analiza w zakładce Analiza
-        if (!(await karta(p)) && !window.confirm(`Spółki ${p.t} nie ma w danych rynku ${p.market}. Dodać ją mimo to? W zakładce Analiza AI przepisze liczby z raportów, a aplikacja policzy z nich metodę (karta oznaczona „dane z AI”).`)) return;
+        if (!(await karta(p)) && !window.confirm(`Spółki ${p.t} nie ma w danych rynku ${p.market}. Dodać ją mimo to? W analizie AI poniżej AI przepisze liczby z raportów, a aplikacja policzy z nich metodę (karta oznaczona „dane z AI”).`)) return;
         stan.pozycje.push(p); zapisz(); ["ticker", "shares", "cost"].forEach((id) => { $(id).value = ""; }); render();
     });
     // import z raportu XTB: podgląd zmian, potem „Zastosuj”
