@@ -556,3 +556,6 @@ a:has(> .sug-zn) { text-decoration: none; }
 body:not(.tryb-ai) .tryb-ai, body.tryb-ai .tryb-dane { display: none !important; }
 .awa-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linia); }
 .gw.arch { font-size: 15px; opacity: .55; } .gw.arch:hover { opacity: 1; }
+.mikro { margin: -4px 0 10px 34px; font-size: 13px; }
+.mikro > summary { cursor: pointer; color: var(--akcent); }
+.mikro .prompt-box pre { max-height: 220px; }

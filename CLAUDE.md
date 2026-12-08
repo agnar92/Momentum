@@ -25,7 +25,12 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    z AI” (card step 1 box `#uzup`, `RAPORT.braki` / `promptUzupelnienia` / `znajdzDane` / `uzupelnij`; localStorage `fundamenta_uzupelnienia_v1` {ID: {odp:
    [{model, data, ai}]}}): AI fills ONLY empty hist.y cells (rev, EBIT, NI, buybacks, dividends, shares; rows ± 20 days) and prepends missing earlier years,
    multi-model median, our values win (> 5 % differences listed), `k.uzupelnienia_ai`, method recomputed with SILNIK; the scanner recomputes those rows
-   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. The prompt explains HOW we compute and the exact definitions (user, Dec 2026: „model AI musi wiedzieć, co przygotować i jak liczymy, bo
+   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. Micro-prompts (user, Dec 2026: „przy każdym wskaźniku brakującym daj mikro
+   prompt do sprawdzenia … np. Okta nie ma EBIT”): `details.mikro` under every step-1 / step-2 check with status „brak” or empty cells in its fields
+   (`RAPORT.MIKRO` check → hist.y fields, `brakiMikro`, `promptMikro` = only those fields for the last 6 FY + missing earlier years, our values to check
+   against, the matching `definicje` lines); answers go to the same `fundamenta_uzupelnienia_v1` list as model „<model> · <check>”; the same gap at
+   several checks → full prompt once, then a link (`mikroPokazane`); gaps are read from the filled card K. When the numbers are complete (OKTA: GAAP
+   operating loss until FY2025, not missing data) the box says AI will most likely only confirm them. The prompt explains HOW we compute and the exact definitions (user, Dec 2026: „model AI musi wiedzieć, co przygotować i jak liczymy, bo
    tak to będą inne dane niż my mamy”): `RAPORT.definicje(rynek, {ebit, przych})` (also in `czescDane`) = what the numbers feed (5Y per-share CAGR, years up,
    margin, payout years), one definition for all years, exact FY end date, revenue / EBIT as reported (us-gaap tags, biznesradar names; bank / pretax variants
    from `m.przych_zr` / `m.ebit_zr`), NI to parent, gross buybacks and common dividends from cash flow, shares = OUTSTANDING at FY end in today's shares after
@@ -442,8 +447,8 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   die), (2) `promptLista(id, rynek, dzis, pomin)` = „AI znajdź listę” (user: „bez sensu bierzesz sp500 … daj prompt do kafelka spełnia metodę … żeby AI
   jak ChatGPT zwrócił mi listę”; replaced the S&P 500 / MidCap 400 constituents prompt and the earlier web-screener prompt): the AI searches the market for
   stocks meeting ALL conditions up to tile `id` (`warunki` from SILNIK.PROGI) and returns them with the raw fields of every stage up to it (`polaDo`),
-  etap `lista:<id>`; such answers add candidates and count all those stages as collected (`zbierz`), the app checks the conditions itself; the start
-  panel offers it for „Spełnia metodę”, every tile panel in a collapsed „Albo: niech AI samo znajdzie…” block, known tickers listed as „nie podawaj”, a stage counts as collected only when that stock's entry has its numbers (`maDane`; user's first GPT-6 answer gave only 2 fully
+  etap `lista:<id>`; such answers add candidates and count all those stages as collected (`zbierz`), the app checks the conditions itself; ONLY the start
+  panel offers it, for „Spełnia metodę” (user: „cofnij ten prompt dla poszczególnej [kafelka] … tylko prompt dla spełniającej metodę, resztę pobierzemy mniejszymi promptami” → the per-tile „Albo: niech AI samo znajdzie…” blocks were removed; the tile panels keep only their package prompts for missing numbers), known tickers listed as „nie podawaj”, a stage counts as collected only when that stock's entry has its numbers (`maDane`; user's first GPT-6 answer gave only 2 fully
   checked stocks „chyba nie działa” → the prompt now asks for a LONG candidate list with ticker / name / sector / `kapitalizacja_mln` obligatory and the
   numbers only where the model manages; stocks without them wait for the tile packages); `RAPORT.kursZAI`: ADR > `ADR_MAKS` 10 % = the model gave annual
   volatility (MSFT 18 / 28.5) → used directly, noted in `kontrole`, and the prompt says ADR is DAILY (usually 1–5 %), (3) typed tickers; an answer

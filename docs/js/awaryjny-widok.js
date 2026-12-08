@@ -39,23 +39,18 @@
         const i = E.findIndex((e) => e.id === wybrany), e = E[i];
         const pop = i === 0 ? "kandydatów" : `spółek, które przeszły „${E[i - 1].n.replace(/^\+ /, "")}”`;
         if (!e.pola) {
-            $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3><p class="mut male" style="max-width:100%">Ten kafelek nie potrzebuje nowych danych — aplikacja liczy go z liczb zebranych na wcześniejszych etapach (${esc(e.o)}). Przeszło: <b>${lj.liczby[i]}</b> ${pop.replace("spółek, które", "z")}.</p>${listaBlok(e)}${wklejBlok()}`;
+            $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3><p class="mut male" style="max-width:100%">Ten kafelek nie potrzebuje nowych danych — aplikacja liczy go z liczb zebranych na wcześniejszych etapach (${esc(e.o)}). Przeszło: <b>${lj.liczby[i]}</b> ${pop.replace("spółek, które", "z")}.</p>`;
             return;
         }
         const p = AWA.paczka(lj, i);
         $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3>
           <p class="mut male" style="max-width:100%">Prompt dla ${pop}, które nie mają jeszcze danych tego etapu: <b>${p.czeka.length}</b> czeka${p.czeka.length > p.lista.length ? `, w tej paczce ${p.lista.length} (po wklejeniu odpowiedzi pojawi się następna)` : ""}. AI przepisuje tylko liczby ze źródłami — wzrosty, progi i statusy liczy aplikacja (${esc(e.o)}).</p>
-          ${p.lista.length ? promptBlok(AWA.promptEtapu(e.id, p.lista, rynek, dzis())) : `<p class="mut">Nikt nie czeka na dane tego etapu${i > 0 && !lj.liczby[i - 1] ? " — najpierw przejdź poprzednie kafelki" : ""}. Możesz wkleić odpowiedź innego modelu albo poprawioną.</p>` + wklejBlok()}
-          ${listaBlok(e)}`;
+          ${p.lista.length ? promptBlok(AWA.promptEtapu(e.id, p.lista, rynek, dzis())) : `<p class="mut">Nikt nie czeka na dane tego etapu${i > 0 && !lj.liczby[i - 1] ? " — najpierw przejdź poprzednie kafelki" : ""}. Możesz wkleić odpowiedź innego modelu albo poprawioną.</p>` + wklejBlok()}`;
     }
     const promptTresc = (tekst) => `<textarea readonly rows="8" class="awa-prompt">${esc(tekst)}</textarea>
         <p><button type="button" data-kopiuj>Kopiuj prompt</button> <span class="mut male" data-kop></span></p>`;
     const promptBlok = (tekst) => `<details class="prz-prompt" open><summary>1. Skopiuj prompt i wklej do modelu AI z dostępem do internetu</summary>
         ${promptTresc(tekst)}</details>` + wklejBlok();
-    // Lista od AI: spółki spełniające wszystkie warunki do tego kafelka (odpowiedź wklejasz w to samo pole — etap jest w JSON-ie).
-    const listaBlok = (e) => `<details class="prz-prompt" style="margin-top:12px"><summary>Albo: niech AI samo znajdzie spółki spełniające warunki do „${esc(e.n.replace(/^\+ /, ""))}” (lista z liczbami)</summary>
-        <p class="mut male" style="max-width:100%">Dla nowych spółek spoza kandydatów. AI zwraca listę z surowymi liczbami wszystkich etapów do tego kafelka; aplikacja sama sprawdza warunki. Odpowiedź wklej w pole poniżej.</p>
-        ${promptTresc(AWA.promptLista(e.id, rynek, dzis(), lj.kandydaci.map((k) => k.t)))}</details>`;
     const wklejBlok = () => `<p class="male"><b>2. Wklej odpowiedź (sam JSON)</b></p>
         <textarea id="awa-odp" rows="5" placeholder='{"model": …, "etap": …, "spolki": […]}'></textarea>
         <p><button type="button" class="glowny" id="awa-dodaj">Dodaj odpowiedź</button> <span class="male ${komunikat[1]}" id="awa-msg">${esc(komunikat[0])}</span></p>`;

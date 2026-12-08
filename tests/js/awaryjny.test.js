@@ -120,3 +120,18 @@ test("raport: ADR ponad 10 % to roczna zmienność, nie dzienny zakres", () => {
     assert.ok(Math.abs(k.zm - 0.18) < 1e-9 && Math.abs(k.zm_med - 0.285) < 1e-9);
     assert.ok(R.kursZAI({ cena: 100, adr_proc_teraz: 2, adr_proc_typowy_5l: 2 }).zm > 0.15);   // prawdziwy ADR 2 % → ok. 20 % rocznie
 });
+
+test("raport: mikro-prompt jednego warunku — tylko jego pola, poprawny szablon JSON", () => {
+    const R = require("../../docs/js/raport.js");
+    const k = { t: "XYZ", n: "X Corp", m: {}, hist: { y: [2021, 2022, 2023, 2024, 2025, 2026].map((r, i) => [r + "-12-31", 1e9 * (i + 1), 1e8, null, null, i === 2 ? null : 2e8, 0, null, 1e8]) } };
+    const b = R.brakiMikro(k, "ebit");
+    assert.deepStrictEqual(b.puste.map((x) => x.rok.slice(0, 4) + x.k), ["2023ebit"]);
+    assert.deepStrictEqual(R.brakiMikro(k, "przychody").puste, []);
+    const p = R.promptMikro(k, "USA", "ebit", "Dynamika EBIT");
+    assert.match(p, /2023-12-31: EBIT BRAK/);
+    assert.match(p, /uzupełnij BRAKI/);
+    assert.doesNotMatch(p, /- dywidendy:/);
+    const t = JSON.parse(p.match(/```json\n([\s\S]*?)\n```/)[1]);
+    assert.deepStrictEqual(Object.keys(t.dane_finansowe.lata[0]), ["koniec", "ebit", "akcje_mln", "zrodlo", "uwagi"]);
+    assert.ok(p.trim().split("\n").pop().startsWith("Przed wysłaniem sprawdź"));
+});

@@ -315,6 +315,41 @@ Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`
 Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez tekstu przed nim i po nim; (2) są wszystkie klucze z szablonu; (3) JSON przechodzi JSON.parse (bez przecinka przed } i ]); (4) komentarze, zastrzeżenia i dodatkowe uwagi są w polu "uwagi", nie poza JSON-em.`;
     }
 
+    // mikro-prompt przy jednym wskaźniku (użytkownik, grudzień 2026: „przy każdym wskaźniku brakującym daj mikro prompt do sprawdzenia … np. Okta
+    // nie ma EBIT”): pola hist.y, z których liczy się dany warunek metody; odpowiedź w tym samym formacie co uzupełnienia (dane_finansowe.lata)
+    const MIKRO = { przychody: ["przychody", "akcje_mln"], ebit: ["ebit", "akcje_mln"], wyplaty: ["dywidendy", "skup_akcji", "akcje_mln"],
+        reg_przychody: ["przychody"], reg_ebit: ["ebit"], dzwignia: ["przychody", "ebit"] };
+    /** Czego brakuje dla warunku `klucz`: {pola, puste: [{rok, k, n}], wczesniej} (puste komórki w 6 ostatnich latach tylko tych pól). */
+    function brakiMikro(karta, klucz) {
+        const pola = MIKRO[klucz] || [], b = braki(karta);
+        return { pola, puste: b.puste.filter((x) => pola.includes(x.k)), wczesniej: b.wczesniej, pierwszy: b.pierwszy, lata: b.lata };
+    }
+    /** Krótki prompt o liczby jednego warunku (ostatnie 6 lat + brakujące wcześniejsze). */
+    function promptMikro(karta, rynek, klucz, nazwa) {
+        const usa = rynek !== "GPW", wal = usa ? "USD" : "PLN", b = brakiMikro(karta, klucz), f = (v) => v == null ? "BRAK" : String(Math.round(v / 1e5) / 10);
+        const kol = b.pola.map((k) => UZUP.find((u) => u[1] === k));
+        const nasze = b.lata.map((r) => `  ${r[0]}: ${kol.map(([i, , n]) => `${n} ${f(r[i])}`).join(", ")}`).join("\n");
+        const def = definicje(rynek, { ebit: (karta.m || {}).ebit_zr, przych: (karta.m || {}).przych_zr }).split("\n")
+            .filter((l) => l.startsWith('- "koniec"') || b.pola.some((k) => l.startsWith(`- ${k}:`))).join("\n");
+        return `Sprawdź jedną rzecz w raportach spółki ${karta.n || karta.t} (ticker ${karta.t}, ${usa ? "giełda USA" : "GPW"}): „${nazwa}”. Potrzebuję tylko: ${kol.map((x) => x[2]).join(", ")} za lata obrotowe — ${b.puste.length ? "uzupełnij BRAKI" : "sprawdź, czy moje liczby się zgadzają"}${b.wczesniej ? ` i dopisz ${b.wczesniej} ${b.wczesniej === 1 ? "rok" : "lata"} PRZED ${String(b.pierwszy || "").slice(0, 10)}` : ""}.
+
+Moje liczby (mln ${wal}; BRAK = brakuje):
+${nasze || "  (brak lat)"}
+
+Definicje (takie same we wszystkich latach):
+${def}
+- źródło: ${usa ? "10-K / 20-F / 40-F z SEC EDGAR (lata przed debiutem: prospekt S-1 / F-1)" : "raporty roczne (ESPI / strona relacji inwestorskich), ewentualnie biznesradar.pl"}; przepisuj, NIE szacuj; czego nie ma, wpisz null;
+- kwoty w MILIONACH ${wal}; podaj też lata, które już mam — jeśli Twoja liczba różni się o ponad 5 %, użyj linii raportu, która daje moją, i opisz to w "uwagi".
+
+Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json — poprawnym według ISO/IEC 21778:2017 (= ECMA-404, RFC 8259): proste cudzysłowy, bez przecinka przed } i ], brak wartości = null, liczby bez spacji i jednostek, daty RRRR-MM-DD.
+
+\`\`\`json
+{"model": "nazwa i wersja modelu", "dane_finansowe": {"waluta": "${wal}", "przeliczenie": {"z_waluty": null, "kurs": null, "data": null}, "lata": [{"koniec": "RRRR-MM-DD", ${b.pola.map((k) => `"${k}": 0`).join(", ")}, "zrodlo": "dokument, strona lub link", "uwagi": null}]}, "uwagi": null}
+\`\`\`
+
+Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez tekstu przed nim i po nim; (2) są wszystkie klucze z szablonu; (3) JSON przechodzi JSON.parse (bez przecinka przed } i ]); (4) komentarze są w polu "uwagi", nie poza JSON-em.`;
+    }
+
     /** Karta z uzupełnionymi brakami: AI wypełnia TYLKO puste komórki hist.y (rok dopasowany ± 20 dni) i dopisuje lata sprzed pierwszego roku.
         Nasze wartości zostają; gdzie AI podało też naszą liczbę, sprawdzamy zgodność (> 5 % różnicy = uwaga). Metodę liczy SILNIK od nowa.
         `odp` = [{model, data, ai}], `ix` = notowania indeksów. Zwraca nową kartę (albo tę samą, gdy nic nie uzupełniono). */
@@ -348,7 +383,7 @@ Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez te
         return k;
     }
 
-    const API = { definicje, znajdzDane, braki, promptUzupelnienia, uzupelnij, UZUP, czescDane, normalizuj, agreguj, kontrole, kursZAI, karta, zOdpowiedzi, liczba, POLA_ROK, POLA_KW, POLA_NOT, ROZNICA };
+    const API = { MIKRO, brakiMikro, promptMikro, definicje, znajdzDane, braki, promptUzupelnienia, uzupelnij, UZUP, czescDane, normalizuj, agreguj, kontrole, kursZAI, karta, zOdpowiedzi, liczba, POLA_ROK, POLA_KW, POLA_NOT, ROZNICA };
     if (wezel) module.exports = API;
     else root.RAPORT = API;
 })(typeof window !== "undefined" ? window : this);
