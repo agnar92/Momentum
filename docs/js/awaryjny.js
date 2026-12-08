@@ -26,7 +26,6 @@
             pola: { prognoza: ["zysk_netto_nastepny_rok", "wzrost_eps_5l_proc"], kwartaly: ["przychody", "ebit", "zysk_netto"] }, test: (o) => M.krotka(wiersz(o)).wycena },
         { id: "sygnal", n: "+ brak sygnału sprzedaży", o: "krótka lista", test: (o) => !o.sygnaly, krotka: true },
     ];
-    const PROG_START = { USA: 0.07 };     // szersza sieć niż próg metody (10 % na akcję) — dokładnie liczy aplikacja
     const norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "").replace(/\./g, "-");
     const dni = (a, b) => Math.abs(SILNIK._dni(a, b));
 
@@ -44,8 +43,18 @@
             const c = czytaj(o.tekst);
             (c ? c.spolki : []).forEach((s) => { const t = norm(s.ticker); if (!m.has(t)) m.set(t, { t, n: String(s.nazwa || t), s: String(s.sektor || ""), mc: RAPORT.liczba(s.kapitalizacja_mln) }); });
         });
+        (stan.baza || []).forEach((k) => { const t = norm(k.t); if (t && !m.has(t)) m.set(t, { t, n: String(k.n || t), s: String(k.s || ""), mc: k.mc == null ? null : +k.mc }); });
         (stan.reczne || []).forEach((t) => { t = norm(t); if (t && !m.has(t)) m.set(t, { t, n: t, s: "", mc: null }); });
         return [...m.values()].sort((a, b) => (b.mc || 0) - (a.mc || 0));
+    }
+
+    // kandydaci z ostatnich pobranych danych (lista.json / gpw.json zostają w repozytorium, nawet gdy pobieranie przestanie działać)
+    const ZAKRES = { wszystkie: ["wszystkie spółki", () => true], skaner: ["przeszły ostatnio warunek przychodów", (r) => (r.sk || [])[0] === "ok"],
+        metoda: ["spełniały ostatnio metodę", (r) => r.wd === "spelnia"], krotka: ["były ostatnio na krótkiej liście", (r) => !!r.kl] };
+    /** Wiersze listy → [{t, n, s, mc (mln)}] według zakresu. */
+    function zDanych(rows, zakres) {
+        const f = (ZAKRES[zakres] || ZAKRES.wszystkie)[1];
+        return (rows || []).filter((r) => r && r.t && f(r)).map((r) => ({ t: norm(r.t), n: r.n || r.t, s: r.s || "", mc: r.mc ? Math.round(r.mc / 1e6) : null }));
     }
 
     // scala wiersze okresów po dacie końca (± 20 dni): późniejsza odpowiedź nadpisuje tylko pola, które podała (null = „nie wiem”, nie kasuje liczby)
@@ -111,17 +120,18 @@
         : "raporty 10-K / 10-Q / 20-F / 40-F z SEC EDGAR (sec.gov) i strony relacji inwestorskich; jako zestawienie stockanalysis.com lub macrotrends.net";
 
     /** Prompt etapu „start”: AI samo szuka kandydatów skanerem w internecie. */
-    function promptStart(rynek, dzis) {
-        const gpw = rynek === "GPW";
+    const CZESCI_USA = { sp500: "S&P 500", sp400: "S&P MidCap 400" };
+    function promptStart(rynek, dzis, czesc) {
+        const gpw = rynek === "GPW", ind = CZESCI_USA[czesc] || CZESCI_USA.sp500;
         const zadanie = gpw
             ? `Wypisz WSZYSTKIE spółki z aktualnego składu indeksów WIG20, mWIG40 i sWIG80 (ok. 140 spółek) — skład z gpw.pl, gpwbenchmark.pl, stooq.pl albo biznesradar.pl; podaj, skąd i z jaką datą.`
-            : `Znajdź spółki notowane na NYSE, Nasdaq i NYSE American o kapitalizacji co najmniej 2 mld USD, których przychody rosły w ostatnich 5 latach średnio co najmniej ${Math.round(PROG_START.USA * 100)} % rocznie. Próg jest celowo niższy niż w mojej metodzie (10 % na akcję) — dokładnie policzę to sam z raportów, więc lepiej podać spółkę za dużo niż pominąć.
-Użyj skanera akcji w internecie (np. stockanalysis.com/screener, finviz.com/screener, tradingview.com/screener) i podaj, którego, z jakimi filtrami i z jaką datą. Do 300 spółek, od największej kapitalizacji. Bez ETF-ów, funduszy, akcji uprzywilejowanych, obligacji, warrantów i praw poboru; jedna klasa akcji na spółkę (np. GOOGL, bez GOOG).`;
+            : `Wypisz WSZYSTKIE spółki z aktualnego składu indeksu ${ind} — skład z Wikipedii („List of ${ind} companies”), spglobal.com albo slickcharts.com; podaj, skąd i z jaką datą. Nie filtruj ich i nie szukaj skanerem — wzrosty i progi policzę sam z raportów w kolejnych etapach. Jedna klasa akcji na spółkę (np. GOOGL, bez GOOG). Kapitalizację podaj tylko, jeśli jest w źródle składu; inaczej null.
+Lista jest długa — wypisz wszystkie pozycje bez skracania („…”); jeśli nie zmieścisz wszystkich, podaj pierwszą część alfabetycznie i napisz w "uwagi", na którym tickerze skończyłeś.`;
         return `Jesteś analitykiem, który zbiera dane do skanera akcji. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
 
 Zadanie: ${zadanie}
 
-Nie oceniaj spółek i nie dodawaj opinii — potrzebuję tylko listy. Ticker dokładnie jak na giełdzie${gpw ? " (np. PKO, CDR)" : " (np. AAPL, BRK-B)"}.
+Nie oceniaj spółek i nie dodawaj opinii — potrzebuję tylko listy. Pusta lista jest bezużyteczna: skład indeksu jest publiczny, więc go wypisz. Ticker dokładnie jak na giełdzie${gpw ? " (np. PKO, CDR)" : " (np. AAPL, BRK-B)"}.
 
 ### Format odpowiedzi
 ${AI.ZASADY_JSON}
@@ -131,7 +141,7 @@ ${AI.ZASADY_JSON}
   "model": "nazwa i wersja modelu AI",
   "etap": "start",
   "zrodlo": "skaner / źródło składu indeksów, filtry, data",
-  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": 0, "wzrost_przychodow_5l_proc": 0}],
+  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": null}],
   "uwagi": null
 }
 \`\`\`
@@ -194,6 +204,7 @@ ${AI.koniecJSON()}`;
     function dodaj(stan, tekst, etapDomyslny, data) {
         const c = czytaj(tekst);
         if (!c) return { ok: false, blad: "Nie znalazłem JSON-a z polem „spolki”." };
+        if (!c.spolki.length) return { ok: false, blad: "Odpowiedź nie zawiera żadnej spółki" + (/"uwagi"\s*:\s*"([^"]+)"/.test(tekst) ? ` — model pisze: ${tekst.match(/"uwagi"\s*:\s*"([^"]+)"/)[1].slice(0, 300)}` : "") + "." };
         const etap = ["start", ...ETAPY.map((e) => e.id)].includes(c.etap) ? c.etap : etapDomyslny;
         if (!etap) return { ok: false, blad: "Nie wiem, którego etapu dotyczy odpowiedź (brak pola „etap”)." };
         const t = c.spolki.map((s) => norm(s.ticker)).sort().join(",");
@@ -202,7 +213,7 @@ ${AI.koniecJSON()}`;
         return { ok: true, etap, n: c.spolki.length };
     }
 
-    const API = { ETAPY, PROG_START, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptStart, promptEtapu, paczka, dodaj };
+    const API = { ETAPY, ZAKRES, zDanych, CZESCI_USA, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptStart, promptEtapu, paczka, dodaj };
     if (wezel) module.exports = API;
     else root.AWA = API;
 })(typeof window !== "undefined" ? window : this);

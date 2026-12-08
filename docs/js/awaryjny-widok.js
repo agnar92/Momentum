@@ -1,11 +1,12 @@
-// Widok skanera awaryjnego (awaryjny.html): kafelki jak w skanerze, każdy z własnym promptem dla spółek, które doszły do tego etapu.
+// Widok skanera awaryjnego (skaner, przełącznik „Awaryjny (AI)”, sekcja #awaryjny): kafelki jak w skanerze, każdy z własnym promptem dla spółek, które doszły do tego etapu.
 (function () {
     const $ = (id) => document.getElementById(id), esc = M.esc;
     const KLUCZ = "fundamenta_awaryjny_v1";
     const dzis = () => new Date().toISOString().slice(0, 10);
     const czytajStan = () => { try { return JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch { return {}; } };
-    let wszystko = czytajStan(), rynek = new URLSearchParams(location.search).get("r") === "gpw" ? "GPW" : (localStorage.getItem("fundamenta_rynek") === "gpw" ? "GPW" : "USA");
-    let wybrany = "start", indeksy = {}, lj = null, komunikat = ["", ""];
+    if (!$("awaryjny")) return;
+    let wszystko = czytajStan(), rynek = "USA", widoczny = false;
+    let wybrany = "start", indeksy = {}, lj = null, komunikat = ["", ""], czesc = "sp500", zakres = "krotka";
     const stan = () => (wszystko[rynek] = wszystko[rynek] || { odp: [], reczne: [] });
     const zapisz = () => localStorage.setItem(KLUCZ, JSON.stringify(wszystko));
     const st = (l, k) => (l || []).find((c) => c.k === k) || {};
@@ -24,10 +25,15 @@
     function panel() {
         const E = AWA.ETAPY;
         if (wybrany === "start") {
+            const baza = (stan().baza || []).length;
             $("awa-panel").innerHTML = `<h3>Etap 0: kandydaci</h3>
-              <p class="mut male" style="max-width:100%">AI szuka spółek skanerem w internecie (${rynek === "GPW" ? "skład WIG20 + mWIG40 + sWIG80" : "USA, kapitalizacja ≥ 2 mld USD, przychody 5 lat ≥ ok. 7 % rocznie — celowo szersza sieć niż próg metody"}). Możesz też dopisać tickery ręcznie. Kolejne odpowiedzi tego etapu dopisują spółki, nie kasują poprzednich.</p>
-              ${promptBlok(AWA.promptStart(rynek, dzis()))}
-              <form id="awa-reczne" class="prz-obs-form"><label>Dopisz tickery <input id="awa-t" type="text" placeholder="np. AAPL, MSFT" style="width:220px" autocomplete="off"></label> <button type="submit">Dopisz</button></form>`;
+              <p class="male"><b>Sposób 1 — z ostatnich pobranych danych (bez AI).</b> Lista spółek z ostatniego tygodniowego pobrania zostaje w aplikacji, nawet gdy pobieranie przestanie działać. Zakres:
+                <select id="awa-zakres">${Object.entries(AWA.ZAKRES).map(([k, [n]]) => `<option value="${k}"${k === zakres ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
+                <button type="button" class="glowny" id="awa-baza">Weź spółki</button>${baza ? ` <span class="mut">teraz ${baza} z danych · <button type="button" class="link" id="awa-baza-usun">usuń</button></span>` : ""}</p>
+              <p class="mut male" style="max-width:100%">Na początek „krótka lista” albo „spełniały metodę” — mało spółek, szybko zobaczysz cały lejek. „Wszystkie” to ${rynek === "USA" ? "ok. 2000 spółek, czyli ok. 100 paczek promptów na samym etapie przychodów" : "ok. 140 spółek"}.</p>
+              <p class="male" style="margin-top:16px"><b>Sposób 2 — AI wypisuje skład indeksów</b> (gdy nie ma już naszych danych)${rynek === "USA" ? `: <select id="awa-czesc">${Object.entries(AWA.CZESCI_USA).map(([k, n]) => `<option value="${k}"${k === czesc ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ": WIG20 + mWIG40 + sWIG80"}. Kolejne odpowiedzi dopisują spółki, nie kasują poprzednich.</p>
+              ${promptBlok(AWA.promptStart(rynek, dzis(), czesc))}
+              <form id="awa-reczne" class="prz-obs-form" style="margin-top:16px"><label><b>Sposób 3 — dopisz tickery</b> (np. z eksportu skanera) <input id="awa-t" type="text" placeholder="np. AAPL, MSFT" style="width:260px" autocomplete="off"></label> <button type="submit">Dopisz</button></form>`;
             return;
         }
         const i = E.findIndex((e) => e.id === wybrany), e = E[i];
@@ -80,12 +86,25 @@
     }
 
     function rysuj() {
-        $("awa-rynek").value = rynek;
+        if (!widoczny) return;
         lj = AWA.lejek(stan(), rynek, indeksy);
         lejki(); panel(); tabela(); odpowiedzi();
     }
 
-    document.addEventListener("click", (ev) => {
+    const sekcja = $("awaryjny");
+    sekcja.addEventListener("change", (ev) => {
+        if (ev.target.id === "awa-czesc") { czesc = ev.target.value; panel(); }
+        if (ev.target.id === "awa-zakres") zakres = ev.target.value;
+    });
+    sekcja.addEventListener("click", (ev) => {
+        if (ev.target.id === "awa-baza") {
+            ev.target.disabled = true;
+            fetch(rynek === "GPW" ? "data/gpw.json" : "data/lista.json", { cache: "no-cache" }).then((x) => { if (!x.ok) throw Error("HTTP " + x.status); return x.json(); })
+                .then((d) => { stan().baza = AWA.zDanych(d.rows, zakres); komunikat = [`Wzięto ${stan().baza.length} spółek z danych.`, "awa-s-ok"]; zapisz(); rysuj(); komunikat = ["", ""]; })
+                .catch((e) => { ev.target.disabled = false; window.alert("Nie udało się wczytać ostatnich danych: " + e.message + ". Użyj sposobu 2 albo 3."); });
+            return;
+        }
+        if (ev.target.id === "awa-baza-usun") { delete stan().baza; zapisz(); rysuj(); return; }
         const k = ev.target.closest("[data-etap]");
         if (k) { wybrany = k.dataset.etap; komunikat = ["", ""]; lejki(); panel(); $("awa-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
         if (ev.target.closest("[data-kopiuj]")) {
@@ -104,16 +123,21 @@
         if (u && window.confirm("Usunąć tę odpowiedź? Liczby z niej znikną z lejka.")) { stan().odp.splice(+u.dataset.usun, 1); zapisz(); rysuj(); }
         if (ev.target.id === "awa-reset" && window.confirm(`Usunąć wszystkie odpowiedzi i kandydatów skanera awaryjnego (${rynek})?`)) { wszystko[rynek] = { odp: [], reczne: [] }; zapisz(); wybrany = "start"; rysuj(); }
     });
-    document.addEventListener("submit", (ev) => {
+    sekcja.addEventListener("submit", (ev) => {
         if (ev.target.id !== "awa-reczne") return;
         ev.preventDefault();
         const s = stan();
         s.reczne = [...new Set((s.reczne || []).concat($("awa-t").value.split(/[\s,;]+/).map(AWA.norm).filter(Boolean)))];
         zapisz(); rysuj();
     });
-    $("awa-rynek").addEventListener("change", (ev) => { rynek = ev.target.value; wybrany = "start"; rysuj(); });
+    // skaner mówi, który rynek jest wybrany i czy tryb awaryjny jest włączony
+    document.addEventListener("fundamenta:skaner", (ev) => {
+        const d = ev.detail || {};
+        if (d.rynek && d.rynek !== rynek) { rynek = d.rynek; wybrany = "start"; }
+        widoczny = !!d.ai;
+        rysuj();
+    });
     window.addEventListener("storage", (ev) => { if (ev.key === KLUCZ) { wszystko = czytajStan(); rysuj(); } });
 
-    rysuj();
     fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({})).then((x) => { indeksy = x || {}; rysuj(); });
 })();

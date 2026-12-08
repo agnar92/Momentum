@@ -553,3 +553,5 @@ a:has(> .sug-zn) { text-decoration: none; }
 .pods-uwagi summary { cursor: pointer; color: var(--tekst2); font-size: 13px; }
 @media (max-width: 760px) { .pods-zp { grid-template-columns: minmax(0, 1fr); } }
 .pods-box.plus ul, .pods-box.minus ul, .pods-box.minus table { color: var(--tekst); }
+body:not(.tryb-ai) .tryb-ai, body.tryb-ai .tryb-dane { display: none !important; }
+.awa-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linia); }
