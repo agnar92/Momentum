@@ -36,6 +36,10 @@
                 <select id="awa-przedzial">${(AWA.PRZEDZIALY[rynek] || []).map(([k, n]) => `<option value="${k}"${k === przedzial ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></p>
               <p class="mut male" style="max-width:100%">Im mniejszy kawałek (np. jeden sektor i 2–10 mld USD), tym dokładniej model go przejrzy. Prompt możesz poprawić przed skopiowaniem (✎ Edytuj prompt).</p>
               ${promptBlok(AWA.promptLista("spelnia", rynek, dzis(), lj.kandydaci.map((k) => k.t).concat(AWA.sprawdzone(stan())), { sektor, przedzial }))}
+              <p class="male" style="margin-top:16px"><b>Sposób 2b — zrzuty ekranu skanera → AI przepisuje listę.</b> Skaner otwierasz sam w przeglądarce (strony blokują boty, nie ludzi): ${rynek === "GPW" ? "skaner na stockwatch.pl / biznesradar.pl albo tradingview.com/screener (giełda GPW)" : '<a href="https://stockanalysis.com/stocks/screener/" target="_blank" rel="noopener">stockanalysis.com/stocks/screener</a>'}. Ustaw filtry:</p>
+              <ul class="male">${AWA.filtryZrzutu(rynek).map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
+              <p class="mut male" style="max-width:100%">Dodaj kolumny Market Cap i Sector, przewiń wszystkie strony wyników i zrób zrzut każdej. Wklej zrzuty do ChatGPT razem z promptem poniżej, a jego odpowiedź — w pole niżej. Filtry skanera to tylko przybliżenie (przychody ogółem, nie na akcję; bez skupu akcji) — dokładnie sprawdzą to paczki z kafelka „Spełnia metodę”.</p>
+              <details class="prz-prompt"><summary>Prompt do zrzutów ekranu</summary>${promptTresc(AWA.promptZrzuty(rynek, dzis(), lj.kandydaci.map((k) => k.t)))}</details>
               <form id="awa-reczne" class="prz-obs-form" style="margin-top:16px"><label><b>Sposób 3 — dopisz tickery</b> (np. z eksportu skanera) <input id="awa-t" type="text" placeholder="np. AAPL, MSFT" style="width:260px" autocomplete="off"></label> <button type="submit">Dopisz</button></form>`;
             return;
         }

@@ -241,6 +241,44 @@ ${AI.ZASADY_JSON}
 ${AI.koniecJSON()}`;
     }
 
+    // Zrzuty ekranu skanera (użytkownik, grudzień 2026: „może użyjemy stockanalysis.com … wkleję screenshoty do chata i on mi da listę”):
+    // skaner otwiera użytkownik we własnej przeglądarce (strony blokują boty, nie ludzi), AI tylko PRZEPISUJE tabelę z obrazków — nic nie ocenia.
+    function filtryZrzutu(rynek) {
+        const p = SILNIK.PROGI[rynek], proc = (x) => Math.round(x * 100);
+        return rynek === "GPW"
+            ? [`kapitalizacja powyżej ${Math.round(p.kapitalizacja / 1e6)} mln zł`, `wzrost przychodów 5 lat (średniorocznie) powyżej ${proc(p.przychody)} %`, `wzrost zysku operacyjnego 5 lat powyżej ${proc(p.ebit)} % (albo zysku na akcję)`, "stopa dywidendy powyżej 0"]
+            : [`Market Cap powyżej ${p.kapitalizacja / 1e9} B`, `Revenue Growth (5Y) powyżej ${proc(p.przychody)} %`, `Operating Income Growth (5Y) powyżej ${proc(p.ebit)} % — jeśli nie ma, EPS Growth (5Y)`,
+                "Operating Margin powyżej 0", "dywidendy NIE filtruj (spółki ze skupem akcji też się liczą); jeśli jest Buyback Yield / Shareholder Yield, możesz dodać kolumnę"];
+    }
+    /** Prompt do zrzutów ekranu tabeli skanera: AI przepisuje spółki do formatu kandydatów (etap "start"). */
+    function promptZrzuty(rynek, dzis, pomin) {
+        return `Wklejam zrzuty ekranu tabeli ze skanera akcji (${rynek === "GPW" ? "GPW" : "USA"}). Dziś jest ${dzis}.
+
+Zadanie: PRZEPISZ z obrazków wszystkie spółki z tabeli — nic więcej. Nie oceniaj ich, nie dodawaj spółek spoza zrzutów, nie usuwaj żadnej i nie wyszukuj nic w internecie.
+
+Zasady:
+- każdy wiersz tabeli = jeden wpis; ticker dokładnie jak na zrzucie (np. BRK.B, GOOGL);
+- "kapitalizacja_mln" = kapitalizacja z tabeli w MILIONACH ${MLN_WAL(rynek)} (np. 12.5B → 12500, 850M → 850); nie ma jej na zrzucie → null;
+- "nazwa" i "sektor" tak jak w tabeli (brak → null);
+- jeśli wiersz jest ucięty albo nieczytelny, wpisz to, co widać, a resztę opisz w "uwagi" przy spółce;
+- w "uwagi" na końcu napisz, ile zrzutów i ile wierszy przepisałeś oraz jakie filtry widać na zrzutach.
+${pomin && pomin.length ? `- tych tickerów nie przepisuj (już je mam): ${pomin.join(", ")}.\n` : ""}
+### Format odpowiedzi
+${AI.ZASADY_JSON}
+
+\`\`\`json
+{
+  "model": "nazwa i wersja modelu AI",
+  "etap": "start",
+  "zrodlo": "zrzuty ekranu skanera: nazwa strony, filtry widoczne na zrzutach",
+  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": 0, "uwagi": null}],
+  "uwagi": null
+}
+\`\`\`
+
+${AI.koniecJSON()}`;
+    }
+
     /** Prompt etapu `id` dla paczki spółek `lista` = [{t, n, lata: [końce lat znane z poprzednich etapów]}]. */
     function promptEtapu(id, lista, rynek, dzis) {
         const g = grupa(id), wal = MLN_WAL(rynek);
@@ -322,7 +360,7 @@ ${AI.koniecJSON()}`;
         return { ok: true, etap, n: c.spolki.length, odrz: odrz.length };
     }
 
-    const API = { ETAPY, GRUPY, LISTA, SEKTORY, PRZEDZIALY, sprawdzone, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
+    const API = { ETAPY, GRUPY, LISTA, SEKTORY, PRZEDZIALY, sprawdzone, filtryZrzutu, promptZrzuty, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
     if (wezel) module.exports = API;
     else root.AWA = API;
 })(typeof window !== "undefined" ? window : this);

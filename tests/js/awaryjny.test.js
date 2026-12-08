@@ -171,3 +171,15 @@ test("awaryjny: prompt listy przegląda kawałek rynku bez skanera, odrzucone wr
     assert.deepStrictEqual(A.sprawdzone(s).sort(), ["AAA", "BBB"]);
     assert.deepStrictEqual(A.dodaj(s, j({ model: "m", etap: "lista:spelnia", spolki: [] }), null).ok, false);
 });
+
+test("awaryjny: prompt do zrzutów ekranu skanera — tylko przepisanie, etap start", () => {
+    const p = A.promptZrzuty("USA", "2026-12-08", ["AAA"]);
+    assert.match(p, /PRZEPISZ/);
+    assert.match(p, /nie przepisuj \(już je mam\): AAA/);
+    assert.strictEqual(szablon(p).etap, "start");
+    assert.ok(A.filtryZrzutu("USA").some((f) => /Revenue Growth \(5Y\) powyżej 10 %/.test(f)));
+    assert.ok(A.filtryZrzutu("GPW").some((f) => /300 mln zł/.test(f)));
+    const s = { odp: [] };
+    A.dodaj(s, j({ model: "m", etap: "start", spolki: [{ ticker: "ZZZ", kapitalizacja_mln: 5000 }] }), null);
+    assert.deepStrictEqual(A.kandydaci(s).map((k) => k.t), ["ZZZ"]);
+});
