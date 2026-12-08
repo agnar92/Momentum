@@ -47,13 +47,12 @@
 </section>
 <section class="karta tryb-ai" id="awaryjny">
   <h2>Skaner awaryjny: dane zbiera AI, liczy aplikacja</h2>
-  <p class="mut male" style="max-width:100%">Na wypadek, gdyby przestało działać automatyczne pobieranie danych (SEC, Yahoo Finance, biznesradar). Te same kafelki co w skanerze, a każdy kafelek ma <b>własny prompt</b> tylko dla spółek, które przeszły poprzedni. AI <b>nie ocenia</b> spółek — przepisuje surowe liczby z raportów ze źródłami; wzrosty na akcję, progi, regularność, kurs, wycenę i sygnały sprzedaży liczy aplikacja <b>tym samym kodem</b> co normalny skaner. Werdykt z liczb od AI ma gwiazdkę. Kafelki bez promptu (regularny wzrost, rok po roku, dźwignia, brak sygnału) liczą się same. Dane zapisują się tylko w tej przeglądarce (⇅ przenosi je na inne urządzenie). <button type="button" id="awa-reset" class="male">Zacznij od nowa (ten rynek)</button></p>
+  <p class="mut male" style="max-width:100%">Na wypadek, gdyby przestało działać automatyczne pobieranie danych (SEC, Yahoo Finance, biznesradar). Dwa kafelki: <b>Spełnia metodę</b> i <b>Krótka lista</b> — każdy ma jeden prompt, który dla paczki spółek zbiera naraz wszystkie potrzebne liczby. AI <b>nie ocenia</b> spółek — przepisuje surowe liczby z raportów ze źródłami; wzrosty na akcję, progi, regularność, kurs, wycenę i sygnały sprzedaży liczy aplikacja <b>tym samym kodem</b> co normalny skaner. Werdykt z liczb od AI ma gwiazdkę. Dane zapisują się tylko w tej przeglądarce (⇅ przenosi je na inne urządzenie). <button type="button" id="awa-reset" class="male">Zacznij od nowa (ten rynek)</button></p>
   <div class="lejek" id="awa-lejek"></div>
-  <h3 style="margin:18px 0 0">Od „spełnia metodę” do krótkiej listy</h3>
-  <div class="lejek" id="awa-lejek2"></div>
+  <div class="lejek" id="awa-lejek2" hidden></div>
   <div id="awa-panel" class="awa-panel"></div>
   <h3 style="margin-top:18px">Spółki</h3>
-  <p class="mut male" style="max-width:100%">Kolor liczby = status warunku policzony przez aplikację (zielony spełnia, czerwony nie). „Gdzie stoi”: ⏳ czeka na dane tego etapu, ✕ odpadła na tym etapie. * werdykt z liczb od AI.</p>
+  <p class="mut male" style="max-width:100%">Kolor liczby = status warunku policzony przez aplikację (zielony spełnia, czerwony nie). „Gdzie stoi”: ⏳ czeka na liczby z promptu kafelka, ✕ warunek, na którym odpadła. * werdykt z liczb od AI.</p>
   <div id="awa-tabela"></div>
   <details style="margin-top:14px"><summary><b>Wklejone odpowiedzi</b></summary><div id="awa-odpowiedzi"></div></details>
 </section>

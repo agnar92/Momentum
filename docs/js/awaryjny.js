@@ -26,6 +26,14 @@
             pola: { prognoza: ["zysk_netto_nastepny_rok", "wzrost_eps_5l_proc"], kwartaly: ["przychody", "ebit", "zysk_netto"] }, test: (o) => M.krotka(wiersz(o)).wycena },
         { id: "sygnal", n: "+ brak sygnału sprzedaży", o: "krótka lista", test: (o) => !o.sygnaly, krotka: true },
     ];
+    // Dwa kafelki skanera awaryjnego (użytkownik, grudzień 2026: „bez kafelków, daj po prostu metodę i krótką listę, te dwa”): jeden prompt
+    // na paczkę spółek zbiera liczby WSZYSTKICH etapów grupy naraz; etapy zostają tylko do liczenia (i pokazania, na czym spółka odpadła).
+    const iSp = ETAPY.findIndex((e) => e.id === "spelnia");
+    const GRUPY = [
+        { id: "metoda", n: "Spełnia metodę", etapy: ETAPY.slice(0, iSp + 1).filter((e) => e.pola).map((e) => e.id), od: 0, do: iSp, paczka: 10 },
+        { id: "krotka", n: "Krótka lista", etapy: ETAPY.slice(iSp + 1).filter((e) => e.pola).map((e) => e.id), od: iSp + 1, do: ETAPY.length - 1, paczka: 10 },
+    ];
+    const grupa = (id) => GRUPY.find((g) => g.id === id);
     const norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "").replace(/\./g, "-");
     const dni = (a, b) => Math.abs(SILNIK._dni(a, b));
 
@@ -86,7 +94,8 @@
                 // lista od AI: etap zaliczony tylko, gdy przy tej spółce są jego liczby (bez nich spółka czeka na paczkę kafelka)
                 const i = ETAPY.findIndex((e) => e.id === o.etap.slice(LISTA.length));
                 ETAPY.slice(0, i + 1).filter((e) => e.pola && maDane(x, e)).forEach((e) => etapy.add(e.id));
-            } else etapy.add(o.etap);
+            } else if (grupa(o.etap)) grupa(o.etap).etapy.forEach((id) => etapy.add(id));
+            else etapy.add(o.etap);
             if (o.model) modele.add(o.model);
             scalOkresy(s.lata, x.lata); scalOkresy(s.kwartaly, x.kwartaly);
             scalBlok(s.notowania, x.notowania); scalBlok(s.ostatnie_12m, x.ostatnie_12m); scalBlok(s.prognoza, x.prognoza);
@@ -121,7 +130,11 @@
         const kand = kandydaci(stan), wyniki = kand.map((k) => Object.assign({}, k, { p: przebieg(stan, k, rynek, indeksy) }));
         const liczby = ETAPY.map((_, i) => wyniki.filter((w) => w.p.etap > i || (w.p.etap === i && w.p.s !== "czeka" && w.p.s !== "odpada")).length);
         const czeka = ETAPY.map((_, i) => wyniki.filter((w) => w.p.etap === i && w.p.s === "czeka").length);
-        return { kandydaci: kand, wyniki, liczby, czeka };
+        // kafelki grup: ile przeszło całą grupę, ile czeka na jej dane, ile odpadło po drodze
+        const grupy = GRUPY.map((g) => ({ id: g.id, przeszlo: wyniki.filter((w) => w.p.etap > g.do).length,
+            czeka: wyniki.filter((w) => w.p.s === "czeka" && w.p.etap >= g.od && w.p.etap <= g.do).length,
+            odpadlo: wyniki.filter((w) => w.p.s === "odpada" && w.p.etap >= g.od && w.p.etap <= g.do).length }));
+        return { kandydaci: kand, wyniki, liczby, czeka, grupy };
     }
 
     const MLN_WAL = (rynek) => rynek === "GPW" ? "PLN" : "USD";
@@ -205,23 +218,30 @@ ${AI.koniecJSON()}`;
 
     /** Prompt etapu `id` dla paczki spółek `lista` = [{t, n, lata: [końce lat znane z poprzednich etapów]}]. */
     function promptEtapu(id, lista, rynek, dzis) {
-        const e = ETAPY.find((x) => x.id === id), wal = MLN_WAL(rynek);
+        const g = grupa(id), wal = MLN_WAL(rynek);
+        const e = g ? { n: g.n, o: g.id === "metoda" ? "wszystkie liczby potrzebne do sprawdzenia metody" : "liczby potrzebne do krótkiej listy", pola: polaGrupy(g) } : ETAPY.find((x) => x.id === id);
         const spolki = lista.map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.lata && x.lata.length ? ` (lata obrotowe kończą się: ${x.lata.join(", ")})` : ""}`).join("\n");
         const rok = e.pola.lata ? `"lata": [{"koniec": "RRRR-MM-DD", ${e.pola.lata.map((p) => `"${p}": 0`).join(", ")}, "zrodlo": "dokument, okres"}]` : "";
         const blok = (k) => e.pola[k] ? `"${k}": {${k === "notowania" ? '"data": "RRRR-MM-DD", ' : k === "ostatnie_12m" ? '"koniec": "RRRR-MM-DD", ' : ""}${e.pola[k].map((p) => `"${p}": 0`).join(", ")}${k === "ostatnie_12m" ? "" : ', "zrodlo": "…"'}}` : "";
         const kw = e.pola.kwartaly ? `"kwartaly": [{"koniec": "RRRR-MM-DD", ${e.pola.kwartaly.map((p) => `"${p}": 0`).join(", ")}, "zrodlo": "…"}]` : "";
         const pola = [rok, blok("ostatnie_12m"), blok("notowania"), kw, blok("prognoza")].filter(Boolean).join(", ");
-        const co = {
+        const co = g ? g.etapy.map((x, j) => `(${String.fromCharCode(97 + j)}) ${bezPocz(CO(wal)[x]).replace("te same lata obrotowe co podane przy spółce (albo ostatnie 6)", "dla tych samych lat co w (a)")}`).join(";\n") : bezPocz(CO(wal)[id]);
+        return promptTekst(id, e, co, lista, rynek, dzis, wal, spolki, pola);
+    }
+    const CO = (WAL) => ({
             przychody: `dla każdej spółki ostatnie 6 zamkniętych lat obrotowych (od najstarszego): przychody i liczba akcji w obrocie na koniec roku`,
             ebit: `dla każdej spółki te same lata obrotowe co podane przy spółce (albo ostatnie 6): EBIT (zysk operacyjny) i zysk netto`,
             kapitalizacja: `dla każdej spółki kurs i kapitalizację z ostatniej sesji oraz liczbę akcji w obrocie (mln)`,
             wyplaty: `dla każdej spółki te same lata obrotowe co podane przy spółce (albo ostatnie 6): dywidendy wypłacone i skup akcji własnych (z rachunku przepływów pieniężnych); w "ostatnie_12m" to samo z ostatnich 4 kwartałów i liczba akcji na koniec ostatniego kwartału`,
             spelnia: `dla każdej spółki notowania: kurs z ostatniej sesji i zamknięcia z ok. 9 tygodni, 1 roku, 3 i 5 lat temu (skorygowane o splity i dywidendy), maksimum zamknięć z 52 tygodni oraz zmienność ADR % = średni dzienny zakres (najwyższy − najniższy kurs sesji) ÷ kurs, w %, z ostatnich 20 sesji ("adr_proc_teraz") i typowy dla ostatnich 5 lat ("adr_proc_typowy_5l"); gdy nie masz ADR, podaj ATR(14) ÷ kurs w % i napisz to w "zrodlo"`,
-            wycena: `dla każdej spółki: (1) "prognoza" — zysk netto na następny rok obrotowy (mln ${wal}) z najnowszych rekomendacji / konsensusu, skorygowany o prognozę zarządu, i średnioroczny wzrost zysku na akcję w 5 lat (%), ze źródłem i datą; bez cen docelowych; brak prognozy = null; (2) "kwartaly" — ostatnie 8 kwartałów (od najstarszego): przychody, EBIT i zysk netto za 3 miesiące (nie narastająco; Q4 = rok − 9 miesięcy)`,
-        }[id];
+            wycena: `dla każdej spółki: (1) "prognoza" — zysk netto na następny rok obrotowy (mln ${WAL}) z najnowszych rekomendacji / konsensusu, skorygowany o prognozę zarządu, i średnioroczny wzrost zysku na akcję w 5 lat (%), ze źródłem i datą; bez cen docelowych; brak prognozy = null; (2) "kwartaly" — ostatnie 8 kwartałów (od najstarszego): przychody, EBIT i zysk netto za 3 miesiące (nie narastająco; Q4 = rok − 9 miesięcy)`,
+    });
+    const bezPocz = (t) => t.replace(/^dla każdej spółki:? /, "");
+    function promptTekst(id, e, co, lista, rynek, dzis, wal, spolki, pola) {
         return `Jesteś analitykiem, który przepisuje liczby z raportów finansowych do mojego skanera akcji. Dziś jest ${dzis}. Etap: „${e.n.replace(/^\+ /, "")}” (${e.o}).
 
-Zadanie: ${co}.
+Zadanie — dla każdej spółki:
+${co}.
 Nie oceniaj spółek i nie licz wskaźników — moja aplikacja sama policzy wzrosty, progi i statusy z Twoich liczb. Potrzebuję tylko liczb z dokumentów.
 
 Spółki (${lista.length}):
@@ -248,9 +268,16 @@ ${AI.ZASADY_JSON}
 ${AI.koniecJSON()}`;
     }
 
-    /** Spółki czekające na dane etapu `i` (kolejność kandydatów) i paczka do promptu. */
+    function polaGrupy(g) {
+        const w = {};
+        g.etapy.forEach((id) => Object.entries(ETAPY.find((e) => e.id === id).pola).forEach(([k, l]) => { w[k] = [...new Set((w[k] || []).concat(l))]; }));
+        return w;
+    }
+
+    /** Spółki czekające na dane etapu `i` albo grupy (id "metoda" / "krotka"; kolejność kandydatów) i paczka do promptu. */
     function paczka(lj, i) {
-        const e = ETAPY[i], czeka = lj.wyniki.filter((w) => w.p.etap === i && w.p.s === "czeka");
+        const g = grupa(i), e = g || ETAPY[i];
+        const czeka = lj.wyniki.filter((w) => w.p.s === "czeka" && (g ? w.p.etap >= g.od && w.p.etap <= g.do : w.p.etap === i));
         return { czeka, lista: czeka.slice(0, e.paczka || 20).map((w) => ({ t: w.t, n: w.n, lata: w.p.k ? w.p.k.hist.y.map((r) => r[0]) : [] })) };
     }
 
@@ -259,7 +286,7 @@ ${AI.koniecJSON()}`;
         const c = czytaj(tekst);
         if (!c) return { ok: false, blad: "Nie znalazłem JSON-a z polem „spolki”." };
         if (!c.spolki.length) return { ok: false, blad: "Odpowiedź nie zawiera żadnej spółki" + (/"uwagi"\s*:\s*"([^"]+)"/.test(tekst) ? ` — model pisze: ${tekst.match(/"uwagi"\s*:\s*"([^"]+)"/)[1].slice(0, 300)}` : "") + "." };
-        const znane = ["start", ...ETAPY.map((e) => e.id), ...ETAPY.map((e) => LISTA + e.id)];
+        const znane = ["start", ...GRUPY.map((g) => g.id), ...ETAPY.map((e) => e.id), ...ETAPY.map((e) => LISTA + e.id)];
         const etap = znane.includes(c.etap) ? c.etap : etapDomyslny;
         if (!etap) return { ok: false, blad: "Nie wiem, którego etapu dotyczy odpowiedź (brak pola „etap”)." };
         const t = c.spolki.map((s) => norm(s.ticker)).sort().join(",");
@@ -268,7 +295,7 @@ ${AI.koniecJSON()}`;
         return { ok: true, etap, n: c.spolki.length };
     }
 
-    const API = { ETAPY, LISTA, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
+    const API = { ETAPY, GRUPY, LISTA, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
     if (wezel) module.exports = API;
     else root.AWA = API;
 })(typeof window !== "undefined" ? window : this);
