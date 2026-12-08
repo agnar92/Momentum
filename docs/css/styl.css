@@ -461,3 +461,7 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .zbierz .zb-el > summary::-webkit-details-marker { display: none; }
 .zbierz .zb-el > summary::before { content: "▸"; color: var(--akcent-t); }
 .zbierz .zb-el[open] > summary::before { content: "▾"; }
+/* skaner: zwijany panel filtrów (warunki + kafelki lejków) */
+.filtry { margin-top: 14px; border-top: 1px solid var(--linia); padding-top: 10px; }
+.filtry > summary { cursor: pointer; padding: 4px 0; }
+.filtry[open] > summary { margin-bottom: 4px; }
