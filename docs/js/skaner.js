@@ -175,11 +175,17 @@
     }
 
     function render() {
-        const q = $("q").value.trim().toLowerCase(), wd = $("wd").value, sek = $("sektor").value, ind = $("ind").value, tylkoObs = $("obs").checked;
+        // wyszukiwanie szuka we WSZYSTKICH spółkach — kafelek, werdykt, sektor, indeks i „obserwowane” nie zawężają wyników (użytkownik, grudzień 2026:
+        // „jak wpisuję MU, a mam krótką listę, to mi nie wyszukuje”)
+        const q = $("q").value.trim().toLowerCase(), szukam = !!q;
+        const wd = szukam ? "" : $("wd").value, sek = szukam ? "" : $("sektor").value, ind = szukam ? "" : $("ind").value, tylkoObs = !szukam && $("obs").checked;
         let v = rows.filter((r) => (!q || (r.n + " " + r.t).toLowerCase().includes(q))
             && (!wd || (wd === "kafel" ? (KAFLE[kafel] ? KAFLE[kafel].f(r) : true) : wd === "krotka" ? r.kl : wd === "dobre" ? r.wdU !== "odrzuc" : r.wdU === wd))
             && (!sek || r.s === sek) && (!ind || r.ind === ind) && (!tylkoObs || obs.includes(rynek + ":" + r.t)));
+        // przy wyszukiwaniu najpierw dokładny ticker, potem ticker od wpisanych liter, potem nazwa od nich, potem reszta
+        const trafienie = (r) => { const t = r.t.toLowerCase(); return t === q ? 0 : t.startsWith(q) ? 1 : r.n.toLowerCase().startsWith(q) ? 2 : 3; };
         v.sort((a, b) => {
+            if (szukam) { const d = trafienie(a) - trafienie(b); if (d) return d; }
             const ka = klucz(a, sort.k), kb = klucz(b, sort.k);
             for (let i = 0; i < ka.length; i++) { if (ka[i] < kb[i]) return -sort.d; if (ka[i] > kb[i]) return sort.d; }
             return (b.mc || 0) - (a.mc || 0);
@@ -230,7 +236,9 @@
         porownanie(potw, analizy);
         prognozyListy();
         v = v.filter((r) => !r.potw);
-        $("ile").textContent = (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
+        $("ile").textContent = (szukam ? `Szukam „${$("q").value.trim()}” we wszystkich spółkach (filtry pominięte): ` : "") + (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
+        const wOpt = $("wd").selectedOptions[0];
+        $("filtr-akt").textContent = "— teraz: " + (wOpt ? wOpt.textContent : "wszystkie") + (szukam ? " (wyszukiwanie pomija filtry)" : "");
         $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
@@ -375,6 +383,10 @@
     }));
     ["q", "sektor", "ind", "obs"].forEach((id) => $(id).addEventListener("input", render));
     // krótka lista domyślnie od najlepszej okazji: wycena (wzrost ÷ C/Z) od najwyższej
+    // panel filtrów zwijany; stan zapamiętany na tym urządzeniu (na telefonie domyślnie zwinięty)
+    const KEY_PANEL = "fundamenta_filtry_panel", panel = load(KEY_PANEL, null);
+    $("filtry").open = panel == null ? !window.matchMedia("(max-width: 760px)").matches : !!panel;
+    $("filtry").addEventListener("toggle", () => save(KEY_PANEL, $("filtry").open));
     ["lejek", "lejek2"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
     $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });
     $("wd").value = load(KEY_WD, "krotka");

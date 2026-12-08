@@ -24,13 +24,16 @@
       <div class="mut male" style="margin-top:8px">Dane z dnia <b id="asof">–</b></div>
     </div>
   </div>
-  <div class="warunki" id="warunki"></div>
-  <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
-  <div class="lejek" id="lejek" aria-label="Ile spółek przechodzi kolejne warunki"></div>
-  <h3 style="margin:18px 0 0">Krótka lista — od „spełnia metodę” do spółek, które warto przeanalizować najpierw</h3>
-  <p class="mut male" style="max-width:760px;margin:4px 0 0">Te same zasady z książki, tylko w wersji „idealnej”: przychody rosły <b>rok po roku</b> (s. 221), rośnie marża operacyjna (dźwignia, s. 222), wycena co najmniej odpowiednia — wzrost zysku ≥ ok. C/Z, „nie kupić ich kosmicznie drogo” (s. 237, 246) — i brak sygnału sprzedaży (s. 249–251). Na liście kolejność od najlepszej do najgorszej: najpierw najwięcej spełnionych warunków (kolumna „Warunki”), przy równej liczbie — lepsza wycena (etykieta, potem wzrost ÷ C/Z). Biznes i ryzyka (kroki 5–6) oceniasz już sam — autor trzyma 12–15 spółek. <b>Uwaga:</b> to nasze zawężenie, nie osobny etap z książki — „rok po roku” (u autora „najlepiej”) i rosnąca marża (u autora jedna z cech) u nas odsiewają, więc lista jest ostrzejsza niż książka.</p>
-  <div class="lejek" id="lejek2" aria-label="Od spełniających metodę do krótkiej listy"></div>
-  <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
+  <details class="filtry" id="filtry" open>
+    <summary><b>Filtry: warunki skanera i kafelki etapów</b> <span class="mut male" id="filtr-akt"></span></summary>
+    <div class="warunki" id="warunki"></div>
+    <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
+    <div class="lejek" id="lejek" aria-label="Ile spółek przechodzi kolejne warunki"></div>
+    <h3 style="margin:18px 0 0">Krótka lista — od „spełnia metodę” do spółek, które warto przeanalizować najpierw</h3>
+    <p class="mut male" style="max-width:760px;margin:4px 0 0">Te same zasady z książki, tylko w wersji „idealnej”: przychody rosły <b>rok po roku</b> (s. 221), rośnie marża operacyjna (dźwignia, s. 222), wycena co najmniej odpowiednia — wzrost zysku ≥ ok. C/Z, „nie kupić ich kosmicznie drogo” (s. 237, 246) — i brak sygnału sprzedaży (s. 249–251). Na liście kolejność od najlepszej do najgorszej: najpierw najwięcej spełnionych warunków (kolumna „Warunki”), przy równej liczbie — lepsza wycena (etykieta, potem wzrost ÷ C/Z). Biznes i ryzyka (kroki 5–6) oceniasz już sam — autor trzyma 12–15 spółek. <b>Uwaga:</b> to nasze zawężenie, nie osobny etap z książki — „rok po roku” (u autora „najlepiej”) i rosnąca marża (u autora jedna z cech) u nas odsiewają, więc lista jest ostrzejsza niż książka.</p>
+    <div class="lejek" id="lejek2" aria-label="Od spełniających metodę do krótkiej listy"></div>
+    <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
+  </details>
   <details id="prog" class="porow">
     <summary><b>Prognozy zysku z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt, wynik od razu w wycenie</span> <span id="prog-stan"></span></summary>
     <p class="mut male" style="max-width:760px">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje konsensus z Finviz (USA) albo zysk z 4 kwartałów (GPW) — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
