@@ -13,7 +13,37 @@
             + '<button type="button" class="link" data-pole="czysc">✕ Wyczyść</button>';
         return d;
     }
+    // Prompty (user, grudzień 2026: „daj możliwość edytowania prompta, bo czasem chcę coś zmienić, a nie mogę”): „✎ Edytuj prompt” pod każdym
+    // promptem (<pre> w .prompt-box albo textarea tylko do odczytu). Kopiuj bierze tekst z pola, więc kopiuje się wersja po Twoich zmianach;
+    // zmiany znikają, gdy aplikacja zbuduje prompt od nowa (np. inna paczka, inny filtr).
+    const PROMPT = ".prompt-box pre, textarea[readonly]";
+    function edycja(doc) {
+        const dodaj = () => doc.querySelectorAll(PROMPT).forEach((el) => {
+            if (el.dataset.edycja) return;
+            el.dataset.edycja = "1";
+            const b = doc.createElement("button");
+            b.type = "button"; b.className = "link pole-edytuj"; b.dataset.edytuj = "1"; b.textContent = "✎ Edytuj prompt";
+            const d = doc.createElement("div"); d.className = "pole-akcje"; d.appendChild(b);
+            el.insertAdjacentElement("afterend", d);
+        });
+        doc.addEventListener("click", (e) => {
+            const b = e.target.closest && e.target.closest("[data-edytuj]");
+            if (!b) return;
+            const el = b.parentElement.previousElementSibling;
+            if (!el) return;
+            const wlacz = b.dataset.edytuj === "1";
+            if (el.tagName === "TEXTAREA") { el.dataset.pola = "1"; el.readOnly = !wlacz; } else el.contentEditable = wlacz ? "plaintext-only" : "false";
+            if (wlacz && el.tagName !== "TEXTAREA" && el.contentEditable !== "plaintext-only") el.contentEditable = "true";
+            el.classList.toggle("edytowany", wlacz);
+            if (wlacz) { el.dataset.edytowany = "1"; el.focus(); }
+            b.dataset.edytuj = wlacz ? "0" : "1";
+            b.textContent = wlacz ? "✓ Gotowe (zmiany zostają do skopiowania)" : "✎ Edytuj prompt";
+        });
+        dodaj();
+        if (root.MutationObserver) new root.MutationObserver(dodaj).observe(doc.body, { childList: true, subtree: true });
+    }
     function podlacz(doc) {
+        edycja(doc);
         const schowek = !!(root.navigator && root.navigator.clipboard && root.navigator.clipboard.readText);
         const dodaj = () => doc.querySelectorAll("textarea").forEach((t) => {
             if (t.dataset.pola || POMIN(t)) return;
@@ -34,7 +64,7 @@
         if (root.MutationObserver) new root.MutationObserver(dodaj).observe(doc.body, { childList: true, subtree: true });
     }
 
-    const API = { podlacz, POMIN };
+    const API = { podlacz, POMIN, PROMPT };
     if (typeof module === "object" && module.exports) module.exports = API;
     else {
         root.POLA = API;

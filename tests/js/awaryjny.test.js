@@ -93,7 +93,7 @@ test("awaryjny: lista od AI do kafelka — warunki narastająco, kandydaci i zal
     const p = A.promptLista("spelnia", "USA", "2026-12-08", ["AAA"]);
     assert.match(p, /co najmniej 10 %/);
     assert.match(p, /2 mld USD/);
-    assert.match(p, /już nie podawaj \(mam je\): AAA/);
+    assert.match(p, /już nie sprawdzaj \(mam je albo już odpadły\): AAA/);
     assert.match(A.promptLista("przychody", "GPW", "2026-12-08"), /co najmniej 7 %/);
     assert.strictEqual(A.warunki("spelnia", "USA").length, 6);
     assert.deepStrictEqual(Object.keys(A.polaDo("spelnia")).sort(), ["lata", "notowania", "ostatnie_12m"]);
@@ -155,4 +155,19 @@ test("awaryjny: dwa kafelki — jeden prompt na paczkę zbiera liczby całej gru
     assert.deepStrictEqual(lj.grupy.map((g) => [g.id, g.przeszlo, g.czeka, g.odpadlo]), [["metoda", 1, 0, 1], ["krotka", 0, 1, 0]]);
     assert.deepStrictEqual(A.paczka(lj, "krotka").lista.map((x) => x.t), ["AAA"]);
     assert.ok("prognoza" in szablon(A.promptEtapu("krotka", [{ t: "AAA", n: "A" }], "GPW", "2026-12-08")).spolki[0]);
+});
+
+test("awaryjny: prompt listy przegląda kawałek rynku bez skanera, odrzucone wracają w „sprawdzone”", () => {
+    const p = A.promptLista("spelnia", "USA", "2026-12-08", ["XYZ"], { sektor: "Technology", przedzial: "2-10" });
+    assert.match(p, /sektor Technology .*2–10 mld USD/);
+    assert.doesNotMatch(p, /finviz/i);
+    const sz = szablon(p);
+    assert.ok(Array.isArray(sz.sprawdzone) && sz.przejrzane);
+    assert.match(A.promptLista("spelnia", "GPW", "2026-12-08", []), /WIG20/);
+    const s = { odp: [] };
+    // odpowiedź bez żadnej spółki, ale z odrzuconymi — zapisuje się, a odrzucone trafiają do „pomiń”
+    const w = A.dodaj(s, j({ model: "m", etap: "lista:spelnia", spolki: [], sprawdzone: [{ ticker: "AAA", powod: "x" }, "bbb"] }), null, "2026-12-08");
+    assert.deepStrictEqual([w.ok, w.odrz], [true, 2]);
+    assert.deepStrictEqual(A.sprawdzone(s).sort(), ["AAA", "BBB"]);
+    assert.deepStrictEqual(A.dodaj(s, j({ model: "m", etap: "lista:spelnia", spolki: [] }), null).ok, false);
 });

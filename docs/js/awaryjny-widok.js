@@ -6,7 +6,7 @@
     const czytajStan = () => { try { return JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch { return {}; } };
     if (!$("awaryjny")) return;
     let wszystko = czytajStan(), rynek = "USA", widoczny = false;
-    let wybrany = "start", indeksy = {}, lj = null, komunikat = ["", ""], zakres = "krotka";
+    let wybrany = "start", indeksy = {}, lj = null, komunikat = ["", ""], zakres = "krotka", sektor = "", przedzial = "";
     const stan = () => (wszystko[rynek] = wszystko[rynek] || { odp: [], reczne: [] });
     const zapisz = () => localStorage.setItem(KLUCZ, JSON.stringify(wszystko));
     const st = (l, k) => (l || []).find((c) => c.k === k) || {};
@@ -31,8 +31,11 @@
                 <select id="awa-zakres">${Object.entries(AWA.ZAKRES).map(([k, [n]]) => `<option value="${k}"${k === zakres ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
                 <button type="button" class="glowny" id="awa-baza">Weź spółki</button>${baza ? ` <span class="mut">teraz ${baza} z danych · <button type="button" class="link" id="awa-baza-usun">usuń</button></span>` : ""}</p>
               <p class="mut male" style="max-width:100%">Na początek „krótka lista” albo „spełniały metodę” — mało spółek, szybko zobaczysz cały lejek. „Wszystkie” to ${rynek === "USA" ? "ok. 2000 spółek, czyli ok. 100 paczek promptów na samym etapie przychodów" : "ok. 140 spółek"}.</p>
-              <p class="male" style="margin-top:16px"><b>Sposób 2 — AI szuka spółek spełniających metodę</b> (gdy nie ma już naszych danych). Model (np. ChatGPT z wyszukiwaniem) zwraca listę spółek z liczbami z raportów, a aplikacja sama sprawdza każdy warunek — spółka, która go nie spełnia, odpadnie w lejku. Kolejne odpowiedzi dopisują spółki (prompt prosi, żeby nie powtarzać tych, które już masz).</p>
-              ${promptBlok(AWA.promptLista("spelnia", rynek, dzis(), lj.kandydaci.map((k) => k.t)))}
+              <p class="male" style="margin-top:16px"><b>Sposób 2 — AI przegląda rynek kawałkami i sprawdza każdą spółkę w raportach</b> (gdy nie ma już naszych danych). Bez skanerów giełdowych: model bierze listę spółek wybranego kawałka i po kolei otwiera ich roczne wyniki. Spółki, które przechodzą, wracają z liczbami; odrzucone zapamiętuję, więc kolejny prompt ich nie powtarza${(() => { const n = AWA.sprawdzone(stan()).length; return n ? ` (już odrzucone: ${n})` : ""; })()}.
+                Kawałek: <select id="awa-sektor">${AWA.SEKTORY.map(([k, n]) => `<option value="${k}"${k === sektor ? " selected" : ""}>${esc(k ? k + " — " + n : n)}</option>`).join("")}</select>
+                <select id="awa-przedzial">${(AWA.PRZEDZIALY[rynek] || []).map(([k, n]) => `<option value="${k}"${k === przedzial ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></p>
+              <p class="mut male" style="max-width:100%">Im mniejszy kawałek (np. jeden sektor i 2–10 mld USD), tym dokładniej model go przejrzy. Prompt możesz poprawić przed skopiowaniem (✎ Edytuj prompt).</p>
+              ${promptBlok(AWA.promptLista("spelnia", rynek, dzis(), lj.kandydaci.map((k) => k.t).concat(AWA.sprawdzone(stan())), { sektor, przedzial }))}
               <form id="awa-reczne" class="prz-obs-form" style="margin-top:16px"><label><b>Sposób 3 — dopisz tickery</b> (np. z eksportu skanera) <input id="awa-t" type="text" placeholder="np. AAPL, MSFT" style="width:260px" autocomplete="off"></label> <button type="submit">Dopisz</button></form>`;
             return;
         }
@@ -91,6 +94,7 @@
     const sekcja = $("awaryjny");
     sekcja.addEventListener("change", (ev) => {
         if (ev.target.id === "awa-zakres") zakres = ev.target.value;
+        if (ev.target.id === "awa-sektor" || ev.target.id === "awa-przedzial") { if (ev.target.id === "awa-sektor") sektor = ev.target.value; else przedzial = ev.target.value; panel(); }
     });
     sekcja.addEventListener("click", (ev) => {
         if (ev.target.id === "awa-baza") {
@@ -104,14 +108,14 @@
         const k = ev.target.closest("[data-etap]");
         if (k) { wybrany = k.dataset.etap; komunikat = ["", ""]; lejki(); panel(); $("awa-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
         if (ev.target.closest("[data-kopiuj]")) {
-            const box = ev.target.closest("p"), t = box.previousElementSibling, kop = box.querySelector("[data-kop]");
+            const box = ev.target.closest("p"), t = box.parentElement.querySelector(".awa-prompt"), kop = box.querySelector("[data-kop]");
             navigator.clipboard.writeText(t.value).then(() => { kop.textContent = "Skopiowano."; }, () => { t.select(); kop.textContent = "Zaznaczono — skopiuj ręcznie."; });
             return;
         }
         if (ev.target.id === "awa-dodaj") {
             const tekst = $("awa-odp").value.trim(), w = AWA.dodaj(stan(), tekst, wybrany, dzis());
             if (!w.ok) { $("awa-msg").textContent = w.blad; $("awa-msg").className = "male awa-s-nie"; return; }
-            komunikat = [`Zapisano: etap „${w.etap}”, ${w.n} spółek.`, "awa-s-ok"];
+            komunikat = [`Zapisano: etap „${w.etap}”, ${w.n} spółek${w.odrz ? `, odrzuconych przez AI: ${w.odrz}` : ""}.`, "awa-s-ok"];
             if (w.etap.startsWith(AWA.LISTA) || w.etap === "start") wybrany = "metoda";   // lista od AI → od razu prompt z liczbami dla pierwszej paczki
             zapisz(); rysuj(); komunikat = ["", ""];
             return;
@@ -130,7 +134,7 @@
     // skaner mówi, który rynek jest wybrany i czy tryb awaryjny jest włączony
     document.addEventListener("fundamenta:skaner", (ev) => {
         const d = ev.detail || {};
-        if (d.rynek && d.rynek !== rynek) { rynek = d.rynek; wybrany = "start"; }
+        if (d.rynek && d.rynek !== rynek) { rynek = d.rynek; wybrany = "start"; przedzial = ""; }
         widoczny = !!d.ai;
         rysuj();
     });
