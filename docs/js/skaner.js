@@ -245,6 +245,36 @@
         $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
+        // kolejność spółek widocznych w tabelach (od góry) → strzałki ← → na karcie spółki
+        const wid = [...document.querySelectorAll("#lista-spoza tr[data-t], #lista-ai tr[data-t], #lista tr[data-t]")].map((tr) => tr.dataset.t);
+        save(KEY_NAW, { rynek, nazwa: szukam ? `wyniki wyszukiwania „${$("q").value.trim()}”` : (wOpt ? wOpt.textContent : "wszystkie spółki"), t: wid });
+        zmiany(pf);
+    }
+
+    // „Co się zmieniło od ostatniej wizyty” — migawka w przeglądarce (fundamenta_migawka_v1 {rynek: {zapisano, dane, kl, sp, syg}}): krótka lista,
+    // „spełnia metodę” i sygnały sprzedaży spółek, które Cię dotyczą (spełniające, obserwowane, w portfelu). Migawkę odświeża przycisk „Przejrzałem”.
+    const KEY_NAW = "fundamenta_nawigacja_v1", KEY_MIG = "fundamenta_migawka_v1";
+    function migawka(pf) {
+        const moje = (r) => r.wdU === "spelnia" || r.kl || obs.includes(rynek + ":" + r.t) || pf.has(rynek + ":" + r.t);
+        return { zapisano: new Date().toISOString().slice(0, 10), dane: $("asof").textContent, kl: rows.filter((r) => r.kl).map((r) => r.t).sort(),
+            sp: rows.filter((r) => r.wdU === "spelnia").map((r) => r.t).sort(), syg: rows.filter((r) => r.sp && moje(r)).map((r) => r.t).sort() };
+    }
+    function zmiany(pf) {
+        const box = $("zmiany");
+        if (!rows.length || $("asof").textContent === "–") { box.hidden = true; return; }
+        const all = load(KEY_MIG, {}), teraz = migawka(pf), byla = all[rynek];
+        if (!byla) { all[rynek] = teraz; save(KEY_MIG, all); box.hidden = true; return; }
+        const nowe = (a, b) => a.filter((t) => !b.includes(t)), mamy = new Set(rows.map((r) => r.t));
+        const grupy = [["Weszły na krótką listę", nowe(teraz.kl, byla.kl), "plus"], ["Wypadły z krótkiej listy", nowe(byla.kl, teraz.kl), "minus"],
+            ["Nowy sygnał sprzedaży", nowe(teraz.syg, byla.syg), "minus"], ["Zaczęły spełniać metodę", nowe(teraz.sp, byla.sp), "plus"],
+            ["Przestały spełniać metodę", nowe(byla.sp, teraz.sp), "minus"]].filter((g) => g[1].length);
+        if (!grupy.length) { box.hidden = true; return; }
+        const link = (t) => mamy.has(t) ? `<a href="spolka.html?t=${encodeURIComponent(t)}&r=${rynek.toLowerCase()}">${esc(t)}</a>` : `<span class="mut">${esc(t)}</span>`;
+        box.hidden = false;
+        box.innerHTML = `<div class="zmiany-nag"><b>Co się zmieniło od ostatniej wizyty</b> <small class="mut">— względem stanu z ${esc(byla.zapisano)} (dane z ${esc(byla.dane || "–")}); liczone z Twoimi progami i prognozami AI</small>
+          <button id="zm-ok" class="male">Przejrzałem — schowaj</button></div>`
+            + grupy.map(([n, l, k]) => `<div class="zmiany-gr"><span class="${k}">${k === "plus" ? "▲" : "▼"} ${esc(n)} (${l.length}):</span> ${l.slice(0, 40).map(link).join(", ")}${l.length > 40 ? " …" : ""}</div>`).join("");
+        $("zm-ok").onclick = () => { const a = load(KEY_MIG, {}); a[rynek] = migawka(pf); save(KEY_MIG, a); box.hidden = true; };
     }
 
     function start() {
@@ -282,8 +312,11 @@
         return kand.filter((r) => !kand.some((x) => x !== r && x.n === r.n && ((x.mc || 0) > (r.mc || 0) || ((x.mc || 0) === (r.mc || 0) && x.t < r.t))))
             .filter((r) => {
                 if (!pomin) return true;
-                const p = AI.prognozaWpisu(analizy[rynek + ":" + r.t]);
-                return !(p && p.data && (dzis - Date.parse(p.data)) / 864e5 <= DNI_PROG);
+                const w = analizy[rynek + ":" + r.t], p = AI.prognozaWpisu(w);
+                if (p && p.data && (dzis - Date.parse(p.data)) / 864e5 <= DNI_PROG) return false;
+                // aktualna analiza miękka (z tego kwartału) z prognozą zysku — prognoza już jest, nie pytamy drugi raz
+                const a = w && AI.stan(w, r.kw).s === "ok" ? AI.dane(w) : null;
+                return !(a && a.prognoza && (a.prognoza.zysk != null || a.prognoza.wzrost != null));
             })
             .map((r) => [r, klBezAI(r), pkBezAI(r)])
             .sort((a, b) => b[1] - a[1] || b[2] - a[2] || (a[0].t < b[0].t ? -1 : a[0].t > b[0].t ? 1 : 0))
@@ -299,7 +332,7 @@
         const zr = rynek === "USA" ? ["konsensus analityków z Yahoo Finance (C/Z na następny rok)", "z historii przychodów i EBIT"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
         $("prog-prompt").textContent = paczka.length ? AI.promptPrognozy(paczka.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc,
             zysk: r.w0 && r.w0.cz > 0 ? r.mc / r.w0.cz : null, zysk_zr: zr[0], wz: r.w0 ? r.w0.wz : null, wz_zr: zr[1] })), rynek, new Date().toISOString().slice(0, 10))
-            : "Wszyscy kandydaci mają prognozę z ostatnich 3 miesięcy — odznacz „pomiń”, aby odświeżyć.";
+            : "Wszyscy kandydaci mają świeżą prognozę (z ostatnich 3 miesięcy lub z aktualnej analizy miękkiej) — odznacz „pomiń”, aby odświeżyć.";
         const zAI = rows.filter((r) => r.wAI).length;
         $("prog-stan").innerHTML = zAI ? `<span class="ai-zn">prognoza z AI: ${zAI}</span>` : "";
     }

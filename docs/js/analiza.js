@@ -41,7 +41,8 @@
         const all = load(KEY_PRZ, {});
         if (all[ID] && all[ID].odp) { all[ID].odp = all[ID].odp.filter((o) => o.model !== model); save(KEY_PRZ, all); }
     }
-    const ryzykaNag = () => { const e = $("ryzyka-nag"); if (e) e.innerHTML = AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc); };
+    const ryzykaNag = () => { const e = $("ryzyka-nag"); if (e) e.innerHTML = AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc); zpOdswiez(); };
+    const zpOdswiez = () => { const e = $("bok-zp"); if (e) e.innerHTML = zaPrzeciwHTML(); };
 
     function check(c, wartoscHTML, opis, slownik) {
         const s = (slownik || STATUS)[c.s] || STATUS.brak;
@@ -473,6 +474,7 @@
              <details class="tabela"><summary>Tabela zwrotu z zysków (10 lat)</summary><div id="w-tabela"></div></details>`);
     }
     function rysujWycene() {
+        zpOdswiez();
         const s = stanWyceny(), w = s.wynik;
         const zInp = $("w-zysk"), gInp = $("w-wzrost");
         if (document.activeElement !== zInp) zInp.value = ok(s.zysk) ? +(s.zysk / 1e6).toFixed(1) : "";
@@ -563,6 +565,72 @@
     }
     // Układ karty (użytkownik, grudzień 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej stronie, a po prawej wszystkie szczegółowe
     // analizy”): lewy panel przyklejony przy przewijaniu (na telefonie i węższym ekranie — na górze), w nim werdykt, przyciski, liczby i mapa kroków.
+    // „Za / przeciw” w lewym panelu — z naszych liczb, Twoich decyzji w kroku 5 i ryzyk z kroku 6, bez nowego zapytania AI (użytkownik, grudzień 2026:
+    // wybrał podsumowanie z reguł zamiast osobnego promptu). Najwyżej 3 punkty z każdej strony, w kolejności ważności.
+    const ZP_MAX = 3;
+    function zaPrzeciw() {
+        const za = [], przeciw = [], w = stanWyceny().wynik, my = moje(), ryz = AI.ryzykaWpisu(my), stM = stanMiekki();
+        const c = (l, k) => (l || []).find((x) => x.k === k) || {};
+        const sk = O.skaner || [], hi = O.historia || [], spr = (O.sprawozdania || {}).kontrole || [];
+        const decyzje = (v) => AI.PYT_AI.filter(([k]) => AI.rozstrzygniecie(my, k) === v).map(([, n]) => n.toLowerCase());
+        // przeciw: sygnały sprzedaży, ryzyka trwałe, droga wycena, niespełnione warunki, Twoje „nie”
+        // przewartościowanie liczone od Twojej wyceny (jak w kroku 8), nie od domyślnej z danych
+        const syg = (O.sprzedaz || []).filter((x) => x.s === "nie" && x.k !== "przewartosciowanie").map((x) => x.n);
+        if (w && w.wyprzedza_lat != null && w.wyprzedza_lat >= M.LATA_WYPRZEDZENIA) syg.push("wycena wyprzedza wartość o kilka lat");
+        if (syg.length) przeciw.push("Sygnał sprzedaży: " + syg.join("; ").toLowerCase());
+        if (ryz.trwale.length) przeciw.push("Ryzyko trwałe: " + ryz.trwale.join(", ").toLowerCase());
+        if (w && (w.etykieta === "drogo" || w.etykieta === "raczej_drogo")) przeciw.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+        sk.filter((x) => x.s === "nie").forEach((x) => przeciw.push("Skaner: " + x.n.toLowerCase()));
+        hi.filter((x) => x.s === "nie").forEach((x) => przeciw.push(x.n));
+        spr.filter((x) => x.s === "nie").forEach((x) => przeciw.push(x.n));
+        const nie = decyzje("nie");
+        if (nie.length) przeciw.push("Twoje „nie” w kroku 5: " + nie.join(", "));
+        if (ryz.przejsciowe.length) przeciw.push("Ryzyko przejściowe: " + ryz.przejsciowe.join(", ").toLowerCase() + " — może warto poczekać");
+        if (stM.s !== "ok") przeciw.push(stM.s === "stara" ? "Analiza biznesu do odświeżenia po nowym kwartale (krok 5)" : "Biznes jeszcze nieoceniony — brak analizy miękkiej (krok 5)");
+        // za: skaner, regularny wzrost, dźwignia, wycena, gotówka, Twoje „tak”
+        const tak = decyzje("tak");
+        if (tak.length) za.push("Potwierdziłeś w kroku 5: " + tak.slice(0, 3).join(", ") + (tak.length > 3 ? ` i ${tak.length - 3} więcej` : ""));
+        if (w && (w.etykieta === "bardzo_tanio" || w.etykieta === "atrakcyjnie")) za.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+        if (O.skaner_ok === 4) za.push(`Skaner 4 z 4 — przychody na akcję ${pct(c(sk, "przychody").v, 1)}, EBIT ${pct(c(sk, "ebit").v, 1)} rocznie przez 5 lat`);
+        const rp = c(hi, "reg_przychody"), re = c(hi, "reg_ebit");
+        if (rp.s === "ok" && Array.isArray(rp.v)) za.push(`Przychody rosły ${rp.v[0]} z ${rp.v[1]} lat${re.s === "ok" && Array.isArray(re.v) ? `, EBIT ${re.v[0]} z ${re.v[1]}` : ""}`);
+        const dz = c(hi, "dzwignia");
+        if (dz.s === "ok" && Array.isArray(dz.v)) za.push(`Rośnie marża operacyjna: ${num(dz.v[0] * 100, 1)}% → ${num(dz.v[1] * 100, 1)}%`);
+        if (c(spr, "zysk_gotowka").s === "ok" && ["ok", "nd"].includes(c(spr, "dlug_kapital").s)) za.push("Zysk potwierdzony gotówką (CFO), zadłużenie w normie");
+        if (w && w.etykieta === "odpowiednio") za.push(`Wycena odpowiednia (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+        return { za: za.slice(0, ZP_MAX), przeciw: przeciw.slice(0, ZP_MAX), wiecejZa: Math.max(0, za.length - ZP_MAX), wiecejPrzeciw: Math.max(0, przeciw.length - ZP_MAX) };
+    }
+    function zaPrzeciwHTML() {
+        const z = zaPrzeciw(), li = (l) => l.map((x) => `<li>${esc(x)}</li>`).join("");
+        return `<div class="zp-kol"><b class="plus">Za</b>${z.za.length ? `<ul>${li(z.za)}</ul>` : '<p class="mut">—</p>'}${z.wiecejZa ? `<small class="mut">+${z.wiecejZa} więcej w krokach</small>` : ""}</div>
+          <div class="zp-kol"><b class="minus">Przeciw</b>${z.przeciw.length ? `<ul>${li(z.przeciw)}</ul>` : '<p class="mut">—</p>'}${z.wiecejPrzeciw ? `<small class="mut">+${z.wiecejPrzeciw} więcej w krokach</small>` : ""}</div>
+          <small class="mut zp-uw">Z naszych liczb i Twoich decyzji — bez nowego zapytania AI. Nie zmienia werdyktu.</small>`;
+    }
+    // ← → między spółkami listy, którą ostatnio oglądałeś w skanerze (fundamenta_nawigacja_v1 zapisuje skaner)
+    function nawigacja() {
+        const n = load("fundamenta_nawigacja_v1", null);
+        if (!n || n.rynek !== RYNEK || !Array.isArray(n.t)) return null;
+        const i = n.t.indexOf(T);
+        return i < 0 ? null : { i, ile: n.t.length, nazwa: n.nazwa || "lista ze skanera", prev: n.t[i - 1] || null, next: n.t[i + 1] || null };
+    }
+    const linkSpolki = (t) => "spolka.html?t=" + encodeURIComponent(t) + "&r=" + RYNEK.toLowerCase();
+    function nawigacjaHTML() {
+        const n = nawigacja();
+        if (!n) return "";
+        return `<nav class="bok-naw" aria-label="Poprzednia i następna spółka z listy skanera">
+          ${n.prev ? `<a href="${esc(linkSpolki(n.prev))}" id="naw-p" title="Poprzednia spółka (klawisz ←)">← ${esc(n.prev)}</a>` : "<span></span>"}
+          <small class="mut" title="Lista ze skanera: ${esc(n.nazwa)}">${n.i + 1} z ${n.ile}<br>${esc(n.nazwa)}</small>
+          ${n.next ? `<a href="${esc(linkSpolki(n.next))}" id="naw-n" title="Następna spółka (klawisz →)">${esc(n.next)} →</a>` : "<span></span>"}
+        </nav>`;
+    }
+    function podlaczNawigacje() {
+        document.addEventListener("keydown", (e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+            if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]")) return;
+            const a = $(e.key === "ArrowLeft" ? "naw-p" : "naw-n");
+            if (a) location.href = a.href;
+        });
+    }
     const MAPA_ST = { dobry: "spełnione", uwaga: "częściowo", zly: "nie spełnia", brak: "brak danych", neutr: "do oceny" };
     function naglowek() {
         const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik, stM = stanMiekki();
@@ -577,6 +645,7 @@
         let zdanie = wd.o;
         if (O.werdykt === "spelnia" && w) zdanie = `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).`;
         return `<aside class="bok"><section class="karta bok-karta">
+          ${nawigacjaHTML()}
           <small class="mut">${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small>
           <h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
           <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div>
@@ -584,6 +653,7 @@
           <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
           <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>
           <p class="bok-zdanie">${esc(zdanie)}</p>
+          <div class="bok-zp" id="bok-zp">${zaPrzeciwHTML()}</div>
           <div class="liczby">
             <div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
             <div class="liczba"><small>Kapitalizacja</small><b>${kwota(m.mcap, WAL)}</b></div>
@@ -610,7 +680,7 @@
     }
 
     function podlacz() {
-        podlacz4();
+        podlacz4(); podlaczNawigacje();
         const wyc = () => {
             const z = parseFloat($("w-zysk").value), g = parseFloat($("w-wzrost").value), my = moje().wycena || {};
             const d = O.wycena || {};

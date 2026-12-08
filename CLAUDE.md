@@ -397,4 +397,13 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   sticky left `aside.bok` (`naglowek()`: name, verdict, soft / risk markers, Obserwuj / Do portfela, summary sentence, 6 key numbers, short krótka box,
   vertical step map with a status line per step + „Zbierz dane z AI”, current step highlighted by `sledzKroki` / IntersectionObserver) and `.tresc`
   with #zbierz and steps; ≤ 1100 px the panel sits on top (map 3 / 2 columns); spolka.html has `body.szeroki`.
+- Usprawnienia (user, Dec 2026: „zrób 1, 2, 5 i 6”): (1) the scanner saves the visible table order (spoza + potwierdzone + main, top to bottom) and
+  the filter name to `fundamenta_nawigacja_v1` {rynek, nazwa, t}; the card panel shows `.bok-naw` ← prev / „i z n” / next → and keys ← → (not in
+  inputs). (2) `#zmiany` „Co się zmieniło od ostatniej wizyty”: snapshot `fundamenta_migawka_v1` {rynek: {zapisano, dane, kl, sp, syg}} (krótka lista,
+  spełnia metodę, sell signals of spelnia / krótka / watched / portfolio stocks), first visit saves silently, „Przejrzałem — schowaj” saves the
+  current state; both keys are device settings in `KOPIA.USTAWIENIA`. (5) `#bok-zp` „Za / Przeciw” in the card panel (`zaPrzeciw`, max 3 each): sell
+  signals (overvaluation from the user's valuation), ⚠ trwałe, expensive valuation, failed checks, the user's „nie” in step 5, ⏳ przejściowe, no / stale
+  soft analysis vs the user's „tak”, cheap valuation, skaner 4/4, years up, margin, CFO + debt — rules only, no new AI prompt, never the verdict;
+  refreshed by `ryzykaNag` / `rysujWycene`. (6) forecast packages with „pomiń” also skip stocks whose current soft analysis (`AI.stan` ok) has a
+  `prognoza_zysku`.
 - The book method itself was never backtested (126 research stages tested other rules); a point-in-time test needs /home/user/ndx data.
