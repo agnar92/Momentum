@@ -836,7 +836,7 @@
             krotka: brak.length ? `poza moją krótką listą (brakuje: ${brak.map((x) => x.n.toLowerCase()).join("; ")})` : "na mojej krótkiej liście",
             wycena: { cz: w.cz, stosunek: w.stosunek, etykieta: w.etykieta ? WYCENA[w.etykieta].t.toLowerCase() : "", wzrost: sw.wzrost, zr: sw.zr, gzr: sw.gzr } });
     }
-    const promptKarty = () => AI.prompt(opisSpolki(), null, flagiTwarde(), raportDlaAI());
+    const promptKarty = () => AI.prompt(opisSpolki(), null, flagiTwarde(), raportDlaAI(), new Date().toISOString().slice(0, 10));
     function podsumowanieHTML() {
         const a = AI.dane(moje()), h = a ? AI.podsumowanieHTML(a, esc) : "";
         return `<section class="karta pods-karta" id="pods"><h2>Podsumowanie AI — pełna analiza spółki</h2>
