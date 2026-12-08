@@ -325,7 +325,7 @@
     const pkBezAI = (r) => M.punkty(bezAI(r), r.skU, r.klW);
     function kandydaciPrognoz() {
         const dzis = Date.now(), pomin = $("prog-pomin").checked;
-        const kand = rows.filter((r) => r.klW.spelnia && r.klW.rok_po_roku && r.klW.dzwignia && !(Array.isArray(r.w0 && r.w0.sz) && r.w0.sz[0] === "nie"));
+        const kand = rows.filter((r) => r.klW.spelnia && r.klW.dzwignia && r.klW.dlug && r.klW.plynnosc && r.klW.dowozi);
         // jedna klasa akcji na spółkę (GOOG / GOOGL — ta sama prognoza zysku): zostaje większa kapitalizacja, jak na krótkiej liście
         return kand.filter((r) => !kand.some((x) => x !== r && x.n === r.n && ((x.mc || 0) > (r.mc || 0) || ((x.mc || 0) === (r.mc || 0) && x.t < r.t))))
             .filter((r) => {
