@@ -176,27 +176,50 @@
         const kw = pola.kwartaly ? `"kwartaly": [{"koniec": "RRRR-MM-DD", ${pola.kwartaly.map((p) => `"${p}": 0`).join(", ")}, "zrodlo": "…"}]` : "";
         return [rok, blok("ostatnie_12m"), blok("notowania"), kw, blok("prognoza")].filter(Boolean).join(", ");
     }
-    /** Prompt: AI zwraca listę spółek spełniających warunki do kafelka `id`, z liczbami do sprawdzenia. `pomin` = tickery, które już mamy. */
-    function promptLista(id, rynek, dzis, pomin, ile) {
-        const gpw = rynek === "GPW", e = ETAPY.find((x) => x.id === id), wal = MLN_WAL(rynek), pola = polaDo(id), n = ile || 30;
-        const ws = warunki(id, rynek);
-        return `Jesteś analitykiem, który szuka spółek do mojego skanera akcji. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa) — spółki z WIG20, mWIG40 i sWIG80" : "USA — wszystkie spółki z NYSE, Nasdaq i NYSE American, wszystkie sektory"}.
+    // Bez skanera (użytkownik, grudzień 2026: „finviz nie działa … jak wskażesz jakiś skaner, to nie zadziała … jak ty byś wyszukał takie dane?”):
+    // AI przegląda rynek KAWAŁKAMI (sektor × przedział kapitalizacji, ok. 50–150 spółek) i każdą spółkę sprawdza w jej rocznym rachunku wyników —
+    // najpierw najtańszy filtr (przychody 5 lat), dopiero potem reszta. Odrzucone wraca jako "sprawdzone", więc następny prompt ich nie powtarza.
+    const SEKTORY = [["", "wszystkie sektory"], ["Technology", "technologia"], ["Industrials", "przemysł"], ["Financial", "finanse (banki, ubezpieczenia, giełdy)"],
+        ["Healthcare", "ochrona zdrowia"], ["Consumer Cyclical", "dobra cykliczne (handel, motoryzacja, hotele)"], ["Consumer Defensive", "dobra podstawowe"],
+        ["Communication Services", "komunikacja i media"], ["Energy", "energia (ropa, gaz)"], ["Basic Materials", "surowce i chemia"], ["Real Estate", "nieruchomości"], ["Utilities", "użyteczność publiczna"]];
+    const PRZEDZIALY = { USA: [["", "od 2 mld USD"], ["2-10", "2–10 mld USD"], ["10-50", "10–50 mld USD"], ["50-", "ponad 50 mld USD"]], GPW: [["", "cały WIG20 + mWIG40 + sWIG80"]] };
+    function kawalek(rynek, sektor, przedzial) {
+        const s = SEKTORY.find((x) => x[0] === (sektor || "")) || SEKTORY[0], k = (PRZEDZIALY[rynek] || []).find((x) => x[0] === (przedzial || "")) || PRZEDZIALY[rynek][0];
+        return `${s[0] ? `sektor ${s[0]} (${s[1]})` : s[1]}, kapitalizacja ${k[1]}`;
+    }
+    /** Tickery, które AI już sprawdziło i odrzuciło (pole "sprawdzone" w odpowiedziach listy). */
+    function sprawdzone(stan) {
+        const m = new Set();
+        (stan.odp || []).filter((o) => String(o.etap).startsWith(LISTA)).forEach((o) => {
+            const z = AI.znajdzJSON(o.tekst, false, "spolki"), l = z && Array.isArray(z.dane.sprawdzone) ? z.dane.sprawdzone : [];
+            l.forEach((x) => { const t = norm(typeof x === "string" ? x : x && x.ticker); if (t) m.add(t); });
+        });
+        return [...m];
+    }
+    /** Prompt: AI przegląda kawałek rynku i zwraca spółki spełniające warunki do kafelka `id`, z liczbami, którymi to sprawdziło.
+     *  `pomin` = tickery, które już mamy albo AI już odrzuciło; `opcje` = {sektor, przedzial, ile}. */
+    function promptLista(id, rynek, dzis, pomin, opcje) {
+        const o = typeof opcje === "object" && opcje ? opcje : { ile: opcje };
+        const gpw = rynek === "GPW", e = ETAPY.find((x) => x.id === id), wal = MLN_WAL(rynek), pola = polaDo(id), n = o.ile || 15, p = SILNIK.PROGI[rynek];
+        const ws = warunki(id, rynek), proc = (x) => Math.round(x * 100);
+        return `Jesteś analitykiem, który szuka spółek do mojego skanera akcji. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa) — spółki z WIG20, mWIG40 i sWIG80" : "USA — spółki z NYSE, Nasdaq i NYSE American"}.
+Przeglądany kawałek rynku: ${kawalek(rynek, o.sektor, o.przedzial)}.
 
-Zadanie: znajdź spółki, które spełniają WSZYSTKIE warunki poniżej (kafelek „${e.n.replace(/^\+ /, "")}” mojej metody), i zwróć je jako listę z liczbami z raportów. Do ${n} spółek, od największej kapitalizacji.
+Zadanie: przejrzyj spółki z tego kawałka rynku i znajdź te, które spełniają WSZYSTKIE warunki poniżej (kafelek „${e.n.replace(/^\+ /, "")}” mojej metody). Każdą znalezioną spółkę podaj z liczbami z raportów, którymi to sprawdziłeś.
 
 Warunki:
 ${ws.map((w, i) => `${i + 1}. ${w}`).join("\n")}
 
-Jak pracować:
-1. Najpierw zawęź rynek skanerem albo zestawieniem w internecie (np. stockanalysis.com, macrotrends.net, finviz.com, tradingview.com${gpw ? ", biznesradar.pl, stockwatch.pl" : ""}) — szukaj spółek o stabilnym, kilkuletnim wzroście przychodów i zysku operacyjnego, które płacą dywidendę${gpw ? "" : " lub skupują akcje"}. Możesz też zacząć od spółek, które znasz jako takie.
-2. Zwróć DŁUGĄ listę kandydatów (cel: ${n}), nie tylko kilka w pełni sprawdzonych. Wpisz każdą spółkę, która według zestawień prawdopodobnie spełnia warunki; graniczne też — to tylko kandydaci, dokładnie sprawdzę je sam.
-3. Przy każdej spółce obowiązkowo: ticker, nazwa, sektor, "kapitalizacja_mln". Surowe liczby z szablonu (lata, notowania…) podaj dla tylu spółek, ilu zdążysz, z raportów${gpw ? "" : " 10-K / 20-F"}; dla pozostałych zostaw te pola puste ([] / null) — moja aplikacja dopyta o nie osobnymi promptami. Nie licz wskaźników za mnie.
-4. Nie zwracaj pustej ani dwuelementowej listy z wyjaśnieniem, że nie masz pełnego eksportu — kompletność nie jest wymagana, potrzebuję kandydatów.
-${pomin && pomin.length ? `5. Tych spółek już nie podawaj (mam je): ${pomin.join(", ")}.\n` : ""}
+Jak pracować — bez skanerów giełdowych (często blokują boty), tylko strony z danymi spółek:
+1. Ustal listę spółek tego kawałka rynku: ${gpw ? "skład indeksów WIG20, mWIG40 i sWIG80 (gpw.pl, stooq.pl, biznesradar.pl)" : "lista spółek sektora z kapitalizacją (np. stockanalysis.com/stocks/sector/…, companiesmarketcap.com, Wikipedia)"}. Przeglądaj je po kolei od największej w kawałku — nie wybieraj „znanych” spółek z artykułów i rankingów.
+2. Dla każdej spółki otwórz jej ROCZNY rachunek wyników (stockanalysis.com/stocks/TICKER/financials/, macrotrends.net${gpw ? ", biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/…" : " albo 10-K w SEC EDGAR"}) i najpierw sprawdź najprostszy warunek: przychody rosły rok do roku w co najmniej 4 z ostatnich 5 lat i są dziś o co najmniej ${proc((1 + p.przychody) ** 5 - 1)} % wyższe niż 5 lat temu (≈ ${proc(p.przychody)} % rocznie). Nie spełnia → wpisz ją do "sprawdzone" z krótkim powodem i idź dalej.
+3. Dopiero gdy przychody przechodzą, sprawdź EBIT (zysk operacyjny ≈ ${proc(p.ebit)} % rocznie, bez straty), liczbę akcji, dywidendy${gpw ? "" : " / skup"} i kurs. Spółkę, która przechodzi albo jest blisko progów, wpisz do "spolki" RAZEM z liczbami lat z szablonu — bez liczb nie wpisuj jej do "spolki".
+4. Przejrzyj możliwie dużo spółek kawałka; w "spolki" do ${n} pozycji. Na końcu w "przejrzane" napisz, ile spółek kawałka przejrzałeś z ilu i na której skończyłeś — następnym razem zacznę od tego miejsca.
+${pomin && pomin.length ? `5. Tych spółek już nie sprawdzaj (mam je albo już odpadły): ${pomin.join(", ")}.\n` : ""}
 Zasady liczb:
 - źródła: ${ZRODLA(rynek)}; przy każdym roku / bloku podaj "zrodlo";
 - ostatnie 6 zamkniętych lat obrotowych, od najstarszego; kwoty w MILIONACH ${wal} (inna waluta raportu → jeden bieżący kurs w "przeliczenie");
-- czego nie znajdziesz w dokumentach, wpisz null — nie szacuj.
+- czego nie znajdziesz w dokumentach, wpisz null — nie szacuj; nie licz wskaźników za mnie, aplikacja sprawdzi progi sama.
 
 ${RAPORT.definicje(rynek)}
 
@@ -207,8 +230,10 @@ ${AI.ZASADY_JSON}
 {
   "model": "nazwa i wersja modelu AI",
   "etap": "${LISTA}${id}",
-  "zrodlo": "jakim skanerem / zestawieniem zawęziłeś rynek, filtry, data",
+  "kawalek": "${kawalek(rynek, o.sektor, o.przedzial)}",
+  "przejrzane": {"ile": 0, "z_ilu": 0, "ostatnia": "TICKER", "zrodlo_listy": "skąd lista spółek kawałka"},
   "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": 0, ${szablonPol(pola)}, "przeliczenie": {"z_waluty": null, "kurs": null}, "uwagi": null}],
+  "sprawdzone": [{"ticker": "TICKER", "powod": "dlaczego odpada, np. przychody spadły w 2023"}],
   "uwagi": null
 }
 \`\`\`
@@ -285,17 +310,19 @@ ${AI.koniecJSON()}`;
     function dodaj(stan, tekst, etapDomyslny, data) {
         const c = czytaj(tekst);
         if (!c) return { ok: false, blad: "Nie znalazłem JSON-a z polem „spolki”." };
-        if (!c.spolki.length) return { ok: false, blad: "Odpowiedź nie zawiera żadnej spółki" + (/"uwagi"\s*:\s*"([^"]+)"/.test(tekst) ? ` — model pisze: ${tekst.match(/"uwagi"\s*:\s*"([^"]+)"/)[1].slice(0, 300)}` : "") + "." };
+        const odrz = sprawdzone({ odp: [{ etap: LISTA, tekst }] });
+        if (!c.spolki.length && !odrz.length) return { ok: false, blad: "Odpowiedź nie zawiera żadnej spółki" + (/"uwagi"\s*:\s*"([^"]+)"/.test(tekst) ? ` — model pisze: ${tekst.match(/"uwagi"\s*:\s*"([^"]+)"/)[1].slice(0, 300)}` : "") + "." };
         const znane = ["start", ...GRUPY.map((g) => g.id), ...ETAPY.map((e) => e.id), ...ETAPY.map((e) => LISTA + e.id)];
         const etap = znane.includes(c.etap) ? c.etap : etapDomyslny;
         if (!etap) return { ok: false, blad: "Nie wiem, którego etapu dotyczy odpowiedź (brak pola „etap”)." };
-        const t = c.spolki.map((s) => norm(s.ticker)).sort().join(",");
-        stan.odp = (stan.odp || []).filter((o) => !(o.etap === etap && o.model === c.model && (czytaj(o.tekst) || { spolki: [] }).spolki.map((s) => norm(s.ticker)).sort().join(",") === t));
+        const klucz = (x) => ((czytaj(x) || { spolki: [] }).spolki.map((s) => norm(s.ticker)).sort().join(",")) + "|" + sprawdzone({ odp: [{ etap: LISTA, tekst: x }] }).sort().join(",");
+        const t = klucz(tekst);
+        stan.odp = (stan.odp || []).filter((o) => !(o.etap === etap && o.model === c.model && klucz(o.tekst) === t));
         stan.odp.push({ etap, model: c.model || "model", data: data || new Date().toISOString().slice(0, 10), tekst });
-        return { ok: true, etap, n: c.spolki.length };
+        return { ok: true, etap, n: c.spolki.length, odrz: odrz.length };
     }
 
-    const API = { ETAPY, GRUPY, LISTA, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
+    const API = { ETAPY, GRUPY, LISTA, SEKTORY, PRZEDZIALY, sprawdzone, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
     if (wezel) module.exports = API;
     else root.AWA = API;
 })(typeof window !== "undefined" ? window : this);

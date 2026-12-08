@@ -800,7 +800,7 @@
             odswiez4();
         });
         $("kopiuj").addEventListener("click", () => {
-            $("prompt").textContent = promptKarty();     // aktualna wycena z kroku 7
+            if (!$("prompt").dataset.edytowany) $("prompt").textContent = promptKarty();     // aktualna wycena z kroku 7 (poprawionego ręcznie promptu nie nadpisuj)
             const b = $("kopiuj"), t = $("prompt").textContent;
             const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
             (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);

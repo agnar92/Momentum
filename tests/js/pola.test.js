@@ -10,3 +10,8 @@ test("pola: przyciski tylko przy polach na odpowiedzi — bez promptów (readonl
     assert.equal(P.POMIN(t({ id: "notatki" })), true);
     assert.equal(P.POMIN(t({ klasy: ["teza"] })), true);
 });
+
+test("pola: przycisk edycji trafia do promptów (pre w .prompt-box i textarea tylko do odczytu)", () => {
+    assert.match(P.PROMPT, /\.prompt-box pre/);
+    assert.match(P.PROMPT, /textarea\[readonly\]/);
+});
