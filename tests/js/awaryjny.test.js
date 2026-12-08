@@ -135,3 +135,24 @@ test("raport: mikro-prompt jednego warunku — tylko jego pola, poprawny szablon
     assert.deepStrictEqual(Object.keys(t.dane_finansowe.lata[0]), ["koniec", "ebit", "akcje_mln", "zrodlo", "uwagi"]);
     assert.ok(p.trim().split("\n").pop().startsWith("Przed wysłaniem sprawdź"));
 });
+
+test("awaryjny: dwa kafelki — jeden prompt na paczkę zbiera liczby całej grupy", () => {
+    const s = { odp: [] };
+    A.dodaj(s, j({ model: "m", etap: "lista:spelnia", spolki: [{ ticker: "AAA", nazwa: "A Inc", kapitalizacja_mln: 30000, lata: [] }, { ticker: "BBB", kapitalizacja_mln: 3000, lata: [] }] }), null, "2026-12-01");
+    let lj = A.lejek(s, "USA", {});
+    assert.deepStrictEqual(lj.grupy.map((g) => [g.id, g.przeszlo, g.czeka, g.odpadlo]), [["metoda", 0, 2, 0], ["krotka", 0, 0, 0]]);
+    const p = A.paczka(lj, "metoda");
+    assert.deepStrictEqual(p.lista.map((x) => x.t), ["AAA", "BBB"]);
+    const pr = A.promptEtapu("metoda", p.lista, "USA", "2026-12-08"), sz = szablon(pr);
+    assert.strictEqual(sz.etap, "metoda");
+    assert.deepStrictEqual(Object.keys(sz.spolki[0]).filter((k) => ["lata", "notowania", "ostatnie_12m"].includes(k)).sort(), ["lata", "notowania", "ostatnie_12m"]);
+    ["przychody", "ebit", "dywidendy", "skup_akcji", "akcje_mln"].forEach((k) => assert.ok(k in sz.spolki[0].lata[0], k));
+    assert.ok("adr_proc_teraz" in sz.spolki[0].notowania && "kapitalizacja" in sz.spolki[0].notowania);
+    const lt = lata((i) => ({ przychody: 1000 * 1.2 ** i, akcje_mln: 100, ebit: 200 * 1.25 ** i, zysk_netto: 150 * 1.25 ** i, dywidendy: 50, skup_akcji: 0 }));
+    const nt = { data: "2026-12-05", cena: 300, kapitalizacja: 30000, akcje_mln: 100, cena_9_tyg_temu: 280, cena_1_rok_temu: 220, cena_3_lata_temu: 150, cena_5_lat_temu: 100, maks_52_tyg: 310, adr_proc_teraz: 2, adr_proc_typowy_5l: 2 };
+    A.dodaj(s, j({ model: "m", etap: "metoda", spolki: [{ ticker: "AAA", lata: lt, notowania: nt }, { ticker: "BBB", lata: lata(() => ({ przychody: 1000, akcje_mln: 100 })) }] }), null, "2026-12-02");
+    lj = A.lejek(s, "USA", {});
+    assert.deepStrictEqual(lj.grupy.map((g) => [g.id, g.przeszlo, g.czeka, g.odpadlo]), [["metoda", 1, 0, 1], ["krotka", 0, 1, 0]]);
+    assert.deepStrictEqual(A.paczka(lj, "krotka").lista.map((x) => x.t), ["AAA"]);
+    assert.ok("prognoza" in szablon(A.promptEtapu("krotka", [{ t: "AAA", n: "A" }], "GPW", "2026-12-08")).spolki[0]);
+});

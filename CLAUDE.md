@@ -439,7 +439,10 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
 - Skaner awaryjny (user, Dec 2026: „jak padnie pobieranie to jak mam śledzić ranking … etapowo jak idą kafelki, każdy kafelek osobny prompt bazujący na
   wcześniejszych danych”; then „daj mi przełączyć przyciskiem, a nie nowa strona”): a switch „Dane pobrane / Awaryjny (AI)” next to GPW / USA in the
   scanner (`tryb`, `?tryb=ai`, device setting `fundamenta_tryb_skanera` in `KOPIA.USTAWIENIA`; `body.tryb-ai` hides `.tryb-dane` and shows section
-  `#awaryjny`; skaner.js dispatches `fundamenta:skaner` {rynek, ai}); `awaryjny.html` only redirects there. `js/awaryjny.js` (window.AWA, tests
+  `#awaryjny`; skaner.js dispatches `fundamenta:skaner` {rynek, ai}); `awaryjny.html` only redirects there. TWO tiles only (user, Dec 2026: „bez kafelków daj po prostu metodę i krótką listę, te dwa”): `AWA.GRUPY` metoda (stages
+  przychody…spelnia) / krotka (rok_po_roku…sygnal) — `promptEtapu("metoda" | "krotka")` asks the fields of ALL data stages of the group at once (package
+  10), an answer with etap = group id counts all its stages as collected; `lejek().grupy` [{przeszlo, czeka, odpadlo}], `paczka(lj, groupId)`; the stages
+  stay internal (the table still shows the condition a stock failed); after a list answer the metoda tile opens. `js/awaryjny.js` (window.AWA, tests
   `tests/js/awaryjny.test.js`) + `js/awaryjny-widok.js`. `AWA.ETAPY` = the scanner tiles: przychody (lata rev + shares), ebit (lata EBIT + NI),
   kapitalizacja (notowania), wyplaty (lata dividends / buybacks + ostatnie_12m), regularny (auto), spelnia (price history + ADR), rok_po_roku / dzwignia
   (auto), wycena (prognoza + 8 quarters), sygnal (auto) — each with a package size. Candidates (stage 0): (1) from the last downloaded data

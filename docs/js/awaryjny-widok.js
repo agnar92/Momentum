@@ -11,19 +11,19 @@
     const zapisz = () => localStorage.setItem(KLUCZ, JSON.stringify(wszystko));
     const st = (l, k) => (l || []).find((c) => c.k === k) || {};
 
-    function kafel(id, nazwa, n, czeka, max) {
+    function kafel(id, nazwa, n, czeka, max, odpadlo) {
         const proc = max ? Math.round(100 * n / max) : 0;
-        return `<button type="button" class="etap${wybrany === id ? " wyb" : ""}" data-etap="${id}"><b>${n}</b><span>${esc(nazwa)}</span>${czeka ? `<span class="awa-czeka">⏳ ${czeka} czeka na dane</span>` : ""}<div class="pasek"><i style="width:${proc}%"></i></div></button>`;
+        return `<button type="button" class="etap${wybrany === id ? " wyb" : ""}" data-etap="${id}"><b>${n}</b><span>${esc(nazwa)}</span>${czeka ? `<span class="awa-czeka">⏳ ${czeka} czeka na dane</span>` : ""}${odpadlo ? `<span class="mut">✕ ${odpadlo} odpadło</span>` : ""}<div class="pasek"><i style="width:${proc}%"></i></div></button>`;
     }
+    // dwa kafelki (użytkownik: „bez kafelków, daj po prostu metodę i krótką listę”): etapy liczą się w środku, jeden prompt na paczkę zbiera liczby całej grupy
     function lejki() {
-        const E = AWA.ETAPY, n0 = lj.kandydaci.length;
-        const i1 = E.findIndex((e) => e.id === "spelnia");
-        $("awa-lejek").innerHTML = kafel("start", "Wszystkie spółki (kandydaci)", n0, 0, n0) + E.slice(0, i1 + 1).map((e, i) => kafel(e.id, e.n, lj.liczby[i], lj.czeka[i], n0)).join("");
-        $("awa-lejek2").innerHTML = E.slice(i1 + 1).map((e, j) => { const i = i1 + 1 + j; return kafel(e.id, i === E.length - 1 ? "Krótka lista (" + e.n.replace(/^\+ /, "") + ")" : e.n, lj.liczby[i], lj.czeka[i], lj.liczby[i1] || n0); }).join("");
+        const n0 = lj.kandydaci.length;
+        $("awa-lejek").innerHTML = kafel("start", "Kandydaci", n0, 0, n0)
+            + AWA.GRUPY.map((g, j) => { const x = lj.grupy[j]; return kafel(g.id, g.n, x.przeszlo, x.czeka, n0, x.odpadlo); }).join("");
+        $("awa-lejek2").innerHTML = "";
     }
 
     function panel() {
-        const E = AWA.ETAPY;
         if (wybrany === "start") {
             const baza = (stan().baza || []).length;
             $("awa-panel").innerHTML = `<h3>Etap 0: kandydaci</h3>
@@ -36,16 +36,12 @@
               <form id="awa-reczne" class="prz-obs-form" style="margin-top:16px"><label><b>Sposób 3 — dopisz tickery</b> (np. z eksportu skanera) <input id="awa-t" type="text" placeholder="np. AAPL, MSFT" style="width:260px" autocomplete="off"></label> <button type="submit">Dopisz</button></form>`;
             return;
         }
-        const i = E.findIndex((e) => e.id === wybrany), e = E[i];
-        const pop = i === 0 ? "kandydatów" : `spółek, które przeszły „${E[i - 1].n.replace(/^\+ /, "")}”`;
-        if (!e.pola) {
-            $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3><p class="mut male" style="max-width:100%">Ten kafelek nie potrzebuje nowych danych — aplikacja liczy go z liczb zebranych na wcześniejszych etapach (${esc(e.o)}). Przeszło: <b>${lj.liczby[i]}</b> ${pop.replace("spółek, które", "z")}.</p>`;
-            return;
-        }
-        const p = AWA.paczka(lj, i);
-        $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3>
-          <p class="mut male" style="max-width:100%">Prompt dla ${pop}, które nie mają jeszcze danych tego etapu: <b>${p.czeka.length}</b> czeka${p.czeka.length > p.lista.length ? `, w tej paczce ${p.lista.length} (po wklejeniu odpowiedzi pojawi się następna)` : ""}. AI przepisuje tylko liczby ze źródłami — wzrosty, progi i statusy liczy aplikacja (${esc(e.o)}).</p>
-          ${p.lista.length ? promptBlok(AWA.promptEtapu(e.id, p.lista, rynek, dzis())) : `<p class="mut">Nikt nie czeka na dane tego etapu${i > 0 && !lj.liczby[i - 1] ? " — najpierw przejdź poprzednie kafelki" : ""}. Możesz wkleić odpowiedź innego modelu albo poprawioną.</p>` + wklejBlok()}`;
+        const g = AWA.GRUPY.find((x) => x.id === wybrany), x = lj.grupy[AWA.GRUPY.indexOf(g)];
+        const war = g.id === "metoda" ? "przychody i EBIT na akcję 5 lat, kapitalizacja, lata wypłat, regularny wzrost, kurs" : "przychody rok po roku, dźwignia operacyjna, wycena, brak sygnału sprzedaży";
+        const p = AWA.paczka(lj, g.id);
+        $("awa-panel").innerHTML = `<h3>${esc(g.n)}</h3>
+          <p class="mut male" style="max-width:100%">Aplikacja sprawdza tu sama: ${war}. Jeden prompt zbiera wszystkie potrzebne liczby dla paczki spółek${g.id === "krotka" ? " spełniających metodę" : ""}: <b>${p.czeka.length}</b> czeka${p.czeka.length > p.lista.length ? `, w tej paczce ${p.lista.length} (po wklejeniu odpowiedzi pojawi się następna)` : ""}. Przeszło: <b>${x.przeszlo}</b>, odpadło: <b>${x.odpadlo}</b> (powód w tabeli niżej). AI przepisuje tylko liczby ze źródłami — wzrosty, progi i statusy liczy aplikacja.</p>
+          ${p.lista.length ? promptBlok(AWA.promptEtapu(g.id, p.lista, rynek, dzis())) : `<p class="mut">Nikt nie czeka na dane${g.id === "krotka" && !lj.grupy[0].przeszlo ? " — najpierw „Spełnia metodę”" : ""}. Możesz wkleić odpowiedź innego modelu albo poprawioną.</p>` + wklejBlok()}`;
     }
     const promptTresc = (tekst) => `<textarea readonly rows="8" class="awa-prompt">${esc(tekst)}</textarea>
         <p><button type="button" data-kopiuj>Kopiuj prompt</button> <span class="mut male" data-kop></span></p>`;
@@ -59,7 +55,7 @@
         const E = AWA.ETAPY, w = lj.wyniki.slice().sort((a, b) => b.p.etap - a.p.etap || (b.mc || 0) - (a.mc || 0));
         if (!w.length) { $("awa-tabela").innerHTML = '<p class="mut">Brak kandydatów — zacznij od kafelka „Wszystkie spółki”.</p>'; return; }
         const status = (r) => r.p.s === "przeszla" ? '<span class="pill dobry">Krótka lista</span>'
-            : r.p.s === "czeka" ? `<span class="pill neutr">⏳ ${esc((E[r.p.etap] || {}).n || "").replace(/^\+ /, "")}</span>`
+            : r.p.s === "czeka" ? `<span class="pill neutr">⏳ dane: ${r.p.etap <= AWA.GRUPY[0].do ? "Spełnia metodę" : "Krótka lista"}</span>`
                 : `<span class="pill zly">✕ ${esc((E[r.p.etap] || {}).n || "").replace(/^\+ /, "")}</span>`;
         const wiersz = (r) => {
             const o = r.p.k && r.p.k.metoda, sk = o ? o.skaner : [];
@@ -116,6 +112,7 @@
             const tekst = $("awa-odp").value.trim(), w = AWA.dodaj(stan(), tekst, wybrany, dzis());
             if (!w.ok) { $("awa-msg").textContent = w.blad; $("awa-msg").className = "male awa-s-nie"; return; }
             komunikat = [`Zapisano: etap „${w.etap}”, ${w.n} spółek.`, "awa-s-ok"];
+            if (w.etap.startsWith(AWA.LISTA) || w.etap === "start") wybrany = "metoda";   // lista od AI → od razu prompt z liczbami dla pierwszej paczki
             zapisz(); rysuj(); komunikat = ["", ""];
             return;
         }
