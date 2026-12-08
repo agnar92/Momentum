@@ -76,3 +76,16 @@ test("kopia: skaner awaryjny łączy odpowiedzi i tickery z obu urządzeń", () 
     assert.deepStrictEqual(w.USA.reczne, ["AAA", "BBB"]);
     assert.ok(w.GPW);
 });
+
+test("awaryjny: kandydaci z ostatnich danych (zakres) i pusta odpowiedź startowa = błąd z uwagami modelu", () => {
+    const rows = [{ t: "AAA", n: "A", s: "Tech", mc: 5e9, wd: "spelnia", sk: ["ok"], kl: 1 }, { t: "BBB", n: "B", mc: 3e9, wd: "odrzuc", sk: ["nie"], kl: 0 }];
+    assert.deepStrictEqual(A.zDanych(rows, "krotka").map((x) => x.t), ["AAA"]);
+    assert.strictEqual(A.zDanych(rows, "wszystkie").length, 2);
+    assert.strictEqual(A.zDanych(rows, "wszystkie")[0].mc, 5000);
+    const s = { odp: [], baza: A.zDanych(rows, "wszystkie"), reczne: ["AAA", "CCC"] };
+    assert.deepStrictEqual(A.kandydaci(s).map((k) => k.t), ["AAA", "BBB", "CCC"]);
+    const w = A.dodaj(s, j({ model: "GPT", etap: "start", spolki: [], uwagi: "Potrzebny eksport CSV" }), "start");
+    assert.strictEqual(w.ok, false);
+    assert.match(w.blad, /eksport CSV/);
+    assert.match(A.promptStart("USA", "2026-12-08", "sp400"), /S&P MidCap 400/);
+});

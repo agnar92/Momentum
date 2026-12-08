@@ -8,6 +8,8 @@
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
     let rynek = (params.get("r") || load("fundamenta_rynek", "GPW")).toUpperCase() === "USA" ? "USA" : "GPW";
+    const KEY_TRYB = "fundamenta_tryb_skanera";
+    let tryb = params.get("tryb") === "ai" ? "ai" : params.get("tryb") === "dane" ? "dane" : load(KEY_TRYB, "dane") === "ai" ? "ai" : "dane";
     let rows = [], rowsAI = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "pk", d: 1 });
     const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
     // spółki spoza naszej listy z raportem z AI (zakładka Analiza): wiersze z karty zbudowanej z liczb przepisanych przez AI
@@ -277,9 +279,18 @@
         $("zm-ok").onclick = () => { const a = load(KEY_MIG, {}); a[rynek] = migawka(pf); save(KEY_MIG, a); box.hidden = true; };
     }
 
+    // tryb awaryjny (AI) — przełącznik obok rynku (użytkownik, grudzień 2026: „daj mi przełączyć przyciskiem, a nie nowa strona”)
+    function pokazTryb() {
+        document.body.classList.toggle("tryb-ai", tryb === "ai");
+        document.querySelectorAll(".przelacznik [data-tryb]").forEach((b) => b.classList.toggle("akt", b.dataset.tryb === tryb));
+        document.dispatchEvent(new CustomEvent("fundamenta:skaner", { detail: { rynek, ai: tryb === "ai" } }));
+    }
+    const adres = () => history.replaceState(null, "", "?r=" + rynek.toLowerCase() + (tryb === "ai" ? "&tryb=ai" : "") + location.hash);
+
     function start() {
         save("fundamenta_rynek", rynek);
-        document.querySelectorAll(".przelacznik button").forEach((b) => b.classList.toggle("akt", b.dataset.r === rynek));
+        document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.classList.toggle("akt", b.dataset.r === rynek));
+        pokazTryb();
         $("ind").hidden = rynek !== "GPW";
         $("th-wyp").textContent = rynek === "USA" ? "Lata wypłat" : "Lata z dywidendą";
         $("q").placeholder = rynek === "USA" ? "Szukaj spółki, np. MSFT…" : "Szukaj spółki, np. Synektik…";
@@ -418,8 +429,11 @@
         if (!window.confirm("Usunąć zapisaną odpowiedź porównania?")) return;
         const w = load(KEY_POROW, {}); delete w[rynek]; save(KEY_POROW, w); render();
     });
-    document.querySelectorAll(".przelacznik button").forEach((b) => b.addEventListener("click", () => {
-        rynek = b.dataset.r; history.replaceState(null, "", "?r=" + rynek.toLowerCase()); start();
+    document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.addEventListener("click", () => {
+        rynek = b.dataset.r; adres(); start();
+    }));
+    document.querySelectorAll(".przelacznik [data-tryb]").forEach((b) => b.addEventListener("click", () => {
+        tryb = b.dataset.tryb; save(KEY_TRYB, tryb); adres(); pokazTryb();
     }));
     document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();
