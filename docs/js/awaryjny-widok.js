@@ -6,7 +6,7 @@
     const czytajStan = () => { try { return JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch { return {}; } };
     if (!$("awaryjny")) return;
     let wszystko = czytajStan(), rynek = "USA", widoczny = false;
-    let wybrany = "start", indeksy = {}, lj = null, komunikat = ["", ""], czesc = "sp500", zakres = "krotka";
+    let wybrany = "start", indeksy = {}, lj = null, komunikat = ["", ""], zakres = "krotka";
     const stan = () => (wszystko[rynek] = wszystko[rynek] || { odp: [], reczne: [] });
     const zapisz = () => localStorage.setItem(KLUCZ, JSON.stringify(wszystko));
     const st = (l, k) => (l || []).find((c) => c.k === k) || {};
@@ -31,25 +31,31 @@
                 <select id="awa-zakres">${Object.entries(AWA.ZAKRES).map(([k, [n]]) => `<option value="${k}"${k === zakres ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
                 <button type="button" class="glowny" id="awa-baza">Weź spółki</button>${baza ? ` <span class="mut">teraz ${baza} z danych · <button type="button" class="link" id="awa-baza-usun">usuń</button></span>` : ""}</p>
               <p class="mut male" style="max-width:100%">Na początek „krótka lista” albo „spełniały metodę” — mało spółek, szybko zobaczysz cały lejek. „Wszystkie” to ${rynek === "USA" ? "ok. 2000 spółek, czyli ok. 100 paczek promptów na samym etapie przychodów" : "ok. 140 spółek"}.</p>
-              <p class="male" style="margin-top:16px"><b>Sposób 2 — AI wypisuje skład indeksów</b> (gdy nie ma już naszych danych)${rynek === "USA" ? `: <select id="awa-czesc">${Object.entries(AWA.CZESCI_USA).map(([k, n]) => `<option value="${k}"${k === czesc ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ": WIG20 + mWIG40 + sWIG80"}. Kolejne odpowiedzi dopisują spółki, nie kasują poprzednich.</p>
-              ${promptBlok(AWA.promptStart(rynek, dzis(), czesc))}
+              <p class="male" style="margin-top:16px"><b>Sposób 2 — AI szuka spółek spełniających metodę</b> (gdy nie ma już naszych danych). Model (np. ChatGPT z wyszukiwaniem) zwraca listę spółek z liczbami z raportów, a aplikacja sama sprawdza każdy warunek — spółka, która go nie spełnia, odpadnie w lejku. Kolejne odpowiedzi dopisują spółki (prompt prosi, żeby nie powtarzać tych, które już masz).</p>
+              ${promptBlok(AWA.promptLista("spelnia", rynek, dzis(), lj.kandydaci.map((k) => k.t)))}
               <form id="awa-reczne" class="prz-obs-form" style="margin-top:16px"><label><b>Sposób 3 — dopisz tickery</b> (np. z eksportu skanera) <input id="awa-t" type="text" placeholder="np. AAPL, MSFT" style="width:260px" autocomplete="off"></label> <button type="submit">Dopisz</button></form>`;
             return;
         }
         const i = E.findIndex((e) => e.id === wybrany), e = E[i];
         const pop = i === 0 ? "kandydatów" : `spółek, które przeszły „${E[i - 1].n.replace(/^\+ /, "")}”`;
         if (!e.pola) {
-            $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3><p class="mut male" style="max-width:100%">Ten kafelek nie potrzebuje nowych danych — aplikacja liczy go z liczb zebranych na wcześniejszych etapach (${esc(e.o)}). Przeszło: <b>${lj.liczby[i]}</b> ${pop.replace("spółek, które", "z")}.</p>`;
+            $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3><p class="mut male" style="max-width:100%">Ten kafelek nie potrzebuje nowych danych — aplikacja liczy go z liczb zebranych na wcześniejszych etapach (${esc(e.o)}). Przeszło: <b>${lj.liczby[i]}</b> ${pop.replace("spółek, które", "z")}.</p>${listaBlok(e)}${wklejBlok()}`;
             return;
         }
         const p = AWA.paczka(lj, i);
         $("awa-panel").innerHTML = `<h3>${esc(e.n.replace(/^\+ /, ""))}</h3>
           <p class="mut male" style="max-width:100%">Prompt dla ${pop}, które nie mają jeszcze danych tego etapu: <b>${p.czeka.length}</b> czeka${p.czeka.length > p.lista.length ? `, w tej paczce ${p.lista.length} (po wklejeniu odpowiedzi pojawi się następna)` : ""}. AI przepisuje tylko liczby ze źródłami — wzrosty, progi i statusy liczy aplikacja (${esc(e.o)}).</p>
-          ${p.lista.length ? promptBlok(AWA.promptEtapu(e.id, p.lista, rynek, dzis())) : `<p class="mut">Nikt nie czeka na dane tego etapu${i > 0 && !lj.liczby[i - 1] ? " — najpierw przejdź poprzednie kafelki" : ""}. Możesz wkleić odpowiedź innego modelu albo poprawioną.</p>` + wklejBlok()}`;
+          ${p.lista.length ? promptBlok(AWA.promptEtapu(e.id, p.lista, rynek, dzis())) : `<p class="mut">Nikt nie czeka na dane tego etapu${i > 0 && !lj.liczby[i - 1] ? " — najpierw przejdź poprzednie kafelki" : ""}. Możesz wkleić odpowiedź innego modelu albo poprawioną.</p>` + wklejBlok()}
+          ${listaBlok(e)}`;
     }
+    const promptTresc = (tekst) => `<textarea readonly rows="8" class="awa-prompt">${esc(tekst)}</textarea>
+        <p><button type="button" data-kopiuj>Kopiuj prompt</button> <span class="mut male" data-kop></span></p>`;
     const promptBlok = (tekst) => `<details class="prz-prompt" open><summary>1. Skopiuj prompt i wklej do modelu AI z dostępem do internetu</summary>
-        <textarea readonly rows="8" class="awa-prompt">${esc(tekst)}</textarea>
-        <p><button type="button" data-kopiuj>Kopiuj prompt</button> <span class="mut male" data-kop></span></p></details>` + wklejBlok();
+        ${promptTresc(tekst)}</details>` + wklejBlok();
+    // Lista od AI: spółki spełniające wszystkie warunki do tego kafelka (odpowiedź wklejasz w to samo pole — etap jest w JSON-ie).
+    const listaBlok = (e) => `<details class="prz-prompt" style="margin-top:12px"><summary>Albo: niech AI samo znajdzie spółki spełniające warunki do „${esc(e.n.replace(/^\+ /, ""))}” (lista z liczbami)</summary>
+        <p class="mut male" style="max-width:100%">Dla nowych spółek spoza kandydatów. AI zwraca listę z surowymi liczbami wszystkich etapów do tego kafelka; aplikacja sama sprawdza warunki. Odpowiedź wklej w pole poniżej.</p>
+        ${promptTresc(AWA.promptLista(e.id, rynek, dzis(), lj.kandydaci.map((k) => k.t)))}</details>`;
     const wklejBlok = () => `<p class="male"><b>2. Wklej odpowiedź (sam JSON)</b></p>
         <textarea id="awa-odp" rows="5" placeholder='{"model": …, "etap": …, "spolki": […]}'></textarea>
         <p><button type="button" class="glowny" id="awa-dodaj">Dodaj odpowiedź</button> <span class="male ${komunikat[1]}" id="awa-msg">${esc(komunikat[0])}</span></p>`;
@@ -93,7 +99,6 @@
 
     const sekcja = $("awaryjny");
     sekcja.addEventListener("change", (ev) => {
-        if (ev.target.id === "awa-czesc") { czesc = ev.target.value; panel(); }
         if (ev.target.id === "awa-zakres") zakres = ev.target.value;
     });
     sekcja.addEventListener("click", (ev) => {
@@ -108,8 +113,8 @@
         const k = ev.target.closest("[data-etap]");
         if (k) { wybrany = k.dataset.etap; komunikat = ["", ""]; lejki(); panel(); $("awa-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
         if (ev.target.closest("[data-kopiuj]")) {
-            const t = document.querySelector(".awa-prompt");
-            navigator.clipboard.writeText(t.value).then(() => { document.querySelector("[data-kop]").textContent = "Skopiowano."; }, () => { t.select(); document.querySelector("[data-kop]").textContent = "Zaznaczono — skopiuj ręcznie."; });
+            const box = ev.target.closest("p"), t = box.previousElementSibling, kop = box.querySelector("[data-kop]");
+            navigator.clipboard.writeText(t.value).then(() => { kop.textContent = "Skopiowano."; }, () => { t.select(); kop.textContent = "Zaznaczono — skopiuj ręcznie."; });
             return;
         }
         if (ev.target.id === "awa-dodaj") {

@@ -57,7 +57,7 @@ test("awaryjny: ta sama odpowiedź modelu dla tego samego etapu zastępuje poprz
 
 test("awaryjny: każdy prompt ma poprawny szablon JSON i listę kontrolną na końcu", () => {
     const lista = [{ t: "AAA", n: "A Inc", lata: ["2025-12-31"] }];
-    const prompty = [A.promptStart("USA", "2026-12-08"), A.promptStart("GPW", "2026-12-08")]
+    const prompty = A.ETAPY.flatMap((e) => ["USA", "GPW"].map((r) => A.promptLista(e.id, r, "2026-12-08", ["XYZ"])))
         .concat(A.ETAPY.filter((e) => e.pola).flatMap((e) => ["USA", "GPW"].map((r) => A.promptEtapu(e.id, lista, r, "2026-12-08"))));
     prompty.forEach((p) => {
         const t = szablon(p);
@@ -87,5 +87,21 @@ test("awaryjny: kandydaci z ostatnich danych (zakres) i pusta odpowiedź startow
     const w = A.dodaj(s, j({ model: "GPT", etap: "start", spolki: [], uwagi: "Potrzebny eksport CSV" }), "start");
     assert.strictEqual(w.ok, false);
     assert.match(w.blad, /eksport CSV/);
-    assert.match(A.promptStart("USA", "2026-12-08", "sp400"), /S&P MidCap 400/);
+});
+
+test("awaryjny: lista od AI do kafelka — warunki narastająco, kandydaci i zaliczone etapy", () => {
+    const p = A.promptLista("spelnia", "USA", "2026-12-08", ["AAA"]);
+    assert.match(p, /co najmniej 10 %/);
+    assert.match(p, /2 mld USD/);
+    assert.match(p, /już nie podawaj \(mam je\): AAA/);
+    assert.match(A.promptLista("przychody", "GPW", "2026-12-08"), /co najmniej 7 %/);
+    assert.strictEqual(A.warunki("spelnia", "USA").length, 6);
+    assert.deepStrictEqual(Object.keys(A.polaDo("spelnia")).sort(), ["lata", "notowania", "ostatnie_12m"]);
+    assert.ok(A.polaDo("spelnia").notowania.includes("cena_5_lat_temu") && A.polaDo("spelnia").lata.includes("ebit"));
+    const s = { odp: [] };
+    const w = A.dodaj(s, j({ model: "GPT", etap: "lista:spelnia", spolki: [{ ticker: "DDD.US", nazwa: "D Corp", notowania: { kapitalizacja: 9000 }, lata: lata(() => ({ przychody: 100, akcje_mln: 10 })) }] }), "start");
+    assert.ok(w.ok && w.etap === "lista:spelnia");
+    assert.deepStrictEqual(A.kandydaci(s).map((k) => [k.t, k.mc]), [["DDD", 9000]]);
+    const z = A.zbierz(s, "DDD");
+    assert.deepStrictEqual([...z.etapy].sort(), ["ebit", "kapitalizacja", "przychody", "regularny", "spelnia", "wyplaty"]);
 });
