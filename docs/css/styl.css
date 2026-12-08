@@ -535,3 +535,21 @@ a:has(> .sug-zn) { text-decoration: none; }
 .awa-s-nie { color: var(--zly); font-weight: 600; }
 .awa-s-brak { color: var(--tekst2); }
 .awa-alarm { border-left: 4px solid var(--uwaga); }
+.pods-teza { font-size: 16px; line-height: 1.55; padding: 12px 14px; border-radius: 10px; background: var(--karta2); border-left: 4px solid var(--akcent); margin: 8px 0 12px; }
+.pods-zp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.pods-box { border: 1px solid var(--linia); border-radius: 10px; padding: 10px 14px; background: var(--karta); margin-bottom: 12px; }
+.pods-zp .pods-box { margin-bottom: 0; }
+.pods-box h4 { margin: 0 0 6px; font-size: 14px; }
+.pods-box p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+.pods-box ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.pods-box li + li { margin-top: 4px; }
+.pods-box.plus { border-left: 4px solid var(--dobry); }
+.pods-box.plus h4 { color: var(--dobry); }
+.pods-box.minus { border-left: 4px solid var(--zly); }
+.pods-box.minus h4 { color: var(--zly); }
+.pods-chipy { display: flex; flex-wrap: wrap; gap: 6px; }
+.pods-tab td { vertical-align: top; font-size: 14px; }
+.pods-kiedy { white-space: nowrap; font-weight: 600; width: 1%; }
+.pods-uwagi summary { cursor: pointer; color: var(--tekst2); font-size: 13px; }
+@media (max-width: 760px) { .pods-zp { grid-template-columns: minmax(0, 1fr); } }
+.pods-box.plus ul, .pods-box.minus ul, .pods-box.minus table { color: var(--tekst); }

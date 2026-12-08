@@ -209,7 +209,10 @@
     }
     function prognozaZ(x) {
         const p = x && typeof x === "object" ? x : {}, tab = (v) => Array.isArray(v) ? v : [], txt = (v) => v == null ? "" : String(v);
-        return { zysk: liczba(p.zysk_netto_nastepny_rok_mln), przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie),
+        const eps = liczba(p.eps_nastepny_rok), akcje = liczba(p.akcje_mln), z0 = liczba(p.zysk_netto_nastepny_rok_mln);
+        // sam EPS: zysk = EPS × liczba akcji (przeliczenie, nie prognoza z historii); bez liczby akcji przelicza wycena (kapitalizacja ÷ cena)
+        const zEps = z0 == null && eps != null && eps > 0 && akcje != null && akcje > 0;
+        return { zysk: zEps ? eps * akcje : z0, zEps, eps, przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie),
             rok: txt(p.rok), zrodlo: txt(p.zrodlo), korekta: txt(p.korekta_zarzadu), szanse: tab(p.szanse).map(txt).filter(Boolean), zagrozenia: tab(p.zagrozenia).map(txt).filter(Boolean) };
     }
     /** Ujednolica dane z JSON: oceny 10 pytań, ryzyka, opis modelu, czynniki, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat, prognoza zysku. */
@@ -447,7 +450,8 @@ ${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 ### 3. Prognoza zysku na najbliższy rok obrotowy (pole "prognoza_zysku", s. 244–246 książki)
 - Weź prognozę przychodów i zysku netto z najnowszych rekomendacji domów maklerskich lub konsensusu (dom maklerski i data; na GPW m.in. biznesradar.pl, stockwatch.pl, strefainwestorow.pl; w USA konsensus analityków i guidance z earnings call).
 - Nie przepisuj konsensusu bezkrytycznie — porównaj go z prognozą zarządu, z tempem z ostatnich kwartałów i z trafnością dawnych prognoz dla tej spółki; jeśli zarząd lub wyniki mówią co innego, wpisz wartość skorygowaną i wyjaśnij w "korekta_zarzadu".
-- Kwoty w milionach waluty notowań; jeśli źródła podają tylko zysk skorygowany (non-GAAP), napisz to w "zrodlo".
+- Kwoty w milionach waluty notowań; jeśli źródła podają tylko zysk skorygowany (non-GAAP), podaj go i napisz to w "zrodlo" — nie zostawiaj null tylko z tego powodu.
+- Jeśli konsensus podaje tylko prognozę EPS, wpisz ją w "eps_nastepny_rok" (na akcję, w walucie notowań) i obecną liczbę akcji w "akcje_mln"; "zysk_netto_nastepny_rok_mln" = EPS × liczba akcji (to przeliczenie, a nie liczenie prognozy z historii).
 - Dodaj długoterminowe tempo wzrostu zysku netto (3–5 lat) oraz szanse i zagrożenia z rekomendacji.
 - Bez cen docelowych i zaleceń „kupuj / trzymaj / sprzedaj” — ta metoda ich nie używa. Brak rekomendacji i prognozy zarządu → liczby null i "brak prognozy" w "zrodlo"; nie licz prognozy sam z historii.
 
@@ -489,7 +493,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "wynik_faktyczny": "co wyszło (liczba, okres)", "czy_dowiezione": "tak | nie | w toku"}],
   "dowozi_zapowiedzi": {"ocena": "tak | częściowo | nie | nie wiem", "kwartaly_ponizej": 0, "uzasadnienie": "ile z ostatnich 4 kwartałów wyraźnie poniżej zapowiedzi i dlaczego"},
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
+  "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "eps_nastepny_rok": 0, "akcje_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
   "dane_alternatywne": [{"co": "przetargi | Google Trends | opinie klientów | inne", "obserwacja": "co pokazują", "data": "RRRR-MM", "zrodlo": "link"}],
   "fakty_spoza_raportow": {"rynek": {"wielkosc_mln": 0, "waluta": "USD | PLN", "wzrost_proc_rocznie": 0, "udzial_spolki_proc": 0, "konkurenci": [{"nazwa": "…", "udzial_proc": 0}], "data": "RRRR", "zrodlo": "link"}, "klienci": {"najwiekszy_klient_proc": 0, "top10_proc": 0, "przychody_powtarzalne_proc": 0, "retencja": "…", "data": "RRRR", "zrodlo": "link"}, "zamowienia": {"wartosc_mln": 0, "zmiana_rr_proc": 0, "data": "RRRR-MM", "zrodlo": "link"}, "sila_cenowa": {"opis": "podwyżki i reakcja klientów", "data": "RRRR-MM", "zrodlo": "link"}, "zarzad": {"prezes": "…", "od_roku": "RRRR", "zalozyciel": "tak | nie", "udzial_zarzadu_proc": 0, "insiderzy_12m": "kupują | sprzedają | brak transakcji — kto, ile", "zmiany": "…", "zrodlo": "link"}, "kapital": {"emisje": "…", "przejecia": "…", "zapadalnosc_dlugu": "…", "zrodlo": "link"}, "prawne": [{"sprawa": "…", "mozliwy_wplyw": "…", "status": "…", "zrodlo": "link"}], "terminy": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}]},
   "wyjasnienia_flag": [{"flaga": "…", "wyjasnienie": "dlaczego tak jest", "ocena": "zdrowe | do sprawdzenia | groźne", "zrodla": ["…"]}]${rz ? ",\n  " + sentPola + ",\n  " + kursPola : ""}`;
@@ -814,20 +818,28 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         const lk = linkuj || ((z) => jestLink(z) ? `<a href="${esc(String(z).trim())}" target="_blank" rel="noopener noreferrer" title="${esc(String(z).trim())}">${esc(String(z).trim().replace(/^https?:\/\/(www\.)?/, "").split(/[/?#]/)[0])}</a>` : esc(z));
         const ul = (l) => l.length ? `<ul class="male">${l.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
         const OC = { tak: "zgadza się z metodą", czesciowo: "częściowo zgadza się z metodą", nie: "NIE zgadza się z metodą", nie_wiem: "nie wie" };
-        const model = (x) => `<div class="pods-m">
-            <div class="pods-g"><b>${esc(x.model)}</b>${x.sugestia ? ` <span class="pill ${SUGESTIA[x.sugestia][0]}">${esc(SUGESTIA[x.sugestia][2])}</span>` : ""}${x.pewnosc ? ` <small class="mut">pewność ${esc(({ wysoka: "wysoka", srednia: "średnia", niska: "niska" })[x.pewnosc] || x.pewnosc)}</small>` : ""}</div>
-            ${x.teza ? `<p>${esc(x.teza)}</p>` : ""}
-            <div class="dwa pods-zp"><div><b class="plus">Za</b>${ul(x.za)}</div><div><b class="minus">Przeciw</b>${ul(x.przeciw)}</div></div>
-            ${x.zgodnosc.ocena || x.zgodnosc.dlaczego ? `<p class="male"><b>Metoda z książki:</b> ${esc(OC[x.zgodnosc.ocena] || "")}${x.zgodnosc.dlaczego ? ` — ${esc(x.zgodnosc.dlaczego)}` : ""}</p>` : ""}
-            ${x.sent ? `<p class="male"><b>Fundamenty vs sentyment:</b> ${[x.sent.nast ? "nastawienie " + (NASTAWIENIE[x.sent.nast] || x.sent.nast) : "", RELACJA[x.sent.relacja] || "", x.sent.w_cenie ? "w cenie: " + ({ tak: "tak", czesciowo: "częściowo", nie: "nie" })[x.sent.w_cenie] : ""].filter(Boolean).map(esc).join(" · ")}${x.sent.opis ? `<br>${esc(x.sent.opis)}` : ""}${x.sent.zrodla.length ? ` <small class="mut">${x.sent.zrodla.map(lk).join(", ")}</small>` : ""}</p>` : ""}
-            ${x.zmieni.length ? `<p class="male" style="margin-bottom:0"><b>Co zmieni ocenę:</b></p><ul class="male" style="margin-top:2px">${x.zmieni.map((y) => `<li>${y.kiedy ? `<b>${esc(y.kiedy)}</b> ` : ""}${esc(y.co)}</li>`).join("")}</ul>` : ""}
-            ${x.rozb.length ? `<p class="male" style="margin-bottom:0"><b>⚠ Dane AI różnią się od naszych:</b></p><ul class="male" style="margin-top:2px">${x.rozb.map((y) => `<li>${esc(y.liczba)}: u nas ${esc(y.moja || "–")}, AI ${esc(y.twoja || "–")}${y.zrodlo ? ` <small class="mut">${lk(y.zrodlo)}</small>` : ""}</li>`).join("")}</ul>` : ""}
+        const PEW = { wysoka: "wysoka", srednia: "średnia", niska: "niska" };
+        const OC_KL = { tak: "dobry", czesciowo: "uwaga", nie: "zly", nie_wiem: "neutr" };
+        const NAST_KL = { pozytywne: "dobry", neutralne: "neutr", negatywne: "zly" };
+        const chip = (kl, t) => `<span class="pill ${kl}">${esc(t)}</span>`;
+        const model = (x) => {
+            const zmieni = x.zmieni.slice().sort((p, q) => String(p.kiedy || "9999").localeCompare(String(q.kiedy || "9999")));
+            const metoda = x.zgodnosc.ocena || x.zgodnosc.dlaczego ? `<div class="pods-box"><h4>Metoda z książki</h4>${x.zgodnosc.ocena ? chip(OC_KL[x.zgodnosc.ocena] || "neutr", OC[x.zgodnosc.ocena] || "") : ""}${x.zgodnosc.dlaczego ? `<p>${esc(x.zgodnosc.dlaczego)}</p>` : ""}</div>` : "";
+            const sent = x.sent ? `<div class="pods-box"><h4>Fundamenty vs sentyment</h4><div class="pods-chipy">${x.sent.nast ? chip(NAST_KL[x.sent.nast] || "neutr", "nastawienie " + (NASTAWIENIE[x.sent.nast] || x.sent.nast)) : ""}${x.sent.relacja ? chip("neutr", RELACJA[x.sent.relacja] || x.sent.relacja) : ""}${x.sent.w_cenie ? chip("neutr", "w cenie: " + (({ tak: "tak", czesciowo: "częściowo", nie: "nie" })[x.sent.w_cenie] || x.sent.w_cenie)) : ""}</div>${x.sent.opis ? `<p>${esc(x.sent.opis)}</p>` : ""}${x.sent.zrodla.length ? `<small class="mut">Źródła: ${x.sent.zrodla.map(lk).join(", ")}</small>` : ""}</div>` : "";
+            return `<div class="pods-m">
+            <div class="pods-g"><b>${esc(x.model)}</b>${x.sugestia ? ` <span class="pill ${SUGESTIA[x.sugestia][0]}">${esc(SUGESTIA[x.sugestia][2])}</span>` : ""}${x.pewnosc ? ` <small class="mut">pewność ${esc(PEW[x.pewnosc] || x.pewnosc)}</small>` : ""}</div>
+            ${x.teza ? `<p class="pods-teza">${esc(x.teza)}</p>` : ""}
+            ${x.za.length || x.przeciw.length ? `<div class="pods-zp"><div class="pods-box plus"><h4>Za</h4>${ul(x.za)}</div><div class="pods-box minus"><h4>Przeciw</h4>${ul(x.przeciw)}</div></div>` : ""}
+            ${metoda || sent ? `<div class="pods-zp">${metoda}${sent}</div>` : ""}
+            ${zmieni.length ? `<div class="pods-box"><h4>Co zmieni ocenę — na co patrzeć</h4><table class="tab-mala pods-tab"><tbody>${zmieni.map((y) => `<tr><td class="pods-kiedy">${esc(y.kiedy || "–")}</td><td>${esc(y.co)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+            ${x.rozb.length ? `<div class="pods-box minus"><h4>⚠ Dane AI różnią się od naszych</h4><table class="tab-mala pods-tab"><tbody>${x.rozb.map((y) => `<tr><td>${esc(y.liczba)}</td><td>u nas ${esc(y.moja || "–")}</td><td>AI ${esc(y.twoja || "–")}</td><td>${y.zrodlo ? `<small class="mut">${lk(y.zrodlo)}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
           </div>`;
+        };
         return `<div class="pods">
             <div class="pods-nag">${s ? `<span class="pill ${SUGESTIA[s.s][0]} duza"><i aria-hidden="true">${SUGESTIA[s.s][1]}</i>${esc(SUGESTIA[s.s][2])}</span>${s.n > 1 ? ` <small class="mut">${s.zgoda < 1 ? `spór modeli (zgoda ${Math.round(s.zgoda * 100)}%)` : `zgodnie ${s.n} modele`}</small>` : ""}` : ""}
               <small class="mut">Sugestia AI z Twoich liczb i analizy miękkiej — nie porada inwestycyjna. Nie zmienia werdyktu metody, punktów ani kolejności list.</small></div>
-            ${a.uwagi ? `<p class="male"><b>Uwagi modelu:</b> ${esc(a.uwagi)}</p>` : ""}
             ${lista.length > 1 ? lista.map((x, i) => `<details class="tabela"${i === 0 ? " open" : ""}><summary>${esc(x.model)}${x.sugestia ? " — " + esc(SUGESTIA[x.sugestia][2].toLowerCase()) : ""}</summary>${model(x)}</details>`).join("") : model(lista[0])}
+            ${a.uwagi ? `<details class="pods-uwagi"><summary>Uwagi i zastrzeżenia modelu</summary><p class="male">${esc(a.uwagi)}</p></details>` : ""}
           </div>`;
     }
 
@@ -905,7 +917,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             swot: { mocne: sw("mocne"), slabe: sw("slabe"), szanse: sw("szanse"), zagrozenia: sw("zagrozenia") },
             kpi: unikalne(ns.flatMap((n) => n.kpi)), obietnice: ns.flatMap((n) => n.obietnice).filter((p, i, a) => a.findIndex((x) => klucz(x.obietnica) === klucz(p.obietnica)) === i),
             wzrost: { ocena: wz.ocena, przychody: mediana(ns.map((n) => n.wzrost.przychody)), uzasadnienie: lista.map((o) => o.n.wzrost.uzasadnienie ? `${o.model}: ${o.n.wzrost.uzasadnienie}` : "").filter(Boolean).join(" | ") },
-            prognoza: { zysk: mediana(ns.map((n) => n.prognoza.zysk)), przychody: mediana(ns.map((n) => n.prognoza.przychody)), wzrost: mediana(ns.map((n) => n.prognoza.wzrost)),
+            prognoza: { zysk: mediana(ns.map((n) => n.prognoza.zysk)), eps: mediana(ns.map((n) => n.prognoza.eps)), zEps: ns.some((n) => n.prognoza.zEps), przychody: mediana(ns.map((n) => n.prognoza.przychody)), wzrost: mediana(ns.map((n) => n.prognoza.wzrost)),
                 rok: pierwszy((n) => n.prognoza.rok).prognoza.rok,
                 zrodlo: lista.map((o) => o.n.prognoza.zrodlo ? `${o.model}: ${o.n.prognoza.zrodlo}` : "").filter(Boolean).join(" | ") + (lista.length > 1 ? " (mediana modeli)" : ""),
                 korekta: lista.map((o) => o.n.prognoza.korekta ? `${o.model}: ${o.n.prognoza.korekta}` : "").filter(Boolean).join(" | "),
@@ -928,16 +940,16 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         nowsza wygrywa, w ai_prog najnowsza odpowiedź każdego modelu, liczby = mediana modeli. Kształt jak n.prognoza + {data, lista}. */
     function prognozaWpisu(wpis) {
         if (!wpis) return null;
-        const a = dane(wpis), gl = a && a.prognoza && (a.prognoza.zysk != null || a.prognoza.wzrost != null) ? Object.assign({ data: wpis.ai_data || "", lista: false }, a.prognoza) : null;
+        const a = dane(wpis), gl = a && a.prognoza && (a.prognoza.zysk != null || a.prognoza.wzrost != null || a.prognoza.eps != null) ? Object.assign({ data: wpis.ai_data || "", lista: false }, a.prognoza) : null;
         const naj = {};
         (wpis.ai_prog || []).forEach((e) => {
             const z = znajdzJSON(e.ai, false, "prognoza_zysku");
             if (!z) return;
             const p = prognozaZ(z.dane.prognoza_zysku);
-            if ((p.zysk != null || p.wzrost != null) && (!naj[e.model] || (e.data || "") >= naj[e.model].data)) naj[e.model] = Object.assign({ model: e.model, data: e.data || "" }, p);
+            if ((p.zysk != null || p.wzrost != null || p.eps != null) && (!naj[e.model] || (e.data || "") >= naj[e.model].data)) naj[e.model] = Object.assign({ model: e.model, data: e.data || "" }, p);
         });
         const l = Object.values(naj);
-        const lp = l.length ? { zysk: mediana(l.map((x) => x.zysk)), przychody: mediana(l.map((x) => x.przychody)), wzrost: mediana(l.map((x) => x.wzrost)), rok: (l.find((x) => x.rok) || {}).rok || "",
+        const lp = l.length ? { zysk: mediana(l.map((x) => x.zysk)), eps: mediana(l.map((x) => x.eps)), zEps: l.some((x) => x.zEps), przychody: mediana(l.map((x) => x.przychody)), wzrost: mediana(l.map((x) => x.wzrost)), rok: (l.find((x) => x.rok) || {}).rok || "",
             zrodlo: l.map((x) => `${x.model}: ${x.zrodlo || "bez źródła"}`).join(" | ") + (l.length > 1 ? " (mediana modeli)" : ""), korekta: l.map((x) => x.korekta ? `${x.model}: ${x.korekta}` : "").filter(Boolean).join(" | "),
             szanse: unikalne(l.flatMap((x) => x.szanse)).slice(0, 6), zagrozenia: unikalne(l.flatMap((x) => x.zagrozenia)).slice(0, 6), data: l.map((x) => x.data).sort().pop(), lista: true } : null;
         if (!gl) return lp;
@@ -947,13 +959,15 @@ Napisz je na końcu, gdy masz już punkty 1–6:
     /** Prognoza z rekomendacji (zebrana przez AI) jako założenia wyceny (s. 244–246): {zysk (jednostki waluty), wzrost (ułamek, obcięty
         do 0–30 % jak domyślny), zrodlo, wzrost_zrodlo}; null, gdy AI nie znalazło prognozy. `wpis` = zapis analizy spółki (fundamenta_analiza_v1). */
     const WZROST_MAX = 0.30;
-    function prognozaWyceny(wpis) {
+    function prognozaWyceny(wpis, akcje) {
         const p = prognozaWpisu(wpis);
         if (!p) return null;
+        // AI podało tylko EPS (bez liczby akcji) → zysk = EPS × obecna liczba akcji (kapitalizacja ÷ cena)
+        if ((p.zysk == null || !(p.zysk > 0)) && p.eps > 0 && akcje > 0) Object.assign(p, { zysk: p.eps * akcje / 1e6, zEps: true });
         const zr = p.zrodlo && !/^\s*(null|brak)/i.test(p.zrodlo) ? p.zrodlo : "";
         const zysk = p.zysk != null && p.zysk > 0 ? p.zysk * 1e6 : null, wzrost = p.wzrost != null ? Math.max(0, Math.min(WZROST_MAX, p.wzrost / 100)) : null;
         if (zysk == null && wzrost == null) return null;
-        const opis = `prognoza z rekomendacji zebrana przez AI${p.lista ? " (wspólny prompt krótkiej listy, " + p.data + ")" : ""}${p.rok ? " na " + p.rok : ""}${zr ? " — " + zr : ""}`;
+        const opis = `prognoza z rekomendacji zebrana przez AI${p.lista ? " (wspólny prompt krótkiej listy, " + p.data + ")" : ""}${p.rok ? " na " + p.rok : ""}${p.zEps ? ", zysk = prognoza EPS × liczba akcji" : ""}${zr ? " — " + zr : ""}`;
         return { zysk, wzrost, zrodlo: zysk != null ? opis : null, wzrost_zrodlo: wzrost != null ? "długoterminowy wzrost zysku z rekomendacji / zarządu (AI)" + (p.wzrost / 100 > WZROST_MAX ? ", obcięty do 30%" : "") : null };
     }
     /** Wyjaśnienia „co widzi rynek”: z odpowiedzi z analizą miękką i z osobnych krótkich odpowiedzi (ai_kurs); ten sam model — nowsza
@@ -1161,6 +1175,7 @@ Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk 
 ZASADY:
 - NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę.
 - Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (konsensus z Yahoo Finance, wzrost z historii) — sprawdź je, nie kopiuj.
+- Jeśli źródła podają tylko zysk skorygowany (non-GAAP), podaj go i napisz to w "zrodlo". Jeśli konsensus podaje tylko EPS, wpisz go w "eps_nastepny_rok" i liczbę akcji w "akcje_mln", a zysk = EPS × liczba akcji.
 - Jeśli dla spółki nie ma żadnej rekomendacji ani prognozy zarządu, wpisz null i "brak prognozy" w źródle — nie licz prognozy sam z historii. Nie zmyślaj liczb.
 - Każda spółka z listy musi mieć wpis, "ticker" dokładnie jak na liście.
 
@@ -1173,7 +1188,7 @@ ${ZASADY_JSON} Format:
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "data": "${dzis}",
   "spolki": [
-    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
+    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "eps_nastepny_rok": 0, "akcje_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
   ]
 }
 

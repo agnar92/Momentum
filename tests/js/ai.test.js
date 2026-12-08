@@ -481,3 +481,24 @@ test("pełna analiza: twardy raport w prompcie, pole podsumowanie, sugestia zbio
     assert.strictEqual(AI.sugestia(AI.dane({ ai: "```json\n" + JSON.stringify(JSON_AI) + "\n```" })), null);
     assert.strictEqual(AI.dane({ ai: odp("A", "dobra inwestycja | obserwuj | raczej nie", "wysoka") }).podsumowanie.length, 0);
 });
+
+test("prognoza tylko z EPS: zysk = EPS × liczba akcji (z odpowiedzi albo z kapitalizacji ÷ cena); same przychody → brak wyceny", () => {
+    const AI = require("../../docs/js/ai.js");
+    const w = (p) => ({ ai: JSON.stringify({ oceny: {}, prognoza_zysku: Object.assign({ zrodlo: "konsensus" }, p) }), ai_model: "A", ai_data: "2026-12-08" });
+    assert.equal(AI.prognozaWyceny(w({ eps_nastepny_rok: 2, akcje_mln: 100 })).zysk, 200e6);
+    const x = AI.prognozaWyceny(w({ eps_nastepny_rok: 19.27 }), 4.7e9);
+    assert.ok(Math.abs(x.zysk - 19.27 * 4.7e9) < 1);
+    assert.ok(x.zrodlo.includes("EPS × liczba akcji"));
+    assert.equal(AI.prognozaWyceny(w({ eps_nastepny_rok: 19.27 })), null);   // bez liczby akcji nie da się przeliczyć
+    assert.equal(AI.prognozaWyceny(w({ przychody_nastepny_rok_mln: 174450 })), null);
+    assert.ok(AI.prompt("x").includes('"eps_nastepny_rok"'));
+});
+
+test("podsumowanie: teza wyróżniona, co zmieni ocenę posortowane po dacie, uwagi modelu zwinięte", () => {
+    const AI = require("../../docs/js/ai.js");
+    const a = AI.dane({ ai: JSON.stringify({ oceny: {}, podsumowanie: { sugestia: "obserwuj", pewnosc: "wysoka", teza: "T", za: ["a"], przeciw: ["b"], co_zmieni_ocene: [{ co: "później", kiedy: "2027-06" }, { co: "wcześniej", kiedy: "2026-12" }] }, uwagi: "U" }), ai_model: "GPT", ai_data: "2026-12-08" });
+    const h = AI.podsumowanieHTML(a, (x) => String(x));
+    assert.ok(h.includes('class="pods-teza"'));
+    assert.ok(h.indexOf("wcześniej") < h.indexOf("później"));
+    assert.ok(/<details class="pods-uwagi">[^]*U/.test(h));
+});

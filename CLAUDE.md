@@ -437,3 +437,9 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   per ticker (periods ± 20 days, null never erases a number) → `RAPORT.normalizuj` / `RAPORT.karta` → SILNIK statuses; `przebieg` = czeka / odpada /
   przeszla per stage, `lejek` counts, `paczka` = next waiting tickers (with known FY ends). Storage `fundamenta_awaryjny_v1` {USA | GPW: {odp: [{etap,
   model, data, tekst}], reczne}}, kopia merge `polaczAwaryjny`. Data collection only: never mixed into the main scanner; verdict pill with „*”.
+- Forecast from EPS (user, Dec 2026, AVGO: the model gave only revenue and EPS, „Użyj w wycenie” did nothing, step 7 said to run the AI analysis
+  although it existed): `prognoza_zysku` also has `eps_nastepny_rok` + `akcje_mln`; the prompts ask for zysk = EPS × shares when the consensus gives
+  only EPS and for non-GAAP figures instead of null (noted in zrodlo); `prognozaZ` computes it (`zEps`), `AI.prognozaWyceny(wpis, akcje)` falls back to
+  EPS × current shares (card: mcap ÷ price, scanner: mc ÷ cena); the card button shows only when there is a profit or growth to use, otherwise
+  an explanation; `#w-bez` says the AI analysis gave no profit forecast when one exists. `AI.podsumowanieHTML` layout: teza box, Za / Przeciw and
+  Metoda / Sentyment as `.pods-box` pairs, „Co zmieni ocenę” table sorted by date, model `uwagi` collapsed at the bottom.

@@ -58,7 +58,7 @@
         if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
         Object.assign(r, r.w0, { wAI: false });
         if (r.ai) return;
-        const p = AI.prognozaWyceny(analizy[rynek + ":" + r.t]);
+        const p = AI.prognozaWyceny(analizy[rynek + ":" + r.t], r.mc && r.cena ? r.mc / r.cena : null);
         if (!p || !r.mc) return;
         const zysk = p.zysk != null ? p.zysk : r.w0.cz > 0 ? r.mc / r.w0.cz : null, wz = p.wzrost != null ? p.wzrost : r.w0.wz;
         const w = M.wycena(r.mc, zysk, wz, r.cena);
