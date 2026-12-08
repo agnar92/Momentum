@@ -559,35 +559,54 @@
         const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly };
         const k = M.krotka(r), brak = M.KROTKA.filter((x) => !k[x.k]);
         return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
-          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży. Przeanalizuj biznes i ryzyka (kroki 5–6)."} Krótka lista to nasze zawężenie (ostrzejsze niż książka: przychody 5 z 5 lat i rosnąca marża odsiewają) — spółka spoza niej może nadal spełniać metodę.</span></div>`;
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "wszystkie warunki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6)."} <span class="krotka-uw" title="Krótka lista to nasze zawężenie (ostrzejsze niż książka: przychody 5 z 5 lat i rosnąca marża odsiewają) — spółka spoza niej może nadal spełniać metodę.">ⓘ nasze zawężenie</span></span></div>`;
     }
+    // Układ karty (użytkownik, grudzień 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej stronie, a po prawej wszystkie szczegółowe
+    // analizy”): lewy panel przyklejony przy przewijaniu (na telefonie i węższym ekranie — na górze), w nim werdykt, przyciski, liczby i mapa kroków.
+    const MAPA_ST = { dobry: "spełnione", uwaga: "częściowo", zly: "nie spełnia", brak: "brak danych", neutr: "do oceny" };
     function naglowek() {
-        const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik;
+        const m = K.m, wd = WERDYKT[O.werdykt], s = stanWyceny(), w = s.wynik, stM = stanMiekki();
         const kroki = [["Skaner", O.skaner_ok === 4 ? "dobry" : O.skaner_ok === 3 ? "uwaga" : "zly"],
             ["Historia", ikona(zbiorczy(O.historia.slice(0, 3).map((c) => c.s))).k],
             ["Sprawozdania", O.sprawozdania ? ikona(zbiorczy(O.sprawozdania.kontrole.map((c) => c.s))).k : "brak"], ["Kurs", ikona(O.historia[3].s).k],
-            ["Biznes", stanMiekki().s === "ok" ? (stanMiekki().czeka ? "uwaga" : "dobry") : stanMiekki().s === "stara" ? "uwaga" : "neutr"], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
+            ["Biznes", stM.s === "ok" ? (stM.czeka ? "uwaga" : "dobry") : stM.s === "stara" ? "uwaga" : "neutr"], ["Ryzyka", "neutr"], ["Wycena", w ? WYCENA[w.etykieta].k : "brak"], ["Sprzedaż", O.sygnaly ? "zly" : "dobry"]];
+        const opisKroku = (i, k) => i === 4 ? (stM.s === "ok" ? (stM.czeka ? `${stM.czeka} pytań do decyzji` : "rozstrzygnięte") : stM.s === "stara" ? "do odświeżenia" : "brak analizy")
+            : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase() : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
         const pf = load(KEY_PF, { pozycje: [] }), wPf = (pf.pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
         const obs = load(KEY_OBS, []), wObs = obs.includes(ID);
         let zdanie = wd.o;
         if (O.werdykt === "spelnia" && w) zdanie = `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase()} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).`;
-        return `<section class="karta">
-          <div class="hero"><div><small>${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small><h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
-            <div class="mut">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div></div>
-            <div style="text-align:right">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, wd.t).replace('class="pill', 'class="pill duza')}
-              <div style="margin-top:6px"><a href="#k4" id="miekka-nag">${AI.znacznik(stanMiekki(), esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
-              <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div></div></div>
-          <p style="margin-top:14px;font-size:16px">${esc(zdanie)}</p>
+        return `<aside class="bok"><section class="karta bok-karta">
+          <small class="mut">${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small>
+          <h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
+          <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div>
+          <div class="bok-wd">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, wd.t).replace('class="pill', 'class="pill duza')}</div>
+          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
+          <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>
+          <p class="bok-zdanie">${esc(zdanie)}</p>
           <div class="liczby">
             <div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
             <div class="liczba"><small>Kapitalizacja</small><b>${kwota(m.mcap, WAL)}</b></div>
             <div class="liczba"><small>C/Z do prognozy</small><b>${w ? num(w.cz, 1) : "–"}</b></div>
-            <div class="liczba"><small>Wzrost zysku (założenie)</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
+            <div class="liczba"><small>Wzrost zysku</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
             <div class="liczba"><small>Zwrot z zysków</small><b>${w && w.zwrot_lat ? w.zwrot_lat + ". rok" : "–"}</b></div>
+            <div class="liczba"><small>Kurs 12 m</small><b class="${ok(O.kurs && O.kurs.r1) ? (O.kurs.r1 >= 0 ? "plus" : "minus") : ""}">${ok(O.kurs && O.kurs.r1) ? pct(O.kurs.r1, 0) : "–"}</b></div>
           </div>
           ${krotkaHTML(w)}
-          <nav class="mapa" aria-label="Kroki analizy">${kroki.map(([n, k], i) => `<a href="#${["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]}"><span class="nr ${k}">${i + 1}</span><br>${n}</a>`).join("")}</nav>
-        </section>`;
+          <nav class="mapa" aria-label="Kroki analizy">
+            <a href="#zbierz" class="mapa-ai"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
+            ${kroki.map(([n, k], i) => `<a href="#${["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]}"><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`).join("")}
+          </nav>
+        </section></aside>`;
+    }
+    // podświetlenie kroku, który właśnie czytasz (lewy panel)
+    function sledzKroki() {
+        const linki = [...document.querySelectorAll(".bok .mapa a")];
+        if (!("IntersectionObserver" in window) || !linki.length) return;
+        const io = new window.IntersectionObserver((wpisy) => {
+            wpisy.filter((e) => e.isIntersecting).forEach((e) => linki.forEach((a) => a.classList.toggle("akt", a.getAttribute("href") === "#" + e.target.id)));
+        }, { rootMargin: "-30% 0px -60% 0px" });
+        linki.forEach((a) => { const el = document.getElementById(a.getAttribute("href").slice(1)); if (el) io.observe(el); });
     }
 
     function podlacz() {
@@ -806,8 +825,8 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = naglowek() + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
-            + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div>';
-        podlacz(); podlaczUzup(); rysujWycene();
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+            + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
+        podlacz(); podlaczUzup(); rysujWycene(); sledzKroki();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();

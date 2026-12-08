@@ -393,4 +393,8 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
 - Forecast prompt packages (`kandydaciPrognoz`): one share class per company name (GOOG / GOOGL → larger mcap) BEFORE the „pomiń” filter; order by
   krótka lista and points computed WITHOUT the AI forecasts (`bezAI` = w0 et / sp / sz), then ticker — saving a package never reshuffles the rest; with
   „pomiń” (default) the saved stocks drop out and package 1 shows the next ones.
+- Card layout (user, Dec 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej, a po prawej wszystkie szczegółowe analizy”): `.uklad` =
+  sticky left `aside.bok` (`naglowek()`: name, verdict, soft / risk markers, Obserwuj / Do portfela, summary sentence, 6 key numbers, short krótka box,
+  vertical step map with a status line per step + „Zbierz dane z AI”, current step highlighted by `sledzKroki` / IntersectionObserver) and `.tresc`
+  with #zbierz and steps; ≤ 1100 px the panel sits on top (map 3 / 2 columns); spolka.html has `body.szeroki`.
 - The book method itself was never backtested (126 research stages tested other rules); a point-in-time test needs /home/user/ndx data.
