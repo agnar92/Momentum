@@ -60,25 +60,30 @@
         return out;
     }
 
-    // --- krótka lista (s. 221–251): spośród „spełnia” zostają spółki najbliższe ideałowi z książki ---
+    // --- krótka lista = wszystkie mierzalne wytyczne z książki (s. 221–266), krok po kroku; reszta (biznes, ryzyka) → analiza miękka z AI.
+    // Użytkownik, grudzień 2026: odsiewają dług i płynność (autor podaje liczby), CFO zostaje flagą do sprawdzenia przez AI („nie musi od razu
+    // oznaczać problemów, ale warto sprawdzić”, s. 262); wycena odsiewa tylko „kosmicznie” drogie („za jakość trzeba płacić”, s. 223, 233, 248);
+    // przychody rok po roku 5 z 5 („najlepiej”, s. 221) = punkt w rankingu, nie filtr.
     const KROTKA = [
         { k: "spelnia", n: "Spełnia metodę", z: "skaner 4/4, regularny wzrost przychodów i EBIT, kurs w długim trendzie (s. 221–228)" },
-        { k: "rok_po_roku", n: "Przychody rosły rok po roku (5 z 5 lat)", z: "„Najlepiej, żeby przychody rosły rok po roku” (s. 221)" },
         { k: "dzwignia", n: "Dźwignia operacyjna — marża operacyjna rośnie", z: "s. 222 i 242" },
-        { k: "wycena", n: "Wycena co najmniej odpowiednia", z: "wzrost zysku ≥ ok. C/Z (s. 246); „nie kupić ich kosmicznie drogo” (s. 237, 248)" },
-        { k: "bez_sygnalu", n: "Brak sygnału sprzedaży", z: "wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 249–251)" },
+        { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265)" },
+        { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266)" },
+        { k: "dowozi", n: "Wyniki dowożone (nie 3–4 słabsze kwartały)", z: "„od trzech czy czterech kwartałów nasza spółka zdecydowanie nie dowozi” (s. 236, 249–250)" },
+        { k: "bez_przewart", n: "Wycena nie wyprzedza wartości o lata", z: "„kosmicznie wysoka cena” — wycena o kilka lat przed wartością nawet w optymistycznym scenariuszu (s. 248, 250)" },
     ];
-    const WYCENA_OK = ["bardzo_tanio", "atrakcyjnie", "odpowiednio"];
     function lataWzrostu(wart) {
         let w = 0, n = 0;
         for (let i = 1; i < (wart || []).length; i++) if (ok(wart[i - 1]) && ok(wart[i])) { n++; if (wart[i] > wart[i - 1]) w++; }
         return [w, n];
     }
-    // r: wiersz listy (wd, wr, h, et, sp) — zwraca { warunek: true/false }
+    // przychody rosły rok po roku w każdym z 5 lat — ideał z s. 221, punkt w rankingu
+    function rokPoRoku(r) { const [w, n] = lataWzrostu((r.wr || []).slice(-6)); return n >= 5 && w === n; }
+    // r: wiersz listy (wd, h, fz, sz, sp) — zwraca { warunek: true/false }; „brak danych” i „nie dotyczy” nie odsiewają
     function krotka(r, wd) {
-        const [w, n] = lataWzrostu((r.wr || []).slice(-6));
-        return { spelnia: (wd || r.wd) === "spelnia", rok_po_roku: n >= 5 && w === n, dzwignia: (r.h || [])[2] === "ok",
-            wycena: WYCENA_OK.includes(r.et), bez_sygnalu: !r.sp };
+        const fz = r.fz || [], sz = Array.isArray(r.sz) ? r.sz : null;
+        return { spelnia: (wd || r.wd) === "spelnia", dzwignia: (r.h || [])[2] === "ok", dlug: fz[3] !== "nie", plynnosc: fz[4] !== "nie",
+            dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
     }
     const naKrotkiej = (r, wd) => Object.values(krotka(r, wd)).every(Boolean);
     // Ile warunków metody spółka spełnia — do kolejności „od najlepszej do najgorszej”: liczymy warunki z książki
@@ -88,7 +93,7 @@
     const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
-        return suma(sk || r.sk) + suma(r.h) + ((kl || krotka(r)).rok_po_roku ? 1 : 0) + suma((r.fz || []).slice(0, 6))
+        return suma(sk || r.sk) + suma(r.h) + (rokPoRoku(r) ? 1 : 0) + suma((r.fz || []).slice(0, 6))
             + (r.sz ? suma(r.sz) : Math.max(0, 2 - (r.sp || 0)));   // sygnały sprzedaży: „nie dotyczy” (ok) = 1, sygnał lub brak danych = 0
     }
 
@@ -170,7 +175,7 @@
           <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

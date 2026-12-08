@@ -149,14 +149,19 @@ def test_rachunek_zyskow_ostatni_rok():
     assert r["koszty"] == 130 and r["finanse_podatek"] == 10
 
 
-def test_krotka_lista_synektik_s238():
-    # przychody Synektiku 2020–2025 (s. 238): 125,4 → 681,6 — rosły rok po roku
-    w = dict(wd="spelnia", wr=[125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h=["ok", "ok", "ok", "ok"], et="atrakcyjnie", sp=0)
-    assert all(M.krotka(w).values())
-    assert not M.krotka(dict(w, wr=[134.8, 125.4, 128.6, 166.9, 446.9, 624.1]))["rok_po_roku"]   # spadek 2019→2020
-    assert not M.krotka(dict(w, et="raczej_drogo"))["wycena"]
-    assert not M.krotka(dict(w, sp=1))["bez_sygnalu"]
-    assert not M.krotka(dict(w, wr=[446.9, 624.1, 681.6]))["rok_po_roku"]   # za krótka historia
+def test_krotka_lista_wytyczne_z_ksiazki():
+    # Synektik (s. 238): spełnia, marża rośnie; CFO poniżej zysku to tylko flaga dla AI — nie odsiewa
+    w = dict(wd="spelnia", wr=[125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h=["ok", "ok", "ok", "ok"], et="raczej_drogo", sp=0,
+             fz=["nie", "nie", "ok", "czesc", "ok", "ok"], sz=["ok", "ok"])
+    assert all(M.krotka(w).values())                                   # „raczej drogo” nie odsiewa — za jakość trzeba płacić (s. 223)
+    assert M.rok_po_roku(w) and not M.rok_po_roku(dict(w, wr=[134.8, 125.4, 128.6, 166.9, 446.9, 624.1]))
+    assert not M.krotka(dict(w, fz=["ok", "ok", "ok", "nie", "ok", "ok"]))["dlug"]
+    assert not M.krotka(dict(w, fz=["ok", "ok", "ok", "ok", "nie", "ok"]))["plynnosc"]
+    assert M.krotka(dict(w, fz=["ok", "ok", "ok", "nd", "nd", "ok"]))["dlug"]   # spółki finansowe: nie dotyczy
+    assert not M.krotka(dict(w, sz=["nie", "ok"]))["dowozi"]
+    assert not M.krotka(dict(w, sz=["ok", "nie"]))["bez_przewart"]
+    assert not M.krotka(dict(w, h=["ok", "ok", "czesc", "ok"]))["dzwignia"]
+    assert [k for k, _ in M.KROTKA] == ["spelnia", "dzwignia", "dlug", "plynnosc", "dowozi", "bez_przewart"]
 
 
 def test_krotka_lista_jedna_klasa_akcji():

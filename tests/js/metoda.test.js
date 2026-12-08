@@ -35,15 +35,18 @@ test("formatowanie po polsku", () => {
     assert.strictEqual(M.pct(0.07), "+7,0%");
 });
 
-test("krótka lista: Synektik s. 238, te same warunki co w Pythonie", () => {
-    const w = { wd: "spelnia", wr: [125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h: ["ok", "ok", "ok", "ok"], et: "atrakcyjnie", sp: 0 };
+test("krótka lista: mierzalne wytyczne z książki, te same warunki co w Pythonie", () => {
+    const w = { wd: "spelnia", wr: [125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h: ["ok", "ok", "ok", "ok"], et: "raczej_drogo", sp: 0,
+        fz: ["nie", "nie", "ok", "czesc", "ok", "ok"], sz: ["ok", "ok"] };
     assert.ok(M.naKrotkiej(w));
-    assert.strictEqual(M.krotka({ ...w, wr: [134.8, 125.4, 128.6, 166.9, 446.9, 624.1] }).rok_po_roku, false);
-    assert.strictEqual(M.krotka({ ...w, et: "raczej_drogo" }).wycena, false);
-    assert.strictEqual(M.krotka({ ...w, sp: 1 }).bez_sygnalu, false);
-    assert.strictEqual(M.krotka({ ...w, wd: "obserwuj" }).spelnia, false);
+    assert.strictEqual(M.rokPoRoku({ ...w, wr: [134.8, 125.4, 128.6, 166.9, 446.9, 624.1] }), false);
+    assert.strictEqual(M.krotka({ ...w, fz: ["ok", "ok", "ok", "nie", "ok", "ok"] }).dlug, false);
+    assert.strictEqual(M.krotka({ ...w, fz: ["ok", "ok", "ok", "ok", "nie", "ok"] }).plynnosc, false);
+    assert.strictEqual(M.krotka({ ...w, fz: ["ok", "ok", "ok", "nd", "nd", "ok"] }).dlug, true);
+    assert.strictEqual(M.krotka({ ...w, sz: ["nie", "ok"] }).dowozi, false);
+    assert.strictEqual(M.krotka({ ...w, sz: ["ok", "nie"] }).bez_przewart, false);
     assert.strictEqual(M.krotka(w, "obserwuj").spelnia, false);
-    assert.deepStrictEqual(M.KROTKA.map((x) => x.k), ["spelnia", "rok_po_roku", "dzwignia", "wycena", "bez_sygnalu"]);
+    assert.deepStrictEqual(M.KROTKA.map((x) => x.k), ["spelnia", "dzwignia", "dlug", "plynnosc", "dowozi", "bez_przewart"]);
 });
 
 test("punkty: ✓ = 1, ◐ = ½, ✕ = 0, sygnał sprzedaży odejmuje punkt", () => {

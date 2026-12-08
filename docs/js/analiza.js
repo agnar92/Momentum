@@ -562,10 +562,13 @@
     // ---------- nagłówek i podsumowanie ----------
     // krótka lista (s. 221–251) — te same warunki co w skanerze; wycena z Twoimi założeniami z kroku 7
     function krotkaHTML(w) {
-        const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly };
+        const sz = (O.sprzedaz || []).map((c) => c.s);
+        if (w && sz.length > 1) sz[1] = w.wyprzedza_lat == null ? "brak" : w.wyprzedza_lat >= M.LATA_WYPRZEDZENIA ? "nie" : "ok";   // Twoja wycena z kroku 7
+        const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly,
+            fz: ((O.sprawozdania && O.sprawozdania.kontrole) || []).map((c) => c.s), sz };
         const k = M.krotka(r), brak = M.KROTKA.filter((x) => !k[x.k]);
         return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
-          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "wszystkie warunki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6)."} <span class="krotka-uw" title="Krótka lista to nasze zawężenie (ostrzejsze niż książka: przychody 5 z 5 lat i rosnąca marża odsiewają) — spółka spoza niej może nadal spełniać metodę.">ⓘ nasze zawężenie</span></span></div>`;
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6)."} <span class="krotka-uw" title="Krótka lista = wszystkie mierzalne wytyczne z książki (s. 221–266) po kolei: spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata. CFO poniżej zysku nie odsiewa — to pytanie do AI („warto sprawdzić”, s. 262).">ⓘ wytyczne z książki</span></span></div>`;
     }
     // Układ karty (użytkownik, grudzień 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej stronie, a po prawej wszystkie szczegółowe
     // analizy”): lewy panel przyklejony przy przewijaniu (na telefonie i węższym ekranie — na górze), w nim werdykt, przyciski, liczby i mapa kroków.

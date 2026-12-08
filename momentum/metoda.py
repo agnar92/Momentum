@@ -821,22 +821,31 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
                 ruch=ruch(karta, k, kw))
 
 
-KROTKA = (  # krótka lista (s. 221–251) — kolejność i nazwy jak w JS M.KROTKA
+KROTKA = (  # krótka lista = mierzalne wytyczne z książki (s. 221–266) — kolejność i nazwy jak w JS M.KROTKA
     ("spelnia", "Spełnia metodę"),
-    ("rok_po_roku", "Przychody rosły rok po roku (5 z 5 lat)"),
     ("dzwignia", "Dźwignia operacyjna — marża operacyjna rośnie"),
-    ("wycena", "Wycena co najmniej odpowiednia"),
-    ("bez_sygnalu", "Brak sygnału sprzedaży"),
+    ("dlug", "Zobowiązania poniżej 2× kapitału własnego"),
+    ("plynnosc", "Płynność bieżąca powyżej 1"),
+    ("dowozi", "Wyniki dowożone (nie 3–4 słabsze kwartały)"),
+    ("bez_przewart", "Wycena nie wyprzedza wartości o lata"),
 )
-WYCENA_OK = ("bardzo_tanio", "atrakcyjnie", "odpowiednio")
+
+
+def rok_po_roku(wiersz):
+    """Przychody rosły w każdym z 5 lat (s. 221 „najlepiej”) — punkt w rankingu, nie filtr."""
+    w, n = _lata_wzrostu((wiersz.get("wr") or [])[-6:])
+    return n >= 5 and w == n
 
 
 def krotka(wiersz):
-    """Warunki krótkiej listy dla wiersza listy (wd, wr, h, et, sp): {klucz: bool}."""
-    w, n = _lata_wzrostu((wiersz.get("wr") or [])[-6:])
-    h = wiersz.get("h") or []
-    return dict(spelnia=wiersz.get("wd") == "spelnia", rok_po_roku=n >= 5 and w == n, dzwignia=len(h) > 2 and h[2] == "ok",
-                wycena=wiersz.get("et") in WYCENA_OK, bez_sygnalu=not wiersz.get("sp"))
+    """Warunki krótkiej listy dla wiersza listy (wd, h, fz, sz, sp): {klucz: bool}. „brak” i „nd” nie odsiewają;
+    CFO (zysk w gotówce, CFO rośnie) to flagi do sprawdzenia przez AI, wycena odsiewa tylko przewartościowanie (użytkownik, grudzień 2026)."""
+    h, fz, sz = wiersz.get("h") or [], wiersz.get("fz") or [], wiersz.get("sz")
+    fz = list(fz) + [None] * 6
+    sygn = not wiersz.get("sp")
+    return dict(spelnia=wiersz.get("wd") == "spelnia", dzwignia=len(h) > 2 and h[2] == "ok",
+                dlug=fz[3] != "nie", plynnosc=fz[4] != "nie",
+                dowozi=sz[0] != "nie" if sz else sygn, bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
 
 
 def wiersz_listy(karta, o, rynek):
