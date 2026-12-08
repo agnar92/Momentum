@@ -17,7 +17,7 @@
   <div class="hero-sk">
     <div>
       <h1>Skaner spółek</h1>
-      <p class="mut" style="max-width:640px">Krok 1 metody: cztery proste warunki odsiewają słabe firmy. Spółki, które przejdą skaner, sprawdzamy dalej — historię wyników, trend kursu, biznes, wycenę i sygnały sprzedaży. Kliknij spółkę, aby zobaczyć pełną analizę krok po kroku.</p>
+      <p class="mut" style="max-width:100%">Krok 1 metody: cztery proste warunki odsiewają słabe firmy. Spółki, które przejdą skaner, sprawdzamy dalej — historię wyników, trend kursu, biznes, wycenę i sygnały sprzedaży. Kliknij spółkę, aby zobaczyć pełną analizę krok po kroku.</p>
     </div>
     <div style="text-align:right">
       <div class="przelacznik" role="tablist" aria-label="Rynek"><button data-r="GPW" role="tab">GPW</button><button data-r="USA" role="tab">USA</button></div>
@@ -30,13 +30,13 @@
     <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
     <div class="lejek" id="lejek" aria-label="Ile spółek przechodzi kolejne warunki"></div>
     <h3 style="margin:18px 0 0">Krótka lista — od „spełnia metodę” do spółek, które warto przeanalizować najpierw</h3>
-    <p class="mut male" style="max-width:760px;margin:4px 0 0">Te same zasady z książki, tylko w wersji „idealnej”: przychody rosły <b>rok po roku</b> (s. 221), rośnie marża operacyjna (dźwignia, s. 222), wycena co najmniej odpowiednia — wzrost zysku ≥ ok. C/Z, „nie kupić ich kosmicznie drogo” (s. 237, 246) — i brak sygnału sprzedaży (s. 249–251). Na liście kolejność od najlepszej do najgorszej: najpierw najwięcej spełnionych warunków (kolumna „Warunki”), przy równej liczbie — lepsza wycena (etykieta, potem wzrost ÷ C/Z). Biznes i ryzyka (kroki 5–6) oceniasz już sam — autor trzyma 12–15 spółek. <b>Uwaga:</b> to nasze zawężenie, nie osobny etap z książki — „rok po roku” (u autora „najlepiej”) i rosnąca marża (u autora jedna z cech) u nas odsiewają, więc lista jest ostrzejsza niż książka.</p>
+    <p class="mut male" style="max-width:100%;margin:4px 0 0">Te same zasady z książki, tylko w wersji „idealnej”: przychody rosły <b>rok po roku</b> (s. 221), rośnie marża operacyjna (dźwignia, s. 222), wycena co najmniej odpowiednia — wzrost zysku ≥ ok. C/Z, „nie kupić ich kosmicznie drogo” (s. 237, 246) — i brak sygnału sprzedaży (s. 249–251). Na liście kolejność od najlepszej do najgorszej: najpierw najwięcej spełnionych warunków (kolumna „Warunki”), przy równej liczbie — lepsza wycena (etykieta, potem wzrost ÷ C/Z). Biznes i ryzyka (kroki 5–6) oceniasz już sam — autor trzyma 12–15 spółek. <b>Uwaga:</b> to nasze zawężenie, nie osobny etap z książki — „rok po roku” (u autora „najlepiej”) i rosnąca marża (u autora jedna z cech) u nas odsiewają, więc lista jest ostrzejsza niż książka.</p>
     <div class="lejek" id="lejek2" aria-label="Od spełniających metodę do krótkiej listy"></div>
     <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
   </details>
   <details id="prog" class="porow">
     <summary><b>Prognozy zysku z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt, wynik od razu w wycenie</span> <span id="prog-stan"></span></summary>
-    <p class="mut male" style="max-width:760px">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje konsensus z Yahoo Finance (USA) albo zysk z 4 kwartałów (GPW) — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
+    <p class="mut male" style="max-width:100%">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje konsensus z Yahoo Finance (USA) albo zysk z 4 kwartałów (GPW) — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
     <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy lub z aktualną analizą miękką (ma już prognozę)</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
     <div class="prompt-box"><pre id="prog-prompt"></pre><button class="glowny" id="prog-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="prog-odp">Wklej odpowiedź AI (JSON):</label>
@@ -56,7 +56,7 @@
   <div id="zmiany" class="zmiany" hidden></div>
   <div id="potw" hidden>
     <h3 style="margin:6px 0 0">✓ Potwierdzone przez AI — ranking: warunki metody + ocena miękka</h3>
-    <p class="mut male" style="max-width:760px;margin:4px 0 8px">Spółki z aktualną analizą miękką (z tego kwartału), bez względu na filtr werdyktu. „Razem” = spełnione warunki metody (z 17) + ocena miękka z 10 pytań kroku 5 — Twoje decyzje ✓ / ✕ zastępują odpowiedź AI. Przy równej sumie wyżej lepsza wycena. Po nowym raporcie kwartalnym spółka wraca do niepotwierdzonych, dopóki nie odświeżysz analizy.</p>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki z aktualną analizą miękką (z tego kwartału), bez względu na filtr werdyktu. „Razem” = spełnione warunki metody (z 17) + ocena miękka z 10 pytań kroku 5 — Twoje decyzje ✓ / ✕ zastępują odpowiedź AI. Przy równej sumie wyżej lepsza wycena. Po nowym raporcie kwartalnym spółka wraca do niepotwierdzonych, dopóki nie odświeżysz analizy.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
         <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
@@ -67,12 +67,12 @@
     </table></div>
     <details id="porow" class="porow">
       <summary><b>Rekomendacja: w co inwestować z potwierdzonych</b> <span class="mut male">— z naszych liczb i korelacji kursów (tylko podpowiedź)</span> <span id="porow-stan"></span></summary>
-      <p class="mut male" style="max-width:760px">Reguły bez AI dla spółek z listy powyżej (z bieżącymi filtrami), w kolejności listy: sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio” bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak spółka wyżej (korelacja tygodniowych zmian z 2 lat ≥ 0,7) → obserwuj; reszta → obserwuj. Reguły są nasze, nie z książki. To rekomendacja, nie przymus — nie zmienia werdyktu, punktów ani kolejności listy; liczby spółek i wielkości pozycji nie proponujemy.</p>
+      <p class="mut male" style="max-width:100%">Reguły bez AI dla spółek z listy powyżej (z bieżącymi filtrami), w kolejności listy: sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio” bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak spółka wyżej (korelacja tygodniowych zmian z 2 lat ≥ 0,7) → obserwuj; reszta → obserwuj. Reguły są nasze, nie z książki. To rekomendacja, nie przymus — nie zmienia werdyktu, punktów ani kolejności listy; liczby spółek i wielkości pozycji nie proponujemy.</p>
       <p class="male" id="porow-kor"></p>
       <div id="porow-reguly"></div>
       <details class="porow-ai">
         <summary><b>Alternatywa: zapytaj AI</b> <span class="mut male">— do porównania z regułami</span></summary>
-        <p class="mut male" style="max-width:760px">Jeden krótki prompt z tymi samymi liczbami (warunki metody, Twoja ocena miękka, wycena, wzrost, sygnały, ryzyka, korelacja). AI odpowiada tylko: inwestuj / obserwuj / pomiń, kolejność i jedno zdanie dlaczego.</p>
+        <p class="mut male" style="max-width:100%">Jeden krótki prompt z tymi samymi liczbami (warunki metody, Twoja ocena miękka, wycena, wzrost, sygnały, ryzyka, korelacja). AI odpowiada tylko: inwestuj / obserwuj / pomiń, kolejność i jedno zdanie dlaczego.</p>
         <div class="prompt-box"><pre id="porow-prompt"></pre><button class="glowny" id="porow-kopiuj">Kopiuj prompt</button></div>
         <label class="male" for="porow-odp">Wklej odpowiedź AI (JSON):</label>
         <textarea id="porow-odp" rows="5" style="width:100%"></textarea>
@@ -84,7 +84,7 @@
   </div>
   <div id="spoza" hidden>
     <h3 style="margin:6px 0 0">Spoza listy — raporty z AI <span class="ai-zn">dane z AI</span></h3>
-    <p class="mut male" style="max-width:760px;margin:4px 0 8px">Spółki, których nie ma w naszych danych, przeanalizowane w zakładce <a href="przeglad.html">Analiza</a>: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki, których nie ma w naszych danych, przeanalizowane w zakładce <a href="przeglad.html">Analiza</a>: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
         <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
