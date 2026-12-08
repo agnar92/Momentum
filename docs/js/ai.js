@@ -279,6 +279,51 @@
         if (v && typeof v === "object") { const o = {}; Object.entries(v).forEach(([k, x]) => { o[FAKTY_POLA[k] || k] = faktyEtykiety(x); }); return o; }
         return v;
     }
+    /** Widok faktów spoza raportów: kafelek na sekcję — liczby jako krótkie „chipy” (kwoty w mln / mld z walutą, % z opisem),
+        konkurenci w jednym wierszu, opisy jako tekst, listy (sprawy, terminy) jako punkty, data i źródła (domena) w stopce. */
+    function faktyHTML(f, esc) {
+        if (!f) return "";
+        const pl = (v, d) => Number(v).toLocaleString("pl-PL", { maximumFractionDigits: d });
+        const kwota = (mln, wal) => { const v = liczbaT(mln); if (v == null) return ""; const w = wal && !/\|/.test(wal) ? " " + wal : "";
+            return Math.abs(v) >= 1000 ? `${pl(v / 1000, 1)} mld${w}` : `${pl(v, v < 10 ? 1 : 0)} mln${w}`; };
+        const proc = (v, znak) => { const x = liczbaT(v); return x == null ? "" : `${znak && x > 0 ? "+" : ""}${pl(x, 1)}%`; };
+        const domena = (z) => String(z).trim().replace(/^https?:\/\/(www\.)?/, "").split(/[/?#]/)[0];
+        const zrodla = (z) => (Array.isArray(z) ? z : [z]).filter(Boolean).map((x) => jestLink(x)
+            ? `<a href="${esc(String(x).trim())}" target="_blank" rel="noopener noreferrer" title="${esc(String(x).trim())}">${esc(domena(x))}</a>` : esc(x)).join(", ");
+        const chip = (wart, opis) => wart ? `<span class="fk-chip"><b>${esc(wart)}</b> <small>${esc(opis)}</small></span>` : "";
+        const wiersz = (opis, v) => v == null || v === "" ? "" : `<div class="fk-w"><span class="mut">${esc(opis)}:</span> ${esc(typeof v === "object" ? JSON.stringify(v) : v)}</div>`;
+        const stopka = (o) => { const c = [o.data ? esc(o.data) : "", o.zrodlo ? zrodla(o.zrodlo) : ""].filter(Boolean);
+            return c.length ? `<div class="fk-st mut">${c.join(" · ")}</div>` : ""; };
+        // pola, których nie znamy (model dopisał coś od siebie) — zwykłe wiersze z polską nazwą, jeśli ją mamy
+        const reszta = (o, znane) => Object.entries(o).filter(([k]) => !znane.includes(k) && !["data", "zrodlo", "waluta"].includes(k))
+            .map(([k, v]) => typeof v === "object" ? `<div class="fk-w"><span class="mut">${esc(FAKTY_POLA[k] || k.replace(/_/g, " "))}:</span> ${wartoscHTML(faktyEtykiety(v), esc)}</div>` : wiersz(FAKTY_POLA[k] || k.replace(/_/g, " "), v)).join("");
+        const sekcja = {
+            rynek: (o) => { const k = Array.isArray(o.konkurenci) ? o.konkurenci : o.konkurenci ? [o.konkurenci] : [];
+                const kon = k.map((x) => x && typeof x === "object" ? `${x.nazwa || "?"}${liczbaT(x.udzial_proc) != null ? ` ${proc(x.udzial_proc)}` : ""}` : String(x)).filter(Boolean);
+                return `<div class="fk-chipy">${chip(kwota(o.wielkosc_mln, o.waluta), "wielkość rynku")}${chip(proc(o.wzrost_proc_rocznie, true), "rocznie")}${chip(proc(o.udzial_spolki_proc), "udział spółki")}</div>
+                    ${kon.length ? `<div class="fk-w"><span class="mut">Konkurenci:</span> ${esc(kon.join(", "))}</div>` : ""}${reszta(o, ["wielkosc_mln", "wzrost_proc_rocznie", "udzial_spolki_proc", "konkurenci"])}`; },
+            klienci: (o) => `<div class="fk-chipy">${chip(proc(o.najwiekszy_klient_proc), "największy klient")}${chip(proc(o.top10_proc), "10 największych")}${chip(proc(o.przychody_powtarzalne_proc), "przychody powtarzalne")}</div>
+                ${wiersz("Retencja", o.retencja)}${reszta(o, ["najwiekszy_klient_proc", "top10_proc", "przychody_powtarzalne_proc", "retencja"])}`,
+            zamowienia: (o) => `<div class="fk-chipy">${chip(kwota(o.wartosc_mln, o.waluta), "portfel zamówień")}${chip(proc(o.zmiana_rr_proc, true), "r/r")}</div>${reszta(o, ["wartosc_mln", "zmiana_rr_proc"])}`,
+            sila_cenowa: (o) => `${o.opis ? `<div class="fk-w">${esc(o.opis)}</div>` : ""}${reszta(o, ["opis"])}`,
+            zarzad: (o) => { const z = String(o.zalozyciel || "").toLowerCase();
+                const prez = o.prezes ? `<div class="fk-w"><span class="mut">Prezes:</span> <b>${esc(o.prezes)}</b>${o.od_roku ? ` <span class="mut">od ${esc(o.od_roku)}</span>` : ""}${z.startsWith("tak") ? " · założyciel" : ""}</div>` : "";
+                return `${prez}<div class="fk-chipy">${chip(proc(o.udzial_zarzadu_proc), "akcji ma zarząd")}</div>${wiersz("Insiderzy (12 m)", o.insiderzy_12m)}${wiersz("Zmiany", o.zmiany)}
+                    ${reszta(o, ["prezes", "od_roku", "zalozyciel", "udzial_zarzadu_proc", "insiderzy_12m", "zmiany"])}`; },
+            kapital: (o) => `${wiersz("Emisje", o.emisje)}${wiersz("Przejęcia", o.przejecia)}${wiersz("Zapadalność długu", o.zapadalnosc_dlugu)}${reszta(o, ["emisje", "przejecia", "zapadalnosc_dlugu"])}`
+        };
+        const lista = (l, el) => `<ul class="fk-l">${(Array.isArray(l) ? l : [l]).map((x) => `<li>${el(x && typeof x === "object" ? x : { opis: String(x) })}</li>`).join("")}</ul>`;
+        const listy = {
+            prawne: (l) => lista(l, (x) => `<b>${esc(x.sprawa || x.opis || "")}</b>${x.status ? ` <span class="mut">— ${esc(x.status)}</span>` : ""}${x.mozliwy_wplyw ? `<div class="male">${esc(x.mozliwy_wplyw)}</div>` : ""}${x.zrodlo ? ` <small class="mut">${zrodla(x.zrodlo)}</small>` : ""}`),
+            terminy: (l) => lista([...(Array.isArray(l) ? l : [l])].sort((a, b) => String(a && a.data || "9").localeCompare(String(b && b.data || "9"))),
+                (x) => `${x.data ? `<b>${esc(x.data)}</b> ` : ""}${esc(x.zdarzenie || x.opis || "")}${x.zrodlo ? ` <small class="mut">${zrodla(x.zrodlo)}</small>` : ""}`)
+        };
+        return `<div class="fk-siatka">${FAKTY.filter(([k]) => f[k] != null).map(([k, nazwa]) => {
+            const v = f[k];
+            const tresc = listy[k] ? listy[k](v) : v && typeof v === "object" && !Array.isArray(v) && sekcja[k] ? sekcja[k](v) + stopka(v) : wartoscHTML(faktyEtykiety(v), esc);
+            return `<div class="fk"><b class="fk-t">${esc(nazwa)}</b>${tresc}</div>`;
+        }).join("")}</div>`;
+    }
     function faktySpoza(f) {
         if (!f || typeof f !== "object") return null;
         const czysc = (v) => {
@@ -1066,7 +1111,7 @@ ${ZASADY_JSON} Format:
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

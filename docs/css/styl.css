@@ -507,3 +507,14 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
   .bok .liczby { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 }
 @media (max-width: 560px) { .bok .mapa { grid-template-columns: 1fr 1fr; } .bok .mapa a small { display: none; } }
+/* fakty spoza raportów (karta, krok 5) */
+.fk-siatka { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 10px 0; }
+.fk { border: 1px solid var(--linia, #ddd); border-radius: 8px; padding: 10px 12px; font-size: 13px; min-width: 0; }
+.fk-t { display: block; margin-bottom: 6px; }
+.fk-chipy { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.fk-chipy:empty { display: none; }
+.fk-chip b { font-size: 15px; }
+.fk-w { margin-top: 4px; overflow-wrap: anywhere; }
+.fk-l { margin: 2px 0 0 16px; padding: 0; }
+.fk-l li { margin: 3px 0; overflow-wrap: anywhere; }
+.fk-st { margin-top: 6px; font-size: 12px; overflow-wrap: anywhere; }

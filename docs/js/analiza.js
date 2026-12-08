@@ -374,8 +374,7 @@
                 <p class="mut male">Tak = 1 pkt, częściowo = ½, nie / nie wiem = 0. To ocena AI — nie zmienia werdyktu metody.</p>`;
             // fakty spoza raportów — twarde dowody do pytań i ryzyk; każdy model osobno, bez głosowania i bez wpływu na ocenę
             const fakty = (a.fakty || []).length ? `<h3 style="margin-top:14px">Fakty spoza raportów</h3><p class="mut male">Dowody do Twoich decyzji ✓ / ✕ powyżej — sprawdź źródło i datę. Nie zmieniają oceny ani werdyktu.</p>${a.fakty.map((x) =>
-                `<details class="tabela"${a.fakty.length === 1 ? " open" : ""}><summary>${esc(x.model)}</summary><div class="porow-spoza">${AI.FAKTY.filter(([k]) => x.f[k] != null).map(([k, nazwa]) =>
-                    `<div class="porow-s"><b>${esc(nazwa)}</b><div>${AI.wartoscHTML(AI.faktyEtykiety(x.f[k]), esc)}</div></div>`).join("")}</div></details>`).join("")}` : "";
+                `<details class="tabela"${a.fakty.length === 1 ? " open" : ""}><summary>${esc(x.model)}</summary>${AI.faktyHTML(x.f, esc)}</details>`).join("")}` : "";
             reszta = { gora: reszta, dol: segmenty + fakty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + flagi + swot + obietnice + kpi + alt };
         }
         return `${blad}<div class="ai-wynik">${reszta.gora || ""}

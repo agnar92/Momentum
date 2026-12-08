@@ -325,7 +325,7 @@ missing), soft analysis (`#prompt` / `#ai` / `#ai-inny`, status `#zb-st-ai`), mo
 (steps 1 / 5 / M only link up). Facts outside statements (user: „więcej danych zebrać przez AI … to co nie dają raporty … co rzeczywiście wpłynie
 pozytywnie”): the book prompt asks `fakty_spoza_raportow` {rynek, klienci, zamowienia, sila_cenowa, zarzad, kapital, prawne, terminy} (each with date +
 link, null when not found) as evidence for the step-5 questions → `AI.faktySpoza` (template / empty values dropped) → `n.fakty`, `dane().fakty` [{model, f}]
-(each model separately, no vote), card step 5 „Fakty spoza raportów” (`AI.FAKTY`, `faktyEtykiety`); informational, never points or verdict.
+(each model separately, no vote), card step 5 „Fakty spoza raportów” (`AI.FAKTY`, `AI.faktyHTML`: a tile per section — amounts in mln / mld with currency, % chips, competitors in one line, data + source domain in the footer, terms sorted by date; unknown fields fall back to `faktyEtykiety` + `wartoscHTML`); informational, never points or verdict.
 JSON format (user, Dec 2026, a GPT answer with a comma before } did not load: „ma zwracać poprawny standard JSON … iso … w polu kod”): every prompt
 ends with `AI.ZASADY_JSON` (copies in przeglad.js / raport.js) = one ```json code block, valid per ISO/IEC 21778:2017 (= ECMA-404, RFC 8259), the common
 mistakes listed (no trailing comma, straight quotes, null, plain numbers, ISO 8601 dates); reading is tolerant anyway: `oczysc` / `znajdzJSON` drop a
