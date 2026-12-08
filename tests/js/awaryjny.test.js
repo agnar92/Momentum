@@ -183,3 +183,25 @@ test("awaryjny: prompt do zrzutów ekranu skanera — tylko przepisanie, etap st
     A.dodaj(s, j({ model: "m", etap: "start", spolki: [{ ticker: "ZZZ", kapitalizacja_mln: 5000 }] }), null);
     assert.deepStrictEqual(A.kandydaci(s).map((k) => k.t), ["ZZZ"]);
 });
+
+test("awaryjny: CSV ze skanera Nasdaq → kandydaci od progu kapitalizacji, bez obligacji", () => {
+    const csv = "\uFEFFSymbol,Name,Last Sale,Net Change,% Change,Market Cap,Country,IPO Year,Volume,Sector,Industry\r\n"
+        + 'AAPL,"Apple Inc. Common Stock",$250.00,1,0.4%,3750000000000.00,United States,1980,1,Technology,"Computer Manufacturing"\r\n'
+        + "MALA,Mala Corp Common Stock,$5,0,0%,150000000.00,United States,,1,Industrials,x\r\n"
+        + "XYZN,XYZ 5.25% Senior Notes due 2030,$25,0,0%,5000000000,United States,,1,Finance,x\r\n"
+        + "ITUB,Itau Unibanco American Depositary Shares (Preferred),$7,0,0%,60000000000,Brazil,,1,Finance,x\r\n"
+        + "BRK/B,Berkshire Hathaway Inc. Class B Common Stock,$500,0,0%,1.1T,United States,,1,Finance,x\r\n"
+        + "ZERO,Zero Co,$1,0,0%,,United States,,1,x,x\r\n";
+    const w = A.zCsv(csv, "USA");
+    assert.deepStrictEqual(w.spolki.map((s) => s.t), ["AAPL", "ITUB", "BRK-B"]);
+    assert.strictEqual(w.spolki[0].n, "Apple Inc.");
+    assert.strictEqual(w.spolki[0].mc, 3750000);
+    assert.strictEqual(w.spolki[2].mc, 1100000);
+    assert.deepStrictEqual([w.wszystkie, w.male, w.nie_akcje, w.bez_kap], [6, 1, 1, 1]);
+    assert.ok(A.zCsv("Nazwa;Cena\nX;1", "USA").blad);
+    const g = A.zCsv("Ticker;Nazwa;Kapitalizacja\nPKN;Orlen;80 000 000 000\nMAL;Mała;100 000 000", "GPW");
+    assert.deepStrictEqual(g.spolki.map((s) => s.t), ["PKN"]);
+    const s = { odp: [], baza: w.spolki };
+    assert.deepStrictEqual(A.kandydaci(s).map((k) => k.t), ["AAPL", "BRK-B", "ITUB"]);
+    assert.strictEqual(A.kwota("$1,234.5B"), 1234.5e9);
+});

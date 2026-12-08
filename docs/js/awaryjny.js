@@ -34,7 +34,7 @@
         { id: "krotka", n: "Krótka lista", etapy: ETAPY.slice(iSp + 1).filter((e) => e.pola).map((e) => e.id), od: iSp + 1, do: ETAPY.length - 1, paczka: 10 },
     ];
     const grupa = (id) => GRUPY.find((g) => g.id === id);
-    const norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "").replace(/\./g, "-");
+    const norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "").replace(/[./]/g, "-");
     const dni = (a, b) => Math.abs(SILNIK._dni(a, b));
 
     /** Odpowiedź AI: {model, etap, spolki: [{ticker, …}], zrodlo, data} albo null. */
@@ -63,6 +63,54 @@
     function zDanych(rows, zakres) {
         const f = (ZAKRES[zakres] || ZAKRES.wszystkie)[1];
         return (rows || []).filter((r) => r && r.t && f(r)).map((r) => ({ t: norm(r.t), n: r.n || r.t, s: r.s || "", mc: r.mc ? Math.round(r.mc / 1e6) : null }));
+    }
+
+    // Plik CSV ze skanera (użytkownik, grudzień 2026: „żebym mógł dodać CSV, a na tej podstawie zrobi prompt z listą tickerów, żeby AI miało łatwiejsze
+    // zadanie”): eksport „Download CSV” z nasdaq.com/market-activity/stocks/screener (Symbol, Name, Market Cap, Sector…) albo inny CSV z kolumną tickera.
+    // Plik czyta przeglądarka, nic nie jest wysyłane. Jak spolki.nasdaq_lista: tylko akcje zwykłe od progu kapitalizacji.
+    const NIE_AKCJE = /\b(notes?|debentures?|bonds?|preferred|preference|warrants?|rights|tangible equity units?|corporate units?)\b/i;
+    const ADR = /american depositary|\bADR\b/i;
+    function wierszeCsv(tekst) {
+        const w = [];
+        let r = [], pole = "", cyt = false;
+        const t = String(tekst || "").replace(/^\uFEFF/, ""), sep = (t.split("\n")[0].match(/;/g) || []).length > (t.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+        for (let i = 0; i < t.length; i++) {
+            const z = t[i];
+            if (cyt) { if (z === '"' && t[i + 1] === '"') { pole += '"'; i++; } else if (z === '"') cyt = false; else pole += z; }
+            else if (z === '"') cyt = true;
+            else if (z === sep) { r.push(pole); pole = ""; }
+            else if (z === "\n" || z === "\r") { if (z === "\r" && t[i + 1] === "\n") i++; r.push(pole); if (r.some((x) => x.trim())) w.push(r); r = []; pole = ""; }
+            else pole += z;
+        }
+        r.push(pole); if (r.some((x) => x.trim())) w.push(r);
+        return w;
+    }
+    // „$1,234.5B”, „3.2T”, „850M”, „12 345 678” → liczba w jednostkach waluty
+    function kwota(v) {
+        const m = String(v || "").replace(/[$\s\u00a0]/g, "").replace(/,(?=\d{3}(\D|$))/g, "").replace(",", ".").match(/^(-?\d+(?:\.\d+)?)([KMBT])?$/i);
+        return m ? +m[1] * ({ K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[(m[2] || "").toUpperCase()] || 1) : null;
+    }
+    /** CSV → {spolki: [{t, n, s, mc (mln)}], wszystkie, male, nie_akcje, bez_kap, kolumny} albo {blad}. */
+    function zCsv(tekst, rynek) {
+        const w = wierszeCsv(tekst);
+        if (w.length < 2) return { blad: "Plik jest pusty albo to nie jest CSV." };
+        const nag = w[0].map((x) => x.trim().toLowerCase()), kol = (...re) => nag.findIndex((x) => re.some((r) => r.test(x)));
+        const iT = kol(/^symbol$/, /^ticker$/, /^symbol/, /ticker/), iN = kol(/^name$/, /^nazwa/, /company/, /name/), iM = kol(/market ?cap/, /kapitalizacja/), iS = kol(/^sector$/, /^sektor/);
+        if (iT < 0) return { blad: "W pliku nie ma kolumny Symbol / Ticker." };
+        const prog = SILNIK.PROGI[rynek].kapitalizacja, out = { spolki: [], wszystkie: 0, male: 0, nie_akcje: 0, bez_kap: 0, kolumny: { kapitalizacja: iM >= 0, sektor: iS >= 0 } };
+        const byly = new Set();
+        w.slice(1).forEach((r) => {
+            const t = norm(r[iT]), n = iN >= 0 ? String(r[iN] || "").trim() : "";
+            if (!t || /[\^ ]/.test(t) || byly.has(t)) return;
+            byly.add(t); out.wszystkie++;
+            if (NIE_AKCJE.test(n) && !ADR.test(n)) { out.nie_akcje++; return; }
+            const mc = iM >= 0 ? kwota(r[iM]) : null;
+            if (iM >= 0 && !(mc > 0)) { out.bez_kap++; return; }
+            if (mc != null && mc < prog) { out.male++; return; }
+            out.spolki.push({ t, n: n.replace(/\s+(Common Stock|Ordinary Shares|Class [A-C] Common Stock|Common Shares)\b.*$/i, "") || t, s: iS >= 0 ? String(r[iS] || "").trim() : "", mc: mc == null ? null : Math.round(mc / 1e6) });
+        });
+        if (!out.spolki.length) return Object.assign(out, { blad: `Z ${out.wszystkie} wierszy żaden nie przeszedł (za mała kapitalizacja: ${out.male}, nie akcje: ${out.nie_akcje}, bez kapitalizacji: ${out.bez_kap}).` });
+        return out;
     }
 
     // scala wiersze okresów po dacie końca (± 20 dni): późniejsza odpowiedź nadpisuje tylko pola, które podała (null = „nie wiem”, nie kasuje liczby)
@@ -360,7 +408,7 @@ ${AI.koniecJSON()}`;
         return { ok: true, etap, n: c.spolki.length, odrz: odrz.length };
     }
 
-    const API = { ETAPY, GRUPY, LISTA, SEKTORY, PRZEDZIALY, sprawdzone, filtryZrzutu, promptZrzuty, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
+    const API = { ETAPY, GRUPY, LISTA, SEKTORY, PRZEDZIALY, sprawdzone, filtryZrzutu, promptZrzuty, warunki, polaDo, promptLista, ZAKRES, zDanych, zCsv, kwota, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
     if (wezel) module.exports = API;
     else root.AWA = API;
 })(typeof window !== "undefined" ? window : this);

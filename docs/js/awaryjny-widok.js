@@ -29,8 +29,11 @@
             $("awa-panel").innerHTML = `<h3>Etap 0: kandydaci</h3>
               <p class="male"><b>Sposób 1 — z ostatnich pobranych danych (bez AI).</b> Lista spółek z ostatniego tygodniowego pobrania zostaje w aplikacji, nawet gdy pobieranie przestanie działać. Zakres:
                 <select id="awa-zakres">${Object.entries(AWA.ZAKRES).map(([k, [n]]) => `<option value="${k}"${k === zakres ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>
-                <button type="button" class="glowny" id="awa-baza">Weź spółki</button>${baza ? ` <span class="mut">teraz ${baza} z danych · <button type="button" class="link" id="awa-baza-usun">usuń</button></span>` : ""}</p>
+                <button type="button" class="glowny" id="awa-baza">Weź spółki</button>${baza ? ` <span class="mut">teraz ${baza} ${esc(stan().bazaZ || "z danych")} · <button type="button" class="link" id="awa-baza-usun">usuń</button></span>` : ""}</p>
               <p class="mut male" style="max-width:100%">Na początek „krótka lista” albo „spełniały metodę” — mało spółek, szybko zobaczysz cały lejek. „Wszystkie” to ${rynek === "USA" ? "ok. 2000 spółek, czyli ok. 100 paczek promptów na samym etapie przychodów" : "ok. 140 spółek"}.</p>
+              <p class="male" style="margin-top:16px"><b>Sposób 1b — plik CSV ze skanera (bez AI).</b> ${rynek === "USA" ? 'Otwórz <a href="https://www.nasdaq.com/market-activity/stocks/screener" target="_blank" rel="noopener">nasdaq.com/market-activity/stocks/screener</a>, kliknij „Download CSV” i wczytaj plik tutaj' : "Wczytaj CSV z dowolnego skanera z kolumną Symbol / Ticker (najlepiej też Market Cap w złotych i Sector)"}. Biorę tylko akcje zwykłe od ${rynek === "USA" ? "2 mld USD" : "300 mln zł"} kapitalizacji; potem kafelek „Spełnia metodę” daje prompty z gotowymi tickerami — AI nie musi niczego szukać, tylko podaje liczby z raportów.
+                <label><input type="file" id="awa-csv" accept=".csv,text/csv,text/plain"></label></p>
+              <p class="mut male" style="max-width:100%">Plik czyta tylko Twoja przeglądarka. Zastępuje listę ze sposobu 1. Pełny CSV z Nasdaq to ok. 2000 spółek od 2 mld — czyli ok. 200 paczek po 10; paczki idą od największej kapitalizacji.</p>
               <p class="male" style="margin-top:16px"><b>Sposób 2 — AI przegląda rynek kawałkami i sprawdza każdą spółkę w raportach</b> (gdy nie ma już naszych danych). Bez skanerów giełdowych: model bierze listę spółek wybranego kawałka i po kolei otwiera ich roczne wyniki. Spółki, które przechodzą, wracają z liczbami; odrzucone zapamiętuję, więc kolejny prompt ich nie powtarza${(() => { const n = AWA.sprawdzone(stan()).length; return n ? ` (już odrzucone: ${n})` : ""; })()}.
                 Kawałek: <select id="awa-sektor">${AWA.SEKTORY.map(([k, n]) => `<option value="${k}"${k === sektor ? " selected" : ""}>${esc(k ? k + " — " + n : n)}</option>`).join("")}</select>
                 <select id="awa-przedzial">${(AWA.PRZEDZIALY[rynek] || []).map(([k, n]) => `<option value="${k}"${k === przedzial ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></p>
@@ -100,15 +103,26 @@
         if (ev.target.id === "awa-zakres") zakres = ev.target.value;
         if (ev.target.id === "awa-sektor" || ev.target.id === "awa-przedzial") { if (ev.target.id === "awa-sektor") sektor = ev.target.value; else przedzial = ev.target.value; panel(); }
     });
+    sekcja.addEventListener("change", (ev) => {
+        if (ev.target.id !== "awa-csv" || !ev.target.files || !ev.target.files[0]) return;
+        const f = ev.target.files[0];
+        f.text().then((t) => {
+            const w = AWA.zCsv(t, rynek);
+            if (w.blad) { window.alert(w.blad); return; }
+            stan().baza = w.spolki; stan().bazaZ = `z pliku ${f.name}`;
+            komunikat = [`Wczytano ${w.spolki.length} spółek z ${w.wszystkie} w pliku (pominięte: mniejsza kapitalizacja ${w.male}, nie akcje zwykłe ${w.nie_akcje}${w.bez_kap ? `, bez kapitalizacji ${w.bez_kap}` : ""})${w.kolumny.kapitalizacja ? "" : " — w pliku nie ma kapitalizacji, więc nie filtrowałem po niej"}.`, "awa-s-ok"];
+            zapisz(); rysuj(); komunikat = ["", ""];
+        }, (e) => window.alert("Nie udało się przeczytać pliku: " + e.message));
+    });
     sekcja.addEventListener("click", (ev) => {
         if (ev.target.id === "awa-baza") {
             ev.target.disabled = true;
             fetch(rynek === "GPW" ? "data/gpw.json" : "data/lista.json", { cache: "no-cache" }).then((x) => { if (!x.ok) throw Error("HTTP " + x.status); return x.json(); })
-                .then((d) => { stan().baza = AWA.zDanych(d.rows, zakres); komunikat = [`Wzięto ${stan().baza.length} spółek z danych.`, "awa-s-ok"]; zapisz(); rysuj(); komunikat = ["", ""]; })
+                .then((d) => { stan().baza = AWA.zDanych(d.rows, zakres); delete stan().bazaZ; komunikat = [`Wzięto ${stan().baza.length} spółek z danych.`, "awa-s-ok"]; zapisz(); rysuj(); komunikat = ["", ""]; })
                 .catch((e) => { ev.target.disabled = false; window.alert("Nie udało się wczytać ostatnich danych: " + e.message + ". Użyj sposobu 2 albo 3."); });
             return;
         }
-        if (ev.target.id === "awa-baza-usun") { delete stan().baza; zapisz(); rysuj(); return; }
+        if (ev.target.id === "awa-baza-usun") { delete stan().baza; delete stan().bazaZ; zapisz(); rysuj(); return; }
         const k = ev.target.closest("[data-etap]");
         if (k) { wybrany = k.dataset.etap; komunikat = ["", ""]; lejki(); panel(); $("awa-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
         if (ev.target.closest("[data-kopiuj]")) {
