@@ -39,9 +39,9 @@
     /** Kandydaci z odpowiedzi etapu „start” + dopisane ręcznie: [{t, n, s, mc}] (bez powtórzeń, kolejność: kapitalizacja malejąco). */
     function kandydaci(stan) {
         const m = new Map();
-        (stan.odp || []).filter((o) => o.etap === "start").forEach((o) => {
+        (stan.odp || []).filter((o) => o.etap === "start" || String(o.etap).startsWith(LISTA)).forEach((o) => {
             const c = czytaj(o.tekst);
-            (c ? c.spolki : []).forEach((s) => { const t = norm(s.ticker); if (!m.has(t)) m.set(t, { t, n: String(s.nazwa || t), s: String(s.sektor || ""), mc: RAPORT.liczba(s.kapitalizacja_mln) }); });
+            (c ? c.spolki : []).forEach((s) => { const t = norm(s.ticker); if (!m.has(t)) m.set(t, { t, n: String(s.nazwa || t), s: String(s.sektor || ""), mc: RAPORT.liczba(s.kapitalizacja_mln != null ? s.kapitalizacja_mln : (s.notowania || {}).kapitalizacja) }); });
         });
         (stan.baza || []).forEach((k) => { const t = norm(k.t); if (t && !m.has(t)) m.set(t, { t, n: String(k.n || t), s: String(k.s || ""), mc: k.mc == null ? null : +k.mc }); });
         (stan.reczne || []).forEach((t) => { t = norm(t); if (t && !m.has(t)) m.set(t, { t, n: t, s: "", mc: null }); });
@@ -77,7 +77,11 @@
             const c = czytaj(o.tekst);
             const x = c && c.spolki.find((y) => norm(y.ticker) === t);
             if (!x) return;
-            etapy.add(o.etap); if (o.model) modele.add(o.model);
+            if (String(o.etap).startsWith(LISTA)) {
+                const i = ETAPY.findIndex((e) => e.id === o.etap.slice(LISTA.length));
+                ETAPY.slice(0, i + 1).forEach((e) => etapy.add(e.id));
+            } else etapy.add(o.etap);
+            if (o.model) modele.add(o.model);
             scalOkresy(s.lata, x.lata); scalOkresy(s.kwartaly, x.kwartaly);
             scalBlok(s.notowania, x.notowania); scalBlok(s.ostatnie_12m, x.ostatnie_12m); scalBlok(s.prognoza, x.prognoza);
             if (x.przeliczenie && x.przeliczenie.z_waluty) s.przeliczenie = x.przeliczenie;
@@ -119,19 +123,63 @@
         ? "raporty roczne, półroczne i kwartalne spółek (ESPI / EBI, strona relacji inwestorskich); jako zestawienie raportów biznesradar.pl lub stooq.pl"
         : "raporty 10-K / 10-Q / 20-F / 40-F z SEC EDGAR (sec.gov) i strony relacji inwestorskich; jako zestawienie stockanalysis.com lub macrotrends.net";
 
-    /** Prompt etapu „start”: AI samo szuka kandydatów skanerem w internecie. */
-    const CZESCI_USA = { sp500: "S&P 500", sp400: "S&P MidCap 400" };
-    function promptStart(rynek, dzis, czesc) {
-        const gpw = rynek === "GPW", ind = CZESCI_USA[czesc] || CZESCI_USA.sp500;
-        const zadanie = gpw
-            ? `Wypisz WSZYSTKIE spółki z aktualnego składu indeksów WIG20, mWIG40 i sWIG80 (ok. 140 spółek) — skład z gpw.pl, gpwbenchmark.pl, stooq.pl albo biznesradar.pl; podaj, skąd i z jaką datą.`
-            : `Wypisz WSZYSTKIE spółki z aktualnego składu indeksu ${ind} — skład z Wikipedii („List of ${ind} companies”), spglobal.com albo slickcharts.com; podaj, skąd i z jaką datą. Nie filtruj ich i nie szukaj skanerem — wzrosty i progi policzę sam z raportów w kolejnych etapach. Jedna klasa akcji na spółkę (np. GOOGL, bez GOOG). Kapitalizację podaj tylko, jeśli jest w źródle składu; inaczej null.
-Lista jest długa — wypisz wszystkie pozycje bez skracania („…”); jeśli nie zmieścisz wszystkich, podaj pierwszą część alfabetycznie i napisz w "uwagi", na którym tickerze skończyłeś.`;
-        return `Jesteś analitykiem, który zbiera dane do skanera akcji. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
+    // Prompt „znajdź listę” dla kafelka (użytkownik, grudzień 2026: „daj prompt do kafelka spełnia metodę … żeby AI jak ChatGPT zwrócił mi listę”;
+    // wcześniej skład S&P 500 — „bez sensu, to nie to samo”). AI szuka spółek spełniających WSZYSTKIE warunki do tego kafelka i podaje przy każdej
+    // surowe liczby; aplikacja liczy statusy sama, więc spółka, która warunków nie spełnia, i tak odpadnie w lejku.
+    const LISTA = "lista:";
+    function warunki(id, rynek) {
+        const p = SILNIK.PROGI[rynek], gpw = rynek === "GPW", proc = (x) => Math.round(x * 100) + " %";
+        const W = {
+            przychody: `przychody NA AKCJĘ rosły średnio co najmniej ${proc(p.przychody)} rocznie przez 5 lat (suma ostatnich 4 kwartałów vs 4 kwartały sprzed 5 lat, podzielone przez liczbę akcji)`,
+            ebit: `EBIT (zysk operacyjny) NA AKCJĘ rósł średnio co najmniej ${proc(p.ebit)} rocznie przez 5 lat`,
+            kapitalizacja: `kapitalizacja co najmniej ${gpw ? Math.round(p.kapitalizacja / 1e6) + " mln zł" : p.kapitalizacja / 1e9 + " mld USD"}`,
+            wyplaty: gpw ? `dywidenda wypłacona w co najmniej ${p.lata_wyplat} z ostatnich 5 lat`
+                : `dywidenda albo skup akcji własnych w co najmniej ${p.lata_wyplat} z ostatnich 5 lat (rok ze skupem liczy się tylko, gdy liczba akcji po nim nie wzrosła)`,
+            regularny: "przychody i osobno EBIT rosły rok do roku w co najmniej 4 z ostatnich 5 lat obrotowych (bez straty operacyjnej w tym okresie)",
+            spelnia: "kurs wyżej niż 3 lata i 5 lat temu, bez niepokojącego spadku w ostatnich tygodniach (spadek od szczytu 52 tygodni nie większy niż typowa roczna zmienność spółki)",
+            rok_po_roku: "przychody rosły w KAŻDYM z ostatnich 5 lat",
+            dzwignia: "marża operacyjna (EBIT ÷ przychody) teraz wyższa niż 5 lat temu",
+            wycena: "prognozowany wzrost zysku co najmniej 0,8 × C/Z (C/Z = kapitalizacja ÷ prognozowany zysk netto na następny rok)",
+            sygnal: "w co najmniej 2 z ostatnich 4 kwartałów przychody i EBIT rosły rok do roku (nie ma 3+ kwartałów spadku)",
+        };
+        const i = ETAPY.findIndex((e) => e.id === id);
+        return ETAPY.slice(0, i + 1).map((e) => W[e.id]);
+    }
+    /** Pola danych potrzebne do kafelka `id` (suma pól etapów do niego włącznie). */
+    function polaDo(id) {
+        const i = ETAPY.findIndex((e) => e.id === id), w = {};
+        ETAPY.slice(0, i + 1).forEach((e) => Object.entries(e.pola || {}).forEach(([k, l]) => { w[k] = [...new Set((w[k] || []).concat(l))]; }));
+        return w;
+    }
+    function szablonPol(pola) {
+        const rok = pola.lata ? `"lata": [{"koniec": "RRRR-MM-DD", ${pola.lata.map((p) => `"${p}": 0`).join(", ")}, "zrodlo": "dokument, okres"}]` : "";
+        const blok = (k) => pola[k] ? `"${k}": {${k === "notowania" ? '"data": "RRRR-MM-DD", ' : k === "ostatnie_12m" ? '"koniec": "RRRR-MM-DD", ' : ""}${pola[k].map((p) => `"${p}": 0`).join(", ")}${k === "ostatnie_12m" ? "" : ', "zrodlo": "…"'}}` : "";
+        const kw = pola.kwartaly ? `"kwartaly": [{"koniec": "RRRR-MM-DD", ${pola.kwartaly.map((p) => `"${p}": 0`).join(", ")}, "zrodlo": "…"}]` : "";
+        return [rok, blok("ostatnie_12m"), blok("notowania"), kw, blok("prognoza")].filter(Boolean).join(", ");
+    }
+    /** Prompt: AI zwraca listę spółek spełniających warunki do kafelka `id`, z liczbami do sprawdzenia. `pomin` = tickery, które już mamy. */
+    function promptLista(id, rynek, dzis, pomin, ile) {
+        const gpw = rynek === "GPW", e = ETAPY.find((x) => x.id === id), wal = MLN_WAL(rynek), pola = polaDo(id), n = ile || 30;
+        const ws = warunki(id, rynek);
+        return `Jesteś analitykiem, który szuka spółek do mojego skanera akcji. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa) — spółki z WIG20, mWIG40 i sWIG80" : "USA — wszystkie spółki z NYSE, Nasdaq i NYSE American, wszystkie sektory"}.
 
-Zadanie: ${zadanie}
+Zadanie: znajdź spółki, które spełniają WSZYSTKIE warunki poniżej (kafelek „${e.n.replace(/^\+ /, "")}” mojej metody), i zwróć je jako listę z liczbami z raportów. Do ${n} spółek, od największej kapitalizacji.
 
-Nie oceniaj spółek i nie dodawaj opinii — potrzebuję tylko listy. Pusta lista jest bezużyteczna: skład indeksu jest publiczny, więc go wypisz. Ticker dokładnie jak na giełdzie${gpw ? " (np. PKO, CDR)" : " (np. AAPL, BRK-B)"}.
+Warunki:
+${ws.map((w, i) => `${i + 1}. ${w}`).join("\n")}
+
+Jak pracować:
+1. Najpierw zawęź rynek skanerem albo zestawieniem w internecie (np. stockanalysis.com, macrotrends.net, finviz.com, tradingview.com${gpw ? ", biznesradar.pl, stockwatch.pl" : ""}) — szukaj spółek o stabilnym, kilkuletnim wzroście przychodów i zysku operacyjnego, które płacą dywidendę${gpw ? "" : " lub skupują akcje"}. Możesz też zacząć od spółek, które znasz jako takie.
+2. Dla każdej kandydatki sprawdź warunki na liczbach z raportów rocznych${gpw ? "" : " (10-K / 20-F)"} i notowań. Do listy wpisz tylko te, które według Twoich liczb je spełniają; graniczne przypadki też możesz wpisać — dokładnie policzę to sam.
+3. Przy każdej spółce podaj surowe liczby (pola z szablonu), z których moja aplikacja sama policzy wzrosty i statusy — nie licz wskaźników za mnie.
+4. Nie zwracaj pustej listy z prośbą o eksport — jeśli skaner nie daje dokładnego filtra, użyj szerszego i sprawdź spółki ręcznie. Jeśli znajdziesz mniej spółek, podaj tyle, ile masz.
+${pomin && pomin.length ? `5. Tych spółek już nie podawaj (mam je): ${pomin.join(", ")}.\n` : ""}
+Zasady liczb:
+- źródła: ${ZRODLA(rynek)}; przy każdym roku / bloku podaj "zrodlo";
+- ostatnie 6 zamkniętych lat obrotowych, od najstarszego; kwoty w MILIONACH ${wal} (inna waluta raportu → jeden bieżący kurs w "przeliczenie");
+- czego nie znajdziesz w dokumentach, wpisz null — nie szacuj.
+
+${RAPORT.definicje(rynek)}
 
 ### Format odpowiedzi
 ${AI.ZASADY_JSON}
@@ -139,9 +187,9 @@ ${AI.ZASADY_JSON}
 \`\`\`json
 {
   "model": "nazwa i wersja modelu AI",
-  "etap": "start",
-  "zrodlo": "skaner / źródło składu indeksów, filtry, data",
-  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": null}],
+  "etap": "${LISTA}${id}",
+  "zrodlo": "jakim skanerem / zestawieniem zawęziłeś rynek, filtry, data",
+  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", ${szablonPol(pola)}, "przeliczenie": {"z_waluty": null, "kurs": null}, "uwagi": null}],
   "uwagi": null
 }
 \`\`\`
@@ -205,7 +253,8 @@ ${AI.koniecJSON()}`;
         const c = czytaj(tekst);
         if (!c) return { ok: false, blad: "Nie znalazłem JSON-a z polem „spolki”." };
         if (!c.spolki.length) return { ok: false, blad: "Odpowiedź nie zawiera żadnej spółki" + (/"uwagi"\s*:\s*"([^"]+)"/.test(tekst) ? ` — model pisze: ${tekst.match(/"uwagi"\s*:\s*"([^"]+)"/)[1].slice(0, 300)}` : "") + "." };
-        const etap = ["start", ...ETAPY.map((e) => e.id)].includes(c.etap) ? c.etap : etapDomyslny;
+        const znane = ["start", ...ETAPY.map((e) => e.id), ...ETAPY.map((e) => LISTA + e.id)];
+        const etap = znane.includes(c.etap) ? c.etap : etapDomyslny;
         if (!etap) return { ok: false, blad: "Nie wiem, którego etapu dotyczy odpowiedź (brak pola „etap”)." };
         const t = c.spolki.map((s) => norm(s.ticker)).sort().join(",");
         stan.odp = (stan.odp || []).filter((o) => !(o.etap === etap && o.model === c.model && (czytaj(o.tekst) || { spolki: [] }).spolki.map((s) => norm(s.ticker)).sort().join(",") === t));
@@ -213,7 +262,7 @@ ${AI.koniecJSON()}`;
         return { ok: true, etap, n: c.spolki.length };
     }
 
-    const API = { ETAPY, ZAKRES, zDanych, CZESCI_USA, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptStart, promptEtapu, paczka, dodaj };
+    const API = { ETAPY, LISTA, warunki, polaDo, promptLista, ZAKRES, zDanych, norm, czytaj, kandydaci, zbierz, karta, przebieg, lejek, promptEtapu, paczka, dodaj };
     if (wezel) module.exports = API;
     else root.AWA = API;
 })(typeof window !== "undefined" ? window : this);

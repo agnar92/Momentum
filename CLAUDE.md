@@ -435,8 +435,11 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   kapitalizacja (notowania), wyplaty (lata dividends / buybacks + ostatnie_12m), regularny (auto), spelnia (price history + ADR), rok_po_roku / dzwignia
   (auto), wycena (prognoza + 8 quarters), sygnal (auto) — each with a package size. Candidates (stage 0): (1) from the last downloaded data
   (`AWA.zDanych(rows, zakres)`, `ZAKRES` wszystkie / skaner / metoda / krotka → `stan.baza`; lista.json / gpw.json stay in the repo even when downloads
-  die), (2) `promptStart(rynek, dzis, czesc)` = index constituents (USA S&P 500 / S&P MidCap 400 from Wikipedia etc., GPW WIG20 + mWIG40 + sWIG80) — the
-  first version asked for a web screener with a growth filter and GPT returned an empty list („potrzebny eksport CSV”), (3) typed tickers; an answer
+  die), (2) `promptLista(id, rynek, dzis, pomin)` = „AI znajdź listę” (user: „bez sensu bierzesz sp500 … daj prompt do kafelka spełnia metodę … żeby AI
+  jak ChatGPT zwrócił mi listę”; replaced the S&P 500 / MidCap 400 constituents prompt and the earlier web-screener prompt): the AI searches the market for
+  stocks meeting ALL conditions up to tile `id` (`warunki` from SILNIK.PROGI) and returns them with the raw fields of every stage up to it (`polaDo`),
+  etap `lista:<id>`; such answers add candidates and count all those stages as collected (`zbierz`), the app checks the conditions itself; the start
+  panel offers it for „Spełnia metodę”, every tile panel in a collapsed „Albo: niech AI samo znajdzie…” block, known tickers listed as „nie podawaj”, (3) typed tickers; an answer
   with no stocks is rejected with the model's `uwagi`. `promptEtapu(id, paczka, rynek, dzis)` asks ONLY raw numbers with sources (RAPORT.definicje,
   millions of USD / PLN, null instead of guessing), JSON {model, etap, spolki: [{ticker, …}], uwagi}. `zbierz` merges every answer per ticker (periods
   ± 20 days, null never erases a number) → `RAPORT.normalizuj` / `RAPORT.karta` → SILNIK statuses; `przebieg` = czeka / odpada / przeszla per stage,
