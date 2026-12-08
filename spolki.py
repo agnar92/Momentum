@@ -266,6 +266,9 @@ def zwroty(c):
     return {"1t": f(1), "1m": f(4), "1r": f(52), "5l": v[-1] / v[0] - 1 if v[0] > 0 else None}
 
 
+FPE_DNI = 30
+
+
 def lista_z_kart(out=OUT):
     """Zapas, gdy lista Nasdaq jest niedostępna, i źródło sektorów: spółki z ostatnich kart (nazwa, sektor, cena, kapitalizacja).
     Bez starych wskaźników Finviz — prognozowane C/Z dokłada `profil_yf`, ceny i kapitalizację aktualizuje `aktualizuj_ceny`."""
@@ -276,8 +279,11 @@ def lista_z_kart(out=OUT):
         m = k.get("m") or {}
         if not m.get("mcap") or not m.get("price"):
             continue
-        fv[k["t"]] = dict(ticker=k["t"], company=k.get("n"), sector=k.get("sector"), industry=k.get("industry"), country=k.get("country"),
-                          www=k.get("www"), price=m["price"], marketCap=m["mcap"] / 1e6)
+        fv[k["t"]] = r = dict(ticker=k["t"], company=k.get("n"), sector=k.get("sector"), industry=k.get("industry"), country=k.get("country"),
+                              www=k.get("www"), price=m["price"], marketCap=m["mcap"] / 1e6)
+        # C/Z z Yahoo z poprzedniego pobrania (≤ 30 dni) zostaje, gdy tym razem Yahoo nie odpowie; aktualizuj_ceny przelicza je na nową cenę
+        if m.get("fpe") and m.get("fpe_data") and (dt.date.today() - dt.date.fromisoformat(m["fpe_data"])).days <= FPE_DNI:
+            r["forwardPE"], r["fpe_data"] = m["fpe"], m["fpe_data"]
     return fv
 
 
@@ -328,31 +334,52 @@ def nasdaq_lista():
 YF_SEKTORY = {"Financial Services": "Financial"}   # nazwy sektorów jak na dotychczasowych kartach, poza tym jednym
 
 
-def profil_yf(tickers, cache=None, log=print, watki=8):
-    """Sektor, branża i prognozowane C/Z (konsensus na następny rok) z yfinance (sektory z Nasdaq bywają inne: Visa = „Consumer Discretionary”)."""
-    import yfinance as yf
-    zad, out, lock = list(tickers), {}, threading.Lock()
-    def praca():
-        while True:
-            with lock:
-                if not zad:
-                    return
-                t = zad.pop()
-            p = os.path.join(cache, f"{t}.pr.json") if cache else None
-            d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400 else None
-            if d is None:
-                try:
-                    i = yf.Ticker(t).info or {}
-                    d = {k: i.get(k) for k in ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice")}
-                except Exception:  # noqa: BLE001 — pojedyncza spółka bez danych nie przerywa pobierania
-                    d = {}
-                if p and d:
-                    json.dump(d, open(p, "w"))
-            with lock:
-                out[t] = d
-    th = [threading.Thread(target=praca) for _ in range(watki)]
-    [x.start() for x in th]
-    [x.join() for x in th]
+PROFIL_POLA = ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice")
+
+
+def profil_yf(tickers, cache=None, log=print, watki=8, proby=3, pauza=60, pobierz=None):
+    """Sektor, branża i prognozowane C/Z (konsensus na następny rok) z yfinance (sektory z Nasdaq bywają inne: Visa = „Consumer Discretionary”).
+    Pusta odpowiedź (Yahoo przy limicie zapytań zwraca słownik bez danych) nie trafia do cache i jest ponawiana: kolejne rundy po `pauza` s,
+    mniej wątków i sekunda między zapytaniami (grudzień 2026: ~650 z 1979 spółek bez C/Z, bo puste odpowiedzi zapisywały się na 6 dni)."""
+    if pobierz is None:
+        import yfinance as yf
+        pobierz = lambda t: yf.Ticker(t).info or {}  # noqa: E731
+    pelny = lambda d: bool(d) and any(d.get(k) for k in ("sector", "forwardPE", "longName"))  # noqa: E731
+    out, lock = {}, threading.Lock()
+
+    def runda(zad, n, odstep):
+        def praca():
+            while True:
+                with lock:
+                    if not zad:
+                        return
+                    t = zad.pop()
+                p = os.path.join(cache, f"{t}.pr.json") if cache else None
+                d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400 else None
+                if not pelny(d):
+                    try:
+                        i = pobierz(t)
+                        d = {k: i.get(k) for k in PROFIL_POLA}
+                    except Exception:  # noqa: BLE001 — pojedyncza spółka bez danych nie przerywa pobierania
+                        d = {}
+                    if p and pelny(d):
+                        json.dump(d, open(p, "w"))
+                    if odstep:
+                        time.sleep(odstep)
+                with lock:
+                    out[t] = d
+        th = [threading.Thread(target=praca) for _ in range(n)]
+        [x.start() for x in th]
+        [x.join() for x in th]
+
+    runda(list(tickers), watki, 0)
+    for proba in range(1, proby):
+        brak = [t for t in tickers if not pelny(out.get(t))]
+        if not brak:
+            break
+        log(f"yfinance profil: {len(brak)} spółek bez danych — ponawiam za {pauza} s (runda {proba + 1})")
+        time.sleep(pauza)
+        runda(brak, 2, 1)
     log(f"yfinance profil: {len(out)} spółek, z sektorem {sum(1 for v in out.values() if v.get('sector'))}, "
         f"z prognozowanym C/Z {sum(1 for v in out.values() if v.get('forwardPE'))}")
     return out
@@ -400,6 +427,7 @@ def dolacz_profil(fv, info, nowe=()):
                 r["company"] = i["longName"]
         if i.get("forwardPE") and i["forwardPE"] > 0 and i.get("currentPrice"):
             r["forwardPE"] = i["forwardPE"] * r["price"] / i["currentPrice"]   # C/Z przeliczone na cenę z listy (potem aktualizuj_ceny)
+            r["fpe_data"] = dt.date.today().isoformat()
 
 
 def aktualizuj_ceny(fv, px):
