@@ -103,5 +103,20 @@ test("awaryjny: lista od AI do kafelka — warunki narastająco, kandydaci i zal
     assert.ok(w.ok && w.etap === "lista:spelnia");
     assert.deepStrictEqual(A.kandydaci(s).map((k) => [k.t, k.mc]), [["DDD", 9000]]);
     const z = A.zbierz(s, "DDD");
-    assert.deepStrictEqual([...z.etapy].sort(), ["ebit", "kapitalizacja", "przychody", "regularny", "spelnia", "wyplaty"]);
+    assert.deepStrictEqual([...z.etapy].sort(), ["kapitalizacja", "przychody"]);   // zaliczone tylko etapy, których liczby są przy spółce
+    // kandydat bez liczb czeka na paczkę pierwszego kafelka
+    A.dodaj(s, j({ model: "GPT", etap: "lista:spelnia", spolki: [{ ticker: "EEE", nazwa: "E", kapitalizacja_mln: 5000, lata: [], notowania: null }] }), "start");
+    const lj = A.lejek(s, "USA", {});
+    const e = lj.wyniki.find((w) => w.t === "EEE");
+    assert.strictEqual(e.mc, 5000);
+    assert.deepStrictEqual([e.p.etap, e.p.s], [0, "czeka"]);
+    assert.ok(A.paczka(lj, 0).czeka.some((x) => x.t === "EEE"));
+});
+
+test("raport: ADR ponad 10 % to roczna zmienność, nie dzienny zakres", () => {
+    const R = require("../../docs/js/raport.js");
+    const n = { cena: 100, adr_proc_teraz: 18, adr_proc_typowy_5l: 28.5 };
+    const k = R.kursZAI(n);
+    assert.ok(Math.abs(k.zm - 0.18) < 1e-9 && Math.abs(k.zm_med - 0.285) < 1e-9);
+    assert.ok(R.kursZAI({ cena: 100, adr_proc_teraz: 2, adr_proc_typowy_5l: 2 }).zm > 0.15);   // prawdziwy ADR 2 % → ok. 20 % rocznie
 });

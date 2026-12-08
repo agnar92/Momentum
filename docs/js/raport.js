@@ -21,6 +21,7 @@
         ["zobowiazania_ogolem", "zobowiązania razem"], ["dlug_finansowy", "kredyty, pożyczki i obligacje (krótko- i długoterminowe, bez leasingu)"],
     ];
     const POLA_KW = ["przychody", "ebit", "zysk_netto", "dlug_finansowy"];
+    const ADR_MAKS = 10;   // dzienny zakres sesji spółek ≥ 2 mld USD / 300 mln zł prawie nigdy nie przekracza 10 %
     const POLA_NOT = ["cena", "kapitalizacja", "akcje_mln", "cena_9_tyg_temu", "cena_1_rok_temu", "cena_3_lata_temu", "cena_5_lat_temu", "maks_52_tyg", "adr_proc_teraz", "adr_proc_typowy_5l"];
 
     /** Jak liczę i co dokładnie znaczy każda liczba — wspólne dla promptu „Uzupełnij z AI” i pełnego raportu z AI (użytkownik, grudzień 2026:
@@ -60,7 +61,7 @@ Definicje:
 - "kwartaly": jak najwięcej kolejnych kwartałów, najlepiej 24 (6 lat), co najmniej 8, od najstarszego; wartości za 3 miesiące (nie narastająco — Q4 = rok − 9 miesięcy); dlug_finansowy na koniec kwartału;
 - "ostatnie_12m": dywidendy i skup akcji z ostatnich 4 kwartałów oraz liczba akcji w obrocie na koniec ostatniego kwartału;
 ${definicje(rynek)}
-- "notowania": kurs i kapitalizacja z ostatniej sesji, kurs z sesji ok. 9 tygodni, 1 roku, 3 i 5 lat temu (zamknięcia skorygowane o splity i dywidendy), maksimum zamknięć z 52 tygodni oraz zmienność jako ADR % = średni dzienny zakres (najwyższy − najniższy kurs sesji) ÷ kurs, w %, z ostatnich 20 sesji ("adr_proc_teraz") i typowy dla ostatnich 5 lat ("adr_proc_typowy_5l"); gdy nie masz ADR, podaj ATR(14) ÷ kurs w % i napisz to w "zrodlo";
+- "notowania": kurs i kapitalizacja z ostatniej sesji, kurs z sesji ok. 9 tygodni, 1 roku, 3 i 5 lat temu (zamknięcia skorygowane o splity i dywidendy), maksimum zamknięć z 52 tygodni oraz zmienność jako ADR % = średni DZIENNY zakres (najwyższy − najniższy kurs sesji) ÷ kurs, w %, z ostatnich 20 sesji (zwykle 1–5 %; NIE roczna zmienność ani odchylenie standardowe) ("adr_proc_teraz") i typowy dla ostatnich 5 lat ("adr_proc_typowy_5l"); gdy nie masz ADR, podaj ATR(14) ÷ kurs w % i napisz to w "zrodlo";
 - "prognoza": konsensus analityków — zysk netto na następny rok obrotowy (mln) i średnioroczny wzrost EPS w 5 lat (%), ze źródłem i datą; brak konsensusu = null;
 - każdy rok, kwartał i blok podaje "zrodlo" (dokument, okres, strona lub link).`,
             pola: `  "dane_finansowe": {
@@ -185,6 +186,7 @@ ${definicje(rynek)}
             uw("Kapitalizacja różni się o ponad 10 % od kursu × liczby akcji (kilka klas akcji albo błąd).");
         if (n.maks_52_tyg != null && n.cena != null && n.cena > n.maks_52_tyg * 1.02) uw("Kurs wyższy niż maksimum z 52 tygodni.");
         if (n.adr_proc_teraz == null || n.adr_proc_typowy_5l == null) uw("Brak ADR / ATR — nie ocenię zmienności kursu.");
+        else if (n.adr_proc_teraz > ADR_MAKS || n.adr_proc_typowy_5l > ADR_MAKS) uw(`ADR ponad ${ADR_MAKS} % — to wygląda na roczną zmienność, nie dzienny zakres; tak go policzyłem.`);
         const bez = L.filter((r) => !r.zrodlo).length;
         if (bez) uw(`${bez} lat bez podanego źródła — traktuj te liczby ostrożnie.`);
         (d.rozbieznosci || []).length && uw(`Modele różnią się o ponad 5 % w ${d.rozbieznosci.length} liczbach — wzięto medianę; sprawdź je w raporcie.`);
@@ -195,7 +197,9 @@ ${definicje(rynek)}
         odchylenie (Parkinson, nasze przybliżenie); „mediana” = typowy ADR z 5 lat. Stan rynku z naszych notowań indeksu. */
     function kursZAI(n, indeks, nazwa) {
         if (!n || n.cena == null) return null;
-        const zm = (x) => x != null && x > 0 ? n.cena / x - 1 : null, roczna = (a) => a != null && a > 0 ? a / 100 / ZAKRES_SIGMA * Math.sqrt(DNI_SESJI) : null;
+        // ADR > ADR_MAKS % to nie dzienny zakres, tylko roczna zmienność (GPT-6 podał MSFT 18 / 28,5 „annualizowane odchylenie”) → bierzemy wprost
+        const roczneZ = n.adr_proc_teraz > ADR_MAKS || n.adr_proc_typowy_5l > ADR_MAKS;
+        const zm = (x) => x != null && x > 0 ? n.cena / x - 1 : null, roczna = (a) => a != null && a > 0 ? (roczneZ ? a / 100 : a / 100 / ZAKRES_SIGMA * Math.sqrt(DNI_SESJI)) : null;
         const i = indeks ? SILNIK.stanRynku(((indeks.c) || []).filter((x) => x)) : null;
         return { r1: zm(n.cena_1_rok_temu), r3: zm(n.cena_3_lata_temu), r5: zm(n.cena_5_lat_temu),
             od_szczytu: n.maks_52_tyg ? Math.min(0, n.cena / n.maks_52_tyg - 1) : 0, spada: n.cena_9_tyg_temu != null && n.cena < n.cena_9_tyg_temu,
