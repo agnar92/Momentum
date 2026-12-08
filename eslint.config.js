@@ -4,7 +4,7 @@
 const browserGlobals = {
     window: "readonly", document: "readonly", localStorage: "readonly", fetch: "readonly", console: "readonly", location: "readonly",
     URLSearchParams: "readonly", module: "readonly", history: "readonly",
-    M: "readonly", WY: "readonly", AI: "readonly", PRZ: "readonly", SILNIK: "readonly", RAPORT: "readonly", XTB: "readonly", require: "readonly",   // docs/js/metoda.js, wykres.js, ai.js, przeglad.js, silnik.js, raport.js, xtb.js (ładowane przed skaner.js / analiza.js / portfel.js); require — wspólne moduły w Node
+    M: "readonly", WY: "readonly", AI: "readonly", PRZ: "readonly", SILNIK: "readonly", RAPORT: "readonly", XTB: "readonly", AWA: "readonly", require: "readonly",   // docs/js/metoda.js, wykres.js, ai.js, przeglad.js, silnik.js, raport.js, xtb.js (ładowane przed skaner.js / analiza.js / portfel.js); require — wspólne moduły w Node
     TextDecoder: "readonly", Blob: "readonly", DecompressionStream: "readonly", Response: "readonly", File: "readonly", URL: "readonly",   // xtb.js: rozpakowanie xlsx w przeglądarce
     navigator: "readonly", setTimeout: "readonly", innerWidth: "readonly", innerHeight: "readonly",
 };

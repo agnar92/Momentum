@@ -427,3 +427,19 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   quotes in `prognoza_zysku.zrodlo`), top-level `"uwagi"` for any extra text (`n.uwagi`, shown in #pods) and `AI.koniecJSON(ostatni)` = final
   checklist line. Every other prompt (promptLista / Prognozy / Potwierdzone / Kurs, RAPORT.promptUzupelnienia, PRZ.prompt — template now in ```json
   with "uwagi") ends with the same checklist.
+- Skaner awaryjny (user, Dec 2026: „jak padnie pobieranie to jak mam śledzić ranking … etapowo jak idą kafelki, każdy kafelek osobny prompt bazujący na
+  wcześniejszych danych”; decisions: AI itself finds candidates, AI gives numbers / the app computes): `docs/awaryjny.html` (nav „Awaryjny” on every page)
+  + `js/awaryjny.js` (window.AWA, tests `tests/js/awaryjny.test.js`) + `js/awaryjny-widok.js`. `AWA.ETAPY` = the scanner tiles: przychody (lata rev +
+  shares), ebit (lata EBIT + NI), kapitalizacja (notowania), wyplaty (lata dividends / buybacks + ostatnie_12m), regularny (auto), spelnia (price history
+  + ADR), rok_po_roku / dzwignia (auto), wycena (prognoza + 8 quarters), sygnal (auto) — each with a package size; `promptStart` (USA: web screener
+  mcap ≥ 2 bn, revenue 5Y ≥ 7 % wide net; GPW: WIG20 + mWIG40 + sWIG80) and `promptEtapu(id, paczka, rynek, dzis)` ask ONLY raw numbers with sources
+  (RAPORT.definicje, millions of USD / PLN, null instead of guessing), JSON {model, etap, spolki: [{ticker, …}], uwagi}. `zbierz` merges every answer
+  per ticker (periods ± 20 days, null never erases a number) → `RAPORT.normalizuj` / `RAPORT.karta` → SILNIK statuses; `przebieg` = czeka / odpada /
+  przeszla per stage, `lejek` counts, `paczka` = next waiting tickers (with known FY ends). Storage `fundamenta_awaryjny_v1` {USA | GPW: {odp: [{etap,
+  model, data, tekst}], reczne}}, kopia merge `polaczAwaryjny`. Data collection only: never mixed into the main scanner; verdict pill with „*”.
+- Forecast from EPS (user, Dec 2026, AVGO: the model gave only revenue and EPS, „Użyj w wycenie” did nothing, step 7 said to run the AI analysis
+  although it existed): `prognoza_zysku` also has `eps_nastepny_rok` + `akcje_mln`; the prompts ask for zysk = EPS × shares when the consensus gives
+  only EPS and for non-GAAP figures instead of null (noted in zrodlo); `prognozaZ` computes it (`zEps`), `AI.prognozaWyceny(wpis, akcje)` falls back to
+  EPS × current shares (card: mcap ÷ price, scanner: mc ÷ cena); the card button shows only when there is a profit or growth to use, otherwise
+  an explanation; `#w-bez` says the AI analysis gave no profit forecast when one exists. `AI.podsumowanieHTML` layout: teza box, Za / Przeciw and
+  Metoda / Sentyment as `.pods-box` pairs, „Co zmieni ocenę” table sorted by date, model `uwagi` collapsed at the bottom.

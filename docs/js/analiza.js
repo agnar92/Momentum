@@ -358,10 +358,11 @@
                 <button class="link" id="ai-dziennik">Dopisz obietnice do dziennika poniżej</button>` : "";
             const kpi = a.kpi.length ? `<h3 style="margin-top:14px">Co śledzić w raportach kwartalnych</h3><ul class="ai-kpi">${a.kpi.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
             const pr = a.prognoza, wl = moje().wycena || {}, sw_ = stanWyceny(), mln = WAL === "USD" ? "USD" : "zł";
-            const wWycenie = (ok(pr.zysk) && wl.zysk === pr.zysk * 1e6) || (!ok(pr.zysk) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100);
-            const prognoza = ok(pr.zysk) || ok(pr.wzrost) || ok(pr.przychody) ? `<h3 style="margin-top:14px">Prognoza z rekomendacji (s. 244–246)</h3>
-                <div class="check">${ik("brak")}<div class="opis">${[ok(pr.przychody) ? `przychody ${pr.rok ? esc(pr.rok) + " " : "na następny rok "}${num(pr.przychody, 0)} mln ${mln}` : "", ok(pr.zysk) ? `zysk netto ${num(pr.zysk, 0)} mln ${mln}` : "", ok(pr.wzrost) ? `długoterminowy wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""].filter(Boolean).join(" · ")}<small>${esc(pr.zrodlo || "bez źródła")} — sprawdź datę i źródło${pr.korekta ? `<br>Zarząd: ${esc(pr.korekta)}` : ""}</small></div>
-                <div class="wart">${sw_.aiZ || sw_.aiG ? '<small class="mut">w wycenie (krok 7)</small>' : wWycenie ? '<small class="mut">użyte w wycenie</small>' : '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>'}</div></div>
+            const zyskPr = ok(pr.zysk) ? pr.zysk : ok(pr.eps) && akcjeTeraz() ? pr.eps * akcjeTeraz() / 1e6 : null;
+            const wWycenie = (ok(zyskPr) && wl.zysk === zyskPr * 1e6) || (!ok(zyskPr) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100);
+            const prognoza = ok(zyskPr) || ok(pr.wzrost) || ok(pr.przychody) ? `<h3 style="margin-top:14px">Prognoza z rekomendacji (s. 244–246)</h3>
+                <div class="check">${ik("brak")}<div class="opis">${[ok(pr.przychody) ? `przychody ${pr.rok ? esc(pr.rok) + " " : "na następny rok "}${num(pr.przychody, 0)} mln ${mln}` : "", ok(zyskPr) ? `zysk netto ${num(zyskPr, 0)} mln ${mln}${!ok(pr.zysk) || pr.zEps ? ` (EPS ${num(pr.eps, 2)} × liczba akcji)` : ""}` : "", ok(pr.wzrost) ? `długoterminowy wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""].filter(Boolean).join(" · ")}<small>${esc(pr.zrodlo || "bez źródła")} — sprawdź datę i źródło${pr.korekta ? `<br>Zarząd: ${esc(pr.korekta)}` : ""}</small></div>
+                <div class="wart">${sw_.aiZ || sw_.aiG ? '<small class="mut">w wycenie (krok 7)</small>' : wWycenie ? '<small class="mut">użyte w wycenie</small>' : ok(zyskPr) || ok(pr.wzrost) ? '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>' : '<small class="mut">AI nie podało zysku netto ani wzrostu zysku — sama prognoza przychodów nie wystarcza do C/Z. Wpisz zysk w kroku 7 albo skopiuj prompt jeszcze raz (prosi teraz o EPS, gdy nie ma prognozy zysku).</small>'}</div></div>
                 ${pr.szanse.length || pr.zagrozenia.length ? `<div class="swot">${pr.szanse.length ? `<div class="swot-pole dobry"><b>Szanse wg rekomendacji</b><ul>${pr.szanse.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}${pr.zagrozenia.length ? `<div class="swot-pole zly"><b>Zagrożenia wg rekomendacji</b><ul>${pr.zagrozenia.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>` : ""}` : "";
             const FL = { zdrowe: ["ok", "zdrowe"], sprawdz: ["czesc", "do sprawdzenia"], grozne: ["nie", "groźne"], "": ["brak", "–"] };
             const flagi = a.flagi.length ? `<h3 style="margin-top:14px">Dlaczego? — wyjaśnienie flag z liczb</h3><p class="mut male">Wskaźnik nie myśli za inwestora (s. 255–266): AI wyjaśnia nasze flagi z kroków 3–4; oceń sam, czy to zdrowy wzrost, czy problem.</p>${a.flagi.map((f) =>
@@ -446,8 +447,9 @@
     // w kroku 5 wchodzi do wyceny sama na OBU rynkach (użytkownik, grudzień 2026: „dla USA tak samo … nie ufaj trochę analitykom, lepiej to skorygować”).
     // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (USA: konsensus z Yahoo Finance + wzrost z historii; GPW: zysk z 4 kwartałów / wzrost z historii).
     const zAnalitykow = (zr) => /analityków/.test(zr || "");
+    const akcjeTeraz = () => K.m.mcap && K.m.price ? K.m.mcap / K.m.price : null;
     function stanWyceny() {
-        const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(moje()) || {};
+        const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(moje(), akcjeTeraz()) || {};
         const aiZ = ok(ai.zysk), aiG = ok(ai.wzrost);
         const zysk = ok(my.zysk) ? my.zysk : aiZ ? ai.zysk : w.zysk, wzrost = ok(my.wzrost) ? my.wzrost : aiG ? ai.wzrost : w.wzrost;
         const zr = ok(my.zysk) ? "Twoja wartość" : aiZ ? ai.zrodlo : w.zysk_zrodlo, gzr = ok(my.wzrost) ? "Twoja wartość" : aiG ? ai.wzrost_zrodlo : w.wzrost_zrodlo;
@@ -480,7 +482,10 @@
         if (document.activeElement !== gInp) gInp.value = ok(s.wzrost) ? +(s.wzrost * 100).toFixed(1) : "";
         $("w-zysk-zr").textContent = s.zr || "brak danych — wpisz prognozę";
         $("w-wzrost-zr").textContent = s.gzr || "brak danych — wpisz własny szacunek";
-        $("w-bez").innerHTML = s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę) albo wpisz ją powyżej.</p>`
+        const jestAI = !!aiDane();
+        $("w-bez").innerHTML = s.bezPrognozy && jestAI ? `<p class="uwagi">Analiza AI z kroku 5 nie podała prognozy zysku netto (np. tylko przychody) — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Wpisz prognozę zysku powyżej albo skopiuj prompt jeszcze raz: teraz prosi o EPS z konsensusu, gdy brak prognozy zysku, i sam przelicza go na zysk.</p>`
+            : s.bezKorekty && jestAI ? `<p class="uwagi">Analiza AI z kroku 5 nie podała prognozy zysku netto — wycena od konsensusu z Yahoo Finance, bez korekty o wypowiedzi zarządu. Wpisz prognozę powyżej albo skopiuj prompt jeszcze raz.</p>`
+            : s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę) albo wpisz ją powyżej.</p>`
             : s.bezKorekty ? `<p class="uwagi">Wycena od konsensusu analityków z Yahoo Finance i wzrostu z historii, bez korekty o wypowiedzi zarządu — analitycy bywają zbyt optymistyczni. Uruchom analizę AI w <a href="#k4">kroku 5</a>: sprawdzi konsensus z guidance zarządu i jej prognoza zastąpi tę liczbę.</p>` : "";
         if (!w) {
             $("w-wynik").innerHTML = `<div class="uwagi">Nie da się policzyć wyceny: ${ok(s.zysk) && s.zysk <= 0 ? "spółka ma stratę — metoda dotyczy spółek zarabiających." : "brak prognozy zysku lub wzrostu. Wpisz je powyżej."}</div>`;
@@ -771,7 +776,8 @@
             else if (e.target.id === "ai-prognoza") {
                 const a = aiDane(); if (!a) return;
                 const w = Object.assign({}, my.wycena);
-                if (ok(a.prognoza.zysk)) w.zysk = a.prognoza.zysk * 1e6;
+                const z = ok(a.prognoza.zysk) ? a.prognoza.zysk : ok(a.prognoza.eps) && akcjeTeraz() ? a.prognoza.eps * akcjeTeraz() / 1e6 : null;
+                if (ok(z)) w.zysk = z * 1e6;
                 if (ok(a.prognoza.wzrost)) w.wzrost = a.prognoza.wzrost / 100;
                 zapiszMoje({ wycena: w }); rysujWycene();
             } else if (e.target.id === "ai-dziennik") {
