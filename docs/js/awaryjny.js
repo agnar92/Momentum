@@ -176,20 +176,28 @@
         const kw = pola.kwartaly ? `"kwartaly": [{"koniec": "RRRR-MM-DD", ${pola.kwartaly.map((p) => `"${p}": 0`).join(", ")}, "zrodlo": "…"}]` : "";
         return [rok, blok("ostatnie_12m"), blok("notowania"), kw, blok("prognoza")].filter(Boolean).join(", ");
     }
+    // gotowy skaner z filtrami zbliżonymi do warunków skanera metody (wzrost całkowity, nie na akcję — dokładnie sprawdza aplikacja)
+    function skaner(rynek, p) {
+        if (rynek === "GPW") return `Użyj skanera z filtrami: kapitalizacja co najmniej ${Math.round(p.kapitalizacja / 1e6)} mln zł, średnioroczny wzrost przychodów 5 lat co najmniej ${Math.round(p.przychody * 100)} %, wzrost zysku operacyjnego 5 lat co najmniej ${Math.round(p.ebit * 100)} %, dywidenda wypłacona (np. stockwatch.pl, biznesradar.pl, tradingview.com/screener z giełdą GPW).`;
+        const pr = (x) => Math.max(5, Math.min(30, Math.round(x * 100 / 5) * 5));
+        return `Otwórz Finviz z gotowymi filtrami (kapitalizacja od 2 mld USD, wzrost sprzedaży 5 lat powyżej ${pr(p.przychody)} %, wzrost EPS 5 lat powyżej ${pr(p.ebit)} %): https://finviz.com/screener.ashx?v=111&f=cap_midover,fa_sales5years_o${pr(p.przychody)},fa_eps5years_o${pr(p.ebit)}&o=-marketcap — przejdź WSZYSTKIE strony wyników (po 20 spółek).`;
+    }
     /** Prompt: AI zwraca listę spółek spełniających warunki do kafelka `id`, z liczbami do sprawdzenia. `pomin` = tickery, które już mamy. */
     function promptLista(id, rynek, dzis, pomin, ile) {
         const gpw = rynek === "GPW", e = ETAPY.find((x) => x.id === id), wal = MLN_WAL(rynek), pola = polaDo(id), n = ile || 30;
         const ws = warunki(id, rynek);
         return `Jesteś analitykiem, który szuka spółek do mojego skanera akcji. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa) — spółki z WIG20, mWIG40 i sWIG80" : "USA — wszystkie spółki z NYSE, Nasdaq i NYSE American, wszystkie sektory"}.
 
-Zadanie: znajdź spółki, które spełniają WSZYSTKIE warunki poniżej (kafelek „${e.n.replace(/^\+ /, "")}” mojej metody), i zwróć je jako listę z liczbami z raportów. Do ${n} spółek, od największej kapitalizacji.
+Zadanie: znajdź spółki, które spełniają WSZYSTKIE warunki poniżej (kafelek „${e.n.replace(/^\+ /, "")}” mojej metody), i zwróć je jako listę z liczbami z raportów. Do ${n} spółek — z wyników skanera (punkt 1), nie z pamięci i nie z list „największych spółek”.
 
 Warunki:
 ${ws.map((w, i) => `${i + 1}. ${w}`).join("\n")}
 
 Jak pracować:
-1. Najpierw zawęź rynek skanerem albo zestawieniem w internecie (np. stockanalysis.com, macrotrends.net, finviz.com, tradingview.com${gpw ? ", biznesradar.pl, stockwatch.pl" : ""}) — szukaj spółek o stabilnym, kilkuletnim wzroście przychodów i zysku operacyjnego, które płacą dywidendę${gpw ? "" : " lub skupują akcje"}. Możesz też zacząć od spółek, które znasz jako takie.
-2. Zwróć DŁUGĄ listę kandydatów (cel: ${n}), nie tylko kilka w pełni sprawdzonych. Wpisz każdą spółkę, która według zestawień prawdopodobnie spełnia warunki; graniczne też — to tylko kandydaci, dokładnie sprawdzę je sam.
+1. Kandydatów weź z SKANERA z filtrami liczbowymi, nie z artykułów, rankingów „steady compounders” ani z pamięci (takie listy to w większości znane duże spółki, które warunków nie spełniają). ${skaner(rynek, SILNIK.PROGI[rynek])}
+   W polu "skaner" podaj adres, filtry, ile spółek skaner zwrócił i datę. Jeśli skaner się nie otworzy, napisz to w "skaner.uwagi" i użyj innego skanera z tymi samymi progami (stockanalysis.com/stocks/screener, tradingview.com/screener${gpw ? ", stockwatch.pl, biznesradar.pl" : ""}).
+   Z wyników skanera usuń spółki, które według raportów wyraźnie nie spełniają warunków (np. strata operacyjna, spadek przychodów w kilku latach, brak dywidendy${gpw ? "" : " i skupu"}), a resztę podaj, zaczynając od tych, które spełniają warunki z największym zapasem — nie od największej kapitalizacji.
+2. Zwróć DŁUGĄ listę kandydatów (cel: ${n}), nie tylko kilka w pełni sprawdzonych. Wpisz każdą spółkę ze skanera, która prawdopodobnie spełnia warunki; graniczne też — to tylko kandydaci, dokładnie sprawdzę je sam.
 3. Przy każdej spółce obowiązkowo: ticker, nazwa, sektor, "kapitalizacja_mln". Surowe liczby z szablonu (lata, notowania…) podaj dla tylu spółek, ilu zdążysz, z raportów${gpw ? "" : " 10-K / 20-F"}; dla pozostałych zostaw te pola puste ([] / null) — moja aplikacja dopyta o nie osobnymi promptami. Nie licz wskaźników za mnie.
 4. Nie zwracaj pustej ani dwuelementowej listy z wyjaśnieniem, że nie masz pełnego eksportu — kompletność nie jest wymagana, potrzebuję kandydatów.
 ${pomin && pomin.length ? `5. Tych spółek już nie podawaj (mam je): ${pomin.join(", ")}.\n` : ""}
@@ -207,7 +215,8 @@ ${AI.ZASADY_JSON}
 {
   "model": "nazwa i wersja modelu AI",
   "etap": "${LISTA}${id}",
-  "zrodlo": "jakim skanerem / zestawieniem zawęziłeś rynek, filtry, data",
+  "zrodlo": "jakim skanerem zawęziłeś rynek, filtry, data",
+  "skaner": {"url": "adres", "filtry": "…", "liczba_wynikow": 0, "data": "RRRR-MM-DD", "uwagi": null},
   "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": 0, ${szablonPol(pola)}, "przeliczenie": {"z_waluty": null, "kurs": null}, "uwagi": null}],
   "uwagi": null
 }
