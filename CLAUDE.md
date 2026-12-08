@@ -25,7 +25,12 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    z AI” (card step 1 box `#uzup`, `RAPORT.braki` / `promptUzupelnienia` / `znajdzDane` / `uzupelnij`; localStorage `fundamenta_uzupelnienia_v1` {ID: {odp:
    [{model, data, ai}]}}): AI fills ONLY empty hist.y cells (rev, EBIT, NI, buybacks, dividends, shares; rows ± 20 days) and prepends missing earlier years,
    multi-model median, our values win (> 5 % differences listed), `k.uzupelnienia_ai`, method recomputed with SILNIK; the scanner recomputes those rows
-   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. The prompt explains HOW we compute and the exact definitions (user, Dec 2026: „model AI musi wiedzieć, co przygotować i jak liczymy, bo
+   (`uzupelnijWiersze`, badge „uzup. z AI”); all only in the user's browser. Micro-prompts (user, Dec 2026: „przy każdym wskaźniku brakującym daj mikro
+   prompt do sprawdzenia … np. Okta nie ma EBIT”): `details.mikro` under every step-1 / step-2 check with status „brak” or empty cells in its fields
+   (`RAPORT.MIKRO` check → hist.y fields, `brakiMikro`, `promptMikro` = only those fields for the last 6 FY + missing earlier years, our values to check
+   against, the matching `definicje` lines); answers go to the same `fundamenta_uzupelnienia_v1` list as model „<model> · <check>”; the same gap at
+   several checks → full prompt once, then a link (`mikroPokazane`); gaps are read from the filled card K. When the numbers are complete (OKTA: GAAP
+   operating loss until FY2025, not missing data) the box says AI will most likely only confirm them. The prompt explains HOW we compute and the exact definitions (user, Dec 2026: „model AI musi wiedzieć, co przygotować i jak liczymy, bo
    tak to będą inne dane niż my mamy”): `RAPORT.definicje(rynek, {ebit, przych})` (also in `czescDane`) = what the numbers feed (5Y per-share CAGR, years up,
    margin, payout years), one definition for all years, exact FY end date, revenue / EBIT as reported (us-gaap tags, biznesradar names; bank / pretax variants
    from `m.przych_zr` / `m.ebit_zr`), NI to parent, gross buybacks and common dividends from cash flow, shares = OUTSTANDING at FY end in today's shares after

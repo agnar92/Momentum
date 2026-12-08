@@ -65,7 +65,7 @@
             const szer = ok(v) ? Math.max(0, Math.min(100, v / max * 100)) : 0;
             const kol = c.s === "ok" ? "var(--dobry)" : c.s === "nie" ? "var(--strata)" : "var(--os)";
             const miernik = `<div class="miernik" role="img" aria-label="wartość ${esc(fmt(v))}, próg ${esc(fmt(prog))}"><i style="width:${szer}%;background:${kol}"></i><span class="prog" style="left:${prog / max * 100}%"></span></div>`;
-            return check(c, fmt(v), `próg ≥ ${esc(fmt(prog))}${c.o ? " · " + esc(c.o) : ""}${miernik}`);
+            return check(c, fmt(v), `próg ≥ ${esc(fmt(prog))}${c.o ? " · " + esc(c.o) : ""}${miernik}`) + mikroHTML(c);
         }).join("");
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         return krok(1, "k1", "Skaner — cztery warunki wstępne", st,
@@ -95,9 +95,9 @@
             `<b>Zasada:</b> przychody rosną rok po roku, a zysk z podstawowej działalności (EBIT) razem z nimi — jeśli koszty rosną szybciej niż sprzedaż, to słabo. Najlepiej, gdy EBIT rośnie szybciej niż przychody i marża operacyjna się zwiększa (dźwignia operacyjna). Na tym etapie patrzymy na <b>trend</b>, nie na cenę.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody ze sprzedaży</h3><p class="mut">lata obrotowe${nieGrudzien ? " (rok obrotowy kończy się " + esc(L[L.length - 1].rok.slice(8, 10) + "." + L[L.length - 1].rok.slice(5, 7)) + ")" : ""}</p>${wykR}</div>
              <div class="wyk-box"><h3>Zysk operacyjny (EBIT)</h3><p class="mut">strata operacyjna na czerwono</p>${wykE}</div></div>
-             ${check(rr, wz(rr), `rok do roku w ostatnich 5 latach · 5 z 5 = idealnie, 4 z 5 = regularnie`)}
-             ${check(re, wz(re), (re.o ? esc(re.o) + " · " : "") + "regularny wzrost i brak strat operacyjnych")}
-             ${check(dz, ok(m0) && ok(m1) ? `${pct(m0, 1, false)} → ${pct(m1, 1, false)}` : "–", "marża operacyjna (EBIT ÷ przychody) teraz vs 5 lat temu")}
+             ${check(rr, wz(rr), `rok do roku w ostatnich 5 latach · 5 z 5 = idealnie, 4 z 5 = regularnie`)}${mikroHTML(rr)}
+             ${check(re, wz(re), (re.o ? esc(re.o) + " · " : "") + "regularny wzrost i brak strat operacyjnych")}${mikroHTML(re)}
+             ${check(dz, ok(m0) && ok(m1) ? `${pct(m0, 1, false)} → ${pct(m1, 1, false)}` : "–", "marża operacyjna (EBIT ÷ przychody) teraz vs 5 lat temu")}${mikroHTML(dz)}
              <div class="wyk-box" style="margin-top:12px"><h3>Marża operacyjna</h3><p class="mut">rosnąca linia = przychody rosną szybciej niż koszty</p>${wykM}</div>
              ${tab}`);
     }
@@ -839,6 +839,48 @@
             <details class="tabela"><summary>Źródła</summary><ul class="male">${u.zrodla.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("")}</ul></details>` : ""}
           <p class="male">Prompt i wklejanie odpowiedzi AI: <a href="#zbierz">na górze karty ↑</a></p></div>`;
     }
+    // mikro-prompt przy warunku bez wartości albo z pustymi latami (użytkownik, grudzień 2026: „przy każdym wskaźniku brakującym daj mikro prompt
+    // do sprawdzenia … np. Okta nie ma EBIT”). Odpowiedź trafia do tych samych uzupełnień (KEY_UZ) pod nazwą „model · warunek”.
+    const mikroPokazane = new Map();
+    function mikroHTML(c) {
+        if (!K0 || !RAPORT.MIKRO[c.k]) return "";
+        const KK = K.hist ? K : K0;           // karta po uzupełnieniach — po wklejeniu odpowiedzi znika to, co już wpisano
+        const b = RAPORT.brakiMikro(KK, c.k), luki = b.puste.length > 0;
+        if (c.s !== "brak" && !luki && !(b.wczesniej && c.v == null)) return "";
+        // ten sam brak (np. EBIT) przy kilku warunkach — pełny prompt tylko raz, dalej odnośnik
+        const sygn = b.puste.map((x) => x.rok + x.k).join(",");
+        if (luki && mikroPokazane.has(sygn)) return `<p class="mikro male"><a href="#${mikroPokazane.get(sygn)}">🔎 ten sam brak danych — prompt wyżej ↑</a></p>`;
+        const kotwica = "mikro-" + c.k;
+        if (luki) mikroPokazane.set(sygn, kotwica);
+        const odp = ((load(KEY_UZ, {})[ID] || {}).odp || []).filter((o) => String(o.model).endsWith(" · " + c.k));
+        const czemu = luki ? `brakuje: ${[...new Set(b.puste.map((x) => rokEt(x.rok) + " " + x.n))].join(", ")}`
+            : b.wczesniej ? `za krótka historia — brakuje ${b.wczesniej} ${b.wczesniej === 1 ? "roku" : "lat"} przed ${rokEt(b.pierwszy)}`
+                : "nasze liczby są kompletne — status wynika z samych liczb (np. strata operacyjna), więc AI najpewniej tylko je potwierdzi";
+        return `<details class="mikro" id="${kotwica}"><summary>🔎 Sprawdź z AI <small class="mut">— ${esc(czemu)}</small>${odp.length ? ` <span class="pill dobry">✓ ${odp.length}</span>` : ""}</summary>
+          <div class="prompt-box"><pre data-mikro-p>${esc(RAPORT.promptMikro(KK, RYNEK, c.k, c.n))}</pre><button data-mikro-kopiuj>Kopiuj prompt</button></div>
+          <textarea rows="4" data-mikro-odp placeholder="Wklej odpowiedź AI (JSON z dane_finansowe)" style="width:100%;margin-top:6px"></textarea>
+          <p><button class="glowny" data-mikro-dodaj="${esc(c.k)}">Dodaj odpowiedź</button> <span class="blad male" data-mikro-blad hidden></span>
+          ${odp.map((o) => ` <span class="male">${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button></span>`).join("")}</p></details>`;
+    }
+    function podlaczMikro() {
+        const zapisz = (f) => { const all = load(KEY_UZ, {}); const w = all[ID] || { odp: [] }; w.odp = f(w.odp || []); if (w.odp.length) all[ID] = w; else delete all[ID]; save(KEY_UZ, all); location.reload(); };
+        document.addEventListener("click", (e) => {
+            const box = e.target.closest("details.mikro");
+            if (!box) return;
+            if (e.target.matches("[data-mikro-kopiuj]")) {
+                const pre = box.querySelector("[data-mikro-p]"), b = e.target;
+                (navigator.clipboard ? navigator.clipboard.writeText(pre.textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; }).catch(() => { const r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono — skopiuj"; });
+            } else if (e.target.dataset.mikroDodaj) {
+                const t = box.querySelector("[data-mikro-odp]").value, d = RAPORT.znajdzDane(t), bl = box.querySelector("[data-mikro-blad]");
+                if (!d) { bl.hidden = false; bl.textContent = "Nie znalazłem JSON-a z polem „dane_finansowe”."; return; }
+                const m = (String(d.model || "model").trim() || "model") + " · " + e.target.dataset.mikroDodaj;
+                zapisz((l) => l.filter((o) => o.model !== m).concat([{ model: m, data: new Date().toISOString().slice(0, 10), ai: t }]));
+            } else if (e.target.dataset.uzUsun) {
+                const m = e.target.dataset.uzUsun;
+                if (window.confirm("Usunąć odpowiedź " + m + "?")) zapisz((l) => l.filter((o) => o.model !== m));
+            }
+        });
+    }
     // ---------- „Najpierw zbierz dane z AI” — wszystkie prompty karty w jednym miejscu na górze (użytkownik, grudzień 2026: „prompty AI dla
     // poszczególnych sekcji … lepiej dać na górze, żebym dodał i dopiero analizował, jak mam pełne dane”). Wyniki zostają w swoich krokach. ----------
     // pełna analiza (użytkownik, grudzień 2026): AI dostaje nasz cały twardy raport (z Twoją wyceną z kroku 7) i na końcu łączy go z analizą miękką
@@ -949,6 +991,6 @@
         document.title = (K.n || T) + " · Fundamenta";
         $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
-        podlacz(); podlaczUzup(); rysujWycene(); sledzKroki();
+        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();
