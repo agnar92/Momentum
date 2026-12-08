@@ -88,12 +88,12 @@
     const naKrotkiej = (r, wd) => Object.values(krotka(r, wd)).every(Boolean);
     // Ile warunków metody spółka spełnia — do kolejności „od najlepszej do najgorszej”: liczymy warunki z książki
     // jak inwestor, który je odhacza — spełniony (✓) = 1, częściowo (◐) = ½, niespełniony / brak danych = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
-    // + sprawozdania (6) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
-    const PUNKTY_MAX = 17;
+    // + sprawozdania (6) + ROCE ≥ 25% (1, nasze) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
+    const PUNKTY_MAX = 18;
     const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
-        return suma(sk || r.sk) + suma(r.h) + (rokPoRoku(r) ? 1 : 0) + suma((r.fz || []).slice(0, 6))
+        return suma(sk || r.sk) + suma(r.h) + (rokPoRoku(r) ? 1 : 0) + suma((r.fz || []).slice(0, 7))
             + (r.sz ? suma(r.sz) : Math.max(0, 2 - (r.sp || 0)));   // sygnały sprzedaży: „nie dotyczy” (ok) = 1, sygnał lub brak danych = 0
     }
 

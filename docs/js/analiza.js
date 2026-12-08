@@ -166,7 +166,7 @@
                 <div class="pasek-b">${P.map(([v, k, n]) => seg(v, k, n)).join("")}</div>${leg(P)}</div>
             </div><p class="mut male">Bilans na koniec roku ${esc(B.rok)}. Suma aktywów zawsze równa się sumie pasywów.</p>`;
         }
-        const [c1, c2, c3, c4, c5, c6] = ["zysk_gotowka", "cfo_rosnie", "fcf", "dlug_kapital", "plynnosc", "wyplaty_fcf"].map((k) => C[k]);
+        const [c1, c2, c3, c4, c5, c6, c7] = ["zysk_gotowka", "cfo_rosnie", "fcf", "dlug_kapital", "plynnosc", "wyplaty_fcf", "roce"].map((k) => C[k]);
         // skup + dywidendy z 5 lat vs FCF z 5 lat i zmiana długu: [wypłaty, FCF, zmiana długu]
         const wypl = (c) => {
             const [w, f, d] = Array.isArray(c.v) ? c.v : [];
@@ -188,6 +188,7 @@
              <h3 style="margin-top:16px">Bilans — czy firma jest stabilna finansowo?</h3>${bilans}
              ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
              ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
+             ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
              ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze.")}
              ${tab}`);
     }
@@ -312,13 +313,37 @@
     const PEW_TXT = { wysoka: "pewność wysoka", srednia: "pewność średnia", niska: "pewność niska", "": "" };
     const RYZ_TXT = { nie: "nie dotyczy", przejsciowe: "wpływ przejściowy", trwale: "wpływ trwały", "": "nie oceniono" };
     const RYZ_ST = { nie: "ok", przejsciowe: "czesc", trwale: "nie", "": "brak" };
-    const OPIS_PYT = Object.fromEntries(PYTANIA.flatMap((g) => g[1]).map(([k, , o]) => [k, o]));
+    const OPIS_PYT = Object.fromEntries(PYTANIA.flatMap((g) => g[1]).map(([k, , o]) => [k, o]).concat(AI.PYT_WLASNE.map(([k, , o]) => [k, o])));
     const aiDane = () => AI.dane(moje());
     const licznikTxt = () => {
-        const my = moje(), d = my.d || {}, n = AI.PYT_AI.length;
-        const pk = AI.punkty({ oceny: {} }, my), czeka = AI.PYT_AI.filter(([k]) => !d[k]).length;
+        const my = moje(), d = my.d || {}, n = AI.PYT_DECYZJE.length;
+        const pk = AI.punkty({ oceny: {} }, my), czeka = AI.PYT_DECYZJE.filter(([k]) => !d[k]).length;
         return `${num(pk.suma, pk.suma % 1 ? 1 : 0)} z ${n}` + (czeka ? ` · do decyzji: ${czeka}` : " · wszystko rozstrzygnięte");
     };
+    // ROIC i ROE z lat obrotowych (do Twojej akceptacji w kroku 5): ROE = zysk netto ÷ kapitał własny na koniec roku;
+    // ROIC = EBIT × (1 − podatek 21% USA / 19% GPW) ÷ (kapitał własny + dług finansowy − gotówka), dług z kwartału najbliższego końcowi roku (±100 dni)
+    function zwroty() {
+        const h = K.hist || {}, fin = {}, q = (h.q || []).filter((x) => x && ok(x[5]));
+        (h.fin || []).forEach((x) => { if (x) fin[x[0]] = x; });
+        const dlug = (d) => { const t = Date.parse(d); let b = null; q.forEach((x) => { const o = Math.abs(Date.parse(x[0]) - t) / 864e5; if (o <= 100 && (!b || o < b[0])) b = [o, x[5]]; }); return b ? b[1] : null; };
+        const pod = RYNEK === "GPW" ? 0.19 : 0.21;
+        const lata = (h.y || []).filter((y) => y && fin[y[0]]).slice(-6), mDlug = (K.m || {}).debt;
+        const l = lata.map((y, i) => {
+            // GPW nie ma długu w kwartałach — dla ostatniego roku dług z karty (m.debt)
+            const f = fin[y[0]], eq = f[4], gotowka = ok(f[8]) ? f[8] : 0, d0 = dlug(y[0]), d = ok(d0) ? d0 : i === lata.length - 1 && ok(mDlug) ? mDlug : null, ic = ok(eq) && ok(d) ? eq + d - gotowka : null;
+            return { rok: rokEt(y[0]), jedn: ok(y[2]) && ok(y[5]) && y[5] > 0 && y[2] > y[5], roe: ok(y[2]) && ok(eq) && eq > 0 ? y[2] / eq : null, roic: ok(y[5]) && ic > 0 ? y[5] * (1 - pod) / ic : null };
+        });
+        return l;
+    }
+    function zwrotHTML(k) {
+        const l = zwroty(), v = l.map((x) => x[k]), ost_ = [...v].reverse().find(ok);
+        if (k === "roic" && finansowaSp()) return '<p class="mut">Spółka finansowa — ROIC (kapitał + dług − gotówka) nie ma sensu dla banku i ubezpieczyciela, bo dług i depozyty to ich surowiec. Oceń po ROE albo zaznacz ½ / ✕.</p>';
+        if (!v.some(ok)) return `<p class="mut">Brak danych do policzenia ${k === "roic" ? "ROIC (kapitał, dług, gotówka)" : "ROE (zysk netto, kapitał własny)"} — ${finansowaSp() && k === "roic" ? "dla spółek finansowych ROIC zwykle nie ma sensu; " : ""}oceń z raportu albo pomiń (✕ / ½).</p>`;
+        return `<div class="zwrot"><b class="zwrot-w">${pct(ost_, 1, false)}</b> ${WY.mini(v, "var(--s1)")}
+          <span class="zwrot-l">${l.map((x) => `<span class="${!ok(x[k]) ? "mut" : x[k] < 0 ? "minus" : ""}">${esc(x.rok)}: ${ok(x[k]) ? pct(x[k], 1, false) : "–"}</span>`).join(" · ")}</span></div>${k === "roe" && l.some((x) => x.jedn && ok(x.roe)) ? `<p class="male minus">Zysk netto wyższy niż EBIT w ${l.filter((x) => x.jedn).map((x) => x.rok).join(", ")} — możliwa pozycja jednorazowa, ROE z tego roku zawyżone.</p>` : ""}${k === "roic" && v.filter(ok).length < 3 ? '<p class="male mut">Mało lat — brak długu z kwartałów w danych (dla GPW dług tylko z ostatniego roku).</p>' : ""}`;
+    }
+    const finansowaSp = () => /financial/i.test(K.sector || "");
+    const WLASNE = new Set(AI.PYT_WLASNE.map(([k]) => k));
     function aiWidok() {
         const my = moje(), d = my.d || {}, rd = my.rd || {};
         const a = AI.dane(my);
@@ -334,15 +359,20 @@
         const glosyHTML = (o) => !o || !o.glosy || o.glosy.length < 2 ? "" : `<p class="male"><b>Modele</b> (${Math.round(o.zgoda * 100)}% zgody${o.zgoda < 1 ? " — różnią się, przeczytaj" : ""}): ${o.glosy.map((g) => `${esc(g.model)} <span class="${g.ocena === o.ocena ? "" : "minus"}">${AI_TXT[g.ocena] || "–"}</span>${g.pewnosc ? ` <span class="mut">(${PEW_TXT[g.pewnosc]})</span>` : ""}`).join(" · ")}</p>
             <details class="tabela male"><summary>Uzasadnienia wszystkich modeli</summary>${o.glosy.map((g) => `<p><b>${esc(g.model)}:</b> ${esc(g.uzasadnienie || "–")}</p>`).join("")}</details>`;
         // kafelki do decyzji: wszystko, czego AI nie rozstrzygnęło na pewno (i pytania o Twoje zrozumienie)
-        const czeka = AI.PYT_AI.filter(([k]) => !d[k]).map(([k, n]) => {
+        const czeka = AI.PYT_DECYZJE.filter(([k]) => !d[k]).map(([k, n]) => {
+            if (WLASNE.has(k)) return `<div class="ai-karta zwrot-k">${ik("brak")}<div class="ai-tresc"><b>${esc(n)}</b> <small class="mut">Twoja ocena liczb</small>
+                <p>${esc(OPIS_PYT[k] || "")}</p>${zwrotHTML(k)}
+                <div class="ai-dec">${[["tak", "✓ Akceptuję"], ["czesc", "½ Częściowo"], ["nie", "✕ Nie"]].map(([v, t]) => `<button data-dec="${k}:${v}"${v === "czesc" ? ' title="Liczy się za ½ punktu"' : ""}>${t}</button>`).join("")}</div></div></div>`;
             const o = a && a.oceny[k];
             return `<div class="ai-karta ${o ? STATUS[AI_ST[o.ocena]].k : ""}">${o ? ik(AI_ST[o.ocena]) : ik("brak")}<div class="ai-tresc">
                 <b>${esc(n)}</b> ${o ? `<small class="mut">AI: ${AI_TXT[o.ocena]}${o.pewnosc ? " · " + PEW_TXT[o.pewnosc] : ""}</small>` : ""}
                 <p>${o ? esc(o.uzasadnienie || "AI nie podało uzasadnienia") : esc(OPIS_PYT[k] || "")}</p>${glosyHTML(o)}${dodatki(k)}${zrodla(o)}
                 <div class="ai-dec">${[["tak", "✓ Potwierdzam", "tak"], ["czesc", "½ Częściowo", "czesciowo"], ["nie", "✕ Nie", "nie"]].map(([v, t, aiv]) => `<button data-dec="${k}:${v}"${o && o.ocena === aiv ? ' class="sugestia" title="Tak odpowiedziało AI"' : v === "czesc" ? ' title="Liczy się za ½ punktu"' : ""}>${t}</button>`).join("")}</div></div></div>`;
         }).join("");
-        const przyjete = AI.PYT_AI.filter(([k]) => d[k]).map(([k, n]) => {
+        const przyjete = AI.PYT_DECYZJE.filter(([k]) => d[k]).map(([k, n]) => {
             const o = a && a.oceny[k];
+            if (WLASNE.has(k)) { const v = [...zwroty().map((x) => x[k])].reverse().find(ok); return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : my.t[k] ? "zaakceptowane przez Ciebie" : "nie akceptujesz"}${ok(v) ? " · ostatni rok " + pct(v, 1, false) : ""}</small></div>
+                <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`; }
             return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
                 <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`;
         }).join("");
@@ -409,7 +439,7 @@
     // nasze twarde flagi → pytanie „dlaczego” do AI (s. 255–266: „żaden wskaźnik finansowy nie myśli za inwestora”; s. 223: spadek, gdy rynek rośnie)
     function flagiTwarde() {
         const ST = { nie: "niespełnione", czesc: "częściowo" };
-        const l = ((O.sprawozdania || {}).kontrole || []).filter((c) => ST[c.s]).map((c) => `${c.n} — ${ST[c.s]}${c.o ? ` (${c.o})` : ""}`);
+        const l = ((O.sprawozdania || {}).kontrole || []).filter((c) => ST[c.s] && c.k !== "roce").map((c) => `${c.n} — ${ST[c.s]}${c.o ? ` (${c.o})` : ""}`);
         const k = O.kurs || {};
         if (ST[k.spadek]) l.push(`Kurs ${pct(k.od_szczytu, 0)} od szczytu 52 tygodni — spadek większy niż normalne wahania spółki${k.rynek && k.rynek.stan === "spokoj" ? ", choć rynek jest spokojny" : ""}: dlaczego?`);
         if (ST[k.dlugi]) l.push(`Kurs niżej niż 3 lub 5 lat temu (${pct(k.r3, 0)} / ${pct(k.r5, 0)}): dlaczego?`);
@@ -591,7 +621,7 @@
         const za = [], przeciw = [], w = stanWyceny().wynik, my = moje(), ryz = AI.ryzykaWpisu(my), stM = stanMiekki();
         const c = (l, k) => (l || []).find((x) => x.k === k) || {};
         const sk = O.skaner || [], hi = O.historia || [], spr = (O.sprawozdania || {}).kontrole || [];
-        const decyzje = (v) => AI.PYT_AI.filter(([k]) => AI.rozstrzygniecie(my, k) === v).map(([, n]) => n.toLowerCase());
+        const decyzje = (v) => AI.PYT_DECYZJE.filter(([k]) => AI.rozstrzygniecie(my, k) === v).map(([, n]) => n.toLowerCase());
         // przeciw: sygnały sprzedaży, ryzyka trwałe, droga wycena, niespełnione warunki, Twoje „nie”
         // przewartościowanie liczone od Twojej wyceny (jak w kroku 8), nie od domyślnej z danych
         const syg = (O.sprzedaz || []).filter((x) => x.s === "nie" && x.k !== "przewartosciowanie").map((x) => x.n);

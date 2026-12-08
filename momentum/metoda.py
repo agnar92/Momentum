@@ -47,6 +47,7 @@ PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
 # Rozdział „Jak czytać raporty finansowe” (s. 255–266). Liczby tylko potwierdzają lub obalają scenariusz — nie zmieniają werdyktu.
 DLUG_KAPITAL = (1.0, 2.0)  # zobowiązania ÷ kapitał własny: < 1 bezpiecznie; ≥ 2 („dwa–trzy razy większy”) = rozwój mocno na długu
 PLYNNOSC_MIN = 1.0       # aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 = firma ma czym spłacić bieżące zobowiązania
+ROCE_MIN = 0.25          # nasz próg (użytkownik, grudzień 2026: „dodaj ROCE >= 25 do naszych kryteriów”) — punkt w „Warunki”, nie filtr
 GOTOWKA_ZYSK = (1.0, 0.8)  # nasze progi: CFO ÷ zysk netto (5 lat) ≥ 1 potwierdza zysk, < 0,8 — sprawdź należności
 EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny” (ocena.ebit_zastepczy; użytkownik, grudzień 2026)
     "przed_pod": "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
@@ -259,6 +260,16 @@ def sprawozdania(karta):
         st4, op4 = "nd", "nie dotyczy spółek finansowych — zobowiązania (depozyty, rezerwy ubezpieczeniowe) to ich surowiec działalności"
         st5 = "nd"
 
+    # 7. ROCE = zysk operacyjny ÷ (aktywa − zobowiązania krótkoterminowe); m.roce (12 m) albo ostatni rok obrotowy. Nasz próg, nie z książki
+    roce, op7 = m.get("roce"), "zysk operacyjny z 12 miesięcy ÷ (aktywa − zobowiązania krótkoterminowe)"
+    if roce is None:
+        x = next((r for r in reversed(lata) if r["ebit"] is not None and r["aktywa"] is not None and r["zob_kr"] is not None), None)
+        if x and x["aktywa"] - x["zob_kr"] > 0:
+            roce, op7 = x["ebit"] / (x["aktywa"] - x["zob_kr"]), f"EBIT roku {x['rok'][:4]} ÷ (aktywa − zobowiązania krótkoterminowe)"
+    st7 = "brak" if roce is None else ("ok" if roce >= ROCE_MIN else "nie")
+    if finansowa(karta):
+        st7, op7 = "nd", "nie dotyczy spółek finansowych — kapitał zaangażowany banku i ubezpieczyciela to depozyty i rezerwy"
+
     # 6. skąd pieniądze na wypłaty (skup + dywidendy): z wolnej gotówki czy z długu (s. 263: FCF można przeznaczyć m.in. na skup lub dywidendę)
     st6, w6, op6 = _wyplaty_z_fcf(lata, hist)
 
@@ -270,6 +281,7 @@ def sprawozdania(karta):
         _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl,
              "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" if st5 == "nd" else None),
         _chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
+        _chk("roce", "ROCE co najmniej 25% (zwrot z zaangażowanego kapitału)", st7, roce, op7),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
 

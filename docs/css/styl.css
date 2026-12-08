@@ -581,3 +581,6 @@ textarea.notatki.ai { min-height: 70px; }
 .ai-dec button { padding: 4px 9px; white-space: nowrap; }
 #objasn { margin-top: 10px; }
 @media (max-width: 760px) { .kroki-ai li { padding: 34px 6px 6px; text-align: center; font-size: 13px; } .kroki-ai li::before { left: calc(50% - 11px); top: 7px; } .kroki-ai small { display: none; } .ai-dec { flex-wrap: wrap; } }
+.zwrot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; font-size: 13px; }
+.zwrot-w { font-size: 20px; }
+.zwrot-l { flex-basis: 100%; color: var(--tekst2); font-variant-numeric: tabular-nums; }

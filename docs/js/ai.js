@@ -17,6 +17,13 @@
         ["zarzad", "Zarząd spełnia obietnice", "Jakie cele i prognozy zarząd ogłaszał w ostatnich latach (konferencje, wywiady, strategia) i czy je dowiózł?"],
         ["niecykliczna", "Wyniki nie zależą głównie od cyklu", "Czy wzrost jest organiczny, a wyniki NIE zależą głównie od cyklu koniunkturalnego lub chwilowo dobrych warunków (np. banki przy wysokich stopach)? tak = niecykliczna."],
     ];
+    // liczby do Twojej akceptacji (użytkownik, grudzień 2026: „ROIC do sprawdzenia przeze mnie jako wartość czy akceptuję i ROE też”):
+    // AI o nie nie pyta — karta pokazuje wartość i 5 lat, Ty decydujesz ✓ / ½ / ✕; liczą się do oceny miękkiej jak pytania kroku 5, bez progu
+    const PYT_WLASNE = [
+        ["roic", "ROIC — zwrot z zainwestowanego kapitału", "Zysk operacyjny po podatku ÷ (kapitał własny + dług − gotówka). Czy akceptujesz poziom i trend z ostatnich lat?"],
+        ["roe", "ROE — zwrot z kapitału własnego", "Zysk netto ÷ kapitał własny. Czy akceptujesz poziom i trend z ostatnich lat (i czy nie jest zawyżony długiem albo skupem akcji)?"],
+    ];
+    const PYT_DECYZJE = PYT_AI.concat(PYT_WLASNE);           // wszystko, co rozstrzygasz w kroku 5 — liczy się do oceny miękkiej
     const RECZNE = new Set(["model", "czynniki"]);          // zawsze do przeczytania i akceptacji przez użytkownika
     const RYZ_AI = [
         ["konkurent", "Wejście na rynek silnego, zagranicznego konkurenta"],
@@ -379,15 +386,15 @@
         return { t, d, r, rd };
     }
 
-    /** Ocena miękka z 10 pytań. Bez zapisu użytkownika: sama propozycja AI (tak = 1, częściowo = ½). Z zapisem `my` ({t, d}): liczą się
+    /** Ocena miękka: 10 pytań kroku 5 + ROIC i ROE (PYT_WLASNE, tylko Twoja decyzja). Bez zapisu użytkownika: sama propozycja AI (tak = 1, częściowo = ½). Z zapisem `my` ({t, d}): liczą się
         TYLKO rozstrzygnięcia — Twoje ✓ = 1, ◐ = ½, ✕ i pewne „nie” AI = 0; pytania czekające na decyzję = 0 (użytkownik, grudzień 2026: optymizm modelu
         nie wchodzi do punktów bez Twojego przeczytania). `ai` = propozycja AI do porównania, `czeka` = pytania bez rozstrzygnięcia. */
     function punkty(n, my) {
         const lista = Object.values(n.oceny), ai = lista.reduce((a, o) => a + (PUNKT[o.ocena] || 0), 0);
-        if (!my) return { suma: ai, max: PYT_AI.length, ocenione: lista.length, ai, czeka: 0 };
+        if (!my) return { suma: ai, max: PYT_DECYZJE.length, ocenione: lista.length, ai, czeka: 0 };
         let suma = 0, czeka = 0;
-        PYT_AI.forEach(([k]) => { const r = rozstrzygniecie(my, k); if (r) suma += PUNKT[r] || 0; else czeka++; });
-        return { suma, max: PYT_AI.length, ocenione: PYT_AI.length - czeka, ai, czeka };
+        PYT_DECYZJE.forEach(([k]) => { const r = rozstrzygniecie(my, k); if (r) suma += PUNKT[r] || 0; else czeka++; });
+        return { suma, max: PYT_DECYZJE.length, ocenione: PYT_DECYZJE.length - czeka, ai, czeka };
     }
 
     // wymagania formatu odpowiedzi — wspólne dla wszystkich promptów (użytkownik, grudzień 2026: modele zostawiały przecinek przed } i JSON się nie wczytywał;
@@ -671,7 +678,7 @@ ${koniecJSON()}`;
     function stan(wpis, kw, pilnuj = true) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
         const n = dane(wpis), pk = n ? punkty(n, wpis) : null;
-        const czeka = n ? PYT_AI.filter(([k]) => !rozstrzygniecie(wpis, k)).length : 0;
+        const czeka = n ? PYT_DECYZJE.filter(([k]) => !rozstrzygniecie(wpis, k)).length : 0;
         const granica = wpis.ai_kw || wpis.ai_data || "";
         const stara = !!(kw && granica && kw > granica);
         return { s: stara && pilnuj ? "stara" : "ok", dawna: stara && !pilnuj, pk, data: wpis.ai_data || null, czeka, modele: n ? n.modele.length : 0 };
@@ -1287,7 +1294,7 @@ ${koniecJSON()}`;
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
