@@ -390,4 +390,7 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   „Alternatywa: zapytaj AI” (user: „daj mi alternatywę w postaci AI … fajnie to porównać”).
 - „Do odświeżenia” only for the krótka lista and the portfolio: `AI.stan(wpis, kw, pilnuj)`; pilnuj = false → stale answer stays „ok” with `dawna`.
 - Verdict from AI numbers (AI report card or AI fill-ins) = `M.werdyktPill` „Spełnia metodę*” + „* liczby od AI”.
+- Forecast prompt packages (`kandydaciPrognoz`): one share class per company name (GOOG / GOOGL → larger mcap) BEFORE the „pomiń” filter; order by
+  krótka lista and points computed WITHOUT the AI forecasts (`bezAI` = w0 et / sp / sz), then ticker — saving a package never reshuffles the rest; with
+  „pomiń” (default) the saved stocks drop out and package 1 shows the next ones.
 - The book method itself was never backtested (126 research stages tested other rules); a point-in-time test needs /home/user/ndx data.

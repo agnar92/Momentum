@@ -271,15 +271,23 @@
     // skorygowane o zarząd). Kandydaci = warunki krótkiej listy niezależne od wyceny; paczki po PACZKA spółek; odpowiedź → ai_prog każdej spółki.
     const PACZKA = 15, DNI_PROG = 92;
     let progKand = [];
+    // kolejność paczek niezależna od prognoz z AI (krótka lista i punkty policzone z wyceny bez AI, w0) — zapisanie paczki nie tasuje pozostałych
+    const bezAI = (r) => r.w0 ? Object.assign({}, r, { et: r.w0.et, sp: r.w0.sp, sz: r.w0.sz }) : r;
+    const klBezAI = (r) => M.naKrotkiej(bezAI(r), r.wdU) ? 1 : 0;
+    const pkBezAI = (r) => M.punkty(bezAI(r), r.skU, r.klW);
     function kandydaciPrognoz() {
         const dzis = Date.now(), pomin = $("prog-pomin").checked;
-        return rows.filter((r) => r.klW.spelnia && r.klW.rok_po_roku && r.klW.dzwignia && !(Array.isArray(r.w0 && r.w0.sz) && r.w0.sz[0] === "nie"))
+        const kand = rows.filter((r) => r.klW.spelnia && r.klW.rok_po_roku && r.klW.dzwignia && !(Array.isArray(r.w0 && r.w0.sz) && r.w0.sz[0] === "nie"));
+        // jedna klasa akcji na spółkę (GOOG / GOOGL — ta sama prognoza zysku): zostaje większa kapitalizacja, jak na krótkiej liście
+        return kand.filter((r) => !kand.some((x) => x !== r && x.n === r.n && ((x.mc || 0) > (r.mc || 0) || ((x.mc || 0) === (r.mc || 0) && x.t < r.t))))
             .filter((r) => {
                 if (!pomin) return true;
                 const p = AI.prognozaWpisu(analizy[rynek + ":" + r.t]);
                 return !(p && p.data && (dzis - Date.parse(p.data)) / 864e5 <= DNI_PROG);
             })
-            .sort((a, b) => (b.kl ? 1 : 0) - (a.kl ? 1 : 0) || b.pk - a.pk);
+            .map((r) => [r, klBezAI(r), pkBezAI(r)])
+            .sort((a, b) => b[1] - a[1] || b[2] - a[2] || (a[0].t < b[0].t ? -1 : a[0].t > b[0].t ? 1 : 0))
+            .map((x) => x[0]);
     }
     function prognozyListy() {
         progKand = kandydaciPrognoz();
