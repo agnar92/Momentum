@@ -44,14 +44,26 @@
     const ryzykaNag = () => { const e = $("ryzyka-nag"); if (e) e.innerHTML = AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc); zpOdswiez(); };
     const zpOdswiez = () => bokOdswiez();
 
-    function check(c, wartoscHTML, opis, slownik) {
+    function check(c, wartoscHTML, opis, slownik, dodatek) {
         const s = (slownik || STATUS)[c.s] || STATUS.brak;
-        return `<div class="check"><span class="ik ${s.k}" aria-label="${esc(s.t)}">${s.i}</span>
-          <div class="opis">${esc(c.n)}${opis ? `<small>${opis}</small>` : ""}</div><div class="wart">${wartoscHTML ?? ""}</div></div>`;
+        // objaśnienie pod warunkiem: przy problemie (nie / częściowo / brak) widoczne od razu, przy spełnionym zwinięte — klik w wiersz albo ⓘ
+        // (użytkownik, grudzień 2026: „straszne długie bloki tekstu … nie pozbywając się informacji”)
+        const zw = opis && (c.s === "ok" || c.s === "nd");
+        return `<div class="check${opis ? " ma-opis" : ""}${zw ? " zw" : ""}"${zw ? ' title="Kliknij, żeby zobaczyć objaśnienie"' : ""}><span class="ik ${s.k}" aria-label="${esc(s.t)}">${s.i}</span>
+          <div class="opis">${esc(c.n)}${zw ? ' <span class="ozn-i" aria-hidden="true">ⓘ</span>' : ""}${opis ? `<small>${opis}</small>` : ""}${dodatek || ""}</div><div class="wart">${wartoscHTML ?? ""}</div></div>`;
+    }
+    // przypis zwinięty: progi, źródła liczb, uwagi — tekst zostaje, tylko pod kliknięciem
+    const przyp = (tytul, html) => `<details class="przyp"><summary>ⓘ ${tytul}</summary><div>${html}</div></details>`;
+    // zasada z książki: pierwsze zdanie w jednej linii, pełny tekst po rozwinięciu
+    function zasadaHTML(z) {
+        const txt = z.replace(/<[^>]+>/g, "").replace(/^\s*Zasada:\s*/, ""), m = txt.match(/^.+?\.(?=\s|$)/);
+        let lead = m ? m[0] : txt;
+        if (lead.length > 170) lead = lead.slice(0, 160).replace(/\s+\S*$/, "");
+        return `<details class="zasada"><summary><b>📖 Zasada z książki:</b> <span class="lead">${lead}${lead.length < txt.length ? " …" : ""}</span></summary><div>${z.replace(/^\s*<b>Zasada:<\/b>\s*/, "")}</div></details>`;
     }
     const krok = (nr, id, tytul, status, zasada, tresc, slownik) => `<section class="karta krok" id="${id}">
         <div class="krok-nag"><span class="nr">${nr}</span><h2>${esc(tytul)}</h2>${status ? pill(slownik || STATUS, status) : ""}</div>
-        ${zasada ? `<div class="zasada">${zasada}</div>` : ""}${tresc}</section>`;
+        ${zasada ? zasadaHTML(zasada) : ""}${tresc}</section>`;
     const zbiorczy = (lista) => lista.includes("nie") ? "nie" : lista.includes("czesc") ? "czesc" : lista.every((s) => s === "brak") ? "brak" : lista.includes("brak") ? "czesc" : "ok";
 
     // ---------- 1. Skaner ----------
@@ -65,12 +77,12 @@
             const szer = ok(v) ? Math.max(0, Math.min(100, v / max * 100)) : 0;
             const kol = c.s === "ok" ? "var(--dobry)" : c.s === "nie" ? "var(--strata)" : "var(--os)";
             const miernik = `<div class="miernik" role="img" aria-label="wartość ${esc(fmt(v))}, próg ${esc(fmt(prog))}"><i style="width:${szer}%;background:${kol}"></i><span class="prog" style="left:${prog / max * 100}%"></span></div>`;
-            return check(c, fmt(v), `próg ≥ ${esc(fmt(prog))}${c.o ? " · " + esc(c.o) : ""}${miernik}`) + mikroHTML(c);
+            return check(c, fmt(v), `próg ≥ ${esc(fmt(prog))}${c.o ? " · " + esc(c.o) : ""}`, null, miernik) + mikroHTML(c);
         }).join("");
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         return krok(1, "k1", "Skaner — cztery warunki wstępne", st,
             `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje (skup liczy się, gdy liczba akcji naprawdę maleje, a nie tylko równoważy emisje)" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
-            rows + uzupHTML() + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>. Skaner to tylko punkt zaczepienia — lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach).</p>`);
+            rows + uzupHTML() + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>.</p>` + przyp("Skaner to tylko punkt zaczepienia", "Lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach)."));
     }
 
     // ---------- 2. Historia wyników ----------
@@ -126,7 +138,7 @@
               ${wiersz("= EBIT (zysk operacyjny)", 0, R.ebit, R.ebit >= 0 ? "var(--s2)" : "var(--strata)", R.ebit, "wynik podstawowej działalności", true)}
               ${wiersz("− odsetki, inne finansowe i podatek", R.zysk, R.ebit, "var(--os)", -R.finanse_podatek, R.finanse_podatek < 0 ? "tu na plus — zysk netto wyższy niż EBIT: sprawdź jednorazowe pozycje" : "koszty niezwiązane bezpośrednio z działalnością")}
               ${wiersz("= Zysk netto", 0, R.zysk, R.zysk >= 0 ? "var(--dobry)" : "var(--strata)", R.zysk, "przypada akcjonariuszom (dywidenda lub zatrzymanie w spółce)", true)}
-            </div><p class="mut male">Rok obrotowy ${esc(R.rok)}. Do śledzenia rozwoju biznesu lepiej nadaje się EBIT niż zysk netto — np. po przejęciu na kredyt odsetki obniżają zysk netto, a EBIT rośnie.</p>`;
+            </div>${przyp(`Rok obrotowy ${esc(R.rok)} · dlaczego EBIT, a nie zysk netto`, "Do śledzenia rozwoju biznesu lepiej nadaje się EBIT niż zysk netto — np. po przejęciu na kredyt odsetki obniżają zysk netto, a EBIT rośnie.")}`;
         }
         const ma = (k) => L.some((r) => ok(r[k]));
         const wykCF = ma("cfo") ? `<div class="legenda"><span style="--k:var(--s1)">przepływy operacyjne (CFO)</span><span class="przer" style="--k:var(--s2)">zysk netto</span></div>`
@@ -171,12 +183,12 @@
              ${check(c1, x(c1.v), (c1.o ? esc(c1.o) + " · " : "") + "CFO ÷ zysk netto; poniżej 1 sprawdź, czy rosną należności od klientów (sprzedaż z odroczoną płatnością)")}
              ${check(c2, wz(c2), (c2.o ? esc(c2.o) + " · " : "") + "rok do roku w ostatnich 5 latach")}
              ${check(c3, kwota(c3.v, WAL), esc(c3.o || "ostatni rok obrotowy"))}
-             <div class="zasada" style="margin-top:12px">Przy FCF zadaj sobie dwa pytania: <b>„Czy firma generuje coraz więcej gotówki dzięki swojej działalności?”</b> oraz <b>„Czy poziom inwestycji wystarcza, aby utrzymać konkurencyjność i rozwijać się w przyszłości?”</b> Liczy się nie samo tempo wzrostu FCF, ale skąd się bierze.</div>
+             <details class="zasada" style="margin-top:12px"><summary><b>📖 Przy FCF zadaj sobie dwa pytania</b></summary><div><b>„Czy firma generuje coraz więcej gotówki dzięki swojej działalności?”</b> oraz <b>„Czy poziom inwestycji wystarcza, aby utrzymać konkurencyjność i rozwijać się w przyszłości?”</b> Liczy się nie samo tempo wzrostu FCF, ale skąd się bierze.</div></details>
              ${c6 ? check(c6, wypl(c6), (c6.o ? esc(c6.o) + " · " : "") + "suma skupu akcji i dywidend z 5 lat porównana z sumą FCF z tych lat; gdy wypłaty przewyższają FCF, a dług w tym czasie urósł, skup jest częściowo na kredyt — działa tylko przy tanim długu") : ""}
              <h3 style="margin-top:16px">Bilans — czy firma jest stabilna finansowo?</h3>${bilans}
              ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
              ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
-             <p class="mut male" style="margin-top:10px">Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze.</p>
+             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze.")}
              ${tab}`);
     }
 
@@ -268,11 +280,11 @@
         return krok(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
             `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
-             <p class="mut male">Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.</p>
+             ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
              ${checki}
-             <p class="mut male">Progi ustalone z Tobą (autor ich nie podaje): spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.</p>`);
+             ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}`);
     }
 
     // ---------- 4. Biznes i przyszłość (ocena własna) ----------
@@ -532,15 +544,15 @@
             `<b>Zasada:</b> nie sprzedajemy <b>tylko</b> dlatego, że kurs urósł albo spadł — wahania są naturalne. Sprzedaż rozważamy, gdy od 3–4 kwartałów spółka zdecydowanie nie dowozi tego, co obiecywała, albo stało się coś, co trwale przekreśla dotychczasowy wzrost. Drugi przypadek: wycena, której nie uzasadnia nawet optymistyczny scenariusz — wtedy stopniowo zmniejszamy pozycję.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymała trend wzrostu wyników? spadek na czerwono</p>${wykQ}</div>
                <div class="wyk-box"><h3>${maE ? "Zysk operacyjny (EBIT)" : "Zysk netto"} — kwartał do kwartału sprzed roku</h3><p class="mut">${maE ? "EBIT, nie zysk netto: odsetki, podatki i jednorazowe pozycje nie mówią o rozwoju biznesu" : "brak kwartalnego EBIT w danych"}</p>${wykE}</div></div>
-             ${tab}
+             <details class="tabela"><summary>Tabela kwartałów (przychody, EBIT, zysk netto r/r)</summary>${tab}</details>
              ${check(nd, nde, `kwartały z ostatnich 4, w których ${maE ? "przychody lub zysk operacyjny (EBIT)" : "przychody lub zysk netto"} były niższe niż rok wcześniej (3+ = sygnał). Dane mogą być po prostu cyklicznie gorsze — o sprzedaży decyduje porównanie z zapowiedziami zarządu`, SPRZEDAZ)}
              <div id="k7-zapowiedzi">${zapowiedziHTML()}</div>
              <div id="k7-wycena"></div>
-             <div class="uwagi"><b>Pamiętaj</b><ul>
+             <details class="uwagi"><summary><b>📖 Pamiętaj (z książki)</b> <span class="mut male">— 4 zasady przy sprzedaży</span></summary><ul>
                <li>Jeśli rdzeń biznesu pozostaje zdrowy (np. rośnie liczba otwieranych sklepów), można przymknąć oko na 3–4 kwartały gorszych wyników.</li>
                <li>O sprzedaży najczęściej decyduje to, że wyniki wyraźnie różnią się od zeszłorocznych zapowiedzi zarządu — porównaj z dziennikiem w kroku 5.</li>
                <li>Sam wzrost udziału spółki w portfelu to za mało — ale jeśli towarzyszy mu mocne przewartościowanie, zmniejszaj pozycję stopniowo.</li>
-               <li>W portfelu 12–15 spółek jedna często odpowiada za większość zysku i rekompensuje nieudane inwestycje.</li></ul></div>`);
+               <li>W portfelu 12–15 spółek jedna często odpowiada za większość zysku i rekompensuje nieudane inwestycje.</li></ul></details>`);
     }
     // s. 249–250: najczęstszy powód sprzedaży — wyniki z 3–4 kwartałów wyraźnie odbiegają od zeszłorocznych zapowiedzi zarządu (ocena z AI, krok 5)
     function zapowiedziHTML() {
@@ -692,6 +704,7 @@
           <div class="liczby" id="bok-liczby">${liczbyBoku(w)}</div>
           <div id="bok-krotka">${krotkaHTML(w)}</div>
           <nav class="mapa" id="bok-mapa" aria-label="Kroki analizy">${mapaBoku(w, stM)}</nav>
+          <button class="link male" id="objasn" aria-pressed="false">ⓘ Rozwiń wszystkie objaśnienia</button>
         </section></aside>`;
     }
     // podświetlenie kroku, który właśnie czytasz (lewy panel)
@@ -705,8 +718,27 @@
         linki.forEach((a) => { const el = document.getElementById(a.getAttribute("href").slice(1)); if (el) io.observe(el); });
     }
 
+    // objaśnienia: zasady z książki, przypisy i opisy przy spełnionych warunkach są zwinięte; jeden przełącznik rozwija wszystko
+    // (ustawienie urządzenia fundamenta_objasnienia, KOPIA.USTAWIENIA)
+    const KEY_OBJ = "fundamenta_objasnienia";
+    function objasnienia(wl) {
+        document.body.classList.toggle("objasnienia", wl);
+        document.querySelectorAll(".tresc details.zasada, .tresc details.przyp, .tresc details.uwagi").forEach((d) => { d.open = wl; });
+        const b = $("objasn"); if (b) { b.textContent = wl ? "ⓘ Zwiń objaśnienia" : "ⓘ Rozwiń wszystkie objaśnienia"; b.setAttribute("aria-pressed", String(wl)); }
+    }
+    function podlaczObjasnienia() {
+        let wl = false; try { wl = localStorage.getItem(KEY_OBJ) === "1"; } catch (e) { /* bez localStorage */ }
+        if (wl) objasnienia(true);
+        $("objasn").addEventListener("click", () => { wl = !wl; try { localStorage.setItem(KEY_OBJ, wl ? "1" : "0"); } catch (e) { /* bez localStorage */ } objasnienia(wl); });
+        // klik w wiersz warunku z ⓘ rozwija / zwija jego objaśnienie (nie przy klikaniu w przyciski, linki, pola, rozwijane bloki)
+        document.addEventListener("click", (e) => {
+            const c = e.target.closest(".check.zw");
+            if (!c || e.target.closest("a, button, input, textarea, select, summary, details")) return;
+            c.classList.toggle("otw");
+        });
+    }
     function podlacz() {
-        podlacz4(); podlaczNawigacje();
+        podlacz4(); podlaczNawigacje(); podlaczObjasnienia();
         const wyc = () => {
             const z = parseFloat($("w-zysk").value), g = parseFloat($("w-wzrost").value), my = moje().wycena || {};
             const d = O.wycena || {};
@@ -803,7 +835,7 @@
         $("kopiuj").addEventListener("click", () => {
             if (!$("prompt").dataset.edytowany) $("prompt").textContent = promptKarty();     // aktualna wycena z kroku 7 (poprawionego ręcznie promptu nie nadpisuj)
             const b = $("kopiuj"), t = $("prompt").textContent;
-            const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+            const zaznacz = () => { $("prompt").closest("details").open = true; const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
             (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
         });
     }
@@ -858,7 +890,7 @@
             : b.wczesniej ? `za krótka historia — brakuje ${b.wczesniej} ${b.wczesniej === 1 ? "roku" : "lat"} przed ${rokEt(b.pierwszy)}`
                 : "nasze liczby są kompletne — status wynika z samych liczb (np. strata operacyjna), więc AI najpewniej tylko je potwierdzi";
         return `<details class="mikro" id="${kotwica}"><summary>🔎 Sprawdź z AI <small class="mut">— ${esc(czemu)}</small>${odp.length ? ` <span class="pill dobry">✓ ${odp.length}</span>` : ""}</summary>
-          <div class="prompt-box"><pre data-mikro-p>${esc(RAPORT.promptMikro(KK, RYNEK, c.k, c.n))}</pre><button data-mikro-kopiuj>Kopiuj prompt</button></div>
+          <div class="prompt-box"><details class="pokaz-prompt"><summary>Pokaż / edytuj treść promptu</summary><pre data-mikro-p>${esc(RAPORT.promptMikro(KK, RYNEK, c.k, c.n))}</pre></details><button data-mikro-kopiuj>Kopiuj prompt</button></div>
           <textarea rows="4" data-mikro-odp placeholder="Wklej odpowiedź AI (JSON z dane_finansowe)" style="width:100%;margin-top:6px"></textarea>
           <p><button class="glowny" data-mikro-dodaj="${esc(c.k)}">Dodaj odpowiedź</button> <span class="blad male" data-mikro-blad hidden></span>
           ${odp.map((o) => ` <span class="male">${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button></span>`).join("")}</p></details>`;
@@ -870,7 +902,7 @@
             if (!box) return;
             if (e.target.matches("[data-mikro-kopiuj]")) {
                 const pre = box.querySelector("[data-mikro-p]"), b = e.target;
-                (navigator.clipboard ? navigator.clipboard.writeText(pre.textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; }).catch(() => { const r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono — skopiuj"; });
+                (navigator.clipboard ? navigator.clipboard.writeText(pre.textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; }).catch(() => { pre.closest("details").open = true; const r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono — skopiuj"; });
             } else if (e.target.dataset.mikroDodaj) {
                 const t = box.querySelector("[data-mikro-odp]").value, d = RAPORT.znajdzDane(t), bl = box.querySelector("[data-mikro-blad]");
                 if (!d) { bl.hidden = false; bl.textContent = "Nie znalazłem JSON-a z polem „dane_finansowe”."; return; }
@@ -908,26 +940,27 @@
             const b = RAPORT.braki(K0), odp = (load(KEY_UZ, {})[ID] || {}).odp || [];
             const brakSk = O.skaner.filter((c) => c.v == null && c.k !== "kapitalizacja");
             if (b.puste.length || b.wczesniej || odp.length || brakSk.length) czesci.push(`<details class="zb-el"${odp.length ? "" : " open"}><summary><b>Brakujące liczby</b> <small class="mut">(krok 1)</small> <span class="pill ${odp.length ? "dobry" : "brak"}">${odp.length ? "✓ odpowiedzi: " + odp.length : "brak odpowiedzi"}</span></summary>
-            <p class="male mut">W naszych danych brakuje liczb potrzebnych w kroku 1 (szczegóły tam). Skopiuj prompt do modelu z dostępem do internetu (np. ChatGPT, Claude, Gemini), wklej JSON poniżej. Kilka modeli = mediana, różnice ponad 5 % zaznaczone.</p>
-            <div class="prompt-box"><pre id="uz-prompt">${esc(RAPORT.promptUzupelnienia(K0, RYNEK))}</pre><button id="uz-kopiuj">Kopiuj prompt</button></div>
-            <textarea id="uz-odp" rows="5" placeholder="Wklej odpowiedź AI (JSON z dane_finansowe)" style="width:100%;margin-top:8px"></textarea>
+            ${przyp("O co pyta ten prompt", "W naszych danych brakuje liczb potrzebnych w kroku 1 (szczegóły tam). Skopiuj prompt do modelu z dostępem do internetu (np. ChatGPT, Claude, Gemini), wklej JSON poniżej. Kilka modeli = mediana, różnice ponad 5 % zaznaczone.")}
+            <div class="prompt-box"><details class="pokaz-prompt"><summary>Pokaż / edytuj treść promptu</summary><pre id="uz-prompt">${esc(RAPORT.promptUzupelnienia(K0, RYNEK))}</pre></details><button id="uz-kopiuj">Kopiuj prompt</button></div>
+            <textarea id="uz-odp" rows="3" placeholder="Wklej odpowiedź AI (JSON z dane_finansowe)" style="width:100%;margin-top:8px"></textarea>
             <p><button id="uz-dodaj" class="glowny">Dodaj odpowiedź</button> <span id="uz-blad" class="blad" hidden></span></p>
             ${odp.length ? `<p class="male">Odpowiedzi: ${odp.map((o) => `${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button>`).join(" · ")} <button id="uz-reset">Usuń uzupełnienia</button></p>` : ""}</details>`);
         }
         // 2. analiza miękka z książki (kroki 5–7)
         const prompt = promptKarty();
         czesci.push(`<details class="zb-el prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary><b>Analiza miękka, ryzyka, prognoza zysku i podsumowanie</b> <small class="mut">(kroki 5–7)</small> <span id="zb-st-ai">${AI.znacznik(stanAI, esc)}</span></summary>
-               <p class="mut male">Prompt zawiera nasz cały twardy raport (kroki 1–8, Twoja wycena z kroku 7). Wszystkie pytania z kroku 5 i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”), a na końcu podsumowanie całej spółki z sugestią AI (sekcja „Podsumowanie AI”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach w kroku 5 na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
-               <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
+               ${przyp("Co zawiera prompt i co się stanie z odpowiedzią", `Prompt zawiera nasz cały twardy raport (kroki 1–8, Twoja wycena z kroku 7). Wszystkie pytania z kroku 5 i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”), a na końcu podsumowanie całej spółki z sugestią AI (sekcja „Podsumowanie AI”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach w kroku 5 na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.`)}
+               <div class="prompt-box"><details class="pokaz-prompt"><summary>Pokaż / edytuj treść promptu</summary><pre id="prompt">${esc(prompt)}</pre></details><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
                <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
-               <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
+               <textarea class="notatki ai" rows="3" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
                <div id="ai-modele">${modeleHTML()}</div>
-               <h3 style="margin-top:10px">Kolejny model (opcjonalnie)</h3>
+               <details class="kolejny"><summary><b>+ Odpowiedź kolejnego modelu</b> <small class="mut">(opcjonalnie — głosowanie kilku modeli)</small></summary>
                <p class="mut male">Wklej ten sam prompt do innego modelu (np. Claude, ChatGPT, Gemini) i dodaj jego JSON. Aplikacja połączy odpowiedzi: głos ważony pewnością, przy remisie ostrożniej; „nie” przyjmie się samo tylko wtedy, gdy wszystkie modele zgodnie i z wysoką pewnością mówią „nie”. Liczą się odpowiedzi z tego samego kwartału co pierwsza.</p>
-               <textarea class="notatki ai" id="ai-inny" placeholder="JSON od kolejnego modelu"></textarea>
-               <p><label class="male">Model <input id="ai-inny-model" type="text" placeholder="np. Gemini" style="width:200px"></label> <button id="ai-dodaj">Dodaj odpowiedź</button> <span class="male minus" id="ai-inny-blad"></span></p></details>`);
+               <textarea class="notatki ai" rows="3" id="ai-inny" placeholder="JSON od kolejnego modelu"></textarea>
+               <p><label class="male">Model <input id="ai-inny-model" type="text" placeholder="np. Gemini" style="width:200px"></label> <button id="ai-dodaj">Dodaj odpowiedź</button> <span class="male minus" id="ai-inny-blad"></span></p></details></details>`);
         return `<section class="karta zbierz" id="zbierz"><h2>Najpierw zbierz dane z AI</h2>
-          <p class="mut male">Wszystkie prompty tej spółki w jednym miejscu. Wklej odpowiedzi, a potem przejdź kroki 1–8 — wyniki pojawią się w swoich krokach (liczby w kroku 1, pytania do Twojej decyzji w kroku 5, ryzyka w kroku 6, prognoza w wycenie). AI tylko zbiera dane — nie zmienia werdyktu metody.</p>
+          <ol class="kroki-ai"><li><b>Kopiuj prompt</b><small>do ChatGPT, Claude albo Gemini z internetem</small></li><li><b>Wklej JSON</b><small>odpowiedź modelu w pole poniżej</small></li><li><b>Przejdź kroki 1–8</b><small>wyniki pojawią się na swoich miejscach</small></li></ol>
+          ${przyp("Gdzie trafią odpowiedzi", "Wszystkie prompty tej spółki w jednym miejscu. Wyniki pojawią się w swoich krokach (liczby w kroku 1, pytania do Twojej decyzji w kroku 5, ryzyka w kroku 6, prognoza w wycenie). AI tylko zbiera dane — nie zmienia werdyktu metody.")}
           ${czesci.join("")}</section>`;
     }
     function podlaczUzup() {
@@ -938,7 +971,7 @@
             const id = e.target.id;
             if (id === "uz-kopiuj") {
                 const b = e.target;
-                (navigator.clipboard ? navigator.clipboard.writeText($("uz-prompt").textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; }).catch(() => { const r = document.createRange(); r.selectNodeContents($("uz-prompt")); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono — skopiuj"; });
+                (navigator.clipboard ? navigator.clipboard.writeText($("uz-prompt").textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; }).catch(() => { $("uz-prompt").closest("details").open = true; const r = document.createRange(); r.selectNodeContents($("uz-prompt")); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono — skopiuj"; });
             } else if (id === "uz-dodaj") {
                 const t = $("uz-odp").value, d = RAPORT.znajdzDane(t);
                 if (!d) { $("uz-blad").hidden = false; $("uz-blad").textContent = "Nie znalazłem JSON-a z polem „dane_finansowe”."; return; }

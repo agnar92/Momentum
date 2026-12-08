@@ -6,7 +6,7 @@
 (function (root) {
     const PREFIX = "fundamenta_";
     // ustawienia tego urządzenia — przy łączeniu zostają lokalne, przy „zastąp wszystko” przychodzą z pliku
-    const USTAWIENIA = new Set(["fundamenta_motyw", "fundamenta_rynek", "fundamenta_filtr_wd", "fundamenta_sort_v4", "fundamenta_progi_v4", "fundamenta_przeglad_mom_v1", "fundamenta_filtry_panel", "fundamenta_nawigacja_v1", "fundamenta_migawka_v1"]);
+    const USTAWIENIA = new Set(["fundamenta_motyw", "fundamenta_rynek", "fundamenta_filtr_wd", "fundamenta_sort_v4", "fundamenta_progi_v4", "fundamenta_przeglad_mom_v1", "fundamenta_filtry_panel", "fundamenta_nawigacja_v1", "fundamenta_migawka_v1", "fundamenta_objasnienia"]);
     const obiekt = (x) => x && typeof x === "object" && !Array.isArray(x);
     const czas = (e) => `${(e && e.kw) || ""}|${(e && e.data) || ""}`;   // kwartał danych, potem data odpowiedzi
 

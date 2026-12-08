@@ -408,6 +408,12 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
 - Forecast prompt packages (`kandydaciPrognoz`): one share class per company name (GOOG / GOOGL → larger mcap) BEFORE the „pomiń” filter; order by
   krótka lista and points computed WITHOUT the AI forecasts (`bezAI` = w0 et / sp / sz), then ticker — saving a package never reshuffles the rest; with
   „pomiń” (default) the saved stocks drop out and package 1 shows the next ones.
+- Compact card (user, Dec 2026: „straszne długie bloki tekstu … nie pozbywając się informacji … przystępniejsza forma”): nothing removed, only
+  folded — `zasadaHTML` (each step's book rule = `<details class="zasada">`, first sentence in the summary), `check()` hides the explanation of
+  ok / nd checks (`.check.zw`, click the row or ⓘ → `.otw`; problems stay open; step-1 gauge passed as the 5th arg `dodatek`, always visible),
+  `przyp(tytul, html)` = ⓘ footnotes (thresholds, how to read), quarterly table and „Pamiętaj” in step 8 collapsed, #zbierz: 3-step strip
+  `.kroki-ai`, prompt text in `details.pokaz-prompt` (copy works hidden; select fallback opens it), next model in `details.kolejny`. Panel button
+  `#objasn` „Rozwiń wszystkie objaśnienia” (`body.objasnienia`, device setting `fundamenta_objasnienia` in `KOPIA.USTAWIENIA`).
 - Card layout (user, Dec 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej, a po prawej wszystkie szczegółowe analizy”): `.uklad` =
   sticky left `aside.bok` (`naglowek()`: name, verdict, soft / risk markers, Obserwuj / Do portfela, summary sentence, 6 key numbers, short krótka box,
   vertical step map with a status line per step + „Zbierz dane z AI”, current step highlighted by `sledzKroki` / IntersectionObserver) and `.tresc`
