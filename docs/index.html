@@ -93,8 +93,16 @@
         <div id="porow-wynik"></div>
       </details>
     </details>
-    <h3 style="margin:18px 0 8px">Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   </div>
+  <details id="archiwum" class="porow" hidden>
+    <summary><b>🗄 Archiwum analiz</b> <span class="mut male" id="arch-ile"></span></summary>
+    <p class="mut male" style="max-width:100%">Spółki, które przeniosłeś do archiwum przyciskiem 🗄 — nie ma ich w rankingu potwierdzonych ani w tabeli niepotwierdzonych (wyszukiwarka nadal je znajduje). Analiza, Twoje decyzje i notatki zostają; „Przywróć” wraca spółkę do rankingu, „Usuń analizę” kasuje odpowiedzi AI i Twoje decyzje (notatki i wycena zostają).</p>
+    <div class="tabela-wrap"><table class="mob-karty">
+      <thead><tr><th>Spółka</th><th>Werdykt</th><th class="n">Warunki</th><th class="n">Ocena miękka</th><th>W archiwum od</th><th></th></tr></thead>
+      <tbody id="lista-arch"></tbody>
+    </table></div>
+  </details>
+  <h3 id="niepotw-h" style="margin:18px 0 8px" hidden>Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   <div id="spoza" hidden>
     <h3 style="margin:6px 0 0">Spoza listy — raporty z AI <span class="ai-zn">dane z AI</span></h3>
     <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki, których nie ma w naszych danych, przeanalizowane w zakładce <a href="przeglad.html">Analiza</a>: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>

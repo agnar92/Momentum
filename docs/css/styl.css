@@ -555,3 +555,4 @@ a:has(> .sug-zn) { text-decoration: none; }
 .pods-box.plus ul, .pods-box.minus ul, .pods-box.minus table { color: var(--tekst); }
 body:not(.tryb-ai) .tryb-ai, body.tryb-ai .tryb-dane { display: none !important; }
 .awa-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linia); }
+.gw.arch { font-size: 15px; opacity: .55; } .gw.arch:hover { opacity: 1; }

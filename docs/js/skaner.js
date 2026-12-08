@@ -200,7 +200,7 @@
         const wiersz = (r, potw) => {
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
-              <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button></td>
+              <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
@@ -223,7 +223,8 @@
         // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
         rows.forEach((r) => {
             const st = AI.stan(analizy[rynek + ":" + r.t], r.kw, pilnuj(r));
-            r.potw = st.s === "ok" && !!st.pk;
+            r.arch = !!(analizy[rynek + ":" + r.t] || {}).archiwum;
+            r.potw = st.s === "ok" && !!st.pk && !r.arch;
             r.ms = st.pk || { suma: 0, max: AI.PYT_AI.length };
             r.czeka = st.czeka;
             r.razem = r.pk + r.ms.suma;
@@ -240,7 +241,19 @@
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         porownanie(potw, analizy);
         prognozyListy();
-        v = v.filter((r) => !r.potw);
+        v = v.filter((r) => !r.potw && (szukam || !r.arch));
+        // archiwum analiz (użytkownik, grudzień 2026: „jak usunąć przeanalizowaną spółkę … Allegro … archiwizowania lepiej, żebym mógł wrócić”)
+        const arch = rows.filter((r) => r.arch && (!q || (r.n + " " + r.t).toLowerCase().includes(q))).sort((a, b) => String(analizy[rynek + ":" + b.t].archiwum).localeCompare(String(analizy[rynek + ":" + a.t].archiwum)));
+        $("archiwum").hidden = !arch.length;
+        $("niepotw-h").hidden = !potw.length && !arch.length;
+        $("arch-ile").textContent = arch.length ? `— ${arch.length} ${arch.length === 1 ? "spółka" : "spółek"}` : "";
+        $("lista-arch").innerHTML = arch.map((r) => { const id = rynek + ":" + r.t, w = WERDYKT[r.wdU]; return `<tr data-t="${esc(r.t)}">
+              <td class="firma c-firma"><b>${esc(r.n)}</b><small>${esc(r.t)} · ${esc(r.s || "")}</small></td>
+              <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}</td>
+              <td class="n" data-l="Warunki"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
+              <td class="n" data-l="Ocena miękka">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small></td>
+              <td data-l="W archiwum od">${esc(analizy[id].archiwum)}</td>
+              <td class="c-szer"><button data-przywroc="${esc(id)}">↩ Przywróć</button> <button class="link" data-usun-an="${esc(id)}">Usuń analizę</button></td></tr>`; }).join("");
         $("ile").textContent = (szukam ? `Szukam „${$("q").value.trim()}” we wszystkich spółkach (filtry pominięte): ` : "") + (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         const wOpt = $("wd").selectedOptions[0];
         $("filtr-akt").textContent = "— teraz: " + (wOpt ? wOpt.textContent : "wszystkie") + (szukam ? " (wyszukiwanie pomija filtry)" : "");
@@ -438,7 +451,18 @@
     document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();
     }));
-    ["lista", "lista-ai", "lista-spoza"].forEach((el) => $(el).addEventListener("click", (e) => {
+    const archiwizuj = (id, f) => { const all = load("fundamenta_analiza_v1", {}); all[id] = f(Object.assign({}, all[id])); save("fundamenta_analiza_v1", all); analizy = all; render(); };
+    ["lista", "lista-ai", "lista-spoza", "lista-arch"].forEach((el) => $(el).addEventListener("click", (e) => {
+        const a = e.target.closest("[data-arch]");
+        if (a) { archiwizuj(a.dataset.arch, (w) => Object.assign(w, { archiwum: new Date().toISOString().slice(0, 10) })); return; }
+        const p = e.target.closest("[data-przywroc]");
+        if (p) { archiwizuj(p.dataset.przywroc, (w) => { delete w.archiwum; return w; }); return; }
+        const u = e.target.closest("[data-usun-an]");
+        if (u) {
+            if (window.confirm(`Usunąć analizę miękką ${u.dataset.usunAn.split(":")[1]}? Znikną odpowiedzi AI i Twoje decyzje ✓ / ✕ (notatki i wycena zostają). Tego nie da się cofnąć.`))
+                archiwizuj(u.dataset.usunAn, (w) => { const x = AI.resetuj(w, true); delete x.archiwum; return x; });
+            return;
+        }
         const b = e.target.closest("[data-obs]");
         if (b) { const id = b.dataset.obs; obs = obs.includes(id) ? obs.filter((x) => x !== id) : [...obs, id]; save(KEY_OBS, obs); render(); return; }
         const tr = e.target.closest("tr[data-t]");
