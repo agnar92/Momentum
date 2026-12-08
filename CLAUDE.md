@@ -412,3 +412,11 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   cached for 6 days; up to 2 retry rounds (`pauza` 60 s, 2 threads, 1 s between requests); `fpe_data` (date) in the row and `m`; `lista_z_kart` keeps
   the card's `fpe` ≤ `FPE_DNI` (30) days old when Yahoo fails (rescaled by `aktualizuj_ceny`). Run 2026-12-08 had C/Z for only 1183 of 1961 stocks.
 - The book method itself was never backtested (126 research stages tested other rules); a point-in-time test needs /home/user/ndx data.
+- Pełna analiza spółki (user, Dec 2026: „połączyć analizę twardą + miękką i dać summary i werdykt … jak to się ma do sentymentu … jako sugestia. Nie porada
+  inwestycyjna … AI będzie coraz lepsze”): the card prompt (`promptKarty` = `AI.prompt(opis, null, flagi, raportDlaAI())`) includes our WHOLE hard report
+  (`AI.raportTwardy(o, {waluta, punkty, krotka, wycena})`: verdict, Warunki, krótka lista, steps 1–3 checks with values, last 6 FY, kurs, the user's
+  valuation from step 7 (prompt re-built on „Kopiuj”), sell signals, quarters) and asks the field `podsumowanie` {sugestia dobra inwestycja / obserwuj /
+  raczej nie, pewnosc, teza, za, przeciw, zgodnosc_z_metoda, fundamenty_vs_sentyment (separate point), co_zmieni_ocene, rozbieznosci} → `n.podsumowanie`,
+  `dane().podsumowanie` [{model, …}], `AI.sugestia(a)` = vote weighted by pewnosc, tie → more cautious; card section `#pods` „Podsumowanie AI” after
+  #zbierz, panel marker `#sug-nag`, scanner marker `AI.znacznikSugestii` next to the risk markers. SUGGESTION ONLY — never the verdict, points or order;
+  no position size / target prices / exits.

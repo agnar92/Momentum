@@ -441,3 +441,35 @@ test("fakty spoza raportów: widok — kwoty w mld z walutą, konkurenci w jedny
     assert.ok(h.indexOf("Dzień inwestora") < h.indexOf("Wyniki Q4"));
     assert.ok(!h.includes("nowe_pole"));
 });
+
+test("pełna analiza: twardy raport w prompcie, pole podsumowanie, sugestia zbiorcza i znacznik", () => {
+    const o = { werdykt: "obserwuj", progi: { waluta: "USD" },
+        skaner: [{ k: "przychody", n: "Dynamika przychodów na akcję 5Y CAGR", s: "ok", v: 0.2036 }, { k: "kapitalizacja", n: "Kapitalizacja", s: "ok", v: 5.14e11 }],
+        historia: [{ k: "reg_ebit", n: "Regularny wzrost EBIT", s: "czesc", v: [3, 5] }, { k: "dzwignia", n: "Dźwignia", s: "ok", v: [0.29, 0.346] }, { k: "trend", n: "Trend", s: "ok", v: { r1: 1 } }],
+        lata: [{ rok: "2025-12-31", przychody: 3.2e10, ebit: 1.1e10, zysk: 9e9, marza: 0.34 }],
+        sprawozdania: { kontrole: [{ k: "dlug_kapital", n: "Zadłużenie", s: "czesc", v: 1.578 }] },
+        kurs: { r1: 0.24, r3: 0.81, r5: 0.78, od_szczytu: -0.31, zm: 0.38, zm_med: 0.38, dlugi: "ok", spadek: "ok" },
+        wycena: { cz: 49.19, wzrost: 0.2036, stosunek: 0.41, etykieta: "drogo" }, sprzedaz: [{ k: "przewartosciowanie", n: "Wycena wyprzedza", s: "ok", v: 2.9 }], kwartaly: [] };
+    const r = AI.raportTwardy(o, { punkty: 12.5, punktyMax: 17, krotka: "poza moją krótką listą" });
+    assert.ok(r.includes("+20,4% rocznie") || r.includes("20,4% rocznie"), r);
+    assert.ok(r.includes("514") && r.includes("mln USD") && r.includes("3 z 5") && r.includes("29% → 34,6%") && r.includes("12,5 z 17"));
+    assert.ok(!r.includes("Trend:"));
+    const p = AI.prompt("ASML", null, [], r);
+    assert.ok(p.includes("Mój twardy raport") && p.includes('"podsumowanie"') && p.includes("NIE porada"));
+    assert.ok(!AI.prompt("ASML", null, []).includes('"podsumowanie"'));
+    const odp = (m, s, pew) => "```json\n" + JSON.stringify(Object.assign({}, JSON_AI, { model: m, podsumowanie: { sugestia: s, pewnosc: pew, teza: "Teza " + m, za: ["a"], przeciw: ["b"],
+        zgodnosc_z_metoda: { ocena: "częściowo", dlaczego: "x" }, fundamenty_vs_sentyment: { nastawienie: "negatywne", relacja: "fundamenty lepsze", w_cenie: "tak", opis: "o" },
+        co_zmieni_ocene: [{ co: "marża < 20%", kiedy: "2027-04" }], rozbieznosci: [{ liczba: "…" }] } })) + "\n```";
+    const jeden = AI.dane({ ai: odp("A", "dobra inwestycja", "wysoka"), ai_model: "A" });
+    const s1 = AI.sugestia(jeden);
+    assert.deepStrictEqual([s1.s, s1.n], ["dobra", 1]);
+    assert.strictEqual(jeden.podsumowanie[0].sent.relacja, "fundamenty");
+    assert.strictEqual(jeden.podsumowanie[0].rozb.length, 0);
+    const dwa = AI.dane({ ai: odp("A", "dobra inwestycja", "niska"), ai_model: "A", ai_inne: [{ model: "B", ai: odp("B", "raczej nie", "niska") }] });
+    assert.strictEqual(AI.sugestia(dwa).s, "slaba");     // remis → ostrożniej
+    const esc = (x) => String(x);
+    assert.ok(AI.znacznikSugestii(AI.sugestia(dwa), esc).includes("spór"));
+    assert.ok(AI.podsumowanieHTML(jeden, esc).includes("Teza A"));
+    assert.strictEqual(AI.sugestia(AI.dane({ ai: "```json\n" + JSON.stringify(JSON_AI) + "\n```" })), null);
+    assert.strictEqual(AI.dane({ ai: odp("A", "dobra inwestycja | obserwuj | raczej nie", "wysoka") }).podsumowanie.length, 0);
+});

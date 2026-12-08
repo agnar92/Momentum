@@ -665,6 +665,7 @@
         $("bok-krotka").innerHTML = krotkaHTML(w);
         $("bok-mapa").innerHTML = mapaBoku(w, stM);
         $("miekka-nag").innerHTML = AI.znacznik(stM, esc);
+        $("sug-nag").innerHTML = AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc);
     }
     function naglowek() {
         const wd = WERDYKT[O.werdykt], w = stanWyceny().wynik, stM = stanMiekki();
@@ -676,7 +677,7 @@
           <h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
           <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div>
           <div class="bok-wd">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, wd.t).replace('class="pill', 'class="pill duza')}</div>
-          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a></div>
+          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a><a href="#pods" id="sug-nag">${AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc)}</a></div>
           <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>
           <p class="bok-zdanie" id="bok-zdanie">${esc(zdanieBoku(w))}</p>
           <div class="bok-zp" id="bok-zp">${zaPrzeciwHTML()}</div>
@@ -721,6 +722,7 @@
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
         $("k7-zapowiedzi").innerHTML = zapowiedziHTML(); rysujWycene();
         const mom = $("kmom"); if (mom) mom.outerHTML = krokMomentum();
+        $("pods").outerHTML = podsumowanieHTML();
     }
     function podlacz4() {
         $("notatki").addEventListener("input", (e) => zapiszMoje({ notatki: e.target.value }));
@@ -783,6 +785,7 @@
             odswiez4();
         });
         $("kopiuj").addEventListener("click", () => {
+            $("prompt").textContent = promptKarty();     // aktualna wycena z kroku 7
             const b = $("kopiuj"), t = $("prompt").textContent;
             const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
             (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
@@ -823,6 +826,23 @@
     }
     // ---------- „Najpierw zbierz dane z AI” — wszystkie prompty karty w jednym miejscu na górze (użytkownik, grudzień 2026: „prompty AI dla
     // poszczególnych sekcji … lepiej dać na górze, żebym dodał i dopiero analizował, jak mam pełne dane”). Wyniki zostają w swoich krokach. ----------
+    // pełna analiza (użytkownik, grudzień 2026): AI dostaje nasz cały twardy raport (z Twoją wyceną z kroku 7) i na końcu łączy go z analizą miękką
+    function raportDlaAI() {
+        const sw = stanWyceny(), w = sw.wynik || {};
+        const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w.etykieta, sp: O.sygnaly,
+            sk: O.skaner.map((c) => c.s), fz: ((O.sprawozdania && O.sprawozdania.kontrole) || []).map((c) => c.s), sz: (O.sprzedaz || []).map((c) => c.s) };
+        const kl = M.krotka(r), brak = M.KROTKA.filter((x) => !kl[x.k]);
+        return AI.raportTwardy(O, { waluta: WAL === "USD" ? "USD" : "zł", punkty: M.punkty(r), punktyMax: M.PUNKTY_MAX, dzis: K.generated_at ? String(K.generated_at).slice(0, 10) : "",
+            krotka: brak.length ? `poza moją krótką listą (brakuje: ${brak.map((x) => x.n.toLowerCase()).join("; ")})` : "na mojej krótkiej liście",
+            wycena: { cz: w.cz, stosunek: w.stosunek, etykieta: w.etykieta ? WYCENA[w.etykieta].t.toLowerCase() : "", wzrost: sw.wzrost, zr: sw.zr, gzr: sw.gzr } });
+    }
+    const promptKarty = () => AI.prompt(opisSpolki(), null, flagiTwarde(), raportDlaAI());
+    function podsumowanieHTML() {
+        const a = AI.dane(moje()), h = a ? AI.podsumowanieHTML(a, esc) : "";
+        return `<section class="karta pods-karta" id="pods"><h2>Podsumowanie AI — pełna analiza spółki</h2>
+          ${h || `<p class="mut">Brak podsumowania. Prompt „Analiza miękka…” w sekcji powyżej zawiera nasz cały raport (kroki 1–8, Twoja wycena) i prosi AI na końcu o podsumowanie spółki: tezę, za / przeciw, zgodność z metodą, fundamenty vs sentyment i sugestię. ${moje().ai ? "Twoja zapisana odpowiedź jest ze starszego promptu — skopiuj prompt jeszcze raz, żeby dostać podsumowanie." : ""}</p>`}
+          <p class="mut male">To sugestia AI, nie porada inwestycyjna — werdykt metody z książki, punkty i kolejność list liczy tylko aplikacja.</p></section>`;
+    }
     function zbierzHTML() {
         const my = moje(), stanAI = stanMiekki(), czesci = [];
         // 1. brakujące liczby (krok 1) — tylko gdy czegoś brakuje albo są już odpowiedzi
@@ -837,9 +857,9 @@
             ${odp.length ? `<p class="male">Odpowiedzi: ${odp.map((o) => `${esc(o.model)} (${esc(o.data)}) <button class="male" data-uz-usun="${esc(o.model)}" aria-label="Usuń odpowiedź ${esc(o.model)}">✕</button>`).join(" · ")} <button id="uz-reset">Usuń uzupełnienia</button></p>` : ""}</details>`);
         }
         // 2. analiza miękka z książki (kroki 5–7)
-        const prompt = AI.prompt(opisSpolki(), null, flagiTwarde());
-        czesci.push(`<details class="zb-el prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary><b>Analiza miękka, ryzyka i prognoza zysku</b> <small class="mut">(kroki 5–7)</small> <span id="zb-st-ai">${AI.znacznik(stanAI, esc)}</span></summary>
-               <p class="mut male">Wszystkie pytania z kroku 5 i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach w kroku 5 na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
+        const prompt = promptKarty();
+        czesci.push(`<details class="zb-el prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary><b>Analiza miękka, ryzyka, prognoza zysku i podsumowanie</b> <small class="mut">(kroki 5–7)</small> <span id="zb-st-ai">${AI.znacznik(stanAI, esc)}</span></summary>
+               <p class="mut male">Prompt zawiera nasz cały twardy raport (kroki 1–8, Twoja wycena z kroku 7). Wszystkie pytania z kroku 5 i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”), a na końcu podsumowanie całej spółki z sugestią AI (sekcja „Podsumowanie AI”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach w kroku 5 na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.</p>
                <div class="prompt-box"><pre id="prompt">${esc(prompt)}</pre><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
                <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
                <textarea class="notatki ai" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
@@ -912,7 +932,7 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
         podlacz(); podlaczUzup(); rysujWycene(); sledzKroki();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
