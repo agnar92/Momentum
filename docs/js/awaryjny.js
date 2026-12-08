@@ -70,6 +70,11 @@
     const scalBlok = (cel, b) => { if (b && typeof b === "object") Object.entries(b).forEach(([p, v]) => { if (v != null && v !== "") cel[p] = v; }); };
 
     /** Dane spółki ze wszystkich odpowiedzi (od najstarszej): {surowe (format dane_finansowe), etapy: Set} . */
+    /** Czy wpis spółki ma liczby etapu `e` (każda grupa pól z co najmniej jedną wartością). */
+    function maDane(x, e) {
+        const jest = (o, l) => o && l.some((p) => o[p] != null && o[p] !== "");
+        return Object.entries(e.pola).every(([k, l]) => Array.isArray(x[k]) ? x[k].some((w) => jest(w, l)) : jest(x[k], l));
+    }
     function zbierz(stan, t) {
         const s = { lata: [], kwartaly: [], notowania: {}, ostatnie_12m: {}, prognoza: {}, przeliczenie: null, nazwa: "", sektor: "" }, etapy = new Set(), modele = new Set();
         [...(stan.odp || [])].sort((a, b) => String(a.data).localeCompare(String(b.data))).forEach((o) => {
@@ -78,8 +83,9 @@
             const x = c && c.spolki.find((y) => norm(y.ticker) === t);
             if (!x) return;
             if (String(o.etap).startsWith(LISTA)) {
+                // lista od AI: etap zaliczony tylko, gdy przy tej spółce są jego liczby (bez nich spółka czeka na paczkę kafelka)
                 const i = ETAPY.findIndex((e) => e.id === o.etap.slice(LISTA.length));
-                ETAPY.slice(0, i + 1).forEach((e) => etapy.add(e.id));
+                ETAPY.slice(0, i + 1).filter((e) => e.pola && maDane(x, e)).forEach((e) => etapy.add(e.id));
             } else etapy.add(o.etap);
             if (o.model) modele.add(o.model);
             scalOkresy(s.lata, x.lata); scalOkresy(s.kwartaly, x.kwartaly);
@@ -170,9 +176,9 @@ ${ws.map((w, i) => `${i + 1}. ${w}`).join("\n")}
 
 Jak pracować:
 1. Najpierw zawęź rynek skanerem albo zestawieniem w internecie (np. stockanalysis.com, macrotrends.net, finviz.com, tradingview.com${gpw ? ", biznesradar.pl, stockwatch.pl" : ""}) — szukaj spółek o stabilnym, kilkuletnim wzroście przychodów i zysku operacyjnego, które płacą dywidendę${gpw ? "" : " lub skupują akcje"}. Możesz też zacząć od spółek, które znasz jako takie.
-2. Dla każdej kandydatki sprawdź warunki na liczbach z raportów rocznych${gpw ? "" : " (10-K / 20-F)"} i notowań. Do listy wpisz tylko te, które według Twoich liczb je spełniają; graniczne przypadki też możesz wpisać — dokładnie policzę to sam.
-3. Przy każdej spółce podaj surowe liczby (pola z szablonu), z których moja aplikacja sama policzy wzrosty i statusy — nie licz wskaźników za mnie.
-4. Nie zwracaj pustej listy z prośbą o eksport — jeśli skaner nie daje dokładnego filtra, użyj szerszego i sprawdź spółki ręcznie. Jeśli znajdziesz mniej spółek, podaj tyle, ile masz.
+2. Zwróć DŁUGĄ listę kandydatów (cel: ${n}), nie tylko kilka w pełni sprawdzonych. Wpisz każdą spółkę, która według zestawień prawdopodobnie spełnia warunki; graniczne też — to tylko kandydaci, dokładnie sprawdzę je sam.
+3. Przy każdej spółce obowiązkowo: ticker, nazwa, sektor, "kapitalizacja_mln". Surowe liczby z szablonu (lata, notowania…) podaj dla tylu spółek, ilu zdążysz, z raportów${gpw ? "" : " 10-K / 20-F"}; dla pozostałych zostaw te pola puste ([] / null) — moja aplikacja dopyta o nie osobnymi promptami. Nie licz wskaźników za mnie.
+4. Nie zwracaj pustej ani dwuelementowej listy z wyjaśnieniem, że nie masz pełnego eksportu — kompletność nie jest wymagana, potrzebuję kandydatów.
 ${pomin && pomin.length ? `5. Tych spółek już nie podawaj (mam je): ${pomin.join(", ")}.\n` : ""}
 Zasady liczb:
 - źródła: ${ZRODLA(rynek)}; przy każdym roku / bloku podaj "zrodlo";
@@ -189,7 +195,7 @@ ${AI.ZASADY_JSON}
   "model": "nazwa i wersja modelu AI",
   "etap": "${LISTA}${id}",
   "zrodlo": "jakim skanerem / zestawieniem zawęziłeś rynek, filtry, data",
-  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", ${szablonPol(pola)}, "przeliczenie": {"z_waluty": null, "kurs": null}, "uwagi": null}],
+  "spolki": [{"ticker": "TICKER", "nazwa": "pełna nazwa", "sektor": "…", "kapitalizacja_mln": 0, ${szablonPol(pola)}, "przeliczenie": {"z_waluty": null, "kurs": null}, "uwagi": null}],
   "uwagi": null
 }
 \`\`\`
