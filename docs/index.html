@@ -36,8 +36,8 @@
   </details>
   <details id="prog" class="porow">
     <summary><b>Prognozy zysku z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt, wynik od razu w wycenie</span> <span id="prog-stan"></span></summary>
-    <p class="mut male" style="max-width:760px">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje konsensus z Finviz (USA) albo zysk z 4 kwartałów (GPW) — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
-    <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
+    <p class="mut male" style="max-width:760px">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje konsensus z Yahoo Finance (USA) albo zysk z 4 kwartałów (GPW) — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
+    <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy lub z aktualną analizą miękką (ma już prognozę)</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
     <div class="prompt-box"><pre id="prog-prompt"></pre><button class="glowny" id="prog-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="prog-odp">Wklej odpowiedź AI (JSON):</label>
     <textarea id="prog-odp" rows="5" style="width:100%"></textarea>
@@ -53,6 +53,7 @@
     <span id="ile" class="mut male" style="margin-left:auto"></span>
   </div>
   <div id="err" class="blad" hidden></div>
+  <div id="zmiany" class="zmiany" hidden></div>
   <div id="potw" hidden>
     <h3 style="margin:6px 0 0">✓ Potwierdzone przez AI — ranking: warunki metody + ocena miękka</h3>
     <p class="mut male" style="max-width:760px;margin:4px 0 8px">Spółki z aktualną analizą miękką (z tego kwartału), bez względu na filtr werdyktu. „Razem” = spełnione warunki metody (z 17) + ocena miękka z 10 pytań kroku 5 — Twoje decyzje ✓ / ✕ zastępują odpowiedź AI. Przy równej sumie wyżej lepsza wycena. Po nowym raporcie kwartalnym spółka wraca do niepotwierdzonych, dopóki nie odświeżysz analizy.</p>
