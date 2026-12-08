@@ -425,3 +425,19 @@ test("stan: „do odświeżenia” tylko gdy pilnujemy (krótka lista, portfel);
     assert.match(AI.znacznik(s, (x) => x), /wcześniejszego kwartału/);
     assert.equal(AI.stan(wpis, "2026-06-30", false).dawna, false);
 });
+
+test("fakty spoza raportów: widok — kwoty w mld z walutą, konkurenci w jednym wierszu, źródło jako domena, terminy po dacie", () => {
+    const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const h = AI.faktyHTML({
+        rynek: { wielkosc_mln: 165900, waluta: "USD", wzrost_proc_rocznie: 7.5, udzial_spolki_proc: 92, konkurenci: [{ nazwa: "Nikon", udzial_proc: 5 }, { nazwa: "Canon" }],
+            data: "2025", zrodlo: "https://www.semi.org/en/semi-press-release/global-semiconductor-equipment-sales" },
+        terminy: [{ data: "2027-01-28", zdarzenie: "Wyniki Q4" }, { data: "2026-12-20", zdarzenie: "Dzień inwestora" }],
+        nowe_pole: "coś"
+    }, esc);
+    assert.ok(/165,9\s?mld USD/.test(h), h);
+    assert.ok(h.includes("+7,5%") && h.includes("92%"));
+    assert.ok(h.includes("Nikon 5%, Canon"));
+    assert.ok(h.includes(">semi.org</a>"));
+    assert.ok(h.indexOf("Dzień inwestora") < h.indexOf("Wyniki Q4"));
+    assert.ok(!h.includes("nowe_pole"));
+});
