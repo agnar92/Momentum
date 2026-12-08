@@ -342,6 +342,15 @@
         return `<div class="zwrot"><b class="zwrot-w">${pct(ost_, 1, false)}</b> ${WY.mini(v, "var(--s1)")}
           <span class="zwrot-l">${l.map((x) => `<span class="${!ok(x[k]) ? "mut" : x[k] < 0 ? "minus" : ""}">${esc(x.rok)}: ${ok(x[k]) ? pct(x[k], 1, false) : "–"}</span>`).join(" · ")}</span></div>${k === "roe" && l.some((x) => x.jedn && ok(x.roe)) ? `<p class="male minus">Zysk netto wyższy niż EBIT w ${l.filter((x) => x.jedn).map((x) => x.rok).join(", ")} — możliwa pozycja jednorazowa, ROE z tego roku zawyżone.</p>` : ""}${k === "roic" && v.filter(ok).length < 3 ? '<p class="male mut">Mało lat — brak długu z kwartałów w danych (dla GPW dług tylko z ostatniego roku).</p>' : ""}`;
     }
+    // długi tekst od AI (źródła, uwagi zarządu): pierwsze ~110 znaków, reszta po kliknięciu; adresy skrócone do domeny jako linki
+    // (użytkownik, grudzień 2026: „pozostawiałem takie bloki tekstu rozwinięte. Po co?”)
+    function skrotHTML(txt, n = 110) {
+        const t = String(txt || "").trim(), lk = (x) => x.split(/(https?:\/\/[^\s,;)]+)/).map((c, i) => i % 2
+            ? `<a href="${esc(c)}" target="_blank" rel="noopener" title="${esc(c)}">${esc(c.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}</a>` : esc(c)).join("");
+        if (t.length <= n) return lk(t);
+        const bez = t.replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+        return `<details class="skrot"><summary>${esc(bez.slice(0, n).replace(/\s+\S*$/, ""))} … <span class="wiecej">więcej</span></summary><div>${lk(t)}</div></details>`;
+    }
     const finansowaSp = () => /financial/i.test(K.sector || "");
     const WLASNE = new Set(AI.PYT_WLASNE.map(([k]) => k));
     function aiWidok() {
@@ -402,7 +411,7 @@
             const zyskPr = ok(pr.zysk) ? pr.zysk : ok(pr.eps) && akcjeTeraz() ? pr.eps * akcjeTeraz() / 1e6 : null;
             const wWycenie = (ok(zyskPr) && wl.zysk === zyskPr * 1e6) || (!ok(zyskPr) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100);
             const prognoza = ok(zyskPr) || ok(pr.wzrost) || ok(pr.przychody) ? `<h3 style="margin-top:14px">Prognoza z rekomendacji (s. 244–246)</h3>
-                <div class="check">${ik("brak")}<div class="opis">${[ok(pr.przychody) ? `przychody ${pr.rok ? esc(pr.rok) + " " : "na następny rok "}${num(pr.przychody, 0)} mln ${mln}` : "", ok(zyskPr) ? `zysk netto ${num(zyskPr, 0)} mln ${mln}${!ok(pr.zysk) || pr.zEps ? ` (EPS ${num(pr.eps, 2)} × liczba akcji)` : ""}` : "", ok(pr.wzrost) ? `długoterminowy wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""].filter(Boolean).join(" · ")}<small>${esc(pr.zrodlo || "bez źródła")} — sprawdź datę i źródło${pr.korekta ? `<br>Zarząd: ${esc(pr.korekta)}` : ""}</small></div>
+                <div class="check">${ik("brak")}<div class="opis">${[ok(pr.przychody) ? `przychody ${pr.rok ? esc(pr.rok) + " " : "na następny rok "}${num(pr.przychody, 0)} mln ${mln}` : "", ok(zyskPr) ? `zysk netto ${num(zyskPr, 0)} mln ${mln}${!ok(pr.zysk) || pr.zEps ? ` (EPS ${num(pr.eps, 2)} × liczba akcji)` : ""}` : "", ok(pr.wzrost) ? `długoterminowy wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""].filter(Boolean).join(" · ")}<small>${skrotHTML((pr.zrodlo || "bez źródła") + " — sprawdź datę i źródło")}${pr.korekta ? `<b>Zarząd:</b> ${skrotHTML(pr.korekta)}` : ""}</small></div>
                 <div class="wart">${sw_.aiZ || sw_.aiG ? '<small class="mut">w wycenie (krok 7)</small>' : wWycenie ? '<small class="mut">użyte w wycenie</small>' : ok(zyskPr) || ok(pr.wzrost) ? '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>' : '<small class="mut">AI nie podało zysku netto ani wzrostu zysku — sama prognoza przychodów nie wystarcza do C/Z. Wpisz zysk w kroku 7 albo skopiuj prompt jeszcze raz (prosi teraz o EPS, gdy nie ma prognozy zysku).</small>'}</div></div>
                 ${pr.szanse.length || pr.zagrozenia.length ? `<div class="swot">${pr.szanse.length ? `<div class="swot-pole dobry"><b>Szanse wg rekomendacji</b><ul>${pr.szanse.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}${pr.zagrozenia.length ? `<div class="swot-pole zly"><b>Zagrożenia wg rekomendacji</b><ul>${pr.zagrozenia.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>` : ""}` : "";
             const FL = { zdrowe: ["ok", "zdrowe"], sprawdz: ["czesc", "do sprawdzenia"], grozne: ["nie", "groźne"], "": ["brak", "–"] };
@@ -518,14 +527,33 @@
              </div>
              <details class="tabela"><summary>Tabela zwrotu z zysków (10 lat)</summary><div id="w-tabela"></div></details>`);
     }
+    // kurs (koniec miesiąca, 5 lat) i uczciwa wartość = zysk netto 12 m (bez jednorazowych zysków ponad EBIT) na akcję × wzrost × 100; akcje z roku obrotowego (hist.y[8]) albo dzisiejsze
+    function kanalHistoria(g) {
+        const c = K.ceny || {}, h = K.hist || {}, q = (h.q || []).filter((x) => x && ok(x[2])), y = (h.y || []).filter((x) => x && ok(x[8]));
+        const akcjeDzis = ok(K.m.mcap) && ok(K.m.price) && K.m.price > 0 ? K.m.mcap / K.m.price : null;
+        const mies = new Map();
+        (c.d || []).forEach((d, i) => { if (ok(c.c[i])) mies.set(d.slice(0, 7), [d, c.c[i]]); });
+        const out = [];
+        [...mies.values()].slice(0, -1).slice(-60).forEach(([d, cn]) => {
+            const kw = q.filter((x) => x[0] <= d).slice(-4);
+            if (kw.length < 4 || (Date.parse(d) - Date.parse(kw[3][0])) / 864e5 > 200) return;
+            // jak domyślna prognoza: zysk netto wyższy niż EBIT (jednorazowe zyski) → EBIT po podatku
+            const ni0 = kw.reduce((a, x) => a + x[2], 0), eb = kw.every((x) => ok(x[6])) ? kw.reduce((a, x) => a + x[6], 0) : null;
+            const ni = ok(eb) && ni0 > eb ? eb * (1 - (RYNEK === "GPW" ? 0.19 : 0.21)) : ni0, fy = y.filter((x) => x[0] <= d).pop(), akcje = fy ? fy[8] : akcjeDzis;
+            if (!akcje || ni <= 0) return;
+            out.push({ m: d.slice(5, 7) + "." + d.slice(0, 4), c: cn, w: ni / akcje * g * 100 });
+        });
+        // tylko ciągły odcinek kończący się w ostatnim miesiącu (luki w danych przerwałyby pasmo)
+        return out;
+    }
     function rysujWycene() {
         zpOdswiez();
         const s = stanWyceny(), w = s.wynik;
         const zInp = $("w-zysk"), gInp = $("w-wzrost");
         if (document.activeElement !== zInp) zInp.value = ok(s.zysk) ? +(s.zysk / 1e6).toFixed(1) : "";
         if (document.activeElement !== gInp) gInp.value = ok(s.wzrost) ? +(s.wzrost * 100).toFixed(1) : "";
-        $("w-zysk-zr").textContent = s.zr || "brak danych — wpisz prognozę";
-        $("w-wzrost-zr").textContent = s.gzr || "brak danych — wpisz własny szacunek";
+        $("w-zysk-zr").innerHTML = skrotHTML(s.zr || "brak danych — wpisz prognozę");
+        $("w-wzrost-zr").innerHTML = skrotHTML(s.gzr || "brak danych — wpisz własny szacunek");
         const jestAI = !!aiDane();
         $("w-bez").innerHTML = s.bezPrognozy && jestAI ? `<p class="uwagi">Analiza AI z kroku 5 nie podała prognozy zysku netto (np. tylko przychody) — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Wpisz prognozę zysku powyżej albo skopiuj prompt jeszcze raz: teraz prosi o EPS z konsensusu, gdy brak prognozy zysku, i sam przelicza go na zysk.</p>`
             : s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę), użyj wspólnego promptu prognoz w skanerze albo wpisz ją powyżej.</p>` : "";
@@ -550,12 +578,26 @@
         $("w-tabela").innerHTML = `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk na akcję</th><th class="n">Skumulowany zysk</th><th class="n">% ceny</th></tr></thead><tbody>${tab.map((r) => `<tr><td>${r.rok}</td><td class="n">${cena(r.eps, WAL)}</td><td class="n">${cena(r.suma, WAL)}</td><td class="n ${r.zwrot ? "plus" : ""}">${pct(r.suma / s.p, 0, false)}</td></tr>`).join("")}</tbody></table></div>`;
         const k = w.kanal;
         if (k) {
-            const mies_ = Array.from({ length: 61 }, (_, i) => i), wart = mies_.map((i) => k.wartosc * Math.pow(1 + w.wzrost, i / 12));
-            $("w-kanal").innerHTML = `<div class="legenda"><span style="--k:var(--s2)">uczciwa wartość</span><span class="pas">kanał ±30%</span><span class="przer" style="--k:var(--tekst2)">dzisiejsza cena</span></div>`
-                + WY.linia({ x: mies_, xfmt: (i) => i === 0 ? "dziś" : (i / 12).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " r.", xTicks: [0, 12, 24, 36, 48, 60],
-                    serie: [{ v: wart, kolor: "var(--s2)", nazwa: "uczciwa wartość" }], pasmo: { dol: wart.map((x) => x * 0.7), gora: wart.map((x) => x * 1.3) },
-                    poziomy: [{ v: s.p, nazwa: "cena" }], fmt: (x) => cena(x, WAL), tytul: "Kanał wartości" })
-                + `<p class="male">Uczciwa wartość dziś: <b>${cena(k.wartosc, WAL)}</b> (kanał ${cena(k.dol, WAL)} – ${cena(k.gora, WAL)}). ${k.lata_dol === 0 ? "Dzisiejsza cena jest <b>poniżej dołu kanału</b> — nawet przy najgorszym sentymencie wartość jest wyższa." : `Dół kanału przebija dzisiejszą cenę po <b>${num(k.lata_dol, 1)} roku</b> — wtedy nawet przy najgorszym sentymencie bylibyśmy na plusie.`}</p>`;
+            // przeszłość (użytkownik, grudzień 2026: „wykres nie ma ceny akcji. A w książce miał”): kurs z ostatnich 5 lat (koniec miesiąca) w kanale
+            // liczonym z ówczesnego zysku netto z 12 miesięcy na akcję × dzisiejsze założenie wzrostu; od „dziś” — z prognozy, 5 lat do przodu
+            const hist = kanalHistoria(w.wzrost), np = hist.length;
+            const mies_ = Array.from({ length: np + 61 }, (_, i) => i - np);
+            const wart = mies_.map((i) => i < 0 ? hist[np + i].w : k.wartosc * Math.pow(1 + w.wzrost, i / 12));
+            const kurs = mies_.map((i) => i < 0 ? hist[np + i].c : i === 0 ? s.p : null);
+            const etx = (i) => i === 0 ? "dziś" : i < 0 ? hist[np + i].m : "+" + (i / 12).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " r.";
+            const ticks = [...new Set([0, np > 24 ? Math.round(np / 2) : null, np, np + 24, np + 60].filter((x) => x !== null && x <= np + 60))];
+            $("w-kanal").innerHTML = `<div class="legenda"><span style="--k:var(--s1)">kurs akcji</span><span style="--k:var(--s2)">uczciwa wartość</span><span class="pas">kanał ±30%</span><span class="przer" style="--k:var(--tekst2)">cena dziś (zakupu)</span></div>`
+                + WY.linia({ x: mies_, xfmt: etx, xTicks: ticks,
+                    // jak wykres z s. 234: kanał przerywany z wartościami na końcu, kropkowana cena zakupu (dziś), punkt, w którym dół kanału ją przebija
+                    serie: [{ v: wart.map((x) => x * 1.3), kolor: "var(--s1)", nazwa: "góra kanału", przer: true, szer: 1 },
+                        { v: wart.map((x) => x * 0.7), kolor: "var(--s1)", nazwa: "dół kanału", przer: true, szer: 1 },
+                        { v: wart, kolor: "var(--s2)", nazwa: "uczciwa wartość" }, { v: kurs, kolor: "var(--s1)", nazwa: "kurs" }],
+                    pasmo: { dol: wart.map((x) => x * 0.7), gora: wart.map((x) => x * 1.3) },
+                    poziomy: [{ v: s.p, nazwa: "" }],
+                    punkty: k.lata_dol > 0 && k.lata_dol <= 5 ? [{ i: np + Math.round(k.lata_dol * 12), v: s.p, tekst: `po ${num(k.lata_dol, 1)} r.` }] : [],
+                    fmt: (x) => cena(x, WAL), tytul: "Kurs akcji w kanale wartości", log: Math.max(...wart) / Math.min(...wart.concat(kurs.filter(ok))) > 8 })
+                + (np ? przyp("Jak liczony jest kanał przed „dziś”", `Do „dziś”: kanał z zysku netto z 12 miesięcy na akcję w danym miesiącu (gdy wyższy niż EBIT — EBIT po podatku, jak w domyślnej prognozie) × dzisiejsze założenie wzrostu (${num(w.wzrost * 100, 1)}%); od „dziś”: z prognozy zysku. Skok w punkcie „dziś” = różnica między zyskiem z ostatnich 12 miesięcy a prognozą na rok do przodu.`) : "")
+                + `<p class="male">Uczciwa wartość dziś: <b>${cena(k.wartosc, WAL)}</b> (kanał ${cena(k.dol, WAL)} – ${cena(k.gora, WAL)}); za 5 lat ${cena(wart[wart.length - 1], WAL)}, dół kanału ${cena(wart[wart.length - 1] * 0.7, WAL)} = ${pct(wart[wart.length - 1] * 0.7 / s.p - 1, 0)} od dzisiejszej ceny. ${k.lata_dol === 0 ? "Dzisiejsza cena jest <b>poniżej dołu kanału</b> — nawet przy najgorszym sentymencie wartość jest wyższa." : `Dół kanału przebija dzisiejszą cenę po <b>${num(k.lata_dol, 1)} roku</b> — wtedy nawet przy najgorszym sentymencie bylibyśmy na plusie.`}</p>`;
         } else $("w-kanal").innerHTML = '<p class="mut">Kanał wymaga dodatniego wzrostu.</p>';
         krok7Wycena(w);
     }
@@ -693,6 +735,10 @@
             <div class="liczba"><small>C/Z do prognozy${zAI ? ' <span class="ai-zn" title="Od prognozy zysku zebranej przez AI (krok 7)">AI</span>' : ""}</small><b>${w ? num(w.cz, 1) : "–"}</b></div>
             <div class="liczba"><small>Wzrost zysku</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
             <div class="liczba"><small>Zwrot z zysków</small><b>${w && w.zwrot_lat ? w.zwrot_lat + ". rok" : "–"}</b></div>
+            ${(() => { const c = (((O.sprawozdania || {}).kontrole) || []).find((x) => x.k === "roce"), z = zwroty(), ost2 = (k) => [...z.map((x) => x[k])].reverse().find(ok);
+                const kl = c && c.s === "ok" ? "plus" : c && c.s === "nie" ? "minus" : "";
+                return `<div class="liczba"><small title="Zysk operacyjny ÷ (aktywa − zobowiązania krótkoterminowe); nasz próg 25% = punkt w „Warunki” (krok 3)">ROCE <a href="#kfin">krok 3</a></small><b class="${kl}">${c && c.s === "nd" ? "nie dotyczy" : c && ok(c.v) ? pct(c.v, 1, false) : "–"}</b></div>
+            <div class="liczba"><small title="Ostatni rok obrotowy; akceptujesz je w kroku 5">ROIC / ROE <a href="#k4">krok 5</a></small><b>${finansowaSp() ? "–" : ok(ost2("roic")) ? pct(ost2("roic"), 0, false) : "–"} / ${ok(ost2("roe")) ? pct(ost2("roe"), 0, false) : "–"}</b></div>`; })()}
             <div class="liczba"><small>Kurs 12 m</small><b class="${ok(O.kurs && O.kurs.r1) ? (O.kurs.r1 >= 0 ? "plus" : "minus") : ""}">${ok(O.kurs && O.kurs.r1) ? pct(O.kurs.r1, 0) : "–"}</b></div>`;
     }
     function mapaBoku(w, stM) {

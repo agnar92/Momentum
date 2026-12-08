@@ -584,3 +584,11 @@ textarea.notatki.ai { min-height: 70px; }
 .zwrot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; font-size: 13px; }
 .zwrot-w { font-size: 20px; }
 .zwrot-l { flex-basis: 100%; color: var(--tekst2); font-variant-numeric: tabular-nums; }
+details.skrot > summary { cursor: pointer; list-style: none; }
+details.skrot > summary::-webkit-details-marker { display: none; }
+details.skrot .wiecej { color: var(--akcent-t); white-space: nowrap; }
+details.skrot[open] > summary { display: none; }
+.zr details.skrot, .opis small details.skrot { display: block; }
+svg.wyk .pasmo-kr { stroke-dasharray: 5 4; opacity: .8; }
+svg.wyk .punkt { fill: var(--karta); stroke: var(--tekst); stroke-width: 2; }
+svg.wyk .punkt-t { fill: var(--tekst); font-weight: 600; }
