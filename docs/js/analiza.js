@@ -392,7 +392,9 @@
             ${pom.length ? `<br><span class="mut">Pominięte (z wcześniejszego kwartału): ${pom.map((e) => `${esc(e.model)} <button class="link" data-usun-model="${esc(e.model)}">usuń</button>`).join(" · ")}</span>` : ""}</p>`;
     }
     // reset analizy miękkiej — widoczny także wtedy, gdy blok promptu jest zwinięty (odpowiedź z tego kwartału już jest)
-    const resetHTML = () => { const my = moje(); return my.ai || (my.ai_inne || []).length ? ' <button class="link" id="ai-reset" title="Usuwa odpowiedzi wszystkich modeli — potem wklejasz nowy JSON od zera">↺ Resetuj analizę miękką</button>' : ""; };
+    const resetHTML = () => { const my = moje(); return my.ai || (my.ai_inne || []).length ? ' <button class="link" id="ai-reset" title="Usuwa odpowiedzi wszystkich modeli — potem wklejasz nowy JSON od zera">↺ Resetuj analizę miękką</button>'
+        + (my.archiwum ? ` <span class="mut">· w archiwum od ${esc(my.archiwum)}</span> <button class="link" id="ai-arch" data-z="0">↩ Przywróć do rankingu</button>`
+            : ' <button class="link" id="ai-arch" data-z="1" title="Spółka znika z rankingu potwierdzonych w skanerze; analiza zostaje i możesz ją przywrócić">🗄 Do archiwum</button>') : ""; };
     // nasze twarde flagi → pytanie „dlaczego” do AI (s. 255–266: „żaden wskaźnik finansowy nie myśli za inwestora”; s. 223: spadek, gdy rynek rośnie)
     function flagiTwarde() {
         const ST = { nie: "niespełnione", czesc: "częściowo" };
@@ -752,6 +754,13 @@
             odswiez4();
         });
         $("ai-reset-box").addEventListener("click", (e) => {
+            if (e.target.id === "ai-arch") {
+                const w = moje();
+                if (e.target.dataset.z === "1") w.archiwum = new Date().toISOString().slice(0, 10); else delete w.archiwum;
+                const all = load(KEY, {}); all[ID] = w; save(KEY, all);
+                $("ai-reset-box").innerHTML = resetHTML();
+                return;
+            }
             if (e.target.id === "ai-reset") {
                 if (!window.confirm("Zresetować analizę miękką " + T + "? Usunę odpowiedzi wszystkich modeli i automatycznie przyjęte oceny — potem wklejasz nowy JSON od zera. Notatki i założenia wyceny zostają.")) return;
                 const decyzje = window.confirm("Usunąć też Twoje decyzje (✓ / ½ / ✕ i oceny ryzyk)?\nOK = usuń wszystko, Anuluj = zostaw Twoje decyzje.");
