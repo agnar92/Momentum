@@ -447,8 +447,8 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   die), (2) `promptLista(id, rynek, dzis, pomin)` = „AI znajdź listę” (user: „bez sensu bierzesz sp500 … daj prompt do kafelka spełnia metodę … żeby AI
   jak ChatGPT zwrócił mi listę”; replaced the S&P 500 / MidCap 400 constituents prompt and the earlier web-screener prompt): the AI searches the market for
   stocks meeting ALL conditions up to tile `id` (`warunki` from SILNIK.PROGI) and returns them with the raw fields of every stage up to it (`polaDo`),
-  etap `lista:<id>`; such answers add candidates and count all those stages as collected (`zbierz`), the app checks the conditions itself; the start
-  panel offers it for „Spełnia metodę”, every tile panel in a collapsed „Albo: niech AI samo znajdzie…” block, known tickers listed as „nie podawaj”, a stage counts as collected only when that stock's entry has its numbers (`maDane`; user's first GPT-6 answer gave only 2 fully
+  etap `lista:<id>`; such answers add candidates and count all those stages as collected (`zbierz`), the app checks the conditions itself; ONLY the start
+  panel offers it, for „Spełnia metodę” (user: „cofnij ten prompt dla poszczególnej [kafelka] … tylko prompt dla spełniającej metodę, resztę pobierzemy mniejszymi promptami” → the per-tile „Albo: niech AI samo znajdzie…” blocks were removed; the tile panels keep only their package prompts for missing numbers), known tickers listed as „nie podawaj”, a stage counts as collected only when that stock's entry has its numbers (`maDane`; user's first GPT-6 answer gave only 2 fully
   checked stocks „chyba nie działa” → the prompt now asks for a LONG candidate list with ticker / name / sector / `kapitalizacja_mln` obligatory and the
   numbers only where the model manages; stocks without them wait for the tile packages); `RAPORT.kursZAI`: ADR > `ADR_MAKS` 10 % = the model gave annual
   volatility (MSFT 18 / 28.5) → used directly, noted in `kontrole`, and the prompt says ADR is DAILY (usually 1–5 %), (3) typed tickers; an answer
