@@ -28,7 +28,7 @@ The engine is `momentum/metoda.py`, mirrored in `docs/js/metoda.js`.
 
 ## Data sources
 
-- USA: Finviz, SEC EDGAR/XBRL and Yahoo Finance (`python spolki.py`).
+- USA: Nasdaq stock list, SEC EDGAR/XBRL and Yahoo Finance (`python spolki.py`).
 - GPW: BiznesRadar and Yahoo Finance (`python gpw.py`).
 
 Both pipelines finish with `metoda.przelicz`. You can also recompute the method on existing data with `python -m momentum.metoda docs/data`.

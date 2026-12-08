@@ -372,3 +372,22 @@ confirmed), 99 (suggested 6 / 2 / 1 portfolio by Lynch type from confirmed featu
 6 stabilnie / 2 szybko / 2 wolno rosnące of 10 slots (user: „6/2/2”) = 1 ÷ `W.DOKUP.limit` — user: „więcej stabilnych …”, then „mówiłem o ilości spółek w portfelu i
 procentowym udziale jednej spółki”), each stock's share of the account, Lynch's 20/40/40 and stage
 86 medians for reference; informational, dokup rules unchanged.
+
+## Audyt (grudzień 2026)
+
+User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostarcza liczb do werdyktu”), keeps the krótka lista as is:
+- NO FINVIZ: `spolki.py` no longer calls Finviz (removed `finviz`, `ssr_rows`, `finviz_z_kart`): universe = Nasdaq list + `lista_z_kart` (name / sector
+  / price / mcap from the last cards, also the fallback when Nasdaq fails, ≥ 400 stocks or nothing written), `dolacz_profil` = yfinance profile for ALL
+  stocks (forward P/E → `fpe`; sector / name only for new stocks or missing sector). No `eps_next5` / `fv_data` any more: default growth = historical
+  min(revenue, EBIT per-share CAGR) on both markets (`domyslna_prognoza` = SILNIK), profit USA = mcap ÷ yfinance forward P/E; the user's value or the
+  AI forecast (`prognoza_zysku`) wins. Other Finviz ratios in `ocena.metryki` are simply None now.
+- Financial sector (`metoda.finansowa`: „Financial” USA / „Financial Services” GPW): sprawozdania checks `dlug_kapital` and `plynnosc` = status
+  „nd” (STATUS.nd „Nie dotyczy”, counts as 1 point in `M.punkty`, never „nie”).
+- Momentum „co widzi rynek”: ONE prompt = the top-10 list prompt (`AI.promptLista`) in Analiza; the card and the Analiza detail no longer have their
+  own kurs prompt (card links to `przeglad.html#prz-mom-usa|gpw`, which scrolls there); stored kurs answers are still shown.
+- Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ odpowiednio
+  without ⏳ → inwestuj unless correlation ≥ 0.7 with a higher „inwestuj” → obserwuj; rest obserwuj; `#porow-reguly`); the AI prompt stays as
+  „Alternatywa: zapytaj AI” (user: „daj mi alternatywę w postaci AI … fajnie to porównać”).
+- „Do odświeżenia” only for the krótka lista and the portfolio: `AI.stan(wpis, kw, pilnuj)`; pilnuj = false → stale answer stays „ok” with `dawna`.
+- Verdict from AI numbers (AI report card or AI fill-ins) = `M.werdyktPill` „Spełnia metodę*” + „* liczby od AI”.
+- The book method itself was never backtested (126 research stages tested other rules); a point-in-time test needs /home/user/ndx data.

@@ -465,3 +465,4 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .filtry { margin-top: 14px; border-top: 1px solid var(--linia); padding-top: 10px; }
 .filtry > summary { cursor: pointer; padding: 4px 0; }
 .filtry[open] > summary { margin-bottom: 4px; }
+.ai-gw { font-size: 11px; color: var(--uwaga, #b26b00); white-space: nowrap; cursor: help; }

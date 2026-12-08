@@ -65,14 +65,19 @@
       <tbody id="lista-ai"></tbody>
     </table></div>
     <details id="porow" class="porow">
-      <summary><b>Rekomendacja AI: w co inwestować z potwierdzonych</b> <span class="mut male">— z naszych liczb i korelacji kursów (tylko podpowiedź)</span> <span id="porow-stan"></span></summary>
-      <p class="mut male" style="max-width:760px">Jeden krótki prompt dla spółek z listy powyżej (z bieżącymi filtrami): nasze liczby (warunki metody, Twoja ocena miękka, wycena, wzrost, sygnały, ryzyka) i korelacja tygodniowych zmian kursu z 2 lat. AI odpowiada tylko: inwestuj / obserwuj / pomiń, kolejność i jedno zdanie dlaczego, plus które spółki się dublują. To rekomendacja, nie przymus — nie zmienia werdyktu, punktów ani kolejności listy; liczby spółek i wielkości pozycji AI nie proponuje.</p>
+      <summary><b>Rekomendacja: w co inwestować z potwierdzonych</b> <span class="mut male">— z naszych liczb i korelacji kursów (tylko podpowiedź)</span> <span id="porow-stan"></span></summary>
+      <p class="mut male" style="max-width:760px">Reguły bez AI dla spółek z listy powyżej (z bieżącymi filtrami), w kolejności listy: sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio” bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak spółka wyżej (korelacja tygodniowych zmian z 2 lat ≥ 0,7) → obserwuj; reszta → obserwuj. Reguły są nasze, nie z książki. To rekomendacja, nie przymus — nie zmienia werdyktu, punktów ani kolejności listy; liczby spółek i wielkości pozycji nie proponujemy.</p>
       <p class="male" id="porow-kor"></p>
-      <div class="prompt-box"><pre id="porow-prompt"></pre><button class="glowny" id="porow-kopiuj">Kopiuj prompt</button></div>
-      <label class="male" for="porow-odp">Wklej odpowiedź AI (JSON):</label>
-      <textarea id="porow-odp" rows="5" style="width:100%"></textarea>
-      <p><button id="porow-zapisz">Zapisz odpowiedź</button> <button id="porow-usun">Usuń</button> <span id="porow-blad" class="uwagi" hidden></span></p>
-      <div id="porow-wynik"></div>
+      <div id="porow-reguly"></div>
+      <details class="porow-ai">
+        <summary><b>Alternatywa: zapytaj AI</b> <span class="mut male">— do porównania z regułami</span></summary>
+        <p class="mut male" style="max-width:760px">Jeden krótki prompt z tymi samymi liczbami (warunki metody, Twoja ocena miękka, wycena, wzrost, sygnały, ryzyka, korelacja). AI odpowiada tylko: inwestuj / obserwuj / pomiń, kolejność i jedno zdanie dlaczego.</p>
+        <div class="prompt-box"><pre id="porow-prompt"></pre><button class="glowny" id="porow-kopiuj">Kopiuj prompt</button></div>
+        <label class="male" for="porow-odp">Wklej odpowiedź AI (JSON):</label>
+        <textarea id="porow-odp" rows="5" style="width:100%"></textarea>
+        <p><button id="porow-zapisz">Zapisz odpowiedź</button> <button id="porow-usun">Usuń</button> <span id="porow-blad" class="uwagi" hidden></span></p>
+        <div id="porow-wynik"></div>
+      </details>
     </details>
     <h3 style="margin:18px 0 8px">Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   </div>

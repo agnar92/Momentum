@@ -119,6 +119,14 @@
         return `<span class="pill ${s.k}">${s.i ? `<i aria-hidden="true">${s.i}</i>` : ""}${esc(tekst || s.t)}</span>`;
     };
 
+    // werdykt policzony z liczb od AI (raport spoza listy albo braki uzupełnione z AI) → „Spełnia metodę*” z dopiskiem: niepotwierdzony,
+    // dopóki nie sprawdzisz źródeł (audyt, grudzień 2026: AI ma odpowiadać na pytania, nie dostarczać liczb do werdyktu bez oznaczenia)
+    const werdyktPill = (wd, zAI, tekst) => {
+        const gw = zAI && wd !== "odrzuc", s = WERDYKT[wd] || WERDYKT.odrzuc;
+        return pill(WERDYKT, wd, (tekst || s.t) + (gw ? "*" : ""))
+            + (gw ? ' <small class="ai-gw" title="Werdykt policzony z liczb podanych przez AI — niepotwierdzony, dopóki nie sprawdzisz źródeł (sekcja „Raport z AI” lub krok 1 na karcie)">* liczby od AI</small>' : "");
+    };
+
     // --- ruch kursu dla list momentum (metoda.ruch / SILNIK.ruch; etap 2 planu satelity) — fakty, nie werdykt ---
     const FAZA = {
         wczesna: { t: "Faza wczesna", k: "dobry", i: "↗", o: "Ruch mniej niż +60% od dołka z roku, przyspiesza, kurs nad rosnącą SMA10, brak sygnałów późnej fazy." },
@@ -162,7 +170,7 @@
           <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
