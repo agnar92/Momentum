@@ -1174,7 +1174,7 @@ Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk 
 
 ZASADY:
 - NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę.
-- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (konsensus z Yahoo Finance, wzrost z historii) — sprawdź je, nie kopiuj.
+- Kwoty w ${wal}. Moje obecne założenia poniżej mogą być nieaktualne (zysk z ostatnich 4 kwartałów, wzrost z historii) — sprawdź je, nie kopiuj.
 - Jeśli źródła podają tylko zysk skorygowany (non-GAAP), podaj go i napisz to w "zrodlo". Jeśli konsensus podaje tylko EPS, wpisz go w "eps_nastepny_rok" i liczbę akcji w "akcje_mln", a zysk = EPS × liczba akcji.
 - Jeśli dla spółki nie ma żadnej rekomendacji ani prognozy zarządu, wpisz null i "brak prognozy" w źródle — nie licz prognozy sam z historii. Nie zmyślaj liczb.
 - Każda spółka z listy musi mieć wpis, "ticker" dokładnie jak na liście.

@@ -6,7 +6,7 @@
 (function (root) {
     const PREFIX = "fundamenta_";
     // ustawienia tego urządzenia — przy łączeniu zostają lokalne, przy „zastąp wszystko” przychodzą z pliku
-    const USTAWIENIA = new Set(["fundamenta_motyw", "fundamenta_rynek", "fundamenta_filtr_wd", "fundamenta_sort_v4", "fundamenta_progi_v4", "fundamenta_przeglad_mom_v1", "fundamenta_filtry_panel", "fundamenta_nawigacja_v1", "fundamenta_migawka_v1", "fundamenta_tryb_skanera"]);
+    const USTAWIENIA = new Set(["fundamenta_motyw", "fundamenta_rynek", "fundamenta_filtr_wd", "fundamenta_sort_v4", "fundamenta_progi_v4", "fundamenta_przeglad_mom_v1", "fundamenta_filtry_panel", "fundamenta_nawigacja_v1", "fundamenta_migawka_v1"]);
     const obiekt = (x) => x && typeof x === "object" && !Array.isArray(x);
     const czas = (e) => `${(e && e.kw) || ""}|${(e && e.data) || ""}`;   // kwartał danych, potem data odpowiedzi
 
@@ -83,18 +83,6 @@
         return [...m.values()];
     }
 
-    /** Skaner awaryjny {USA | GPW: {odp: [{etap, model, data, tekst}], reczne: [ticker]}}: odpowiedzi i tickery z obu urządzeń, bez powtórzeń. */
-    function polaczAwaryjny(lok, imp) {
-        const w = Object.assign({}, lok);
-        Object.entries(imp || {}).forEach(([r, v]) => {
-            const l = w[r];
-            if (!obiekt(l) || !obiekt(v)) { w[r] = v; return; }
-            const odp = new Map();
-            (l.odp || []).concat(v.odp || []).forEach((o) => { if (o) odp.set(`${o.etap}|${o.model}|${o.tekst}`, o); });
-            w[r] = Object.assign({}, l, v, { odp: [...odp.values()], reczne: [...new Set((l.reczne || []).concat(v.reczne || []))] });
-        });
-        return w;
-    }
     /** Wynik łączenia dwóch zestawów kluczy: {klucz: wartość} do zapisania. */
     function polacz(lokalne, zPliku) {
         const out = {};
@@ -110,7 +98,6 @@
             } else if (k === "fundamenta_przeglad_v1" || k === "fundamenta_uzupelnienia_v1") out[k] = polaczOdpowiedzi(l, v);
             else if (k === "fundamenta_portfel") out[k] = Object.assign({}, l, v, { pozycje: polaczListe(l.pozycje, v && v.pozycje, (p) => (p.market || "USA") + ":" + p.t) });
             else if (k === "fundamenta_przeglad_obs_v1") out[k] = polaczListe(l, v, (p) => (p.market || "USA") + ":" + p.t);
-            else if (k === "fundamenta_awaryjny_v1") out[k] = polaczAwaryjny(l, v);
             else if (Array.isArray(l) && Array.isArray(v)) out[k] = [...new Set(l.map((x) => JSON.stringify(x)).concat(v.map((x) => JSON.stringify(x))))].map((x) => JSON.parse(x));
             else if (obiekt(l) && obiekt(v)) out[k] = Object.assign({}, l, v);
             else out[k] = v;
@@ -146,7 +133,7 @@
         return Object.keys(out).length;
     }
 
-    const API = { zbierz, polacz, polaczAwaryjny, polaczWpis, polaczOdp, wczytaj, opis, importuj, USTAWIENIA };
+    const API = { zbierz, polacz, polaczWpis, polaczOdp, wczytaj, opis, importuj, USTAWIENIA };
     if (typeof module !== "undefined" && module.exports) { module.exports = API; return; }
     root.KOPIA = API;
 

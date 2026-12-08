@@ -677,18 +677,22 @@ def _chk(klucz, nazwa, status, wartosc=None, opis=None):
     return dict(k=klucz, n=nazwa, s=status, v=wartosc, o=opis)
 
 
+PROGNOZA_RAPORTU = "prognoza zysku z raportu AI (konsensus skorygowany o zapowiedzi zarządu)"
+
+
 def domyslna_prognoza(m, lata, rynek):
     """Zysk netto na rok do przodu i długoterminowy wzrost zysku (użytkownik może je zmienić na karcie)."""
-    mc = m.get("mcap")
     zysk, zrodlo = None, None
-    if rynek == "USA" and m.get("fpe") and m["fpe"] > 0 and mc:
-        zysk, zrodlo = mc / m["fpe"], "konsensus analityków na następny rok (C/Z z Yahoo Finance) — sprawdź i popraw promptem AI"
+    # bez prognozowanego C/Z z Yahoo (użytkownik, grudzień 2026: „pozbędziemy się tego słabego sposobu … wycena z promptu AI”): USA jak GPW —
+    # zysk z ostatnich 4 kwartałów, dopóki prognoza z AI albo Twoja wartość go nie zastąpi; zysk_prog = prognoza z raportu AI (karta spoza listy)
+    if m.get("zysk_prog") and m["zysk_prog"] > 0:
+        zysk, zrodlo = m["zysk_prog"], PROGNOZA_RAPORTU
     elif m.get("ni_ttm"):
         zysk, zrodlo = m["ni_ttm"], "zysk netto z ostatnich 4 kwartałów (brak prognoz — wpisz prognozę z rekomendacji)"
     elif lata and lata[-1].get("zysk"):
         zysk, zrodlo = lata[-1]["zysk"], "zysk netto z ostatniego roku obrotowego"
     ebit = m.get("op_ttm") if m.get("op_ttm") is not None else (lata[-1].get("ebit") if lata else None)
-    if zysk is not None and ebit and ebit > 0 and zysk > ebit and "analityków" not in (zrodlo or ""):
+    if zysk is not None and ebit and ebit > 0 and zysk > ebit and zrodlo != PROGNOZA_RAPORTU:
         # zysk netto wyższy niż zysk operacyjny = jednorazowe zyski poza podstawową działalnością
         zysk, zrodlo = ebit * (1 - PODATEK[rynek]), "zysk operacyjny po podatku (zysk netto zawiera jednorazowe pozycje)"
     wz, wz_zrodlo = None, None

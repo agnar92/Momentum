@@ -21,11 +21,10 @@
     </div>
     <div style="text-align:right">
       <div class="przelacznik" role="tablist" aria-label="Rynek"><button data-r="GPW" role="tab">GPW</button><button data-r="USA" role="tab">USA</button></div>
-      <div class="przelacznik" role="tablist" aria-label="Źródło danych" style="margin-top:8px"><button data-tryb="dane" role="tab" title="Dane pobierane co tydzień z SEC, biznesradar i Yahoo">Dane pobrane</button><button data-tryb="ai" role="tab" title="Gdy pobieranie przestanie działać: liczby zbiera AI, liczy aplikacja">Awaryjny (AI)</button></div>
       <div class="mut male" style="margin-top:8px">Dane z dnia <b id="asof">–</b></div>
     </div>
   </div>
-  <details class="filtry tryb-dane" id="filtry" open>
+  <details class="filtry" id="filtry" open>
     <summary><b>Filtry: warunki skanera i kafelki etapów</b> <span class="mut male" id="filtr-akt"></span></summary>
     <div class="warunki" id="warunki"></div>
     <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
@@ -35,9 +34,9 @@
     <div class="lejek" id="lejek2" aria-label="Od spełniających metodę do krótkiej listy"></div>
     <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
   </details>
-  <details id="prog" class="porow tryb-dane">
+  <details id="prog" class="porow">
     <summary><b>Prognozy zysku z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt, wynik od razu w wycenie</span> <span id="prog-stan"></span></summary>
-    <p class="mut male" style="max-width:100%">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje konsensus z Yahoo Finance (USA) albo zysk z 4 kwartałów (GPW) — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
+    <p class="mut male" style="max-width:100%">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają przychody rosnące 5 z 5 lat, rosnącą marżę i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje zysk z ostatnich 4 kwartałów i wzrost z historii — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
     <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy lub z aktualną analizą miękką (ma już prognozę)</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
     <div class="prompt-box"><pre id="prog-prompt"></pre><button class="glowny" id="prog-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="prog-odp">Wklej odpowiedź AI (JSON):</label>
@@ -45,18 +44,7 @@
     <p><label class="male">Model <input id="prog-model" type="text" placeholder="np. Claude" style="width:200px"></label> <button id="prog-zapisz">Zapisz prognozy</button> <span id="prog-wynik" class="male"></span></p>
   </details>
 </section>
-<section class="karta tryb-ai" id="awaryjny">
-  <h2>Skaner awaryjny: dane zbiera AI, liczy aplikacja</h2>
-  <p class="mut male" style="max-width:100%">Na wypadek, gdyby przestało działać automatyczne pobieranie danych (SEC, Yahoo Finance, biznesradar). Dwa kafelki: <b>Spełnia metodę</b> i <b>Krótka lista</b> — każdy ma jeden prompt, który dla paczki spółek zbiera naraz wszystkie potrzebne liczby. AI <b>nie ocenia</b> spółek — przepisuje surowe liczby z raportów ze źródłami; wzrosty na akcję, progi, regularność, kurs, wycenę i sygnały sprzedaży liczy aplikacja <b>tym samym kodem</b> co normalny skaner. Werdykt z liczb od AI ma gwiazdkę. Dane zapisują się tylko w tej przeglądarce (⇅ przenosi je na inne urządzenie). <button type="button" id="awa-reset" class="male">Zacznij od nowa (ten rynek)</button></p>
-  <div class="lejek" id="awa-lejek"></div>
-  <div class="lejek" id="awa-lejek2" hidden></div>
-  <div id="awa-panel" class="awa-panel"></div>
-  <h3 style="margin-top:18px">Spółki</h3>
-  <p class="mut male" style="max-width:100%">Kolor liczby = status warunku policzony przez aplikację (zielony spełnia, czerwony nie). „Gdzie stoi”: ⏳ czeka na liczby z promptu kafelka, ✕ warunek, na którym odpadła. * werdykt z liczb od AI.</p>
-  <div id="awa-tabela"></div>
-  <details style="margin-top:14px"><summary><b>Wklejone odpowiedzi</b></summary><div id="awa-odpowiedzi"></div></details>
-</section>
-<section class="karta tryb-dane">
+<section class="karta">
   <div class="narzedzia">
     <select id="wd" aria-label="Werdykt"><option value="krotka">Krótka lista do analizy</option><option value="dobre">Spełnia metodę + do obserwacji</option><option value="spelnia">Tylko spełniające metodę</option><option value="">Wszystkie spółki</option></select>
     <select id="sektor" aria-label="Sektor"><option value="">Wszystkie sektory</option></select>
@@ -128,5 +116,5 @@
 </section>
 <div class="stopka">Źródła: GPW — biznesradar.pl i Yahoo Finance; USA — SEC EDGAR, Nasdaq i Yahoo Finance. Narzędzie analityczne, nie rekomendacja.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/awaryjny.js"></script><script src="js/awaryjny-widok.js"></script><script src="js/skaner.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/skaner.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>

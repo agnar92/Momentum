@@ -526,15 +526,6 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 .sug-zn { font-size: 12px; margin-top: 4px; white-space: nowrap; }
 a:has(> .sug-zn) { text-decoration: none; }
 
-/* Skaner awaryjny (AI) */
-.awa-czeka { display: block; font-size: 11px; color: var(--tekst2); margin-top: 2px; }
-.awa-prompt { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
-#awa-odp { width: 100%; }
-.awa-s-ok { color: var(--dobry); font-weight: 600; }
-.awa-s-czesc { color: var(--uwaga); font-weight: 600; }
-.awa-s-nie { color: var(--zly); font-weight: 600; }
-.awa-s-brak { color: var(--tekst2); }
-.awa-alarm { border-left: 4px solid var(--uwaga); }
 .pods-teza { font-size: 16px; line-height: 1.55; padding: 12px 14px; border-radius: 10px; background: var(--karta2); border-left: 4px solid var(--akcent); margin: 8px 0 12px; }
 .pods-zp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .pods-box { border: 1px solid var(--linia); border-radius: 10px; padding: 10px 14px; background: var(--karta); margin-bottom: 12px; }
@@ -553,8 +544,6 @@ a:has(> .sug-zn) { text-decoration: none; }
 .pods-uwagi summary { cursor: pointer; color: var(--tekst2); font-size: 13px; }
 @media (max-width: 760px) { .pods-zp { grid-template-columns: minmax(0, 1fr); } }
 .pods-box.plus ul, .pods-box.minus ul, .pods-box.minus table { color: var(--tekst); }
-body:not(.tryb-ai) .tryb-ai, body.tryb-ai .tryb-dane { display: none !important; }
-.awa-panel { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--linia); }
 .gw.arch { font-size: 15px; opacity: .55; } .gw.arch:hover { opacity: 1; }
 .mikro { margin: -4px 0 10px 34px; font-size: 13px; }
 .mikro > summary { cursor: pointer; color: var(--akcent); }
