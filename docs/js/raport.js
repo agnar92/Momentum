@@ -306,7 +306,9 @@ Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`
     "przeliczenie": {"z_waluty": null, "kurs": null, "data": null},
     "lata": [{"koniec": "RRRR-MM-DD", ${UZUP.map(([, k]) => `"${k}": 0`).join(", ")}, "zrodlo": "", "uwagi": ""}]
   }
-}`;
+}
+
+Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez tekstu przed nim i po nim; (2) są wszystkie klucze z szablonu; (3) JSON przechodzi JSON.parse (bez przecinka przed } i ]); (4) komentarze, zastrzeżenia i dodatkowe uwagi są w polu "uwagi", nie poza JSON-em.`;
     }
 
     /** Karta z uzupełnionymi brakami: AI wypełnia TYLKO puste komórki hist.y (rok dopasowany ± 20 dni) i dopisuje lata sprzed pierwszego roku.

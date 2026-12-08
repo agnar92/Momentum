@@ -420,3 +420,10 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   `dane().podsumowanie` [{model, …}], `AI.sugestia(a)` = vote weighted by pewnosc, tie → more cautious; card section `#pods` „Podsumowanie AI” after
   #zbierz, panel marker `#sug-nag`, scanner marker `AI.znacznikSugestii` next to the risk markers. SUGGESTION ONLY — never the verdict, points or order;
   no position size / target prices / exits.
+- Prompt quality (user, Dec 2026: „prompt jest źle skonstruowany … dzieli to na dwie części, jeden blok kod, a drugi jako odpowiedź tekstowa”): the card
+  prompt = intro (date, goal, „Jak pracować” 1–4) → `### Mój raport z liczbami` (thresholds, statuses explained, sell signals as „brak sygnału / SYGNAŁ”,
+  no UI hints) → `### 1.`–`### 6.` (oceny, ryzyka, prognoza, zarząd, fakty + dane alternatywne, flagi) → `### 7. Podsumowanie` (a field of THE SAME
+  object) → `### Format odpowiedzi` LAST: `ZASADY_JSON`, the template in a ```json block (must be valid JSON — tested; the old template had unescaped
+  quotes in `prognoza_zysku.zrodlo`), top-level `"uwagi"` for any extra text (`n.uwagi`, shown in #pods) and `AI.koniecJSON(ostatni)` = final
+  checklist line. Every other prompt (promptLista / Prognozy / Potwierdzone / Kurs, RAPORT.promptUzupelnienia, PRZ.prompt — template now in ```json
+  with "uwagi") ends with the same checklist.

@@ -327,7 +327,7 @@ test("rekomendacja potwierdzonych: prosty prompt z korelacją, odczyt (też star
 test("prompt z książki: prognoza z rekomendacji bez cen docelowych, flagi „dlaczego”, zapowiedzi zarządu → wycena i sprzedaż", () => {
     const AI = require("../../docs/js/ai.js");
     const p = AI.prompt("X.", null, ["Wolne przepływy pieniężne (FCF = CFO − CapEx) — niespełnione"]);
-    assert.ok(p.includes('"prognoza_zysku"') && p.includes("przychody_nastepny_rok_mln") && p.includes("NIE podawaj cen docelowych"));
+    assert.ok(p.includes('"prognoza_zysku"') && p.includes("przychody_nastepny_rok_mln") && p.includes("Bez cen docelowych"));
     assert.ok(p.includes("- Wolne przepływy pieniężne (FCF = CFO − CapEx) — niespełnione") && p.includes(AI.FLAGA_PRZEJECIA));
     assert.ok(p.includes('"dowozi_zapowiedzi"') && p.includes('"dane_alternatywne"') && !p.includes("cel_rynku"));
     assert.ok(!AI.promptPotwierdzone([{ t: "A", n: "A" }], "GPW", "2026-12-07").includes("cel_sredni"));
@@ -455,7 +455,15 @@ test("pełna analiza: twardy raport w prompcie, pole podsumowanie, sugestia zbio
     assert.ok(r.includes("514") && r.includes("mln USD") && r.includes("3 z 5") && r.includes("29% → 34,6%") && r.includes("12,5 z 17"));
     assert.ok(!r.includes("Trend:"));
     const p = AI.prompt("ASML", null, [], r);
-    assert.ok(p.includes("Mój twardy raport") && p.includes('"podsumowanie"') && p.includes("NIE porada"));
+    assert.ok(p.includes("Mój raport z liczbami") && p.includes('"podsumowanie"') && p.includes("NIE porada"));
+    // format na końcu: szablon w bloku ```json jest poprawnym JSON-em, a po nim tylko lista kontrolna
+    const od = p.indexOf("```json\n{") + 7, szablon = p.slice(od, p.indexOf("\n```", od));
+    const t = JSON.parse(szablon);
+    assert.ok(t.podsumowanie && t.oceny && t.prognoza_zysku && "uwagi" in t);
+    assert.ok(p.indexOf("### Format odpowiedzi") > p.indexOf("### 7. Podsumowanie") && p.indexOf("### 7. Podsumowanie") > p.indexOf("Mój raport z liczbami"));
+    const koniec = p.slice(p.lastIndexOf("\n") + 1);
+    assert.ok(koniec.startsWith("Przed wysłaniem sprawdź") && koniec.includes('"podsumowanie" jest w środku tego samego obiektu'));
+    assert.ok(r.includes("brak sygnału") || r.includes("przewartosciowanie") === false);
     assert.ok(!AI.prompt("ASML", null, []).includes('"podsumowanie"'));
     const odp = (m, s, pew) => "```json\n" + JSON.stringify(Object.assign({}, JSON_AI, { model: m, podsumowanie: { sugestia: s, pewnosc: pew, teza: "Teza " + m, za: ["a"], przeciw: ["b"],
         zgodnosc_z_metoda: { ocena: "częściowo", dlaczego: "x" }, fundamenty_vs_sentyment: { nastawienie: "negatywne", relacja: "fundamenty lepsze", w_cenie: "tak", opis: "o" },

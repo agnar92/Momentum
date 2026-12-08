@@ -250,7 +250,9 @@ Moje zasady (książka, na której opieram metodę):
 ${miekka ? `${miekka.tylkoKurs ? "Analizę biznesu (przewaga, rynek, zarząd, ryzyka) mam już aktualną — nie oceniaj jej ponownie. Wyjaśnij za to, dlaczego kurs tak rośnie" : "Oceń też sam biznes — analiza miękka, to czego nie ma w sprawozdaniach"} (pola "${miekka.tylkoKurs ? "kurs_vs_fundamenty" : "oceny\", \"ryzyka\" i kolejne"}" w formacie poniżej):
 ${miekka.zasady}
 
-` : ""}Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM). Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność.
+` : ""}Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM). Liczby jako liczby (procenty jako np. 12.5), nie zgaduj: jeśli czegoś nie wiesz, wpisz null i obniż pewność. W polach z wartościami do wyboru (np. "trzymaj | dokup") wpisz JEDNĄ wartość. Wszystko, co chcesz dodać, wpisz w pole "uwagi" — nie pod blokiem kodu.
+
+\`\`\`json
 {
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "decyzja": "trzymaj | dokup | sprzedaj część | sprzedaj",
@@ -271,8 +273,12 @@ ${SYGNALY.map(([k, n]) => `    "${k}": {"wystepuje": "true | false", "uzasadnien
   "do_sledzenia": ["co sprawdzić w następnym raporcie kwartalnym"],
   "cena_docelowa": {"niska": 0, "srednia": 0, "wysoka": 0, "zrodlo": "konsensus / własna wycena — z datą"},
   "podsumowanie": "najwyżej 3 zdania",
-  "zrodla": ["dokument, data, link"]${miekka ? ",\n" + miekka.pola : ""}${dane ? ",\n" + dane.pola : ""}
-}`;
+  "zrodla": ["dokument, data, link"]${miekka ? ",\n" + miekka.pola : ""}${dane ? ",\n" + dane.pola : ""},
+  "uwagi": "dodatkowe uwagi albo null"
+}
+\`\`\`
+
+Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez tekstu przed nim i po nim; (2) są wszystkie klucze z szablonu; (3) JSON przechodzi JSON.parse (bez przecinka przed } i ]); (4) komentarze, zastrzeżenia i dodatkowe uwagi są w polu "uwagi", nie poza JSON-em.`;
     }
 
     const API = { oczysc, DECYZJA, TEZA, SYGNALY, WAGA, DNI_WAZNOSCI, decyzja, teza, pewnosc, znajdzJSON, normalizuj, agreguj, scal, mediana, stan, fakty, prompt };

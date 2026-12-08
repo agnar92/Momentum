@@ -264,7 +264,7 @@
             terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)), binarne: ocena(x.binarne) === "tak" } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false, binarne: false })
                 .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
         return { sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
-            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, fakty, wzrost, prognoza, kurs, podsumowanie: podsumowanieZ(d.podsumowanie) };
+            kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, fakty, wzrost, prognoza, kurs, podsumowanie: podsumowanieZ(d.podsumowanie), uwagi: typeof d.uwagi === "string" && !/^wszystko, co chcesz/.test(d.uwagi) ? d.uwagi.trim() : "" };
     }
     /** Fakty spoza raportów: zostawia tylko pola z treścią (null, 0 z szablonu, „…” i puste listy wypadają). Kolejność i nazwy: FAKTY. */
     const FAKTY = [["rynek", "Rynek i konkurenci"], ["klienci", "Klienci i przychody powtarzalne"], ["zamowienia", "Portfel zamówień"], ["sila_cenowa", "Siła cenowa"],
@@ -390,6 +390,9 @@
     // wymagania formatu odpowiedzi — wspólne dla wszystkich promptów (użytkownik, grudzień 2026: modele zostawiały przecinek przed } i JSON się nie wczytywał;
     // „ma zwracać poprawny standard JSON … iso … w polu kod”); kopie w przeglad.js i raport.js
     const ZASADY_JSON = `Odpowiedz WYŁĄCZNIE jednym obiektem JSON w jednym bloku kodu \`\`\`json … \`\`\` — bez żadnego tekstu przed blokiem ani po nim. JSON musi być poprawny według normy ISO/IEC 21778:2017 (= ECMA-404, RFC 8259) — sprawdź go przed wysłaniem tak, jakby czytał go JSON.parse: klucze i napisy w prostych cudzysłowach "…" (nie „…” ani '…'), BEZ przecinka po ostatnim elemencie obiektu lub tablicy, bez komentarzy, bez NaN / Infinity / undefined (brak wartości = null), liczby bez spacji, jednostek i znaku % (np. 12.5), cudzysłów wewnątrz tekstu jako \\", bez przełamania linii wewnątrz napisu; daty w formacie ISO 8601 (RRRR-MM-DD albo RRRR-MM).`;
+    /** Ostatnia linia każdego promptu: lista kontrolna przed wysłaniem (model najlepiej pamięta koniec promptu; użytkownik, grudzień 2026:
+        „dzieli to na dwie części — jeden blok kod, a drugi jako odpowiedź tekstowa”). `ostatni` = klucz, który ma zamykać obiekt. */
+    const koniecJSON = (ostatni) => `Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez tekstu przed nim i po nim; (2) są wszystkie klucze z szablonu${ostatni ? `, a "${ostatni}" jest w środku tego samego obiektu` : ""}; (3) JSON przechodzi JSON.parse (bez przecinka przed } i ]); (4) komentarze, zastrzeżenia i dodatkowe uwagi są w polu "uwagi", nie poza JSON-em.`;
     // s. 260: wzrost zysku operacyjnego trzeba rozłożyć na organiczny i z przejęć (na kredyt) — pytamy zawsze
     const FLAGA_PRZEJECIA = "Wzrost zysku operacyjnego w ostatnich latach — organiczny czy z przejęć (i czy przejęcia finansowano długiem)?";
     /** Część miękka promptu (wspólna dla karty spółki i zakładki Analiza): {zasady, pola} — zasady oceny i pola JSON (bez nawiasów). */
@@ -425,43 +428,49 @@ Moje twarde dane (notowania tygodniowe i sprawozdania, stan na ostatnie notowani
         // analiza miękka już aktualna → tylko pytanie „co widzi rynek” (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana”)
         if (tylkoKurs) return rz ? { zasady: kursZasady + "\n\n" + sentZasady, pola: "  " + kursPola + ",\n  " + sentPola, tylkoKurs: true } : null;
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
-        const zasady = `W polu "ocena" wpisz JEDNO słowo: tak, częściowo, nie albo nie wiem (nie przepisuj szablonu z kreskami).
-
-Oceniaj surowo — to ma odsiać przeciętne spółki, nie potwierdzić, że znana spółka jest dobra:
-- "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
-- przy każdym pytaniu rozważ najmocniejszy argument przeciw i wpisz go w uzasadnieniu („Przeciw: …”);
-- typowa dobra spółka ma 5–7 odpowiedzi "tak" na 10; 10 na 10 to rzadki wyjątek — jeśli tak Ci wychodzi, sprawdź każdą odpowiedź jeszcze raz;
-- niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna (półprzewodniki, surowce, chemia, motoryzacja, reklama, budownictwo, banki) — wtedy "nie" albo "częściowo";
-- pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;
-- lepiej "nie wiem" niż zgadywanie.
-"pewnosc": "wysoka" wpisz tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam). Jeśli czegoś nie wiesz, wpisz "nie wiem" i pewność niską — nie zgaduj i nie zmyślaj liczb.
-
-Pytania (klucze w "oceny"):
+        const zasady = `### 1. Dziesięć pytań z książki (pole "oceny", klucze jak niżej)
 ${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
-Ryzyka (klucze w "ryzyka"; ocena: "nie dotyczy" | "przejściowe" | "trwałe" — czy realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju):
+Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić, że znana spółka jest dobra:
+- "ocena": JEDNO słowo — tak, częściowo, nie albo nie wiem;
+- "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
+- "uzasadnienie": 1–2 zdania — najpierw fakt z liczbą i datą, potem „Przeciw: …” z najmocniejszym kontrargumentem;
+- typowa dobra spółka ma 5–7 odpowiedzi "tak" na 10; jeśli wychodzi Ci 9–10, sprawdź każdą odpowiedź jeszcze raz;
+- niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna (półprzewodniki, surowce, chemia, motoryzacja, reklama, budownictwo, banki) — wtedy "nie" albo "częściowo";
+- pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;
+- "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
+
+### 2. Ryzyka (pole "ryzyka", klucze jak niżej)
+Ocena: "nie dotyczy", "przejściowe" albo "trwałe" — czy ryzyko realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju:
 ${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 
-Prognoza zysku (pole "prognoza_zysku", s. 244–246 książki): weź prognozę przychodów i zysku netto na najbliższy rok obrotowy z najnowszych rekomendacji domów maklerskich lub konsensusu (podaj dom maklerski i datę; na GPW m.in. rekomendacje w biznesradar.pl, stockwatch.pl, strefainwestorow.pl; w USA konsensus i raporty analityków oraz guidance z earnings call) i skoryguj ją o wypowiedzi zarządu z ostatnich konferencji i wywiadów. Do tego długoterminowe tempo wzrostu zysku netto (3–5 lat), z uzasadnieniem, oraz szanse i zagrożenia opisane w rekomendacjach. NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę. Nie przepisuj konsensusu bezkrytycznie: analitycy bywają zbyt optymistyczni — porównaj go z prognozą zarządu (guidance), z tempem z ostatnich kwartałów i z historią trafności prognoz dla tej spółki; jeśli zarząd lub wyniki mówią co innego, wpisz wartość skorygowaną i wyjaśnij w "korekta_zarzadu". Jeśli nie ma żadnej rekomendacji ani prognozy zarządu, wpisz null i "brak prognozy" w źródle — nie licz prognozy sam z historii.
+### 3. Prognoza zysku na najbliższy rok obrotowy (pole "prognoza_zysku", s. 244–246 książki)
+- Weź prognozę przychodów i zysku netto z najnowszych rekomendacji domów maklerskich lub konsensusu (dom maklerski i data; na GPW m.in. biznesradar.pl, stockwatch.pl, strefainwestorow.pl; w USA konsensus analityków i guidance z earnings call).
+- Nie przepisuj konsensusu bezkrytycznie — porównaj go z prognozą zarządu, z tempem z ostatnich kwartałów i z trafnością dawnych prognoz dla tej spółki; jeśli zarząd lub wyniki mówią co innego, wpisz wartość skorygowaną i wyjaśnij w "korekta_zarzadu".
+- Kwoty w milionach waluty notowań; jeśli źródła podają tylko zysk skorygowany (non-GAAP), napisz to w "zrodlo".
+- Dodaj długoterminowe tempo wzrostu zysku netto (3–5 lat) oraz szanse i zagrożenia z rekomendacji.
+- Bez cen docelowych i zaleceń „kupuj / trzymaj / sprzedaj” — ta metoda ich nie używa. Brak rekomendacji i prognozy zarządu → liczby null i "brak prognozy" w "zrodlo"; nie licz prognozy sam z historii.
 
-Zapowiedzi zarządu a wyniki (pola "prognozy_zarzadu" i "dowozi_zapowiedzi", s. 249–250): co zarząd zapowiadał rok temu i w ostatnich kwartałach (konkretne liczby z datą) i co faktycznie wyszło. Czy w ostatnich 3–4 kwartałach spółka wyraźnie NIE dowozi tego, co obiecywała? Uwzględnij długoterminowe wskaźniki rdzenia biznesu (np. liczba sklepów, klientów, sprzedanych urządzeń) — jeśli rdzeń rośnie zgodnie z zapowiedziami, słabsze kwartały to jeszcze nie „nie dowozi”.
+### 4. Zarząd: zapowiedzi a wyniki (pola "prognozy_zarzadu" i "dowozi_zapowiedzi", s. 249–250)
+Co zarząd zapowiadał rok temu i w ostatnich kwartałach (konkretne liczby z datą) i co faktycznie wyszło. Czy w ostatnich 3–4 kwartałach spółka wyraźnie NIE dowozi obietnic? Uwzględnij długoterminowe wskaźniki rdzenia biznesu (liczba sklepów, klientów, sprzedanych urządzeń) — jeśli rdzeń rośnie zgodnie z zapowiedziami, słabsze kwartały to jeszcze nie „nie dowozi”.
 
-Dane alternatywne (pole "dane_alternatywne", s. 237): wygrane przetargi i kontrakty, trend wyszukiwań (Google Trends), liczba i ton opinii klientów, ruch w aplikacjach lub sklepach — co pokazują i czy potwierdzają rozwój. Tylko z datą i źródłem.
-
-Fakty spoza raportów (pole "fakty_spoza_raportow") — twarde dowody do pytań powyżej, których nie ma w sprawozdaniach finansowych. Tylko liczby i zdarzenia ze źródłem (link) i datą; czego nie znajdziesz, wpisz null — nie szacuj i nie uzupełniaj z pamięci:
-- rynek: wielkość rynku, na którym spółka zarabia, jego tempo wzrostu (raport branżowy lub dane zarządu), udział spółki i główni konkurenci z udziałami (do pytań o rosnący rynek, monopol / oligopol i pole do rozwoju);
-- klienci: udział największego klienta i 10 największych w przychodach, udział przychodów powtarzalnych (abonamenty, umowy wieloletnie, serwis), retencja lub odejścia klientów (do pytania o powtarzalne przychody);
-- zamówienia: portfel zamówień (backlog) i jego zmiana rok do roku, jeśli spółka go podaje;
-- siła cenowa: podwyżki cen w ostatnich 2 latach i czy klienci odeszli (do pytania o przewagę);
-- zarząd: prezes i od kiedy, czy założyciel, udział zarządu w akcjach, transakcje insiderów z 12 miesięcy (kupno / sprzedaż, kto, ile), zmiany w zarządzie (do pytania, czy zarząd dowozi);
-- kapitał: zapowiedziane emisje akcji, duże przejęcia, zapadalność długu w najbliższych 2 latach;
-- sprawy prawne i regulacyjne, które mogą realnie zmienić wyniki;
+### 5. Fakty spoza raportów (pole "fakty_spoza_raportow") i dane alternatywne (pole "dane_alternatywne", s. 237)
+Twarde dowody do pytań z punktu 1, których nie ma w sprawozdaniach. Każda liczba i zdarzenie z datą i linkiem; czego nie znajdziesz, wpisz null — nie szacuj i nie uzupełniaj z pamięci:
+- rynek: wielkość rynku, tempo jego wzrostu (raport branżowy lub dane zarządu), udział spółki i główni konkurenci z udziałami;
+- klienci: udział największego klienta i 10 największych w przychodach, udział przychodów powtarzalnych (abonamenty, umowy wieloletnie, serwis), retencja;
+- zamowienia: portfel zamówień (backlog) i jego zmiana rok do roku, jeśli spółka go podaje;
+- sila_cenowa: podwyżki cen w ostatnich 2 latach i czy klienci odeszli;
+- zarzad: prezes i od kiedy, czy założyciel, udział zarządu w akcjach, transakcje insiderów z 12 miesięcy (kto, ile), zmiany w zarządzie;
+- kapital: zapowiedziane emisje akcji, duże przejęcia, zapadalność długu w najbliższych 2 latach;
+- prawne: sprawy prawne i regulacyjne, które mogą realnie zmienić wyniki;
 - terminy: najbliższy raport kwartalny, walne, dzień inwestora.
+Dane alternatywne: wygrane przetargi i kontrakty, trend wyszukiwań (Google Trends), liczba i ton opinii klientów, ruch w aplikacjach lub sklepach — co pokazują i czy potwierdzają rozwój.
 
-Pytania „dlaczego” do moich liczb (pole "wyjasnienia_flag" — wskaźnik nie myśli za inwestora, s. 255–266; jedna pozycja na każdą flagę, pole "flaga" dokładnie jak poniżej):
+### 6. Pytania „dlaczego” do moich liczb (pole "wyjasnienia_flag", s. 255–266 — wskaźnik nie myśli za inwestora)
+Jedna pozycja na każdą flagę; pole "flaga" przepisz dokładnie:
 ${(flagi && flagi.length ? flagi : []).concat([FLAGA_PRZEJECIA]).map((f) => `- ${f}`).join("\n")}${rz ? `
 
-OSOBNO — moja własna strategia momentum, POZA metodą z książki (te pola nie wpływają na ocenę spółki ani na pytania powyżej):
+### OSOBNO — moja własna strategia momentum, POZA metodą z książki (te pola nie wpływają na ocenę spółki ani na pytania powyżej)
 
 ${sentZasady}
 
@@ -480,7 +489,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "wynik_faktyczny": "co wyszło (liczba, okres)", "czy_dowiezione": "tak | nie | w toku"}],
   "dowozi_zapowiedzi": {"ocena": "tak | częściowo | nie | nie wiem", "kwartaly_ponizej": 0, "uzasadnienie": "ile z ostatnich 4 kwartałów wyraźnie poniżej zapowiedzi i dlaczego"},
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą; \"brak prognozy\", jeśli brak", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
+  "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
   "dane_alternatywne": [{"co": "przetargi | Google Trends | opinie klientów | inne", "obserwacja": "co pokazują", "data": "RRRR-MM", "zrodlo": "link"}],
   "fakty_spoza_raportow": {"rynek": {"wielkosc_mln": 0, "waluta": "USD | PLN", "wzrost_proc_rocznie": 0, "udzial_spolki_proc": 0, "konkurenci": [{"nazwa": "…", "udzial_proc": 0}], "data": "RRRR", "zrodlo": "link"}, "klienci": {"najwiekszy_klient_proc": 0, "top10_proc": 0, "przychody_powtarzalne_proc": 0, "retencja": "…", "data": "RRRR", "zrodlo": "link"}, "zamowienia": {"wartosc_mln": 0, "zmiana_rr_proc": 0, "data": "RRRR-MM", "zrodlo": "link"}, "sila_cenowa": {"opis": "podwyżki i reakcja klientów", "data": "RRRR-MM", "zrodlo": "link"}, "zarzad": {"prezes": "…", "od_roku": "RRRR", "zalozyciel": "tak | nie", "udzial_zarzadu_proc": 0, "insiderzy_12m": "kupują | sprzedają | brak transakcji — kto, ile", "zmiany": "…", "zrodlo": "link"}, "kapital": {"emisje": "…", "przejecia": "…", "zapadalnosc_dlugu": "…", "zrodlo": "link"}, "prawne": [{"sprawa": "…", "mozliwy_wplyw": "…", "status": "…", "zrodlo": "link"}], "terminy": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}]},
   "wyjasnienia_flag": [{"flaga": "…", "wyjasnienie": "dlaczego tak jest", "ocena": "zdrowe | do sprawdzenia | groźne", "zrodla": ["…"]}]${rz ? ",\n  " + sentPola + ",\n  " + kursPola : ""}`;
@@ -491,20 +500,34 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
     /** Prompt analizy miękkiej (karta, kroki 5–6): pytania z książki; `flagi` = nasze twarde flagi z pytaniem „dlaczego”;
         `rz` tylko w zakładce Analiza (osobna część momentum — na karcie nie). Sam JSON, bez opisu (opis buduje aplikacja). */
     /** `raport` (opcjonalnie, AI.raportTwardy) = nasz pełny twardy raport → prompt prosi też o pole "podsumowanie" (pełna analiza spółki, sugestia AI). */
-    function prompt(opis, rz, flagi, raport) {
+    function prompt(opis, rz, flagi, raport, dzis) {
         const c = czescMiekka(rz, false, flagi), ps = raport ? czescPodsumowania() : null;
-        return `Jesteś doświadczonym analitykiem giełdowym. Oceń spółkę ${opis}
+        const pola = `  "model": "nazwa i wersja modelu AI, który odpowiada",
+${c.pola}${ps ? ",\n  " + ps.pola : ""},
+  "uwagi": "wszystko, co chcesz dodać poza polami powyżej (albo null)"`;
+        return `Jesteś doświadczonym analitykiem giełdowym z dostępem do internetu.${dzis ? ` Dziś jest ${dzis}.` : ""} Przeanalizuj spółkę ${opis}
 
-${raport ? "Zbierz przede wszystkim to," : "Interesuje mnie wyłącznie to,"} czego NIE ma w sprawozdaniach finansowych: rynek, pozycja konkurencyjna, przewaga, zarząd i jego obietnice, ryzyka, prognozy wyników — oraz wyjaśnienie moich liczb, które budzą pytania. Korzystaj z prezentacji wynikowych, konferencji i wywiadów zarządu, raportów branżowych, rekomendacji domów maklerskich (tylko prognozy wyników oraz szanse i zagrożenia — bez cen docelowych) — z możliwie najnowszych.${raport ? " Liczb ze sprawozdań nie zbieraj — masz je w moim raporcie poniżej; na końcu połącz je z tym, co ustalisz, w jedno podsumowanie spółki." : ""}
+Cel: ${raport ? "pełna ocena spółki na lata według metody z książki „Inwestowanie aktywne w praktyce”: mój raport z liczbami (niżej) + to, czego nie ma w sprawozdaniach finansowych — a na końcu podsumowanie z Twoją sugestią." : "odpowiedzi na pytania metody z książki „Inwestowanie aktywne w praktyce” — tylko to, czego nie ma w sprawozdaniach finansowych."}
 
-${raport ? raport + "\n\n" : ""}${ZASADY_JSON} Opis zbuduje aplikacja.
+Jak pracować:
+1. ${raport ? "Przeczytaj mój raport z liczbami — dane ze sprawozdań są już policzone, nie zbieraj ich drugi raz." : "Liczb ze sprawozdań nie zbieraj — mam je."}
+2. Wyszukaj najnowsze źródła: raporty roczne i kwartalne, prezentacje wynikowe i transkrypcje konferencji, wywiady zarządu, raporty branżowe, rekomendacje domów maklerskich (tylko prognozy wyników, szanse i zagrożenia — bez cen docelowych). Przy faktach podawaj datę i link.
+3. Odpowiedz na punkty 1–6${ps ? ", a na końcu złóż podsumowanie (punkt 7)" : ""}${rz ? " i część „OSOBNO”" : ""}.
+4. Oddaj wszystko jako JEDEN obiekt JSON w jednym bloku kodu, według „Formatu odpowiedzi” na końcu.${ps ? " Podsumowanie to pole \"podsumowanie\" wewnątrz tego JSON-a, nie tekst pod nim." : ""} Nie pisz nic przed blokiem ani po nim — jeśli chcesz coś dodać, wpisz to w pole "uwagi".
+${raport ? `\n${raport}\n` : ""}
 ${c.zasady}${ps ? `\n\n${ps.zasady}` : ""}
 
-Format:
+### Format odpowiedzi
+${ZASADY_JSON}
+W polach z wartościami do wyboru (np. "tak | częściowo | nie | nie wiem") wpisz JEDNĄ wartość, bez kresek. Liczby: zera w szablonie to tylko miejsce na liczbę — wpisz prawdziwą wartość albo null.
+
+\`\`\`json
 {
-  "model": "nazwa i wersja modelu AI, który odpowiada",
-${c.pola}${ps ? ",\n  " + ps.pola : ""}
-}`;
+${pola}
+}
+\`\`\`
+
+${koniecJSON(ps ? "podsumowanie" : null)}`;
     }
 
     /** Krótki prompt tylko „co widzi rynek” — gdy analiza miękka spółki jest już aktualna (zakładka Analiza, top wzrostów kursu). */
@@ -541,7 +564,9 @@ Format:
       ${pola}
     }
   ]
-}`;
+}
+
+${koniecJSON()}`;
     }
     /** Rozdziela odpowiedź na prompt listy: [{t, tekst}] — tekst = JSON z kurs_vs_fundamenty i sentymentem jednej spółki (miejsce z rankingu),
         gotowy do AI.dodajOdpowiedz; `brak` = tickery z listy bez wpisu, `obce` = wpisy spoza listy. */
@@ -575,7 +600,9 @@ Format:
 {
   "model": "nazwa i wersja modelu AI, który odpowiada",
 ${c.pola}
-}`;
+}
+
+${koniecJSON()}`;
     }
 
     /** Wspólny zapis (karta spółki i zakładka Analiza — użytkownik, grudzień 2026: „analiza AI musi być wspólna”): dodaje odpowiedź modelu
@@ -706,14 +733,19 @@ ${c.pola}
         if (!o) return "";
         x = x || {};
         const wal = x.waluta || (o.progi && o.progi.waluta) || "", tab = (l) => Array.isArray(l) ? l : [];
-        const linie = (l) => tab(l).map((c) => { const w = wartoscKontroli(c, wal); return `  - ${c.n}: ${ST_TXT[c.s] || c.s}${w ? ` (${w})` : ""}${c.o && typeof c.o === "string" ? ` — ${c.o}` : ""}`; }).join("\n");
+        const linie = (l, st) => tab(l).map((c) => { const w = Array.isArray(c.v) && c.v.length === 2 && c.v[1] === 0 ? "" : wartoscKontroli(c, wal);
+            return `  - ${c.n}: ${(st || ST_TXT)[c.s] || c.s}${w ? ` (${w})` : ""}${c.o && typeof c.o === "string" ? ` — ${c.o}` : ""}`; }).join("\n");
+        // teksty źródeł wyceny z karty mają podpowiedzi dla użytkownika („wpisz prognozę…”) — modelowi wystarczy samo źródło
+        const zrodlo = (t) => String(t || "").replace(/\s*\((brak prognoz[^)]*)\)/i, "").replace(/\s*—\s*wpisz[^]*$/i, "").trim();
+        const pr = o.progi || {};
         const lata = tab(o.lata).slice(-6).map((r) => `  - ${String(r.rok).slice(0, 10)}: przychody ${MLN(r.przychody, wal)}, EBIT ${MLN(r.ebit, wal)}, zysk netto ${MLN(r.zysk, wal)}, marża EBIT ${P1(r.marza)}`).join("\n");
         const sp = (o.sprawozdania && o.sprawozdania.kontrole) || [];
         const w = Object.assign({}, o.wycena || {}, x.wycena || {}), k = o.kurs || {}, rn = k.rynek || {};
         const kw = tab(o.kwartaly).slice(-4).map((q) => `${q.kw} ${P1(q.przychody_rr, true)} / ${P1(q.ebit_rr, true)} / ${P1(q.zysk_rr, true)}`).join("; ");
         const STAN = { spokoj: "rynek spokojny", korekta: "korekta rynku", bessa: "bessa" };
-        return `Mój twardy raport (liczone z raportów finansowych${x.dzis ? `, stan na ${x.dzis}` : ""}; nie licz tego od nowa — jeśli Twoje dane wyraźnie się różnią, wpisz to w "podsumowanie.rozbieznosci"):
-- werdykt metody: ${WERDYKT_TXT[o.werdykt] || o.werdykt}${x.punkty != null ? `; warunki metody ${String(x.punkty).replace(".", ",")} z ${x.punktyMax || 17}` : ""}${x.krotka ? `; ${x.krotka}` : ""}
+        return `### Mój raport z liczbami (policzony ze sprawozdań finansowych${x.dzis ? `, dane z ${x.dzis}` : ""})
+Nie zbieraj tych liczb drugi raz i nie licz ich od nowa. Jeśli Twoje źródła wyraźnie się różnią (ponad 5 %), wpisz to w "podsumowanie.rozbieznosci". Statusy: „spełnione” / „częściowo” / „NIE” = wobec progów mojej metody${pr.przychody != null ? ` (wzrost przychodów i EBIT na akcję co najmniej ${P1(pr.przychody)} rocznie, kapitalizacja co najmniej ${MLN(pr.kapitalizacja, wal)}, lata z wypłatą (${pr.wyplata || "dywidenda"}) co najmniej ${pr.lata_wyplat})` : ""}.
+- werdykt metody: ${WERDYKT_TXT[o.werdykt] || o.werdykt} (spełnia = skaner 4 z 4, regularny wzrost przychodów i EBIT, kurs w długim trendzie)${x.punkty != null ? `; warunki metody ${String(x.punkty).replace(".", ",")} z ${x.punktyMax || 17}` : ""}${x.krotka ? `; ${x.krotka}` : ""}
 - krok 1, skaner (5 lat, na akcję):
 ${linie(o.skaner)}
 - krok 2, historia:
@@ -722,16 +754,17 @@ ${linie(tab(o.historia).filter((c) => c.k !== "trend"))}
 ${lata || "  - brak"}
 - krok 3, sprawozdania (informacyjnie):
 ${linie(sp)}
-- krok 4, kurs: 1 rok ${P1(k.r1, true)}, 3 lata ${P1(k.r3, true)}, 5 lat ${P1(k.r5, true)}, od szczytu 52 tyg. ${P1(k.od_szczytu)}, zmienność ${P1(k.zm)} (mediana ${P1(k.zm_med)})${k.indeks ? `; ${k.indeks} ${P1(rn.od_szczytu)} od szczytu (${STAN[rn.stan] || "?"})` : ""}; długi trend: ${ST_TXT[k.dlugi] || "–"}, spadek: ${ST_TXT[k.spadek] || "–"}
-- krok 7, wycena: C/Z do prognozowanego zysku ${w.cz != null ? String(Math.round(w.cz * 10) / 10).replace(".", ",") : "–"}, wzrost zysku ${P1(w.wzrost)} rocznie, wzrost ÷ C/Z ${w.stosunek != null ? String(Math.round(w.stosunek * 100) / 100).replace(".", ",") : "–"} → „${w.etykieta || "–"}”${w.zr ? ` (zysk: ${w.zr})` : ""}${w.gzr ? ` (wzrost: ${w.gzr})` : ""}
+- krok 4, kurs: 1 rok ${P1(k.r1, true)}, 3 lata ${P1(k.r3, true)}, 5 lat ${P1(k.r5, true)}, od szczytu 52 tyg. ${P1(k.od_szczytu)}, zmienność ${P1(k.zm)} (mediana ${P1(k.zm_med)})${k.indeks ? `; ${k.indeks} ${P1(rn.od_szczytu)} od szczytu (${STAN[rn.stan] || "?"})` : ""}; długi trend (kurs wyżej niż 3 i 5 lat temu): ${ST_TXT[k.dlugi] || "–"}; spadek: ${({ ok: "brak niepokojącego spadku", czesc: "spadek większy niż rynku (częściowo)", nie: "NIEPOKOJĄCY SPADEK" })[k.spadek] || "–"}
+- krok 7, wycena: C/Z do prognozowanego zysku ${w.cz != null ? String(Math.round(w.cz * 10) / 10).replace(".", ",") : "–"}, wzrost zysku ${P1(w.wzrost)} rocznie, wzrost ÷ C/Z ${w.stosunek != null ? String(Math.round(w.stosunek * 100) / 100).replace(".", ",") : "–"} → „${w.etykieta || "–"}”${w.zr ? `; zysk: ${zrodlo(w.zr)}` : ""}${w.gzr ? `; wzrost: ${zrodlo(w.gzr)}` : ""}${/brak prognoz|historycz|ostatnich 4 kwarta/i.test(String(w.zr || "") + String(w.gzr || "")) ? " — to założenie zastąpi Twoja prognoza z punktu 3" : ""}
 - krok 8, sygnały sprzedaży:
-${linie(o.sprzedaz)}${kw ? `
+${linie(o.sprzedaz, { ok: "brak sygnału", nie: "SYGNAŁ", brak: "brak danych" })}${kw ? `
 - ostatnie kwartały r/r (przychody / EBIT / zysk netto): ${kw}` : ""}`;
     }
     /** Część promptu: podsumowanie całej spółki (twarde + miękkie) i sugestia. {zasady, pola}. */
     function czescPodsumowania() {
-        const zasady = `Podsumowanie całej spółki (pole "podsumowanie") — na końcu, gdy masz już odpowiedzi powyżej:
-- połącz mój twardy raport (liczby z raportów) z tym, co ustaliłeś poza raportami (rynek, przewaga, zarząd, ryzyka, prognozy);
+        const zasady = `### 7. Podsumowanie całej spółki (pole "podsumowanie" w TYM SAMYM obiekcie JSON — nie osobny tekst pod blokiem kodu)
+Napisz je na końcu, gdy masz już punkty 1–6:
+- połącz mój raport z liczbami z tym, co ustaliłeś poza raportami (rynek, przewaga, zarząd, ryzyka, prognozy);
 - "sugestia": "dobra inwestycja", "obserwuj" albo "raczej nie" — Twoja sugestia na lata, NIE porada inwestycyjna; bez wielkości pozycji, cen docelowych i momentów wyjścia;
 - "teza": 2–3 zdania — dlaczego ta spółka mogłaby zarabiać dla akcjonariuszy przez lata (albo dlaczego nie);
 - "za" i "przeciw": po 2–4 najważniejsze argumenty z liczbami; w "przeciw" najmocniejszy kontrargument, nawet przy sugestii "dobra inwestycja";
@@ -793,6 +826,7 @@ ${linie(o.sprzedaz)}${kw ? `
         return `<div class="pods">
             <div class="pods-nag">${s ? `<span class="pill ${SUGESTIA[s.s][0]} duza"><i aria-hidden="true">${SUGESTIA[s.s][1]}</i>${esc(SUGESTIA[s.s][2])}</span>${s.n > 1 ? ` <small class="mut">${s.zgoda < 1 ? `spór modeli (zgoda ${Math.round(s.zgoda * 100)}%)` : `zgodnie ${s.n} modele`}</small>` : ""}` : ""}
               <small class="mut">Sugestia AI z Twoich liczb i analizy miękkiej — nie porada inwestycyjna. Nie zmienia werdyktu metody, punktów ani kolejności list.</small></div>
+            ${a.uwagi ? `<p class="male"><b>Uwagi modelu:</b> ${esc(a.uwagi)}</p>` : ""}
             ${lista.length > 1 ? lista.map((x, i) => `<details class="tabela"${i === 0 ? " open" : ""}><summary>${esc(x.model)}${x.sugestia ? " — " + esc(SUGESTIA[x.sugestia][2].toLowerCase()) : ""}</summary>${model(x)}</details>`).join("") : model(lista[0])}
           </div>`;
     }
@@ -886,6 +920,7 @@ ${linie(o.sprzedaz)}${kw ? `
             flagi: lista.flatMap((o) => o.n.flagi.map((x) => Object.assign({ model: o.model }, x))),     // każdy model osobno — wyjaśnienie, nie głosowanie
             alt: ns.flatMap((n) => n.alt).filter((x, i, a) => a.findIndex((y) => klucz(y.obs) === klucz(x.obs)) === i),
             fakty: lista.filter((o) => o.n.fakty).map((o) => ({ model: o.model, f: o.n.fakty })),
+            uwagi: lista.filter((o) => o.n.uwagi).map((o) => `${o.model}: ${o.n.uwagi}`).join(" | "),
             podsumowanie: lista.filter((o) => o.n.podsumowanie).map((o) => Object.assign({ model: o.model, data: o.data || "" }, o.n.podsumowanie)),     // każdy model osobno; sugestia zbiorcza: AI.sugestia     // każdy model osobno — fakty do sprawdzenia, nie głosowanie
         };
     }
@@ -1104,7 +1139,9 @@ CO MASZ MI ODDAĆ: ${ZASADY_JSON} Dokładnie ten format (wszystkie spółki z li
     {"ticker": "…", "miejsce": 1, "decyzja": "inwestuj | obserwuj | pomin", "dlaczego": "jedno krótkie zdanie"}
   ],
   "dywersyfikacja": "1–2 zdania: które spółki dublują się (korelacja, sektor) i co z tego wynika"
-}`;
+}
+
+${koniecJSON()}`;
     }
 
     /** Wspólny prompt prognoz dla kandydatów krótkiej listy (użytkownik, grudzień 2026: Finviz blokuje, analitykom nie ufać bez korekty).
@@ -1136,9 +1173,11 @@ ${ZASADY_JSON} Format:
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "data": "${dzis}",
   "spolki": [
-    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą; \"brak prognozy\", jeśli brak", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
+    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
   ]
-}`;
+}
+
+${koniecJSON()}`;
     }
     /** Rozdziela odpowiedź na promptPrognozy: {model, spolki [{t, tekst}] (tekst = JSON {model, data, prognoza_zysku} do ai_prog), brak, obce} albo null. */
     function rozdzielPrognozy(tekst, tickery) {
@@ -1233,7 +1272,7 @@ ${ZASADY_JSON} Format:
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
