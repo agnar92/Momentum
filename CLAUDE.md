@@ -241,6 +241,13 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   ai_model / ai_data / ai_kw / ai_inne and auto decisions (with `decyzje` also the user's ✓ / ✕ and risk ratings; notes and valuation stay); card button
   `#ai-reset` next to the counter (visible even with the prompt collapsed, two confirms), Analiza button `#prz-reset` (also deletes that stock's
   `fundamenta_przeglad_v1` answers).
+- Tab „Analiza” SPLIT (user, Dec 2026: „usuń Analizę … daj zakładkę Momentum i tam USA i GPW”; chosen: positions → Portfel, outside-list stocks →
+  scanner, two momentum tables): `js/przeglad-widok.js` is loaded on three pages and renders only the parts whose containers exist (`strona` {pf, obs, mom},
+  `na()` guarded listeners; momentum rows are fetched only on the Momentum page): `portfel.html` section „Analiza AI pozycji” (`#prz-podsum`,
+  `#prz-lista`, model tips), `index.html` section `#spoza-analiza` „Spółki spoza naszej listy — analiza AI” (`#prz-obs-form`, `#prz-obs`), new
+  `momentum.html` (nav „Momentum”, `#prz-mom-usa` / `#prz-mom-gpw` + options + list prompts); each page has its own `#prz-szczegoly` panel opened by
+  the hash `#USA:T`. `przeglad.html` only redirects (`#prz-mom-*` → momentum.html, otherwise → portfel.html with the hash). The text below still says
+  „Analiza tab” for that logic.
 - Data between devices / backup (user, Dec 2026: „na telefonie nie mam tego … bez kluczy … prosta metoda”): `js/kopia.js` (window.KOPIA, tests
   `tests/js/kopia.test.js`, loaded on every page) adds a ⇅ button to the header → dialog: „Zapisz plik z danymi” (all `fundamenta_*` localStorage keys
   → `fundamenta-dane-<date>.json` {aplikacja: "fundamenta", wersja, utworzono, klucze, surowe = keys stored as plain text, e.g. motyw}), „Udostępnij…”

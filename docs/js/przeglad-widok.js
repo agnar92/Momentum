@@ -14,6 +14,10 @@
     let pozycje = [], usdpln = null, zapis = {}, obs = [], IX = {};
     // top 10 wzrostów kursu w 6 miesięcy (użytkownik, grudzień 2026: „sortuję po zwrocie z 6 msc … dla top 10 osobna lista do sprawdzenia, o co chodzi,
     // przez AI — może mamy okazję, w którą warto zainwestować, a fundamenty jeszcze nie nadążyły”); prompt zawsze pyta, co widzi rynek
+    // jeden plik na trzech stronach (grudzień 2026, zakładka „Analiza” rozdzielona): Portfel = analiza pozycji (#prz-lista), skaner = spółki spoza
+    // listy (#prz-obs), Momentum = top 10 USA / GPW (#prz-mom-*); każda strona ma własny panel szczegółów #prz-szczegoly
+    const strona = { pf: !!$("prz-lista"), obs: !!$("prz-obs"), mom: !!$("prz-mom-usa") };
+    const na = (el, ev, f) => { const e = $(el); if (e) e.addEventListener(ev, f); };
     const MOM_N = 10, KEY_MOM = "fundamenta_przeglad_mom_v1";
     let wiersze = { USA: [], GPW: [] }, mom = { slabe: false };
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
@@ -54,7 +58,7 @@
     const kartaAI = (p, k) => k ? null : RAPORT.zOdpowiedzi((zapis[id(p)] || {}).odp, { t: p.t, rynek: p.market, n: p.n || p.t, indeksy: IX }, PRZ.znajdzJSON);
     async function dane() {
         const wsz = pozycje.concat(obsPoz().filter((o) => !pozycje.some((p) => id(p) === id(o))));
-        momPoz().forEach((m) => { if (!wsz.some((p) => id(p) === id(m))) wsz.push(m); });
+        if (strona.mom) momPoz().forEach((m) => { if (!wsz.some((p) => id(p) === id(m))) wsz.push(m); });
         const k = await Promise.all(wsz.map(karta));
         const w = wsz.map((p, i) => {
             const ai = kartaAI(p, k[i]), kk = k[i] || ai;
@@ -95,10 +99,10 @@
     }
     async function render() {
         const wsz = await dane(), w = wsz.filter((r) => !r.p.obs), wo = wsz.filter((r) => r.p.obs && !r.p.mom);
-        momHTML(wsz);
-        $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map(wierszHTML).join("")}</tbody></table></div>` : "";
+        if (strona.mom) momHTML(wsz);
+        if (strona.obs) $("prz-obs").innerHTML = wo.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${wo.map(wierszHTML).join("")}</tbody></table></div>` : "";
         const n = w.length, akt = w.filter((r) => r.st === "ok").length, dosp = w.filter((r) => r.ag && ["sprzedaj", "czesc"].includes(r.ag.decyzja)).length;
-        $("prz-podsum").innerHTML = `
+        if (strona.pf) $("prz-podsum").innerHTML = `
           <div class="liczba"><small>Spółki w portfelu</small><b>${n}</b></div>
           <div class="liczba"><small>Aktualna analiza AI</small><b>${akt} / ${n}</b></div>
           <div class="liczba"><small>AI: sprzedaj lub sprzedaj część</small><b class="${dosp ? "minus" : ""}">${dosp}</b></div>
@@ -107,7 +111,8 @@
         if (r) szczegoly(r); else $("prz-szczegoly").hidden = true;
         // telefon: szczegóły jako pełny ekran nad listą (bez przewijania strony w górę i w dół), zamykane „← Wróć do listy” lub wstecz
         document.body.classList.toggle("prz-panel", !!r);
-        if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty. Dodaj spółki w zakładce <a href="portfel.html">Portfel</a>.</p>'; return; }
+        if (!strona.pf) return;
+        if (!n) { $("prz-lista").innerHTML = '<p class="mut">Portfel jest pusty — dodaj spółki powyżej.</p>'; return; }
         $("prz-lista").innerHTML = `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th class="n">Wynik</th><th>Waga</th><th>Metoda</th><th>AI: konsensus</th><th>Analiza</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${w.map(wierszHTML).join("")}</tbody></table></div>`;
     }
 
@@ -256,8 +261,8 @@
         location.hash = encodeURIComponent(b.dataset.otworz);
         setTimeout(() => { if (telefon()) $("prz-szczegoly").scrollTop = 0; else $("prz-szczegoly").scrollIntoView({ behavior: "smooth" }); }, 50);
     };
-    $("prz-lista").addEventListener("click", otworz);
-    $("prz-obs").addEventListener("click", otworz);
+    na("prz-lista", "click", otworz);
+    na("prz-obs", "click", otworz);
     // prompt dla całej listy top 10 (etap 3 planu satelity): odpowiedź rozdzielona na spółki → ai_kurs każdej z nich
     const listaKlik = (e) => {
         const kop = e.target.closest("[data-lista-kopiuj]"), dod = e.target.closest("[data-lista-dodaj]");
@@ -279,13 +284,13 @@
         listaInfo[rk] = `Dodano odpowiedź modelu ${model} dla ${roz.spolki.length} spółek.${roz.brak.length ? " Bez wpisu: " + roz.brak.join(", ") + "." : ""}${roz.obce.length ? " Spoza listy (pominięte): " + roz.obce.join(", ") + "." : ""}`;
         render();
     };
-    $("prz-mom-usa").addEventListener("click", otworz);
-    $("prz-mom-gpw").addEventListener("click", otworz);
-    $("prz-mom-usa").addEventListener("click", listaKlik);
-    $("prz-mom-gpw").addEventListener("click", listaKlik);
-    $("prz-mom-slabe").addEventListener("change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
-    $("prz-mom-pozna").addEventListener("change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
-    $("prz-obs-form").addEventListener("submit", (e) => {
+    na("prz-mom-usa", "click", otworz);
+    na("prz-mom-gpw", "click", otworz);
+    na("prz-mom-usa", "click", listaKlik);
+    na("prz-mom-gpw", "click", listaKlik);
+    na("prz-mom-slabe", "change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
+    na("prz-mom-pozna", "change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
+    na("prz-obs-form", "submit", (e) => {
         e.preventDefault();
         const t = $("prz-obs-t").value.trim().toUpperCase().replace(/\.WA$/, ""), market = $("prz-obs-r").value;
         if (!t) return;

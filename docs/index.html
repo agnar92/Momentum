@@ -9,7 +9,7 @@
 <body class="szeroki">
 <header class="gora"><div class="w">
   <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a class="akt" href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a href="przeglad.html">Analiza</a><a href="metoda.html">Metoda</a></nav>
+  <nav><a class="akt" href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a href="momentum.html">Momentum</a><a href="metoda.html">Metoda</a></nav>
   <div class="szukaj"><input id="q" type="search" placeholder="Szukaj spółki…" autocomplete="off" aria-label="Szukaj spółki"></div>
 </div></header>
 <main class="main">
@@ -92,7 +92,7 @@
   <h3 id="niepotw-h" style="margin:18px 0 8px" hidden>Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   <div id="spoza" hidden>
     <h3 style="margin:6px 0 0">Spoza listy — raporty z AI <span class="ai-zn">dane z AI</span></h3>
-    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki, których nie ma w naszych danych, przeanalizowane w zakładce <a href="przeglad.html">Analiza</a>: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki, których nie ma w naszych danych, dodane w sekcji <a href="#spoza-analiza">Spółki spoza naszej listy</a> na dole strony: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
         <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
@@ -114,7 +114,17 @@
   </table></div>
   <p class="mut male" style="margin-top:10px">Historia — kwadraty: regularny wzrost przychodów · regularny wzrost EBIT · dźwignia operacyjna · trend kursu (zielony spełnione, żółty częściowo, czerwony nie, szary brak danych). Mini-słupki: przychody (niebieskie) i EBIT (pomarańczowe) z ostatnich lat, strata na czerwono.</p>
 </section>
+<section class="karta" id="spoza-analiza">
+  <h2>Spółki spoza naszej listy — analiza AI</h2>
+  <p class="mut male" style="max-width:100%">Rozważasz zakup spółki, której nie ma w naszych danych (mniejsza kapitalizacja, spoza WIG20 / mWIG40 / sWIG80)? Dodaj ją tutaj. Dla spółek spoza naszej listy prompt prosi AI także o <b>twarde liczby z raportów</b> (6 lat, kwartały, bilans, przepływy, kurs i zmienność ADR / ATR) — ze źródłem każdej liczby. Aplikacja liczy z nich całą metodę tym samym kodem co dla spółek z listy i buduje pełną kartę oznaczoną „dane z AI”. Dla spółek z naszej listy nadrzędne są nasze dane — AI dokłada tylko analizę miękką.</p>
+  <form id="prz-obs-form" class="prz-obs-form"><label>Ticker <input id="prz-obs-t" type="text" required placeholder="np. CRWD albo DOM" style="width:140px" autocomplete="off"></label>
+    <label>Rynek <select id="prz-obs-r"><option value="USA">USA</option><option value="GPW">GPW</option></select></label>
+    <label>Nazwa (opcjonalnie) <input id="prz-obs-n" type="text" style="width:220px"></label>
+    <button class="glowny" type="submit">Dodaj do analizy</button></form>
+  <div id="prz-obs"></div>
+</section>
+<section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Źródła: GPW — biznesradar.pl i Yahoo Finance; USA — SEC EDGAR, Nasdaq i Yahoo Finance. Narzędzie analityczne, nie rekomendacja.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/skaner.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/skaner.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>

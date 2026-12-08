@@ -1,56 +1,7 @@
 <!doctype html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Analiza portfela · Fundamenta</title>
-<script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
-<link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png"></head>
-<body class="szeroki">
-<header class="gora"><div class="w">
-  <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a class="akt" href="przeglad.html">Analiza</a><a href="metoda.html">Metoda</a></nav>
-</div></header>
-<main class="main">
-<section class="karta">
-  <h1>Analiza portfela: trzymać, dokupić czy sprzedać?</h1>
-  <p class="mut" style="max-width:100%">Dla każdej spółki z portfela — także spoza listy skanera — aplikacja buduje prompt z Twoją pozycją, tezą i wynikami metody. Model AI czyta najnowsze raporty (SEC: 10-K, 10-Q, 8-K; GPW: raporty okresowe i ESPI) i odpowiada samym JSON-em. Ten sam prompt zawiera pytania analizy miękkiej — odpowiedź zapisuje się też w kroku 5 karty spółki i w skanerze (ocena miękka, ryzyka), więc nie musisz pytać AI dwa razy. Możesz wkleić odpowiedzi kilku modeli: aplikacja policzy konsensus ważony pewnością i pokaże, gdzie modele się nie zgadzają.</p>
-  <details class="prz-modele"><summary>Który model AI wybrać?</summary>
-    <ul class="male">
-      <li><b>Potrzebny model z dostępem do internetu</b> (wyszukiwanie / tryb „research”) — bez tego nie przeczyta najnowszego 10-Q ani konferencji wynikowej i będzie opierał się na wiedzy sprzed miesięcy.</li>
-      <li><b>Najlepiej 2–3 modele różnych firm</b>, np. Claude (z wyszukiwaniem lub trybem Research), ChatGPT (tryb Deep Research lub myślący z wyszukiwaniem) i Gemini (Deep Research). Każdy myli się inaczej — zgodność kilku modeli jest mocniejsza niż pewność jednego, a rozbieżność to sygnał, żeby samemu przeczytać raport.</li>
-      <li>Do jednej spółki wystarczy jeden mocny model z wyszukiwaniem; drugi i trzeci dodawaj przy decyzji o sprzedaży lub dokupieniu.</li>
-      <li>Sprawdzaj pole „źródła”: odpowiedź bez dat i dokumentów z ostatniego kwartału traktuj jak niepewną.</li>
-    </ul>
-  </details>
-  <div class="liczby" id="prz-podsum"></div>
-</section>
-<section class="karta">
-  <h2>Spółki w portfelu</h2>
-  <div id="prz-lista"><p class="mut">Wczytywanie…</p></div>
-  <p class="mut male">Spółkę z portfela dodasz w zakładce <a href="portfel.html">Portfel</a>.</p>
-</section>
-<section class="karta">
-  <h2>Inne spółki do analizy (spoza portfela)</h2>
-  <p class="mut male" style="max-width:100%">Rozważasz zakup spółki, której nie ma w naszych danych (mniejsza kapitalizacja, spoza WIG20 / mWIG40 / sWIG80)? Dodaj ją tutaj. Dla spółek spoza naszej listy prompt prosi AI także o <b>twarde liczby z raportów</b> (6 lat, kwartały, bilans, przepływy, kurs i zmienność ADR / ATR) — ze źródłem każdej liczby. Aplikacja liczy z nich całą metodę tym samym kodem co dla spółek z listy i buduje pełną kartę oznaczoną „dane z AI”. Dla spółek z naszej listy nadrzędne są nasze dane — AI dokłada tylko analizę miękką.</p>
-  <form id="prz-obs-form" class="prz-obs-form"><label>Ticker <input id="prz-obs-t" type="text" required placeholder="np. CRWD albo DOM" style="width:140px" autocomplete="off"></label>
-    <label>Rynek <select id="prz-obs-r"><option value="USA">USA</option><option value="GPW">GPW</option></select></label>
-    <label>Nazwa (opcjonalnie) <input id="prz-obs-n" type="text" style="width:220px"></label>
-    <button class="glowny" type="submit">Dodaj do analizy</button></form>
-  <div id="prz-obs"></div>
-</section>
-<section class="karta">
-  <h2>USA: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
-  <p class="mut male" style="max-width:100%">Spółki, których kurs wzrósł najbardziej w ostatnich 26 tygodniach (wszystkie z naszej listy, także te, które metoda odrzuca). Rynek może widzieć coś, czego jeszcze nie ma w sprawozdaniach — nowy produkt, kontrakt, przejęcie, zwrot w wynikach — albo to sam sentyment. Prompt pyta AI, co stoi za wzrostem, czy cena jest uzasadniona i czy to okazja, zanim fundamenty nadążą. To nie zmienia werdyktu metody.</p>
-  <label class="male"><input type="checkbox" id="prz-mom-slabe"> tylko spółki, których metoda nie przepuszcza (odrzuć)</label>
-  <label class="male" style="margin-left:14px"><input type="checkbox" id="prz-mom-pozna"> bez spółek w późnej fazie ruchu (kurs ≥ +200% od dołka, daleko nad średnią, emisja akcji…)</label>
-  <p class="male mut" style="max-width:100%">Kolumna „Ruch” to twarde dane z notowań i sprawozdań: faza ruchu (wczesna / środkowa / późna), czy fundamenty dołączają (przychody przyspieszają, EBIT i marża rosną), kurs względem SMA10, wzrost od dołka i zmiana liczby akcji. Szczegóły na karcie spółki, krok „Kurs”.</p>
-  <h3 style="margin-top:14px">USA</h3>
-  <div id="prz-mom-usa" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
-</section>
-<section class="karta">
-  <h2>GPW: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
-  <p class="mut male" style="max-width:100%">To samo dla WIG20 + mWIG40 + sWIG80 — osobna lista, bo polski rynek rośnie wolniej i na wspólnej liście spółki z GPW by się nie zmieściły. Opcje „tylko odrzucone” i „bez późnej fazy” z sekcji powyżej działają też tutaj.</p>
-  <div id="prz-mom-gpw" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
-</section>
-<section class="karta" id="prz-szczegoly" hidden></section>
-<div class="stopka">Analiza AI to nasze usprawnienie, nie metoda z książki — nie zmienia werdyktu metody i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
-</main>
-<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
-</body></html>
+<html lang="pl"><head><meta charset="utf-8"><title>Fundamenta</title>
+<script>
+// zakładka „Analiza” rozdzielona (grudzień 2026): momentum → momentum.html, analiza pozycji → portfel.html, spółki spoza listy → skaner
+var h = location.hash, t = /^#prz-mom/.test(h) ? "momentum.html" : "portfel.html";
+location.replace(t + h);
+</script></head><body><p><a href="portfel.html">Portfel</a> · <a href="momentum.html">Momentum</a></p></body></html>
