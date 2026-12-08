@@ -102,7 +102,7 @@ list field `kl`); scanner default filter „Krótka lista do analizy” (`fundam
 `.krotka` (uses the user's own valuation inputs). Texts in index.html, metoda.html and the card box („ⓘ wytyczne z książki”).
 Scanner order „od najlepszej do najgorszej” (user, Dec 2026: „firmy spełniające jak najwięcej warunków powinny być na górze … pierwszeństwo z taniej lub
 godziwej wyceny”): column „Warunki” = JS `M.punkty` (count of the book's conditions; user tried 0 / 1, then: „jednak twoje jest lepsze” → ✓ 1, ◐ ½, ✕ / brak 0: skaner 4 + historia 4 + revenue 5 of 5 + sprawozdania 6 +
-2 − sell signals, `PUNKTY_MAX` 17, valuation NOT included) → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
+2 − sell signals + ROCE ≥ 25 % (`ROCE_MIN`, 7th sprawozdania check `roce`, fz[6]; user, Dec 2026: „dodaj ROCE >= 25 do naszych kryteriów” → chosen as a POINT, not a short-list filter; m.roce, else last FY EBIT ÷ (assets − current liabilities); financial sector „nd”; not in `flagiTwarde`), `PUNKTY_MAX` 18, valuation NOT included). ROIC and ROE = `AI.PYT_WLASNE` (user: „ROIC do sprawdzenia przeze mnie jako wartość czy akceptuję i ROE też”): not asked to the AI, card step 5 tiles with the last 6 FY values (`zwroty()`: ROE = NI ÷ equity, ROIC = EBIT × (1 − 21 % / 19 % GPW) ÷ (equity + debt hist.q[5] ±100 days − cash)), no threshold, ✓ Akceptuję / ½ / ✕ → `AI.PYT_DECYZJE` (12) in `AI.punkty`, soft score max 12, scanner „Razem” max 30 → default sort `pk` (`fundamenta_sort_v4`): points desc, then valuation label, then growth ÷ C/Z (`st`).
 Werdykt: `spelnia` = scanner 4/4 + both regularity ok + price trend not `nie`; `obserwuj` = scanner ≥ 3 and no `nie` / `brak` in regularity; else `odrzuc`.
 `metoda.przelicz` (called at the end of `spolki.py` and `gpw.py`, or `python -m momentum.metoda docs/data`) writes `k["metoda"]` into every card and rewrites
 `lista.json` / `gpw.json` rows (`t, n, s, i, ind, mc, cena, wd, sk[], h[], rev, ebit, wyp, cz, wz, et, sp, r1, wr[], we[]`).
@@ -408,6 +408,12 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
 - Forecast prompt packages (`kandydaciPrognoz`): one share class per company name (GOOG / GOOGL → larger mcap) BEFORE the „pomiń” filter; order by
   krótka lista and points computed WITHOUT the AI forecasts (`bezAI` = w0 et / sp / sz), then ticker — saving a package never reshuffles the rest; with
   „pomiń” (default) the saved stocks drop out and package 1 shows the next ones.
+- Compact card (user, Dec 2026: „straszne długie bloki tekstu … nie pozbywając się informacji … przystępniejsza forma”): nothing removed, only
+  folded — `zasadaHTML` (each step's book rule = `<details class="zasada">`, first sentence in the summary), `check()` hides the explanation of
+  ok / nd checks (`.check.zw`, click the row or ⓘ → `.otw`; problems stay open; step-1 gauge passed as the 5th arg `dodatek`, always visible),
+  `przyp(tytul, html)` = ⓘ footnotes (thresholds, how to read), quarterly table and „Pamiętaj” in step 8 collapsed, #zbierz: 3-step strip
+  `.kroki-ai`, prompt text in `details.pokaz-prompt` (copy works hidden; select fallback opens it), next model in `details.kolejny`. Panel button
+  `#objasn` „Rozwiń wszystkie objaśnienia” (`body.objasnienia`, device setting `fundamenta_objasnienia` in `KOPIA.USTAWIENIA`).
 - Card layout (user, Dec 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej, a po prawej wszystkie szczegółowe analizy”): `.uklad` =
   sticky left `aside.bok` (`naglowek()`: name, verdict, soft / risk markers, Obserwuj / Do portfela, summary sentence, 6 key numbers, short krótka box,
   vertical step map with a status line per step + „Zbierz dane z AI”, current step highlighted by `sledzKroki` / IntersectionObserver) and `.tresc`

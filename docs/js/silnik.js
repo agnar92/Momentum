@@ -11,7 +11,7 @@
     };
     const LATA = 5, REGULARNY = 4, LATA_PO_STRACIE = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
     const WZROST_MAX = 0.30, SKUP_TOLERANCJA = 0.01, LATA_WYPRZEDZENIA = 3, PODATEK = { GPW: 0.19, USA: 0.21 };
-    const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8];
+    const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8], ROCE_MIN = 0.25;
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
 
     const jest = (x) => x !== null && x !== undefined;
@@ -114,6 +114,14 @@
         // spółki finansowe: oba wskaźniki bilansowe „nie dotyczy” (metoda.py: finansowa)
         if (finansowa(karta)) { st4 = "nd"; op4 = "nie dotyczy spółek finansowych — zobowiązania (depozyty, rezerwy ubezpieczeniowe) to ich surowiec działalności"; st5 = "nd"; }
         const [st6, w6, op6] = wyplatyZFcf(lata, hist);
+        // 7. ROCE (metoda.py): m.roce z 12 miesięcy albo ostatni rok obrotowy; nasz próg 25%
+        let roce = nz(m.roce), op7 = "zysk operacyjny z 12 miesięcy ÷ (aktywa − zobowiązania krótkoterminowe)";
+        if (!jest(roce)) {
+            const x = [...lata].reverse().find((r) => jest(r.ebit) && jest(r.aktywa) && jest(r.zob_kr));
+            if (x && x.aktywa - x.zob_kr > 0) { roce = x.ebit / (x.aktywa - x.zob_kr); op7 = `EBIT roku ${x.rok.slice(0, 4)} ÷ (aktywa − zobowiązania krótkoterminowe)`; }
+        }
+        let st7 = !jest(roce) ? "brak" : roce >= ROCE_MIN ? "ok" : "nie";
+        if (finansowa(karta)) { st7 = "nd"; op7 = "nie dotyczy spółek finansowych — kapitał zaangażowany banku i ubezpieczyciela to depozyty i rezerwy"; }
         const kontrole = [
             chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
             chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], ujemne ? `ujemne CFO w ${ujemne} z ${os.length} lat` : null),
@@ -122,6 +130,7 @@
             chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl,
                 st5 === "nd" ? "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" : null),
             chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
+            chk("roce", "ROCE co najmniej 25% (zwrot z zaangażowanego kapitału)", st7, roce, op7),
         ];
         return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
     }

@@ -292,3 +292,18 @@ def test_ruch_faza_i_akcje():
     # rok obrotowy kończy się w marcu: 6 miesięcy wstecz, zmiana przeliczona na 12 miesięcy
     v = M.akcje_rr({"ltm": ["2026-09-30", 1, 1, None, None, 102], "y": [["2026-03-31", 1, 1, 1, 1, 1, 0, 0, 100]]})
     assert abs(v - (1.02 ** (365 / 183) - 1)) < 1e-9
+
+
+def test_roce_punkt_w_sprawozdaniach():
+    from momentum import metoda
+    k = {"m": {"roce": 0.3}, "hist": {}}
+    c = {x["k"]: x for x in metoda.sprawozdania(k)["kontrole"]}["roce"]
+    assert c["s"] == "ok" and c["v"] == 0.3
+    k["m"]["roce"] = 0.2
+    assert {x["k"]: x for x in metoda.sprawozdania(k)["kontrole"]}["roce"]["s"] == "nie"
+    # bez m.roce: z ostatniego roku obrotowego EBIT ÷ (aktywa − zobowiązania krótkoterminowe)
+    k = {"m": {}, "hist": {"y": [["2025-12-31", 100, 10, None, None, 60]], "fin": [["2025-12-31", None, None, 200, 100, None, 50, None, None, None]]}}
+    c = {x["k"]: x for x in metoda.sprawozdania(k)["kontrole"]}["roce"]
+    assert c["s"] == "ok" and abs(c["v"] - 60 / 150) < 1e-9
+    k["sector"] = "Financial"
+    assert {x["k"]: x for x in metoda.sprawozdania(k)["kontrole"]}["roce"]["s"] == "nd"

@@ -34,8 +34,8 @@ test("normalizuj: oceny, ryzyka, segmenty, obietnice", () => {
     assert.strictEqual(n.wzrost.przychody, 12);
 });
 
-test("punkty: tak 1, częściowo ½, reszta 0, max 10 (wszystkie pytania kroku 5)", () => {
-    assert.deepStrictEqual(AI.punkty(AI.normalizuj(JSON_AI)), { suma: 1.5, max: 10, ocenione: 4, ai: 1.5, czeka: 0 });
+test("punkty: tak 1, częściowo ½, reszta 0, max 12 (10 pytań kroku 5 + ROIC i ROE)", () => {
+    assert.deepStrictEqual(AI.punkty(AI.normalizuj(JSON_AI)), { suma: 1.5, max: 12, ocenione: 4, ai: 1.5, czeka: 0 });
 });
 
 test("prompt: sam JSON, wszystkie pytania kroku 5 i ryzyka", () => {
@@ -71,7 +71,7 @@ test("stan: brak, aktualna i wygasła po nowym kwartale", () => {
     assert.strictEqual(AI.stan(wpis, "2026-09-30").s, "ok");
     assert.strictEqual(AI.stan(wpis, "2026-09-30").pk.suma, 0);          // nic nie potwierdzone — liczą się tylko Twoje ✓
     assert.strictEqual(AI.stan(wpis, "2026-09-30").pk.ai, 1.5);
-    assert.strictEqual(AI.stan(wpis, "2026-09-30").czeka, 10);
+    assert.strictEqual(AI.stan(wpis, "2026-09-30").czeka, 12);
     assert.strictEqual(AI.stan(wpis, "2026-12-31").s, "stara");
     // starszy zapis bez ai_kw — granicą jest data zapisu
     assert.strictEqual(AI.stan({ ai: "x", ai_data: "2026-12-07" }, "2026-09-30").s, "ok");
@@ -82,7 +82,11 @@ test("punkty: liczą się tylko Twoje ✓; czekające i dawne automatyczne „ta
     const n = AI.normalizuj({ oceny: { rynek: { ocena: "tak" }, fosa: { ocena: "częściowo" }, pole: { ocena: "tak" } } });
     assert.strictEqual(AI.punkty(n).suma, 2.5);
     const my = { t: { rynek: false, zarzad: true, pole: true, fosa: false }, d: { rynek: "ja", zarzad: "ja", pole: "auto", fosa: "auto" } };
-    assert.deepStrictEqual(AI.punkty(n, my), { suma: 1, max: 10, ocenione: 3, ai: 2.5, czeka: 7 });
+    assert.deepStrictEqual(AI.punkty(n, my), { suma: 1, max: 12, ocenione: 3, ai: 2.5, czeka: 9 });
+    // ROIC i ROE: tylko Twoja decyzja (AI o nie nie pyta), ✓ = 1, ½ = ½
+    const my2 = { t: { ...my.t, roic: true, roe: 0.5 }, d: { ...my.d, roic: "ja", roe: "ja" } };
+    assert.deepStrictEqual(AI.punkty(n, my2), { suma: 2.5, max: 12, ocenione: 5, ai: 2.5, czeka: 7 });
+    assert.ok(!AI.prompt("X").includes('"roic"'));
     assert.strictEqual(AI.rozstrzygniecie(my, "pole"), "");          // dawne automatyczne „tak” wraca do decyzji
     assert.strictEqual(AI.rozstrzygniecie(my, "fosa"), "nie");       // automatyczne „nie” zostaje
 });

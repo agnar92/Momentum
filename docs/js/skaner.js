@@ -201,7 +201,7 @@
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
-              ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_AI.length}</small></td>
+              ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
@@ -223,14 +223,14 @@
             const st = AI.stan(analizy[rynek + ":" + r.t], r.kw, pilnuj(r));
             r.arch = !!(analizy[rynek + ":" + r.t] || {}).archiwum;
             r.potw = st.s === "ok" && !!st.pk && !r.arch;
-            r.ms = st.pk || { suma: 0, max: AI.PYT_AI.length };
+            r.ms = st.pk || { suma: 0, max: AI.PYT_DECYZJE.length };
             r.czeka = st.czeka;
             r.razem = r.pk + r.ms.suma;
         });
         const potw = rows.filter((r) => r.potw && (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!sek || r.s === sek) && (!ind || r.ind === ind)
             && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
             .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9) || (b.st ?? -9) - (a.st ?? -9));
-        rowsAI.forEach((r) => { const st = AI.stan(analizy[rynek + ":" + r.t], r.kw); r.ms = st.pk || { suma: 0, max: AI.PYT_AI.length }; r.czeka = st.czeka; r.razem = r.pk + r.ms.suma; });
+        rowsAI.forEach((r) => { const st = AI.stan(analizy[rynek + ":" + r.t], r.kw); r.ms = st.pk || { suma: 0, max: AI.PYT_DECYZJE.length }; r.czeka = st.czeka; r.razem = r.pk + r.ms.suma; });
         const spoza = rowsAI.filter((r) => (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
             .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9));
         $("spoza").hidden = !spoza.length;

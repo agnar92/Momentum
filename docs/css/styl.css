@@ -548,3 +548,39 @@ a:has(> .sug-zn) { text-decoration: none; }
 .mikro { margin: -4px 0 10px 34px; font-size: 13px; }
 .mikro > summary { cursor: pointer; color: var(--akcent); }
 .mikro .prompt-box pre { max-height: 220px; }
+/* karta: zwięźlej — objaśnienia zwinięte, rozwijane kliknięciem albo przełącznikiem „Rozwiń wszystkie objaśnienia” */
+details.zasada { padding: 7px 14px; }
+details.zasada > summary { cursor: pointer; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+details.zasada > summary::-webkit-details-marker { display: none; }
+details.zasada > summary::after { content: " ▸"; color: var(--akcent-t); }
+details.zasada[open] > summary { white-space: normal; }
+details.zasada[open] > summary::after { content: " ▾"; }
+details.zasada[open] > summary .lead { display: none; }
+details.zasada > div { margin-top: 6px; }
+details.przyp { margin: 8px 0 4px; font-size: 13px; color: var(--tekst2); }
+details.przyp > summary { cursor: pointer; width: fit-content; color: var(--tekst2); }
+details.przyp > summary:hover { color: var(--akcent-t); }
+details.przyp > div { padding: 6px 0 0 16px; }
+.check.zw { cursor: pointer; }
+.check.zw .opis small { display: none; }
+.check.zw.otw .opis small, body.objasnienia .check.zw .opis small { display: block; }
+.check .ozn-i { color: var(--tekst2); font-size: 12px; opacity: .6; }
+.check.zw:hover .ozn-i { opacity: 1; color: var(--akcent-t); }
+details.uwagi > summary { cursor: pointer; }
+details.pokaz-prompt { margin-bottom: 8px; }
+details.pokaz-prompt > summary { cursor: pointer; color: var(--akcent-t); font-size: 13px; }
+details.pokaz-prompt[open] > summary { margin-bottom: 8px; }
+details.kolejny { margin-top: 10px; }
+details.kolejny > summary { cursor: pointer; }
+textarea.notatki.ai { min-height: 70px; }
+.kroki-ai { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 6px 0 8px; counter-reset: k; }
+.kroki-ai li { counter-increment: k; background: var(--karta2); border-radius: 10px; padding: 8px 10px 8px 40px; position: relative; font-size: 14px; }
+.kroki-ai li::before { content: counter(k); position: absolute; left: 10px; top: 9px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--akcent-tlo); color: var(--akcent-t); font-weight: 800; font-size: 12px; }
+.kroki-ai small { display: block; color: var(--tekst2); font-size: 12px; }
+.ai-dec { flex-wrap: nowrap; gap: 6px; }
+.ai-dec button { padding: 4px 9px; white-space: nowrap; }
+#objasn { margin-top: 10px; }
+@media (max-width: 760px) { .kroki-ai li { padding: 34px 6px 6px; text-align: center; font-size: 13px; } .kroki-ai li::before { left: calc(50% - 11px); top: 7px; } .kroki-ai small { display: none; } .ai-dec { flex-wrap: wrap; } }
+.zwrot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 2px; font-size: 13px; }
+.zwrot-w { font-size: 20px; }
+.zwrot-l { flex-basis: 100%; color: var(--tekst2); font-variant-numeric: tabular-nums; }
