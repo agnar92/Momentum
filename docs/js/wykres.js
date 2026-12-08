@@ -106,9 +106,12 @@
             let k = se.v.length - 1; while (k >= 0 && !ok(se.v[k])) k--;
             if (k >= 0 && se.koniec !== false) {
                 s += `<circle cx="${sx(k)}" cy="${sy(se.v[k])}" r="4.5" fill="${se.kolor}" class="kropka"/>`;
-                if (se.nazwa) s += `<text x="${sx(k) + 8}" y="${sy(se.v[k]) + 4}" class="wart">${esc(fmt(se.v[k]))}</text>`;
+                if (se.nazwa) s += `<text x="${sx(k) + 8}" y="${sy(se.v[k]) + 4}" class="wart">${esc(se.etykieta || fmt(se.v[k]))}</text>`;
             }
         });
+        // o.punkty: zaznaczone miejsca z podpisem (np. „tu dół kanału przebija cenę zakupu”, s. 234)
+        (o.punkty || []).forEach((p) => { if (!ok(p.v) || p.i < 0 || p.i > n - 1) return;
+            s += `<circle cx="${sx(p.i)}" cy="${sy(p.v)}" r="4.5" class="punkt"/><text x="${sx(p.i)}" y="${sy(p.v) + 18}" class="os-t punkt-t" text-anchor="middle">${esc(p.tekst)}</text>`; });
         // warstwa kursora
         const dane = JSON.stringify({ x: o.x.map((x) => (o.xfmt || String)(x)), s: o.serie.map((se) => ({ n: se.nazwa || "", v: se.v.map((x) => ok(x) ? fmt(x) : null), y: se.v.map((x) => ok(x) ? +sy(x).toFixed(1) : null), k: se.kolor })), L, R, W, T, B, H });
         s += `<g class="kursor" style="display:none"><line y1="${T}" y2="${H - B}" class="krzyz"/></g>`;

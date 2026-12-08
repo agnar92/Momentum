@@ -586,12 +586,18 @@
             const kurs = mies_.map((i) => i < 0 ? hist[np + i].c : i === 0 ? s.p : null);
             const etx = (i) => i === 0 ? "dziś" : i < 0 ? hist[np + i].m : "+" + (i / 12).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " r.";
             const ticks = [...new Set([0, np > 24 ? Math.round(np / 2) : null, np, np + 24, np + 60].filter((x) => x !== null && x <= np + 60))];
-            $("w-kanal").innerHTML = `<div class="legenda"><span style="--k:var(--s1)">kurs akcji</span><span style="--k:var(--s2)">uczciwa wartość</span><span class="pas">kanał ±30%</span></div>`
+            $("w-kanal").innerHTML = `<div class="legenda"><span style="--k:var(--s1)">kurs akcji</span><span style="--k:var(--s2)">uczciwa wartość</span><span class="pas">kanał ±30%</span><span class="przer" style="--k:var(--tekst2)">cena dziś (zakupu)</span></div>`
                 + WY.linia({ x: mies_, xfmt: etx, xTicks: ticks,
-                    serie: [{ v: wart, kolor: "var(--s2)", nazwa: "uczciwa wartość" }, { v: kurs, kolor: "var(--s1)", nazwa: "kurs" }], pasmo: { dol: wart.map((x) => x * 0.7), gora: wart.map((x) => x * 1.3) },
+                    // jak wykres z s. 234: kanał przerywany z wartościami na końcu, kropkowana cena zakupu (dziś), punkt, w którym dół kanału ją przebija
+                    serie: [{ v: wart.map((x) => x * 1.3), kolor: "var(--s1)", nazwa: "góra kanału", przer: true, szer: 1 },
+                        { v: wart.map((x) => x * 0.7), kolor: "var(--s1)", nazwa: "dół kanału", przer: true, szer: 1 },
+                        { v: wart, kolor: "var(--s2)", nazwa: "uczciwa wartość" }, { v: kurs, kolor: "var(--s1)", nazwa: "kurs" }],
+                    pasmo: { dol: wart.map((x) => x * 0.7), gora: wart.map((x) => x * 1.3) },
+                    poziomy: [{ v: s.p, nazwa: "" }],
+                    punkty: k.lata_dol > 0 && k.lata_dol <= 5 ? [{ i: np + Math.round(k.lata_dol * 12), v: s.p, tekst: `po ${num(k.lata_dol, 1)} r.` }] : [],
                     fmt: (x) => cena(x, WAL), tytul: "Kurs akcji w kanale wartości", log: Math.max(...wart) / Math.min(...wart.concat(kurs.filter(ok))) > 8 })
                 + (np ? przyp("Jak liczony jest kanał przed „dziś”", `Do „dziś”: kanał z zysku netto z 12 miesięcy na akcję w danym miesiącu (gdy wyższy niż EBIT — EBIT po podatku, jak w domyślnej prognozie) × dzisiejsze założenie wzrostu (${num(w.wzrost * 100, 1)}%); od „dziś”: z prognozy zysku. Skok w punkcie „dziś” = różnica między zyskiem z ostatnich 12 miesięcy a prognozą na rok do przodu.`) : "")
-                + `<p class="male">Uczciwa wartość dziś: <b>${cena(k.wartosc, WAL)}</b> (kanał ${cena(k.dol, WAL)} – ${cena(k.gora, WAL)}). ${k.lata_dol === 0 ? "Dzisiejsza cena jest <b>poniżej dołu kanału</b> — nawet przy najgorszym sentymencie wartość jest wyższa." : `Dół kanału przebija dzisiejszą cenę po <b>${num(k.lata_dol, 1)} roku</b> — wtedy nawet przy najgorszym sentymencie bylibyśmy na plusie.`}</p>`;
+                + `<p class="male">Uczciwa wartość dziś: <b>${cena(k.wartosc, WAL)}</b> (kanał ${cena(k.dol, WAL)} – ${cena(k.gora, WAL)}); za 5 lat ${cena(wart[wart.length - 1], WAL)}, dół kanału ${cena(wart[wart.length - 1] * 0.7, WAL)} = ${pct(wart[wart.length - 1] * 0.7 / s.p - 1, 0)} od dzisiejszej ceny. ${k.lata_dol === 0 ? "Dzisiejsza cena jest <b>poniżej dołu kanału</b> — nawet przy najgorszym sentymencie wartość jest wyższa." : `Dół kanału przebija dzisiejszą cenę po <b>${num(k.lata_dol, 1)} roku</b> — wtedy nawet przy najgorszym sentymencie bylibyśmy na plusie.`}</p>`;
         } else $("w-kanal").innerHTML = '<p class="mut">Kanał wymaga dodatniego wzrostu.</p>';
         krok7Wycena(w);
     }
