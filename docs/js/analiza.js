@@ -230,7 +230,6 @@
             ok(wart(0)) ? `przychody na akcję rosły średnio ${pct(wart(0))} rocznie przez 5 lat` : null,
             ok(wart(1)) ? `EBIT na akcję ${pct(wart(1))} rocznie` : null,
             ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
-            zAnalitykow(wyc.zysk_zrodlo) && ok(wyc.zysk) ? `konsensus analityków z Yahoo Finance (C/Z na następny rok): zysk netto na następny rok ${num(wyc.zysk / 1e6, 0)} mln USD — sprawdź go i skoryguj o wypowiedzi zarządu w polu "prognoza_zysku"` : null,
         ].filter(Boolean).join(", ");
         return `${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`;
     }
@@ -447,8 +446,9 @@
     // ---------- 6. Wycena ----------
     // s. 244–246: C/Z liczymy od PROGNOZY zysku z rekomendacji domów maklerskich, skorygowanej o wypowiedzi zarządu. Prognoza zebrana przez AI
     // w kroku 5 wchodzi do wyceny sama na OBU rynkach (użytkownik, grudzień 2026: „dla USA tak samo … nie ufaj trochę analitykom, lepiej to skorygować”).
-    // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (USA: konsensus z Yahoo Finance + wzrost z historii; GPW: zysk z 4 kwartałów / wzrost z historii).
-    const zAnalitykow = (zr) => /analityków/.test(zr || "");
+    // Kolejność: Twoje wartości > prognoza z AI > dane domyślne (oba rynki: zysk z 4 kwartałów i wzrost z historii — bez C/Z z Yahoo od grudnia 2026;
+    // karta z raportu AI: jego prognoza).
+    const zRaportu = (zr) => /raportu AI/.test(zr || "");
     const akcjeTeraz = () => K.m.mcap && K.m.price ? K.m.mcap / K.m.price : null;
     function stanWyceny() {
         const w = O.wycena || {}, my = moje().wycena || {}, ai = AI.prognozaWyceny(moje(), akcjeTeraz()) || {};
@@ -456,7 +456,7 @@
         const zysk = ok(my.zysk) ? my.zysk : aiZ ? ai.zysk : w.zysk, wzrost = ok(my.wzrost) ? my.wzrost : aiG ? ai.wzrost : w.wzrost;
         const zr = ok(my.zysk) ? "Twoja wartość" : aiZ ? ai.zrodlo : w.zysk_zrodlo, gzr = ok(my.wzrost) ? "Twoja wartość" : aiG ? ai.wzrost_zrodlo : w.wzrost_zrodlo;
         const mc = K.m.mcap, p = K.m.price;
-        return { zysk, wzrost, mc, p, zr, gzr, aiZ, aiG, bezPrognozy: !ok(my.zysk) && !aiZ && !zAnalitykow(w.zysk_zrodlo), bezKorekty: !ok(my.zysk) && !aiZ && zAnalitykow(w.zysk_zrodlo),
+        return { zysk, wzrost, mc, p, zr, gzr, aiZ, aiG, bezPrognozy: !ok(my.zysk) && !aiZ && !zRaportu(w.zysk_zrodlo),
             wynik: M.wycena(mc, zysk, wzrost, p), wlasne: ok(my.zysk) || ok(my.wzrost) };
     }
     function krok6() {
@@ -486,9 +486,7 @@
         $("w-wzrost-zr").textContent = s.gzr || "brak danych — wpisz własny szacunek";
         const jestAI = !!aiDane();
         $("w-bez").innerHTML = s.bezPrognozy && jestAI ? `<p class="uwagi">Analiza AI z kroku 5 nie podała prognozy zysku netto (np. tylko przychody) — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Wpisz prognozę zysku powyżej albo skopiuj prompt jeszcze raz: teraz prosi o EPS z konsensusu, gdy brak prognozy zysku, i sam przelicza go na zysk.</p>`
-            : s.bezKorekty && jestAI ? `<p class="uwagi">Analiza AI z kroku 5 nie podała prognozy zysku netto — wycena od konsensusu z Yahoo Finance, bez korekty o wypowiedzi zarządu. Wpisz prognozę powyżej albo skopiuj prompt jeszcze raz.</p>`
-            : s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę) albo wpisz ją powyżej.</p>`
-            : s.bezKorekty ? `<p class="uwagi">Wycena od konsensusu analityków z Yahoo Finance i wzrostu z historii, bez korekty o wypowiedzi zarządu — analitycy bywają zbyt optymistyczni. Uruchom analizę AI w <a href="#k4">kroku 5</a>: sprawdzi konsensus z guidance zarządu i jej prognoza zastąpi tę liczbę.</p>` : "";
+            : s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę), użyj wspólnego promptu prognoz w skanerze albo wpisz ją powyżej.</p>` : "";
         if (!w) {
             $("w-wynik").innerHTML = `<div class="uwagi">Nie da się policzyć wyceny: ${ok(s.zysk) && s.zysk <= 0 ? "spółka ma stratę — metoda dotyczy spółek zarabiających." : "brak prognozy zysku lub wzrostu. Wpisz je powyżej."}</div>`;
             ["w-zwrot", "w-kanal", "w-tabela"].forEach((id) => { $(id).innerHTML = ""; });

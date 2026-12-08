@@ -294,14 +294,15 @@
             return { kw: r[0], przychody: r[1], zysk: r[2], ebit: r.length > 6 ? r[6] : null, przychody_rr: dyn(1), zysk_rr: dyn(2), ebit_rr: dyn(6) };
         });
     }
+    const PROGNOZA_RAPORTU = "prognoza zysku z raportu AI (konsensus skorygowany o zapowiedzi zarządu)";
     function domyslnaPrognoza(m, lata, rynek) {
-        const mc = m.mcap;
         let zysk = null, zrodlo = null;
-        if (rynek === "USA" && m.fpe && m.fpe > 0 && mc) [zysk, zrodlo] = [mc / m.fpe, "konsensus analityków na następny rok (C/Z z Yahoo Finance) — sprawdź i popraw promptem AI"];
+        // bez C/Z z Yahoo (metoda.py: domyslna_prognoza): zysk z 4 kwartałów; zysk_prog = prognoza z raportu AI (karta spoza listy)
+        if (m.zysk_prog > 0) [zysk, zrodlo] = [m.zysk_prog, PROGNOZA_RAPORTU];
         else if (m.ni_ttm) [zysk, zrodlo] = [m.ni_ttm, "zysk netto z ostatnich 4 kwartałów (brak prognoz — wpisz prognozę z rekomendacji)"];
         else if (lata.length && ost(lata).zysk) [zysk, zrodlo] = [ost(lata).zysk, "zysk netto z ostatniego roku obrotowego"];
         const ebit = jest(m.op_ttm) ? m.op_ttm : (lata.length ? ost(lata).ebit : null);
-        if (jest(zysk) && ebit && ebit > 0 && zysk > ebit && !(zrodlo || "").includes("analityków"))
+        if (jest(zysk) && ebit && ebit > 0 && zysk > ebit && zrodlo !== PROGNOZA_RAPORTU)
             [zysk, zrodlo] = [ebit * (1 - PODATEK[rynek]), "zysk operacyjny po podatku (zysk netto zawiera jednorazowe pozycje)"];
         let wz = null, wzZr = null;
         // wzrost z historii także dla USA (bez prognozy 5-letniej z Finviz; metoda.py: domyslna_prognoza)

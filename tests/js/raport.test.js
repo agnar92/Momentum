@@ -23,7 +23,7 @@ function jakOdAI(k, model) {
         ostatnie_12m: { koniec: l[0], dywidendy: mln(l[4]), skup_akcji: mln(l[3]), akcje_mln: mln(l[5]) },
         notowania: { data: "2026-12-04", cena: k.m.price, kapitalizacja: mln(k.m.mcap), akcje_mln: null, cena_9_tyg_temu: k.m.price * 0.95, cena_1_rok_temu: k.m.price * 0.8,
             cena_3_lata_temu: k.m.price * 0.6, cena_5_lat_temu: k.m.price * 0.4, maks_52_tyg: k.m.price * 1.05, adr_proc_teraz: 2.1, adr_proc_typowy_5l: 2, zrodlo: "stooq" },
-        prognoza: { zysk_netto_nastepny_rok: k.m.fpe ? mln(k.m.mcap / k.m.fpe) : null, wzrost_eps_5l_proc: k.m.eps_next5 != null ? k.m.eps_next5 * 100 : null, zrodlo: "konsensus" } } });
+        prognoza: { zysk_netto_nastepny_rok: null, wzrost_eps_5l_proc: k.m.eps_next5 != null ? k.m.eps_next5 * 100 : null, zrodlo: "konsensus" } } });
 }
 const znajdz = (t) => { try { return JSON.parse(t); } catch { return null; } };
 

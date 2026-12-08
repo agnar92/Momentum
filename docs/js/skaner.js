@@ -8,8 +8,6 @@
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
     let rynek = (params.get("r") || load("fundamenta_rynek", "GPW")).toUpperCase() === "USA" ? "USA" : "GPW";
-    const KEY_TRYB = "fundamenta_tryb_skanera";
-    let tryb = params.get("tryb") === "ai" ? "ai" : params.get("tryb") === "dane" ? "dane" : load(KEY_TRYB, "dane") === "ai" ? "ai" : "dane";
     let rows = [], rowsAI = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "pk", d: 1 });
     const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
     // spółki spoza naszej listy z raportem z AI (zakładka Analiza): wiersze z karty zbudowanej z liczb przepisanych przez AI
@@ -54,7 +52,7 @@
     const wartosc = (r, k) => ({ przychody: r.rev, ebit: r.ebit, kapitalizacja: r.mc, lata_wyplat: r.wyp })[k];
 
     // wycena od prognozy zysku z rekomendacji, skorygowanej o zarząd, zebranej przez AI na karcie (krok 5) — tak liczy autor (s. 244–246); oba rynki
-    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: USA konsensus z Yahoo Finance + wzrost z historii, GPW zysk z 4 kwartałów i wzrost z historii.
+    // (użytkownik: „dla USA tak samo … nie ufaj trochę analitykom”). Bez niej zostają dane: zysk z 4 kwartałów i wzrost z historii (oba rynki; C/Z z Yahoo usunięte w grudniu 2026).
     let analizy = load("fundamenta_analiza_v1", {});
     function wycenaZAI(r) {
         if (!r.w0) r.w0 = { cz: r.cz, wz: r.wz, et: r.et, sz: r.sz, sp: r.sp };
@@ -292,18 +290,14 @@
         $("zm-ok").onclick = () => { const a = load(KEY_MIG, {}); a[rynek] = migawka(pf); save(KEY_MIG, a); box.hidden = true; };
     }
 
-    // tryb awaryjny (AI) — przełącznik obok rynku (użytkownik, grudzień 2026: „daj mi przełączyć przyciskiem, a nie nowa strona”)
-    function pokazTryb() {
-        document.body.classList.toggle("tryb-ai", tryb === "ai");
-        document.querySelectorAll(".przelacznik [data-tryb]").forEach((b) => b.classList.toggle("akt", b.dataset.tryb === tryb));
-        document.dispatchEvent(new CustomEvent("fundamenta:skaner", { detail: { rynek, ai: tryb === "ai" } }));
-    }
-    const adres = () => history.replaceState(null, "", "?r=" + rynek.toLowerCase() + (tryb === "ai" ? "&tryb=ai" : "") + location.hash);
+    const adres = () => history.replaceState(null, "", "?r=" + rynek.toLowerCase() + location.hash);
+
+    // skaner awaryjny z AI usunięty (użytkownik, grudzień 2026: „usuń tę alternatywę AI do skanowania … nie działała”) — sprzątamy jego dane
+    ["fundamenta_awaryjny_v1", "fundamenta_tryb_skanera"].forEach((k) => { try { localStorage.removeItem(k); } catch { /* prywatny tryb */ } });
 
     function start() {
         save("fundamenta_rynek", rynek);
         document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.classList.toggle("akt", b.dataset.r === rynek));
-        pokazTryb();
         $("ind").hidden = rynek !== "GPW";
         $("th-wyp").textContent = rynek === "USA" ? "Lata wypłat" : "Lata z dywidendą";
         $("q").placeholder = rynek === "USA" ? "Szukaj spółki, np. MSFT…" : "Szukaj spółki, np. Synektik…";
@@ -353,7 +347,7 @@
         sel.value = String(Math.min(byla, Math.max(0, n - 1)));
         const i = +sel.value || 0, paczka = progKand.slice(i * PACZKA, (i + 1) * PACZKA);
         $("prog-ile").textContent = `${progKand.length} spółek${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
-        const zr = rynek === "USA" ? ["konsensus analityków z Yahoo Finance (C/Z na następny rok)", "z historii przychodów i EBIT"] : ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
+        const zr = ["zysk z ostatnich 4 kwartałów — brak prognozy", "z historii przychodów i EBIT"];
         $("prog-prompt").textContent = paczka.length ? AI.promptPrognozy(paczka.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc,
             zysk: r.w0 && r.w0.cz > 0 ? r.mc / r.w0.cz : null, zysk_zr: zr[0], wz: r.w0 ? r.w0.wz : null, wz_zr: zr[1] })), rynek, new Date().toISOString().slice(0, 10))
             : "Wszyscy kandydaci mają świeżą prognozę (z ostatnich 3 miesięcy lub z aktualnej analizy miękkiej) — odznacz „pomiń”, aby odświeżyć.";
@@ -444,9 +438,6 @@
     });
     document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.addEventListener("click", () => {
         rynek = b.dataset.r; adres(); start();
-    }));
-    document.querySelectorAll(".przelacznik [data-tryb]").forEach((b) => b.addEventListener("click", () => {
-        tryb = b.dataset.tryb; save(KEY_TRYB, tryb); adres(); pokazTryb();
     }));
     document.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => {
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();

@@ -94,7 +94,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    the analysis itself is kept; the „Niepotwierdzone” heading is `#niepotw-h` outside `#potw`.
 5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
-   else drogo (our bands). Profit: USA mcap / forward P/E, GPW NI TTM; NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
+   else drogo (our bands). Profit: NI TTM on both markets until an AI forecast / the user's value (Yahoo forward P/E dropped Dec 2026); NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
    clipped 0–30 % (p. 246 top example; user, Dec 2026: „jeżeli ten limit przeszkadza to zdejmij” — no cap gave TGTX 413 %, INTC 92 % „bardzo tanio”). Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
 7. **Sprzedaż** (row `sz` = statuses): 3+ of the last 4 quarters with revenue or EBIT y/y < 0 (`nie_dowozi`; EBIT not net income — p. 259–260 „zysk netto spadł, to sprzedaję” mógłby być błędem; NI only when no quarterly EBIT; hist.q[6] = quarterly EBIT: SEC `op`, biznesradar `qIncomeEBIT` br cache v6, 40 quarters); valuation ahead ≥ 3 years even at growth × 1.25 (`przewartosciowanie`).
 Krótka lista (user, Dec 2026: „189 spółek … max chcę mieć ok 20”): `metoda.krotka` = JS `M.krotka` — `spelnia` + revenue up 5 of 5 years
@@ -388,7 +388,7 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
 - NO FINVIZ: `spolki.py` no longer calls Finviz (removed `finviz`, `ssr_rows`, `finviz_z_kart`): universe = Nasdaq list + `lista_z_kart` (name / sector
   / price / mcap from the last cards, also the fallback when Nasdaq fails, ≥ 400 stocks or nothing written), `dolacz_profil` = yfinance profile for ALL
   stocks (forward P/E → `fpe`; sector / name only for new stocks or missing sector). No `eps_next5` / `fv_data` any more: default growth = historical
-  min(revenue, EBIT per-share CAGR) on both markets (`domyslna_prognoza` = SILNIK), profit USA = mcap ÷ yfinance forward P/E; the user's value or the
+  min(revenue, EBIT per-share CAGR) on both markets (`domyslna_prognoza` = SILNIK), profit = NI TTM (forward P/E dropped, see below); the user's value or the
   AI forecast (`prognoza_zysku`) wins. Other Finviz ratios in `ocena.metryki` are simply None now.
 - Financial sector (`metoda.finansowa`: „Financial” USA / „Financial Services” GPW): sprawozdania checks `dlug_kapital` and `plynnosc` = status
   „nd” (STATUS.nd „Nie dotyczy”, counts as 1 point in `M.punkty`, never „nie”).
@@ -436,30 +436,17 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   quotes in `prognoza_zysku.zrodlo`), top-level `"uwagi"` for any extra text (`n.uwagi`, shown in #pods) and `AI.koniecJSON(ostatni)` = final
   checklist line. Every other prompt (promptLista / Prognozy / Potwierdzone / Kurs, RAPORT.promptUzupelnienia, PRZ.prompt — template now in ```json
   with "uwagi") ends with the same checklist.
-- Skaner awaryjny (user, Dec 2026: „jak padnie pobieranie to jak mam śledzić ranking … etapowo jak idą kafelki, każdy kafelek osobny prompt bazujący na
-  wcześniejszych danych”; then „daj mi przełączyć przyciskiem, a nie nowa strona”): a switch „Dane pobrane / Awaryjny (AI)” next to GPW / USA in the
-  scanner (`tryb`, `?tryb=ai`, device setting `fundamenta_tryb_skanera` in `KOPIA.USTAWIENIA`; `body.tryb-ai` hides `.tryb-dane` and shows section
-  `#awaryjny`; skaner.js dispatches `fundamenta:skaner` {rynek, ai}); `awaryjny.html` only redirects there. TWO tiles only (user, Dec 2026: „bez kafelków daj po prostu metodę i krótką listę, te dwa”): `AWA.GRUPY` metoda (stages
-  przychody…spelnia) / krotka (rok_po_roku…sygnal) — `promptEtapu("metoda" | "krotka")` asks the fields of ALL data stages of the group at once (package
-  10), an answer with etap = group id counts all its stages as collected; `lejek().grupy` [{przeszlo, czeka, odpadlo}], `paczka(lj, groupId)`; the stages
-  stay internal (the table still shows the condition a stock failed); after a list answer the metoda tile opens. `js/awaryjny.js` (window.AWA, tests
-  `tests/js/awaryjny.test.js`) + `js/awaryjny-widok.js`. `AWA.ETAPY` = the scanner tiles: przychody (lata rev + shares), ebit (lata EBIT + NI),
-  kapitalizacja (notowania), wyplaty (lata dividends / buybacks + ostatnie_12m), regularny (auto), spelnia (price history + ADR), rok_po_roku / dzwignia
-  (auto), wycena (prognoza + 8 quarters), sygnal (auto) — each with a package size. Candidates (stage 0): (1) from the last downloaded data
-  (`AWA.zDanych(rows, zakres)`, `ZAKRES` wszystkie / skaner / metoda / krotka → `stan.baza`; lista.json / gpw.json stay in the repo even when downloads
-  die), (2) `promptLista(id, rynek, dzis, pomin)` = „AI znajdź listę” (user: „bez sensu bierzesz sp500 … daj prompt do kafelka spełnia metodę … żeby AI
-  jak ChatGPT zwrócił mi listę”; replaced the S&P 500 / MidCap 400 constituents prompt and the earlier web-screener prompt): the AI searches the market for
-  stocks meeting ALL conditions up to tile `id` (`warunki` from SILNIK.PROGI) and returns them with the raw fields of every stage up to it (`polaDo`),
-  etap `lista:<id>`; such answers add candidates and count all those stages as collected (`zbierz`), the app checks the conditions itself; ONLY the start
-  panel offers it, for „Spełnia metodę” (user: „cofnij ten prompt dla poszczególnej [kafelka] … tylko prompt dla spełniającej metodę, resztę pobierzemy mniejszymi promptami” → the per-tile „Albo: niech AI samo znajdzie…” blocks were removed; the tile panels keep only their package prompts for missing numbers), known tickers listed as „nie podawaj”, a stage counts as collected only when that stock's entry has its numbers (`maDane`; user's first GPT-6 answer gave only 2 fully
-  checked stocks „chyba nie działa”; three GPT lists then hit 19 of 103 vs our data — it guessed famous names from articles, user: „ChatGPT powinien wyszukać” → screener version, then user: „finviz nie działa … jak wskażesz jakiś skaner, to nie zadziała … jak ty byś wyszukał” → NO screener: the AI sweeps a SLICE of the market (`AWA.SEKTORY` × `PRZEDZIALY` mcap bands, selects `#awa-sektor` / `#awa-przedzial`), takes the slice's company list, opens each company's annual income statement, checks revenue first (≥ 4/5 years up and (1 + próg)^5 − 1 total) and only then the rest; passing stocks go to `spolki` WITH the numbers, rejected ones to `sprawdzone` [{ticker, powod}] (`AWA.sprawdzone(stan)` → added to „nie sprawdzaj” of the next prompt; an answer with only `sprawdzone` is accepted), `przejrzane` {ile, z_ilu, ostatnia}; no „od największej kapitalizacji”, no „spółki, które znasz”. Every prompt in the app is editable: `pola.js` adds „✎ Edytuj prompt” under `.prompt-box pre` and readonly textareas (`POLA.PROMPT`; contenteditable / readOnly off, copy takes the edited text; the card's `#kopiuj` no longer rebuilds an edited prompt — `data-edytowany`); earlier → the prompt asks for a LONG candidate list with ticker / name / sector / `kapitalizacja_mln` obligatory and the
-  numbers only where the model manages; stocks without them wait for the tile packages); `RAPORT.kursZAI`: ADR > `ADR_MAKS` 10 % = the model gave annual
-  volatility (MSFT 18 / 28.5) → used directly, noted in `kontrole`, and the prompt says ADR is DAILY (usually 1–5 %), (3) typed tickers; an answer
-  with no stocks is rejected with the model's `uwagi`. `promptEtapu(id, paczka, rynek, dzis)` asks ONLY raw numbers with sources (RAPORT.definicje,
-  millions of USD / PLN, null instead of guessing), JSON {model, etap, spolki: [{ticker, …}], uwagi}. `zbierz` merges every answer per ticker (periods
-  ± 20 days, null never erases a number) → `RAPORT.normalizuj` / `RAPORT.karta` → SILNIK statuses; `przebieg` = czeka / odpada / przeszla per stage,
-  `lejek` counts, `paczka` = next waiting tickers (with known FY ends). Storage `fundamenta_awaryjny_v1` {USA | GPW: {odp: [{etap, model, data,
-  tekst}], reczne, baza}}, kopia merge `polaczAwaryjny`. Data collection only: never mixed into the main scanner; verdict pill with „*”.
+- Skaner awaryjny (AI) REMOVED (user, Dec 2026: „usuń tę alternatywę AI do skanowania, bez sensu. Nie działał”): awaryjny.js / awaryjny-widok.js /
+  awaryjny.html, the „Dane pobrane / Awaryjny (AI)” switch, `polaczAwaryjny` and its tests are gone; skaner.js removes the old localStorage keys
+  `fundamenta_awaryjny_v1` / `fundamenta_tryb_skanera`. Lessons: GPT lists of candidates guessed famous names (19 of 103 met the method), screeners block
+  bots, the browser cannot read SEC / Nasdaq / Yahoo (no CORS). If a data source breaks, fix the source in `spolki.py` / `gpw.py` (user: GPW stays on
+  biznesradar, ESEF not wanted). Kept from that work: „✎ Edytuj prompt” in pola.js (every prompt is editable, `POLA.PROMPT`, card `#kopiuj` keeps an
+  edited prompt via `data-edytowany`) and `RAPORT.kursZAI` ADR > `ADR_MAKS` handling.
+- USA valuation WITHOUT Yahoo forward P/E (user, Dec 2026: „pozbędziemy się tego słabego sposobu wycena i użyjemy AI promptu”, option a): 
+  `domyslna_prognoza` (= SILNIK `domyslnaPrognoza`) on both markets = NI TTM (EBIT after tax when NI > EBIT) + historical growth until the user's value or
+  the AI forecast (card soft analysis or the scanner's shared forecast prompt `#prog`) replaces it; `m.zysk_prog` = forecast from an AI report card
+  (`RAPORT.karta`, source `PROGNOZA_RAPORTU`). `fpe` is still downloaded with the Yahoo profile (sectors) but not used for valuation. Recompute
+  2026-12-08: USA krótka lista 26 → 19 (ABM, CSW, DXPE, EXLS, OSW, POWL, USLM dropped), GPW unchanged.
 - Forecast from EPS (user, Dec 2026, AVGO: the model gave only revenue and EPS, „Użyj w wycenie” did nothing, step 7 said to run the AI analysis
   although it existed): `prognoza_zysku` also has `eps_nastepny_rok` + `akcje_mln`; the prompts ask for zysk = EPS × shares when the consensus gives
   only EPS and for non-GAAP figures instead of null (noted in zrodlo); `prognozaZ` computes it (`zEps`), `AI.prognozaWyceny(wpis, akcje)` falls back to

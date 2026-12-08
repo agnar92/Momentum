@@ -230,10 +230,8 @@ ${definicje(rynek)}
         const mcap = n.kapitalizacja != null ? n.kapitalizacja * MLN : n.cena != null && akcje ? n.cena * akcje : null;
         const ni = kolejne4(Q, "zysk_netto"), op = kolejne4(Q, "ebit"), p = d.prognoza || {};
         const m = { mcap, price: n.cena, ni_ttm: ni != null ? ni * MLN : null, op_ttm: op != null ? op * MLN : null };
-        if (rynek === "USA") {
-            if (p.zysk_netto_nastepny_rok > 0 && mcap) m.fpe = mcap / (p.zysk_netto_nastepny_rok * MLN);
-            if (p.wzrost_eps_5l_proc != null) m.eps_next5 = p.wzrost_eps_5l_proc / 100;
-        }
+        if (p.zysk_netto_nastepny_rok > 0) m.zysk_prog = p.zysk_netto_nastepny_rok * MLN;
+        if (rynek === "USA" && p.wzrost_eps_5l_proc != null) m.eps_next5 = p.wzrost_eps_5l_proc / 100;
         const k = { t: meta.t, n: (meta.n && meta.n !== meta.t ? meta.n : d.nazwa) || meta.t, sector: d.sektor || null, industry: d.branza || null, zrodlo: "AI", generated_at: meta.data || n.data || null,
             ai: { modele: d.modele || [d.model].filter(Boolean), data: meta.data || null, notowania: n, prognoza: p, przeliczenie: d.przeliczenie, waluta: d.waluta,
                 rozbieznosci: d.rozbieznosci || [], kontrole: kontrole(d), zrodla_lat: L.map((r) => [r.koniec, r.zrodlo]), zrodla_kw: Q.map((r) => [r.koniec, r.zrodlo]) },
