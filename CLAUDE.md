@@ -364,6 +364,9 @@ All thresholds OURS (constants at the top of metoda.py); financial sector „nd�
 „nd” 1 point; `M.punkty` counts `fz.slice(0, 17)`, `PUNKTY_MAX` 28 (list rows have 17 `fz`). UI `dalszeKontrole(C)` in step 3; new non-ok checks go to the AI flags
 (`flagiTwarde`). Not yet available (needs new SEC / biznesradar fields and a „Dane spółek” run): gross margin, SG&A and R&D ÷ revenue, inventory vs sales check
 (only `m.zapasy_*` exist), goodwill share of assets. Never the verdict.
+Margin chart (user, Dec 2026: „wykres marż, czy rosną, czy nie spadają … dodaj tylko wizualizację”; Apple / Microsoft profile = revenue up almost every year +
+stable or rising EBIT margin + high FCF margin + no dilution + small debt): `marzeHTML(L, et)` in step 3 = EBIT / net / FCF margin lines over the years with
+first → last change in pp (rośnie / stabilna / spada); VISUALISATION ONLY — no thresholds, no points. The rest of the „compounder” profile is left to the soft analysis (user's decision); no „kompounder” marker.
 
 ## Next work (`PLAN.md`)
 

@@ -139,6 +139,26 @@
             [C.dlug_krotki, p1, "jaka część długu wymaga spłaty lub refinansowania w ciągu roku; wysoki udział to ryzyko przy droższym kredycie"],
         ]);
     }
+    // marże z lat (użytkownik, grudzień 2026: „wykres marż, czy rosną, czy nie spadają … rosnące przychody i marże + mały dług = dobra spółka”):
+    // sama wizualizacja — bez progów i punktów; zmiana liczona od pierwszego do ostatniego roku z danymi
+    function marzeHTML(L, et) {
+        const m = (k) => L.map((r) => ok(r[k]) && r.przychody > 0 ? r[k] / r.przychody : null);
+        const S = [["EBIT (zysk operacyjny)", "ebit", "var(--s1)", false], ["zysk netto", "zysk", "var(--s2)", true], ["wolna gotówka (FCF)", "fcf", "var(--dobry)", false]]
+            .map(([n, k, kol, przer]) => ({ n, v: m(k), kolor: kol, przer })).filter((x) => x.v.filter(ok).length >= 3);
+        if (!S.length) return "";
+        const zmiana = (v) => { const a = v.findIndex(ok), b = v.length - 1 - [...v].reverse().findIndex(ok); return b > a ? [v[a], v[b], v[b] - v[a]] : null; };
+        const opis = S.map((x) => {
+            const z = zmiana(x.v);
+            if (!z) return "";
+            const pp = z[2] * 100, znak = Math.abs(pp) < 1 ? "stabilna" : pp > 0 ? "rośnie" : "spada";
+            return `<li><b>${esc(x.n)}</b>: ${pct(z[0], 1, false)} → ${pct(z[1], 1, false)} (${pp >= 0 ? "+" : ""}${num(pp, 1)} pkt proc.) — <span class="${pp < -1 ? "minus" : pp > 1 ? "plus" : "mut"}">${znak}</span></li>`;
+        }).join("");
+        return `<h3 style="margin-top:16px">Marże — czy rosną, czy spadają?</h3>
+          <p class="mut male">Rosnące przychody przy rosnącej lub stabilnej marży i małym długu to najlepszy sygnał wzrostu: firma zarabia więcej na każdej sprzedanej złotówce (przewaga nad konkurencją). Spadająca marża przy rosnących przychodach oznacza, że wzrost jest „kupowany” — sprawdź dlaczego. Sama wizualizacja, bez progów i punktów.</p>
+          <div class="legenda">${S.map((x) => `<span${x.przer ? ' class="przer"' : ""} style="--k:${x.kolor}">${esc(x.n)}</span>`).join("")}</div>
+          ${WY.linia({ x: et, xTicks: L.map((_, i) => i), serie: S.map((x) => ({ v: x.v, kolor: x.kolor, nazwa: x.n, przer: x.przer })), fmt: (v) => pct(v, 0, false), wys: 220, tytul: "Marże: EBIT, netto i FCF (% przychodów)" })}
+          <ul class="male">${opis}</ul>`;
+    }
     function krokFin() {
         const S = O.sprawozdania;
         if (!S) return "";
@@ -213,6 +233,7 @@
              ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
              ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
+             ${marzeHTML(L, et)}
              ${dalszeKontrole(C)}
              ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0, „nie dotyczy” = 1.")}
              ${tab}`);
