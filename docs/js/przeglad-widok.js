@@ -19,10 +19,12 @@
     const strona = { pf: !!$("prz-lista"), obs: !!$("prz-obs"), mom: !!$("prz-mom-usa") };
     const na = (el, ev, f) => { const e = $(el); if (e) e.addEventListener(ev, f); };
     const MOM_N = 10, KEY_MOM = "fundamenta_przeglad_mom_v1";
-    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false };
+    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false, mcMin: 5 };
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
-    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
+    // USA: dolna granica kapitalizacji w mld USD (użytkownik, grudzień 2026: „od mid-cap … widzę dziwne spółki”); GPW bez zmian
+    const mcOk = (rynek, w) => rynek !== "USA" || !(mom.mcMin > 0) || (w.mc || 0) >= mom.mcMin * 1e9;
+    const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && mcOk(rynek, w) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
     const pilnuj = (p) => !p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl);
@@ -128,6 +130,7 @@
         momWsz = wsz;
         $("prz-mom-slabe").checked = !!mom.slabe;
         $("prz-mom-pozna").checked = !!mom.bezPoznej;
+        if ($("prz-mom-mc")) $("prz-mom-mc").value = String(mom.mcMin ?? 5);
         ["USA", "GPW"].forEach((rk) => { $("prz-mom-" + rk.toLowerCase()).innerHTML = momTabela(wsz, rk); });
     }
     // twarde dane ruchu (metoda.ruch): faza, fundamenty, SMA10 i liczba akcji — z karty, jeśli wczytana, inaczej z wiersza listy
@@ -289,6 +292,7 @@
     na("prz-mom-usa", "click", listaKlik);
     na("prz-mom-gpw", "click", listaKlik);
     na("prz-mom-slabe", "change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
+    na("prz-mom-mc", "change", (e) => { mom.mcMin = Number(e.target.value); zapiszMom(); render(); });
     na("prz-mom-pozna", "change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
     na("prz-obs-form", "submit", (e) => {
         e.preventDefault();
