@@ -45,6 +45,7 @@ p { margin: 0 0 .8em; }
 .male { font-size: 13px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 8px 10px; }
+select { max-width: 100%; text-overflow: ellipsis; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--akcent); outline-offset: 1px; }
 button { cursor: pointer; border: 1px solid var(--linia); background: var(--karta); border-radius: 10px; padding: 8px 14px; }
 button.glowny { background: var(--akcent); border-color: var(--akcent); color: #fff; font-weight: 600; }
