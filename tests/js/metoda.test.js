@@ -69,9 +69,9 @@ test("ruch kursu: znaczniki fazy i fundamentów, blok z sygnałami późnej fazy
     assert.equal(Mx.ruchHTML(null), "");
 });
 
-test("kandydat na podwojenie: książka + ROCE 5 lat, z pełnym Smithem poziom 2", () => {
-    assert.equal(M.podwojenie({ wd: "spelnia", rc: 1, sm: 1 }), 2);
-    assert.equal(M.podwojenie({ wd: "spelnia", rc: 1, sm: null }), 1);
-    assert.equal(M.podwojenie({ wd: "spelnia", rc: 0, sm: 0 }), 0);
+test("kandydat na podwojenie: książka + pełny Smith", () => {
+    assert.equal(M.podwojenie({ wd: "spelnia", rc: 1, sm: 1 }), 1);
+    assert.equal(M.podwojenie({ wd: "spelnia", rc: 1, sm: null }), 0);
+    assert.equal(M.podwojenie({ wd: "spelnia", rc: 1, sm: 0 }), 0);
     assert.equal(M.podwojenie({ wd: "obserwuj", rc: 1, sm: 1 }), 0);
 });

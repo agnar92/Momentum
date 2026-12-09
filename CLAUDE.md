@@ -383,10 +383,10 @@ book method 48 %, book + ROCE + revenue 5/5 + OCF 81 %; equal-weight portfolios 
 all three at once on `sprawozdania.lata`: (1) ROCE ≥ 25 % in each of the last 5 FY (`lata[].roce` = EBIT ÷ (assets − current liabilities)), (2) revenue up y/y in all 5 comparisons (6 FY),
 (3) Σ OCF of 5 FY ≥ Σ EBIT × (1 − tax) (USA 35 % for FY ≤ 2017, 21 % from FY2018; GPW: NOT computed — user, Dec 2026: these are USA guidelines, GPW = pure book theory). A missing year = condition undefined (None), not false; s = False when any is False.
 EBIT is `hist.y` col 5 (includes our `ebit_zastepczy` fallbacks). No financial-sector exclusion.
-User, Dec 2026: „książka + ROCE powyżej 25 % chyba jest najwazniejsze z tych 5 lat” → list fields `rc` (ROCE 5/5: 1 / 0 / null) and `sm` (full Smith); `metoda.podwojenie` / `M.podwojenie(r, wd)`:
-1 = werdykt „spełnia” (book) + `rc` = 1 (research: 78 % doubled, loss 2 %), 2 = additionally `sm` = 1 (81 %, loss 0 %). Smith WITHOUT the book is not marked. Scanner filter „Kandydaci na podwojenie”
-(`wd` = `podw`) + 🚀 / 🚀🚀 „ROCE 5 lat” badge with the research numbers in the tooltip.
-Recompute 2026-12: USA 11 (GOOGL, GOOG, MSFT, V, ORLY, GWW, AZO, MSCI, MANH, CRVL, TGLS; 9 with Smith), GPW none (no marker); small sample, no portfolio edge vs SPY.
+User, Dec 2026: „książka + ROCE powyżej 25 % … najważniejsze”, then after the film (HelloStocks, Terry Smith: ROCE ≥ 25 % 5 lat + revenue up every year + OCF ≥ operating profit after tax): „chcę mieć spełnia metodę + to co na tym filmie”
+→ `metoda.podwojenie` / `M.podwojenie(r, wd)` = 1 only when werdykt „spełnia” (book) AND `sm` = 1 (all three Smith traits; research 81 % doubled, loss 0 %), otherwise 0. ROCE alone (`rc`, kept in list rows) and Smith without the book are not marked.
+Scanner filter „Kandydaci na podwojenie” (`wd` = `podw`) + 🚀 „Smith” badge with the research numbers in the tooltip.
+Recompute 2026-12: USA 9 (GOOGL, GOOG, MSFT, V, ORLY, AZO, MSCI, MANH, CRVL), GPW none (no marker); small sample, no portfolio edge vs SPY. ADP (Smith, verdict „obserwuj”), MA / PM (revenue not up 5/5) are not marked.
 
 ## Next work (`PLAN.md`)
 
