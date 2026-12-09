@@ -85,6 +85,11 @@
         return { spelnia: (wd || r.wd) === "spelnia", dzwignia: (r.h || [])[2] === "ok", dlug: fz[3] !== "nie", plynnosc: fz[4] !== "nie",
             dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
     }
+    /** Kandydat na podwojenie (własne badanie, etap 145; = metoda.podwojenie): 1 = spełnia metodę + ROCE ≥ 25 % w 5 z 5 lat, 2 = + przychody 5 z 5 + OCF > 0 przez 5 lat. Nie zmienia werdyktu. */
+    function podwojenie(r, wd) {
+        if ((wd || r.wd) !== "spelnia" || r.rc !== 5) return 0;
+        return rokPoRoku(r) && r.oc === true ? 2 : 1;
+    }
     const naKrotkiej = (r, wd) => Object.values(krotka(r, wd)).every(Boolean);
     // Ile warunków metody spółka spełnia — do kolejności „od najlepszej do najgorszej”: liczymy warunki z książki
     // jak inwestor, który je odhacza — spełniony (✓) = 1, częściowo (◐) = ½, niespełniony / brak danych = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
@@ -175,7 +180,7 @@
           <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

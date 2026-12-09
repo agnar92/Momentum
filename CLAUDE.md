@@ -375,6 +375,14 @@ Margin chart (user, Dec 2026: „wykres marż, czy rosną, czy nie spadają … 
 stable or rising EBIT margin + high FCF margin + no dilution + small debt): `marzeHTML(L, et)` in step 3 = EBIT / net / FCF margin lines over the years with
 first → last change in pp (rośnie / stabilna / spada); VISUALISATION ONLY — no thresholds, no points. The rest of the „compounder” profile is left to the soft analysis (user's decision); no „kompounder” marker.
 
+## Kandydat na podwojenie (user, Dec 2026, own research stage 145 — NOT the book)
+
+User's data (2017–2021 starts, 5-year horizon, base 41 % of stocks doubled): book method 48 %, ROCE ≥ 25 % for 5 years 63 %, book + ROCE 78 % (loss 2 %), + revenue 5/5 + OCF 81 % (loss 0 %);
+small sample, no portfolio edge over SPY in both halves. User: „nie interesuje mnie ile spółek rocznie … trzymam latami”. Implemented as an ADDITIONAL VIEW, never the verdict:
+`metoda.podwojenie(row)` = JS `M.podwojenie(r, wd)`: 1 = werdykt „spełnia” + `rc` = 5 (ROCE ≥ 25 % in each of the last 5 FY; per-year `sprawozdania.lata[].roce` = EBIT ÷ (assets − current liabilities),
+`metoda.roce_5_lat` / `SILNIK.roce5Lat`), 2 = + `rokPoRoku` + `oc` (OCF > 0 in each of 5 FY, `ocf_5_lat` — OUR reading of „OCF”, check against stage 145's definition). Financial sector → `rc` / `oc` null.
+List fields `rc`, `oc`; scanner filter „Kandydaci na podwojenie” (`wd` = `podw`) and 🚀 badge with the research numbers in the tooltip. Recompute 2026-12: 10 USA (GOOGL, GOOG, MSFT, V, ORLY, GWW, AZO, MSCI, MANH, TGLS), 1 GPW (GPP).
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),

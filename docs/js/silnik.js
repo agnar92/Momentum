@@ -77,6 +77,7 @@
             const f = fin[r[0]] || {}, ocf = nz(f.ocf), capex = nz(f.capex), zob = nz(f.zob), eq = nz(f.eq);
             return { rok: r[0], przychody: r[1], ebit: kol(r, 5), zysk: kol(r, 2), cfo: ocf, capex, fcf: jest(ocf) && jest(capex) ? ocf - capex : kol(r, 3),
                 aktywa: nz(f.assets), kapital: eq, zobowiazania: zob, aobr: nz(f.aobr), zob_kr: nz(f.lc), naleznosci: nz(f.nal), gotowka: nz(f.cash),
+                roce: jest(kol(r, 5)) && jest(f.assets) && jest(f.lc) && f.assets - f.lc > 0 ? kol(r, 5) / (f.assets - f.lc) : null,
                 dlug_kapital: jest(zob) && eq && eq > 0 ? zob / eq : null, plynnosc: jest(f.aobr) && f.lc ? f.aobr / f.lc : null };
         });
         const os = lata.slice(-LATA);
@@ -532,13 +533,22 @@
             ruch: ruch(karta, k, kw) };
     }
 
+    function roce5Lat(lata) {
+        const r = (lata || []).slice(-5).map((x) => x.roce);
+        return r.length === 5 && r.every(jest) ? r.filter((v) => v >= ROCE_MIN).length : null;
+    }
+    function ocf5Lat(lata) {
+        const c = (lata || []).slice(-5).map((x) => x.cfo);
+        return c.length < 5 || c.some((v) => !jest(v)) ? null : c.every((v) => v > 0);
+    }
     /** Wiersz listy skanera (= metoda.wiersz_listy, bez `kw`) — do punktów (M.punkty) i krótkiej listy (M.krotka). */
     function wierszListy(karta, o) {
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
         return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
             sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
             cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
-            fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit) };
+            fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit),
+            rc: finansowa(karta) ? null : roce5Lat((o.sprawozdania || {}).lata), oc: finansowa(karta) ? null : ocf5Lat((o.sprawozdania || {}).lata) };
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,

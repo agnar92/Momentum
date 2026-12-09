@@ -211,6 +211,8 @@ def sprawozdania(karta):
         lata.append(dict(rok=r[0], przychody=r[1], ebit=_rok(r, 5), zysk=_rok(r, 2), cfo=ocf, capex=capex, fcf=fcf,
                          aktywa=f.get("assets"), kapital=eq, zobowiazania=zob, aobr=f.get("aobr"), zob_kr=f.get("lc"),
                          naleznosci=f.get("nal"), gotowka=f.get("cash"),
+                         roce=(_rok(r, 5) / (f["assets"] - f["lc"]) if _rok(r, 5) is not None and f.get("assets") is not None
+                               and f.get("lc") is not None and f["assets"] - f["lc"] > 0 else None),
                          dlug_kapital=zob / eq if zob is not None and eq and eq > 0 else None,
                          plynnosc=f["aobr"] / f["lc"] if f.get("aobr") is not None and f.get("lc") else None))
     ost = lata[-LATA:]
@@ -946,6 +948,26 @@ KROTKA = (  # krótka lista = mierzalne wytyczne z książki (s. 221–266) — 
 )
 
 
+def roce_5_lat(lata):
+    """ROCE ≥ 25 % w każdym z 5 ostatnich lat obrotowych (własne badanie, etap 145) — liczba lat spełnionych albo None, gdy brak danych z 5 lat."""
+    r = [x.get("roce") for x in (lata or [])[-5:]]
+    return sum(1 for v in r if v is not None and v >= ROCE_MIN) if len(r) == 5 and all(v is not None for v in r) else None
+
+
+def ocf_5_lat(lata):
+    """Przepływy operacyjne dodatnie w każdym z 5 ostatnich lat (nasza definicja „OCF” do kandydata na podwojenie) — True / False / None."""
+    c = [x.get("cfo") for x in (lata or [])[-5:]]
+    return None if len(c) < 5 or any(v is None for v in c) else all(v > 0 for v in c)
+
+
+def podwojenie(wiersz):
+    """Kandydat na podwojenie w 3–5 lat (własne badanie, etap 145: podwoiło 78 % przy książka + ROCE, 81 % z przychodami 5/5 + OCF; baza 41 %):
+    0 = nie, 1 = spełnia metodę z książki + ROCE ≥ 25 % przez 5 lat, 2 = dodatkowo przychody 5 z 5 lat + OCF dodatni 5 lat. Nie zmienia werdyktu."""
+    if wiersz.get("wd") != "spelnia" or wiersz.get("rc") != 5:
+        return 0
+    return 2 if rok_po_roku(wiersz) and wiersz.get("oc") is True else 1
+
+
 def rok_po_roku(wiersz):
     """Przychody rosły w każdym z 5 lat (s. 221 „najlepiej”) — punkt w rankingu, nie filtr."""
     w, n = _lata_wzrostu((wiersz.get("wr") or [])[-6:])
@@ -976,6 +998,7 @@ def wiersz_listy(karta, o, rynek):
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
+                rc=None if finansowa(karta) else roce_5_lat(o["sprawozdania"]["lata"]), oc=None if finansowa(karta) else ocf_5_lat(o["sprawozdania"]["lata"]),
                 kw=ostatni_kwartal(karta))
 
 

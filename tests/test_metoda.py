@@ -325,3 +325,15 @@ def test_dalsze_kontrole_sprawozdan():
     karta["sector"] = "Financial"
     k = {c["k"]: c for c in M.sprawozdania(karta)["kontrole"]}
     assert k["pokrycie_odsetek"]["s"] == "nd" and k["marza_fcf"]["s"] == "nd" and k["zysk_lata"]["s"] != "nd"
+
+
+def test_podwojenie_roce_5_lat():
+    ok5 = [dict(roce=0.3, cfo=10.0)] * 5
+    assert M.roce_5_lat(ok5) == 5 and M.ocf_5_lat(ok5) is True
+    assert M.roce_5_lat(ok5[:4]) is None                       # za mało lat = brak danych, nie „nie”
+    assert M.roce_5_lat(ok5[:4] + [dict(roce=0.2, cfo=-1.0)]) == 4
+    assert M.ocf_5_lat(ok5[:4] + [dict(roce=0.2, cfo=-1.0)]) is False
+    r = dict(wd="spelnia", rc=5, oc=True, wr=[1, 2, 3, 4, 5, 6])
+    assert M.podwojenie(r) == 2
+    assert M.podwojenie(dict(r, oc=False)) == 1
+    assert M.podwojenie(dict(r, rc=4)) == 0 and M.podwojenie(dict(r, wd="obserwuj")) == 0
