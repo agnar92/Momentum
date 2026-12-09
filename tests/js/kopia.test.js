@@ -54,3 +54,24 @@ test("import: łączenie portfela i list, ustawienia zostają; zastąp wszystko"
     assert.equal(JSON.parse(st.getItem("fundamenta_portfel")).pozycje.length, 2);
     assert.match(K.opis(plik.klucze), /portfel: 2 pozycji/);
 });
+
+test("reset: „ai” kasuje odpowiedzi AI i automatyczne decyzje, zostawia decyzje użytkownika, notatki i portfel; „wszystko” czyści wszystko", () => {
+    const st = () => magazyn({
+        fundamenta_analiza_v1: JSON.stringify({ "USA:A": { ai: "x", ai_model: "GPT", ai_data: "2026-12-01", ai_kw: "2026-09-30", ai_inne: [{}], ai_kurs: [{}], ai_prog: [{}],
+            t: { rynek: false, moat: true }, d: { rynek: "auto", moat: "ja" }, r: { kurs: "trwale" }, rd: { kurs: "auto" }, notatki: "moje", wycena: { zysk: 5 } } }),
+        fundamenta_przeglad_v1: JSON.stringify({ "USA:A": { odp: [{}] } }), fundamenta_uzupelnienia_v1: "{}", fundamenta_porownanie_v1: "{}", fundamenta_migawka_v1: "{}",
+        fundamenta_portfel: JSON.stringify({ pozycje: [{ t: "A" }] }), fundamenta_motyw: "ciemny", inny: "x" });
+    const a = st();
+    K.zeruj(a, "ai");
+    const w = JSON.parse(a.getItem("fundamenta_analiza_v1"))["USA:A"];
+    assert.deepEqual(Object.keys(w).sort(), ["d", "notatki", "r", "rd", "t", "wycena"]);
+    assert.deepEqual(w.d, { moat: "ja" });
+    assert.deepEqual(w.t, { moat: true });
+    assert.deepEqual(w.rd, {});
+    assert.equal(w.notatki, "moje");
+    ["fundamenta_przeglad_v1", "fundamenta_uzupelnienia_v1", "fundamenta_porownanie_v1", "fundamenta_migawka_v1"].forEach((k) => assert.equal(a.getItem(k), null, k));
+    assert.ok(a.getItem("fundamenta_portfel") && a.getItem("fundamenta_motyw"));
+    const b = st();
+    K.zeruj(b, "wszystko");
+    assert.deepEqual([...b.m.keys()], ["inny"]);
+});

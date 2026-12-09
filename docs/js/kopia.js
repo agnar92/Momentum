@@ -133,7 +133,46 @@
         return Object.keys(out).length;
     }
 
-    const API = { zbierz, polacz, polaczWpis, polaczOdp, wczytaj, opis, importuj, USTAWIENIA };
+    // pola wpisu analizy miękkiej (fundamenta_analiza_v1) wypełnione przez AI
+    const POLA_AI = ["ai", "ai_model", "ai_data", "ai_kw", "ai_inne", "ai_kurs", "ai_prog"];
+    // klucze, które są w całości odpowiedziami AI albo ich pochodnymi (raporty Analiza, uzupełnienia danych, rekomendacja, migawka zmian)
+    const KLUCZE_AI = ["fundamenta_przeglad_v1", "fundamenta_uzupelnienia_v1", "fundamenta_porownanie_v1", "fundamenta_migawka_v1"];
+
+    /** Reset (użytkownik, grudzień 2026: „muszę mieć możliwość resetu aplikacji”). zakres "ai" = kasuje odpowiedzi AI (analiza miękka, raporty, uzupełnienia,
+        rekomendacja) i decyzje przyjęte automatycznie; ZOSTAJĄ Twoje decyzje ✓ / ✕, notatki, wycena, portfel, obserwowane i ustawienia.
+        zakres "wszystko" = usuwa wszystkie klucze aplikacji z magazynu (także portfel i ustawienia). Zwraca liczbę usuniętych kluczy / wyczyszczonych wpisów. */
+    function zeruj(st, zakres) {
+        const klucze = [];
+        for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k && k.startsWith(PREFIX)) klucze.push(k); }
+        if (zakres === "wszystko") { klucze.forEach((k) => st.removeItem(k)); return klucze.length; }
+        let n = 0;
+        KLUCZE_AI.forEach((k) => { if (st.getItem(k) !== null) { st.removeItem(k); n++; } });
+        const surowy = st.getItem("fundamenta_analiza_v1");
+        if (surowy) {
+            let a = null;
+            try { a = JSON.parse(surowy); } catch { a = null; }
+            if (obiekt(a)) {
+                Object.values(a).forEach((w) => {
+                    if (!obiekt(w)) return;
+                    POLA_AI.forEach((f) => { delete w[f]; });
+                    ["d", "rd"].forEach((dk) => {
+                        if (!obiekt(w[dk])) return;
+                        Object.keys(w[dk]).forEach((q) => {
+                            if (w[dk][q] !== "auto") return;
+                            delete w[dk][q];
+                            const tk = dk === "d" ? "t" : "r";
+                            if (obiekt(w[tk])) delete w[tk][q];
+                        });
+                    });
+                    n++;
+                });
+                st.setItem("fundamenta_analiza_v1", JSON.stringify(a));
+            }
+        }
+        return n;
+    }
+
+    const API = { zeruj, zbierz, polacz, polaczWpis, polaczOdp, wczytaj, opis, importuj, USTAWIENIA };
     if (typeof module !== "undefined" && module.exports) { module.exports = API; return; }
     root.KOPIA = API;
 
@@ -156,6 +195,10 @@
          <label class="male"><input type="radio" name="kopia-tryb" value="zastap"> zastąp wszystko danymi z pliku</label></p>
       <p><button class="glowny" id="kopia-import" type="button">Wczytaj plik…</button><input type="file" id="kopia-plik" accept="application/json,.json" hidden></p>
       <p class="male mut">Łączenie: spółki, pozycje i odpowiedzi AI z obu urządzeń zostają; ta sama spółka i ten sam model — nowsza odpowiedź wygrywa; przy różnych decyzjach ✓ / ✕ wygrywa plik, notatki i tezy się łączą. Ustawienia (motyw, filtry, progi) zostają z tego urządzenia.</p>
+      <h3>3. Reset</h3>
+      <p class="male">Po większych zmianach w aplikacji stare odpowiedzi AI mogą nie pasować do nowych pytań. Wyczyść je i zapytaj AI od nowa.</p>
+      <p><button id="kopia-reset-ai" type="button">Wyczyść odpowiedzi AI</button> <span class="male mut">zostają: Twoje decyzje ✓ / ✕, notatki, wycena, portfel, obserwowane</span></p>
+      <p><button id="kopia-reset-all" type="button" class="niebezp">Zresetuj całą aplikację</button> <label class="male"><input type="checkbox" id="kopia-reset-kopia" checked> najpierw zapisz plik z kopią</label></p>
       <p class="male" id="kopia-info" role="status"></p>`;
     document.body.appendChild(dlg);
     const info = (t, blad) => { const e = dlg.querySelector("#kopia-info"); e.textContent = t; e.className = "male " + (blad ? "minus" : "plus"); };
@@ -164,12 +207,30 @@
         return { d, nazwa: `fundamenta-dane-${dzis}.json`, tekst: JSON.stringify(d) };
     };
     b.addEventListener("click", () => { info(""); dlg.showModal(); });
-    dlg.querySelector("#kopia-eksport").addEventListener("click", () => {
+    const pobierz = () => {
         const p = plik(), url = URL.createObjectURL(new Blob([p.tekst], { type: "application/json" }));
         const a = Object.assign(document.createElement("a"), { href: url, download: p.nazwa });
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
+        return p;
+    };
+    dlg.querySelector("#kopia-eksport").addEventListener("click", () => {
+        const p = pobierz();
         info(`Zapisano ${p.nazwa} (${opis(p.d.klucze)}).`);
+    });
+    dlg.querySelector("#kopia-reset-ai").addEventListener("click", () => {
+        if (!window.confirm("Wyczyścić wszystkie odpowiedzi AI (analiza miękka, raporty Analiza, uzupełnienia danych, rekomendacje)?\n\nZostają: Twoje decyzje ✓ / ✕, notatki, wycena, portfel i obserwowane.")) return;
+        zeruj(localStorage, "ai");
+        info("Odpowiedzi AI wyczyszczone — odświeżam stronę…");
+        setTimeout(() => location.reload(), 800);
+    });
+    dlg.querySelector("#kopia-reset-all").addEventListener("click", () => {
+        if (!window.confirm("ZRESETOWAĆ CAŁĄ APLIKACJĘ?\n\nZniknie wszystko zapisane w tej przeglądarce: odpowiedzi AI, Twoje decyzje, notatki, portfel, obserwowane i ustawienia. Tego nie da się cofnąć (poza wczytaniem pliku z kopią).")) return;
+        if (!window.confirm("Na pewno? To ostatnie potwierdzenie.")) return;
+        if (dlg.querySelector("#kopia-reset-kopia").checked) pobierz();
+        zeruj(localStorage, "wszystko");
+        info("Aplikacja zresetowana — odświeżam stronę…");
+        setTimeout(() => location.reload(), 1200);
     });
     const ud = dlg.querySelector("#kopia-udostepnij");
     if (ud) ud.addEventListener("click", () => {
