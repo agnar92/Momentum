@@ -46,10 +46,14 @@
 </section>
 <section class="karta">
   <div class="narzedzia">
-    <select id="wd" aria-label="Werdykt" title="Kandydaci na podwojenie = werdykt „spełnia” + ROCE ≥ 25 % w 5 z 5 lat + przychody rosną 5 lat z rzędu + OCF ≥ zysk operacyjny po podatku"><option value="krotka">Krótka lista do analizy</option><option value="dobre">Spełnia metodę + do obserwacji</option><option value="podw">🚀 Kandydaci na podwojenie (książka + Smith)</option><option value="spelnia">Tylko spełniające metodę</option><option value="">Wszystkie spółki</option></select>
+    <select id="wd" aria-label="Werdykt"><option value="krotka">Krótka lista do analizy</option><option value="dobre">Spełnia metodę + do obserwacji</option><option value="spelnia">Tylko spełniające metodę</option><option value="">Wszystkie spółki</option></select>
     <select id="sektor" aria-label="Sektor"><option value="">Wszystkie sektory</option></select>
     <select id="ind" aria-label="Indeks" hidden><option value="">Wszystkie indeksy</option><option>WIG20</option><option>mWIG40</option><option>sWIG80</option></select>
     <label class="mut"><input id="obs" type="checkbox"> tylko obserwowane ★</label>
+    <span class="dodatki" id="dodatki" title="Dodatkowe filtry zawężają listę wybraną wyżej (kafelkiem lub listą): spółka musi spełniać wszystkie zaznaczone">
+      <label class="mut" title="Metoda z książki + cechy z filmu o Terrym Smithie: ROCE ≥ 25 % w każdym z 5 lat, przychody rosną 5 lat z rzędu, OCF ≥ zysk operacyjny po podatku (tylko USA). Kandydat na podwojenie = werdykt „spełnia” + Smith."><input type="checkbox" data-dod="smith"> 🚀 Smith</label>
+      <label class="mut" title="ROCE ≥ 25 % w każdym z ostatnich 5 lat"><input type="checkbox" data-dod="roce"> ROCE ≥ 25 % ×5</label>
+    </span>
     <span id="ile" class="mut male" style="margin-left:auto"></span>
   </div>
   <div id="err" class="blad" hidden></div>
