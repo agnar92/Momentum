@@ -287,7 +287,7 @@ previous 3 quarters' mean, EBIT TTM up vs a year earlier, EBIT margin TTM up; �
 `RUCH_EMISJA` (user: share count rising with market cap = trend fading), price under SMA10 or SMA10 falling) and `faza` (only when r6 > 0): pozna ≥ 2
 signals, wczesna = none + < +60 % from the low + accelerating + above a rising SMA10, else srodkowa. Our thresholds, informational, never the verdict.
 List fields `fr` (faza), `fd` (fundamenty). UI: `M.ruchHTML` / `M.ruchSkrot` (`M.FAZA`, `M.FUNDAMENTY`), card step Kurs, Analiza top-10 column „Ruch” and
-option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
+option USA „kapitalizacja od” (`mom.mcMin`, 2 / 5 / 10 / 20 mld USD, default 5; user, Dec 2026: „top 10 … od mid-cap … widzę dziwne spółki”; GPW unfiltered) and option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
 
 PLAN.md stage 3 — AI on the momentum list: the kurs part of every soft prompt (`czescMiekka`, `promptKurs`) now requires CONFIRMED facts only (primary
 source link + date, otherwise „brak źródła”) and asks `katalizator` {co, data, typ jednorazowy / binarny / trwała zmiana biznesu, zrodlo, potwierdzony},
