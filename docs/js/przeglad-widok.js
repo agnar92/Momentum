@@ -123,6 +123,34 @@
         return `<div class="prz-blok"><h4>${tytul}</h4><ul class="male">${l.slice(0, 10).map((e) => `<li class="${klasa || ""}">${esc(e.t)}${e.n > 1 ? ` <span class="prz-n" title="tyle modeli to wskazało">×${e.n}</span>` : ""}</li>`).join("")}</ul></div>`;
     }
 
+    // czytelna komórka „Co widzi rynek”: każda linia ma etykietę (użytkownik, grudzień 2026: „nie widzę jasnej analizy … nie wyjaśnia fazy … kluczowe odniesienia pomijane”)
+    const TYP_KAT = { binarny: "binarny — kurs zależy od jednego zdarzenia", jednorazowy: "jednorazowy", trwaly: "trwała zmiana biznesu" };
+    const FAZA_OPIS = { wczesna: "wczesna", srodkowa: "środkowa", pozna: "późna" };
+    function rynekKomorka(w, x, kl2, sk, sn) {
+        if (!x) return '<span class="mut">jeszcze nie pytano</span>';
+        const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
+        const lnk = (u) => /^https?:\/\//.test(u || "") ? ` <a href="${esc(u)}" target="_blank" rel="noopener" title="${esc(u)}">źródło</a>` : "";
+        const w1 = (et, tr) => tr ? `<li><span class="mut">${et}:</span> ${tr}</li>` : "";
+        const g = x.glowny || (x.powody && x.powody[0] ? { powod: x.powody[0].powod, data: x.powody[0].data, zrodlo: "", ile: "" } : null);
+        const kat = x.kat;
+        const fazaAI = x.faza ? `<b>${FAZA_OPIS[x.faza.faza] || "?"}</b>${x.faza.uzasadnienie ? ` — ${esc(x.faza.uzasadnienie)}` : ""}` : "";
+        const fazaTw = w.fr ? `twarde dane: <b>${FAZA_OPIS[w.fr] || "?"}</b> (od dołka, SMA10, emisja akcji)` : "";
+        const fund = x.fund && x.fund.ocena ? `<b>${UZ[x.fund.ocena] || "?"}</b>${x.fund.kiedy ? ` (${esc(x.fund.kiedy)})` : ""}${x.fund.uzasadnienie ? ` — ${esc(x.fund.uzasadnienie)}` : ""}` : "";
+        const kluczowe = (x.kluczowe || []).slice(0, 4).map((z) => `<li>${esc(z.tytul || z.link)}${z.data ? ` <span class="mut">(${esc(z.data)})</span>` : ""}${lnk(z.link)}${z.wazne ? ` — ${esc(z.wazne)}` : ""}</li>`).join("");
+        const reszta = (x.powody || []).slice(g && !x.glowny ? 1 : 0, 4).map((p) => `<li>${esc(p.powod)}${p.data ? ` <span class="mut">(${esc(p.data)})</span>` : ""}${p.wplyw ? ` · wpływ ${esc(p.wplyw === "duzy" ? "duży" : p.wplyw === "sredni" ? "średni" : "mały")}` : ""}${p.widac ? ` · w wynikach: ${UZ[p.widac] || p.widac}` : ""}</li>`).join("");
+        const cel = sk.cel && sk.cel.srednia ? `${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}% względem kursu)` : ""}` : "";
+        return `<ul class="male rynek-lista">
+          ${w1("Co pcha cenę", g ? `<b>${esc(g.powod)}</b>${g.data ? ` <span class="mut">(${esc(g.data)})</span>` : ""}${g.ile ? ` · tłumaczy: ${esc(g.ile)}` : ""}${lnk(g.zrodlo)}` : '<span class="minus">AI nie wskazało konkretnej przyczyny — odpowiedź do powtórzenia</span>')}
+          ${w1("Katalizator", kat ? `${esc(kat.co)}${kat.data ? ` <span class="mut">(${esc(kat.data)})</span>` : ""} · ${esc(TYP_KAT[kat.typ] || "typ nieznany")} · ${kat.potwierdzony ? '<b class="plus">potwierdzony źródłem</b>' : '<b class="minus">niepotwierdzony (brak linku)</b>'}${lnk(kat.zrodlo)}` : "")}
+          ${w1("Charakter ruchu", `${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja && x.okazja.ocena ? ` · okazja przed wynikami: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}`)}
+          ${w1("Faza (AI)", fazaAI)}${w1("Faza", fazaTw)}
+          ${w1("Wyniki już to pokazują?", fund)}
+          ${w1("Sentyment", sn && sn.nast ? `<b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : "")}
+          ${w1("Cel analityków", cel)}
+          ${w1("Następny termin", sk.termin ? `<b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : "")}
+          ${w1("Ocena AI", `${sk.potencjal != null ? `potencjał <b>${String(sk.potencjal).replace(".", ",")}/5</b>` : ""}${sk.modeli ? ` · obserwować: <b>${sk.obserwuj}/${sk.modeli}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} modele` : ""}`)}
+        </ul>${reszta ? `<details class="male"><summary>Inne powody wzrostu</summary><ul>${reszta}</ul></details>` : ""}${kluczowe ? `<details class="male" open><summary>Kluczowe odniesienia do sprawdzenia</summary><ul>${kluczowe}</ul></details>` : ""}`;
+    }
     // osobne listy USA i GPW (użytkownik, grudzień 2026: „dla GPW też zrób taką listę, ale osobno”)
     let momWsz = [];
     const listaInfo = {};
@@ -161,13 +189,12 @@
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
         return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
             const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
-            const UZ = { tak: "tak", czesciowo: "częściowo", nie: "nie", nie_wiem: "nie wiadomo" };
             return `<tr><td data-l="#">${i + 1}</td>
               <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")}${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
               <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
               <td class="c-szer" data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
-              <td class="c-szer" data-l="Co widzi rynek">${x ? `<small>${sk.potencjal != null || sk.kat ? `${sk.potencjal != null ? `potencjał <b>${String(sk.potencjal).replace(".", ",")}/5</b>` : ""}${sk.kat ? ` · katalizator ${sk.kat.potwierdzony ? '<b class="plus">✓</b>' : '<b class="minus" title="bez linku do źródła">?</b>'}${sk.kat.typ === "binarny" ? " binarny" : ""}` : ""}${sk.modeli ? ` · obserwuj ${sk.obserwuj}/${sk.modeli}` : ""}<br>` : ""}${x.powody && x.powody[0] ? `<b>${esc(x.powody[0].powod)}</b><br>` : ""}${esc(AI.CHARAKTER[x.charakter] || "–")}${x.okazja ? ` · okazja: <b>${UZ[x.okazja.ocena] || "?"}</b>` : ""}${kl2.length > 1 ? ` · ${kl2.length} mod.` : ""}${sn && sn.nast ? `<br>sentyment: <b>${esc(AI.NASTAWIENIE[sn.nast])}</b>${sn.newsy[0] && sn.newsy[0].znaczenie === "przelomowe" ? " · news przełomowy" : ""}` : ""}${x.obs && x.obs.decyzja ? `<br>AI: <b>${x.obs.decyzja === "obserwuj" ? "obserwuj" : "nie"}</b>` : ""}${sk.cel && sk.cel.srednia ? `<br>cel rynku ${String(sk.cel.srednia).replace(".", ",")} ${esc(sk.cel.waluta)}${ok(w.cena) ? ` (${sk.cel.srednia >= w.cena ? "+" : ""}${Math.round((sk.cel.srednia / w.cena - 1) * 100)}%)` : ""}` : ""}${sk.termin ? `<br>sprawdź: <b>${esc(sk.termin.data)}</b> — ${esc(sk.termin.zdarzenie)}` : ""}</small>` : '<span class="mut">jeszcze nie pytano</span>'}</td>
+              <td class="c-szer rynek-ai" data-l="Co widzi rynek">${rynekKomorka(w, x, kl2, sk, sn)}</td>
               <td class="c-szer" data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
               <td class="c-gw"><button class="glowny" data-otworz="${esc(rynek + ":" + w.t)}">Analizuj</button></td></tr>`;
         }).join("")}</tbody></table></div>${promptListy}`;
