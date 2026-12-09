@@ -175,7 +175,7 @@
     }
 
     // dodatkowe filtry (zawężają listę z kafelka / listy rozwijanej, razem = AND)
-    const KEY_DOD = "fundamenta_filtr_dod", DODATKI = { smith: (r) => M.podwojenie(r, r.wdU) > 0, roce: (r) => r.rc === 1 };
+    const KEY_DOD = "fundamenta_filtr_dod", DODATKI = { smith: (r) => r.sm === 1, roce: (r) => r.rc === 1 };
     let dod = load(KEY_DOD, []);
     if (!Array.isArray(dod)) dod = [];
     const dodOk = (r) => dod.every((k) => !DODATKI[k] || DODATKI[k](r));
