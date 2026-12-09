@@ -45,6 +45,7 @@ p { margin: 0 0 .8em; }
 .male { font-size: 13px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 input, select, textarea { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 8px 10px; }
+select { max-width: 100%; text-overflow: ellipsis; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--akcent); outline-offset: 1px; }
 button { cursor: pointer; border: 1px solid var(--linia); background: var(--karta); border-radius: 10px; padding: 8px 14px; }
 button.glowny { background: var(--akcent); border-color: var(--akcent); color: #fff; font-weight: 600; }
@@ -601,3 +602,43 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .rynek-ai .rynek-lista li { margin: 0 0 3px; }
 .rynek-ai details { margin-top: 4px; }
 .rynek-ai details ul { margin: 2px 0 0 16px; padding: 0; }
+
+/* ===== iPhone / telefon (≤ 760 px): dolny pasek zakładek, kompaktowa góra, strefy bezpieczne, duże cele dotyku ===== */
+.tabbar { display: none; }
+@media (max-width: 760px) {
+  html { scroll-padding-top: 72px; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
+  a, button, summary, select, label { touch-action: manipulation; }
+  /* iOS powiększa stronę po fokusie pola < 16 px — zostaje 16 px */
+  input, select, textarea { font-size: 16px; }
+  button, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+  /* górny pasek: logo + akcje, wyszukiwarka pod spodem; menu przechodzi na dół */
+  .gora { position: sticky; top: 0; padding-top: env(safe-area-inset-top); background: color-mix(in srgb, var(--tlo) 78%, transparent); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+  .gora .w { padding: 8px 14px 10px; gap: 8px 10px; }
+  .gora nav { display: none; }
+  .gora .logo { font-size: 20px; }
+  .gora .szukaj input { border-radius: 12px; background: color-mix(in srgb, var(--tekst) 7%, var(--karta)); border-color: transparent; }
+  .gora .motyw, .gora .kopia-btn, .gora button { min-width: 44px; }
+  /* karty i tytuły jak w aplikacji iOS */
+  .main { padding: 12px 12px 24px; }
+  .karta { border-radius: 20px; }
+  h1, .hero h1, .hero-sk h1 { font-size: 30px; letter-spacing: -.02em; line-height: 1.12; }
+  .hero-sk > div:first-child > p.mut { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hero-sk { align-items: stretch; }
+  .hero-sk > div:last-child { text-align: left !important; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .hero-sk > div:last-child .mut { margin: 0 !important; }
+  .przelacznik { width: auto; } .przelacznik button { padding: 9px 22px; }
+  summary { min-height: 44px; display: list-item; padding: 6px 0; }
+  .filtry > summary, details > summary { cursor: pointer; }
+  /* dolny pasek zakładek (js/theme.js) */
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--karta) 80%, transparent); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); border-top: 1px solid var(--linia); }
+  .tabbar a { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; border-radius: 14px; color: var(--tekst2); font-size: 11px; font-weight: 600; letter-spacing: .01em; text-decoration: none; }
+  .tabbar a svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar a.akt { color: var(--akcent-t); background: var(--akcent-tlo); }
+  .tabbar a:active { transform: scale(.94); }
+  body.prz-panel .tabbar { display: none; }
+  dialog.kopia { margin-bottom: max(16px, env(safe-area-inset-bottom)); max-height: calc(100dvh - 32px); overflow-y: auto; border-radius: 20px; }
+  /* przyciski akcji pod kciukiem: pełna szerokość w głównych polach */
+  .prompt-box button.glowny, button.glowny { min-height: 46px; border-radius: 12px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) { .tabbar a { transition: transform .12s ease, background-color .2s ease; } }

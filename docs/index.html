@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Fundamenta"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Fundamenta · skaner spółek</title>
 <script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
 <link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png">
@@ -46,7 +46,7 @@
 </section>
 <section class="karta">
   <div class="narzedzia">
-    <select id="wd" aria-label="Werdykt"><option value="krotka">Krótka lista do analizy</option><option value="dobre">Spełnia metodę + do obserwacji</option><option value="podw">Kandydaci na podwojenie (książka + Smith: ROCE 5 lat, przychody 5/5, OCF)</option><option value="spelnia">Tylko spełniające metodę</option><option value="">Wszystkie spółki</option></select>
+    <select id="wd" aria-label="Werdykt" title="Kandydaci na podwojenie = werdykt „spełnia” + ROCE ≥ 25 % w 5 z 5 lat + przychody rosną 5 lat z rzędu + OCF ≥ zysk operacyjny po podatku"><option value="krotka">Krótka lista do analizy</option><option value="dobre">Spełnia metodę + do obserwacji</option><option value="podw">🚀 Kandydaci na podwojenie (książka + Smith)</option><option value="spelnia">Tylko spełniające metodę</option><option value="">Wszystkie spółki</option></select>
     <select id="sektor" aria-label="Sektor"><option value="">Wszystkie sektory</option></select>
     <select id="ind" aria-label="Indeks" hidden><option value="">Wszystkie indeksy</option><option>WIG20</option><option>mWIG40</option><option>sWIG80</option></select>
     <label class="mut"><input id="obs" type="checkbox"> tylko obserwowane ★</label>
