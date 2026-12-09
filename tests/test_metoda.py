@@ -327,13 +327,23 @@ def test_dalsze_kontrole_sprawozdan():
     assert k["pokrycie_odsetek"]["s"] == "nd" and k["marza_fcf"]["s"] == "nd" and k["zysk_lata"]["s"] != "nd"
 
 
-def test_podwojenie_roce_5_lat():
-    ok5 = [dict(roce=0.3, cfo=10.0)] * 5
-    assert M.roce_5_lat(ok5) == 5 and M.ocf_5_lat(ok5) is True
-    assert M.roce_5_lat(ok5[:4]) is None                       # za mało lat = brak danych, nie „nie”
-    assert M.roce_5_lat(ok5[:4] + [dict(roce=0.2, cfo=-1.0)]) == 4
-    assert M.ocf_5_lat(ok5[:4] + [dict(roce=0.2, cfo=-1.0)]) is False
-    r = dict(wd="spelnia", rc=5, oc=True, wr=[1, 2, 3, 4, 5, 6])
-    assert M.podwojenie(r) == 2
-    assert M.podwojenie(dict(r, oc=False)) == 1
-    assert M.podwojenie(dict(r, rc=4)) == 0 and M.podwojenie(dict(r, wd="obserwuj")) == 0
+def _smith_lata(roce=0.3, cfo=100.0, ebit=100.0, rev0=100.0, krok=10.0, rok0=2019):
+    return [dict(rok=f"{rok0 + i}-12-31", przychody=rev0 + krok * i, ebit=ebit, cfo=cfo, roce=roce) for i in range(6)]
+
+
+def test_smith_s123():
+    ok = M.smith(_smith_lata(), "USA")
+    assert ok["s"] is True and ok["roce"] and ok["przychody"] and ok["ocf"]
+    assert M.smith(_smith_lata(roce=0.2), "USA")["s"] is False                   # ROCE poniżej 25 % w którymś roku
+    assert M.smith(_smith_lata(krok=-1.0), "USA")["s"] is False                  # przychody nie rosną
+    assert M.smith(_smith_lata(cfo=70.0), "USA")["s"] is False                   # OCF 70 < EBIT po podatku 79
+    assert M.smith(_smith_lata(cfo=80.0), "USA")["s"] is True
+    assert M.smith(_smith_lata()[1:], "USA")["s"] is None                        # tylko 5 lat: przychody niezdefiniowane, nie fałsz
+    assert M.smith(_smith_lata(rok0=2014, cfo=71.0), "USA")["s"] is True         # FY2015–17: 35 % (65), FY2018–19: 21 % (79) → suma 353 ≤ 355
+    assert M.smith(_smith_lata(cfo=70.0), "GPW")["s"] is False                   # GPW 19 % → 81
+
+
+def test_podwojenie_smith():
+    assert M.podwojenie(dict(sm=1, wd="spelnia")) == 2
+    assert M.podwojenie(dict(sm=1, wd="obserwuj")) == 1
+    assert M.podwojenie(dict(sm=0, wd="spelnia")) == 0 and M.podwojenie(dict(sm=None, wd="spelnia")) == 0

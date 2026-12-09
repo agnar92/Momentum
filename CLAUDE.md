@@ -375,13 +375,16 @@ Margin chart (user, Dec 2026: „wykres marż, czy rosną, czy nie spadają … 
 stable or rising EBIT margin + high FCF margin + no dilution + small debt): `marzeHTML(L, et)` in step 3 = EBIT / net / FCF margin lines over the years with
 first → last change in pp (rośnie / stabilna / spada); VISUALISATION ONLY — no thresholds, no points. The rest of the „compounder” profile is left to the soft analysis (user's decision); no „kompounder” marker.
 
-## Kandydat na podwojenie (user, Dec 2026, own research stage 145 — NOT the book)
+## Kandydat na podwojenie — Terry Smith „S123” (user, Dec 2026, own research stages 141c / 145 — NOT the book)
 
-User's data (2017–2021 starts, 5-year horizon, base 41 % of stocks doubled): book method 48 %, ROCE ≥ 25 % for 5 years 63 %, book + ROCE 78 % (loss 2 %), + revenue 5/5 + OCF 81 % (loss 0 %);
-small sample, no portfolio edge over SPY in both halves. User: „nie interesuje mnie ile spółek rocznie … trzymam latami”. Implemented as an ADDITIONAL VIEW, never the verdict:
-`metoda.podwojenie(row)` = JS `M.podwojenie(r, wd)`: 1 = werdykt „spełnia” + `rc` = 5 (ROCE ≥ 25 % in each of the last 5 FY; per-year `sprawozdania.lata[].roce` = EBIT ÷ (assets − current liabilities),
-`metoda.roce_5_lat` / `SILNIK.roce5Lat`), 2 = + `rokPoRoku` + `oc` (OCF > 0 in each of 5 FY, `ocf_5_lat` — OUR reading of „OCF”, check against stage 145's definition). Financial sector → `rc` / `oc` null.
-List fields `rc`, `oc`; scanner filter „Kandydaci na podwojenie” (`wd` = `podw`) and 🚀 badge with the research numbers in the tooltip. Recompute 2026-12: 10 USA (GOOGL, GOOG, MSFT, V, ORLY, GWW, AZO, MSCI, MANH, TGLS), 1 GPW (GPP).
+User's data (starts 2017–2021, 5-year horizon, base 41 % of stocks doubled): the full Smith method alone 74 % (≈ 12 stocks a year, loss after 5 years 5 %, median time to double 3.6 y),
+book method 48 %, book + ROCE + revenue 5/5 + OCF 81 %; equal-weight portfolios do NOT beat SPY (13.1–13.8 % vs 14.2 %) — the edge is per-stock. User: „nie interesuje mnie ile spółek rocznie … trzymam latami”,
+„plus to co mamy z pdf daje duże prawdopodobieństwo podwojenia”. ADDITIONAL VIEW, never the verdict: `metoda.smith(lata, rynek)` = JS `SILNIK.smith` (in `k.metoda.smith` {s, roce, przychody, ocf, ocf_suma, ebit_po_podatku}),
+all three at once on `sprawozdania.lata`: (1) ROCE ≥ 25 % in each of the last 5 FY (`lata[].roce` = EBIT ÷ (assets − current liabilities)), (2) revenue up y/y in all 5 comparisons (6 FY),
+(3) Σ OCF of 5 FY ≥ Σ EBIT × (1 − tax) (USA 35 % for FY ≤ 2017, 21 % from FY2018; GPW 19 % = OUR assumption). A missing year = condition undefined (None), not false; s = False when any is False.
+EBIT is `hist.y` col 5 (includes our `ebit_zastepczy` fallbacks, a small deviation from the pure SEC `OperatingIncomeLoss`). No financial-sector exclusion (the user's definition has none; banks seldom pass).
+List field `sm` (1 / 0 / null); `metoda.podwojenie` / `M.podwojenie(r, wd)`: 1 = Smith, 2 = Smith + werdykt „spełnia” (book). Scanner filter „Kandydaci na podwojenie” (`wd` = `podw`) + 🚀 / 🚀🚀 „Smith” badge with the research numbers in the tooltip.
+Recompute 2026-12: USA 26 Smith (9 with the book: GOOGL, GOOG, MSFT, V, ORLY, AZO, MSCI, MANH, CRVL), GPW 1 (GPP); 494 USA stocks undefined (< 6 FY of data). Wariant ROCE ≥ 30 % from the film is not implemented.
 
 ## Next work (`PLAN.md`)
 
