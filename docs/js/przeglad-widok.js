@@ -178,12 +178,16 @@
             return { t: w.t, opis: `${w.n || w.t}${w.s ? ` (${w.s}${w.i ? " / " + w.i : ""})` : ""}`,
                 rz: (o && AI.rozjazd(o, true)) || { r6: w.r6, r1: w.r1, r3: null, werdykt: w.wd || "", slabe: [], ruch: null } };
         });
+        // odpowiedzi modeli zapisane z tej listy (ai_kurs) — każdą można usunąć dla całej listy; ponowne wklejenie pod tą samą nazwą modelu też ją zastępuje
+        const modeleListy = [...new Set(top.flatMap((w) => ((miekkie()[rynek + ":" + w.t] || {}).ai_kurs || []).map((e) => e.model)))];
+        const usuwanie = modeleListy.length ? `<p class="male"><b>Zapisane odpowiedzi tej listy:</b> ${modeleListy.map((m) => `<span class="mod-lista">${esc(m)} <button data-lista-usun="${esc(rynek)}" data-model="${esc(m)}" title="Usuń odpowiedź tego modelu ze wszystkich spółek listy">✕ Usuń</button></span>`).join(" ")}</p>
+          <p class="male mut">Aby zamienić: usuń odpowiedź albo wklej nową pod tą samą nazwą modelu — zastąpi poprzednią.</p>` : "";
         const promptListy = `<details class="prz-prompt prz-lista-prompt"${listaInfo[rk] ? " open" : ""}><summary><b>Jeden prompt dla całej listy (${top.length} spółek)</b> — katalizatory, faza ruchu, ryzyka końca, ranking potencjału</summary>
           <p class="male mut">Najlepiej w modelu z wyszukiwaniem w sieci (np. ChatGPT Deep Research). Prompt zawiera dzisiejszą datę i nasze twarde dane każdej spółki. Odpowiedź rozdzieli się na spółki i pojawi w kolumnie „Co widzi rynek” oraz na karcie każdej z nich.</p>
           <textarea class="ai" id="prz-lista-prompt-${rk}" readonly>${esc(AI.promptLista(spolki, rynek, dzis()))}</textarea>
           <p><button data-lista-kopiuj="${rk}">Kopiuj prompt</button> <span class="mut male" id="prz-lista-kop-${rk}"></span></p>
           <textarea class="ai" id="prz-lista-odp-${rk}" placeholder='{"model": "…", "ranking": […], "spolki": [{"ticker": "…", "kurs_vs_fundamenty": {…}, "sentyment": {…}}]}'></textarea>
-          <p><label class="male">Model <input id="prz-lista-model-${rk}" type="text" placeholder="np. ChatGPT Deep Research" style="width:240px"></label>
+          ${usuwanie}<p><label class="male">Model <input id="prz-lista-model-${rk}" type="text" placeholder="np. ChatGPT Deep Research" style="width:240px"></label>
             <button class="glowny" data-lista-dodaj="${rynek}">Dodaj odpowiedź dla listy</button></p>
           <p class="blad" id="prz-lista-blad-${rk}" hidden></p><p class="male plus" id="prz-lista-info-${rk}">${esc(listaInfo[rk] || "")}</p></details>`;
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
@@ -295,7 +299,18 @@
     na("prz-obs", "click", otworz);
     // prompt dla całej listy top 10 (etap 3 planu satelity): odpowiedź rozdzielona na spółki → ai_kurs każdej z nich
     const listaKlik = (e) => {
-        const kop = e.target.closest("[data-lista-kopiuj]"), dod = e.target.closest("[data-lista-dodaj]");
+        const kop = e.target.closest("[data-lista-kopiuj]"), dod = e.target.closest("[data-lista-dodaj]"), usu = e.target.closest("[data-lista-usun]");
+        if (usu) {
+            const rynek = usu.dataset.listaUsun, model = usu.dataset.model;
+            if (!window.confirm(`Usunąć odpowiedź modelu „${model}” dla wszystkich spółek z tej listy (${rynek})? Analiza miękka z karty (krok 5) zostaje.`)) return;
+            topMom(rynek).forEach((w) => {
+                const klucz = rynek + ":" + w.t, wm = miekkie()[klucz];
+                if (wm && (wm.ai_kurs || []).some((x) => x.model === model)) zapiszMiekka(klucz, Object.assign({}, wm, { ai_kurs: wm.ai_kurs.filter((x) => x.model !== model) }));
+            });
+            listaInfo[rynek.toLowerCase()] = `Usunięto odpowiedź modelu ${model}. Możesz wkleić nową.`;
+            render();
+            return;
+        }
         if (kop) {
             const rk = kop.dataset.listaKopiuj, t = $("prz-lista-prompt-" + rk);
             t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(() => document.execCommand("copy"));
