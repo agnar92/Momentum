@@ -211,6 +211,8 @@ def sprawozdania(karta):
         lata.append(dict(rok=r[0], przychody=r[1], ebit=_rok(r, 5), zysk=_rok(r, 2), cfo=ocf, capex=capex, fcf=fcf,
                          aktywa=f.get("assets"), kapital=eq, zobowiazania=zob, aobr=f.get("aobr"), zob_kr=f.get("lc"),
                          naleznosci=f.get("nal"), gotowka=f.get("cash"),
+                         roce=(_rok(r, 5) / (f["assets"] - f["lc"]) if _rok(r, 5) is not None and f.get("assets") is not None
+                               and f.get("lc") is not None and f["assets"] - f["lc"] > 0 else None),
                          dlug_kapital=zob / eq if zob is not None and eq and eq > 0 else None,
                          plynnosc=f["aobr"] / f["lc"] if f.get("aobr") is not None and f.get("lc") else None))
     ost = lata[-LATA:]
@@ -921,6 +923,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
              "brak" if wyprz is None else ("nie" if wyprz >= LATA_WYPRZEDZENIA else "ok"), wyprz),
     ]
 
+    spr = sprawozdania(karta)
     # Werdykt
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]
@@ -932,7 +935,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         werdykt = "odrzuc"
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=sprawozdania(karta), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                sprawozdania=spr, smith=smith(spr["lata"], rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
                 ruch=ruch(karta, k, kw))
 
 
@@ -944,6 +947,44 @@ KROTKA = (  # krótka lista = mierzalne wytyczne z książki (s. 221–266) — 
     ("dowozi", "Wyniki dowożone (nie 3–4 słabsze kwartały)"),
     ("bez_przewart", "Wycena nie wyprzedza wartości o lata"),
 )
+
+
+def _stawka_smith(rok, rynek):
+    if rynek == "GPW":
+        return PODATEK["GPW"]
+    return 0.35 if int(str(rok)[:4]) <= 2017 else 0.21
+
+
+def smith(lata, rynek):
+    """Pełna metoda Terry'ego Smitha — grupa „S123” z badań użytkownika (etapy 141c i 145), bez dodatków z książki. Trzy warunki naraz:
+    (1) ROCE ≥ 25 % w każdym z 5 ostatnich lat obrotowych (EBIT ÷ (aktywa − zobowiązania krótkoterminowe) na koniec roku),
+    (2) przychody wyższe r/r we wszystkich 5 porównaniach (6 lat obrotowych),
+    (3) suma OCF z 5 lat ≥ suma zysku operacyjnego po podatku z 5 lat (stawka USA 35 % do FY2017, 21 % od FY2018; tylko USA — GPW bez oznaczenia).
+    Brak któregokolwiek z potrzebnych lat = warunek niezdefiniowany (None), nie „fałsz”. Wynik: s = True / False / None (False, gdy któryś warunek jest fałszywy).
+    Własne badanie, NIE reguła z książki; nie zmienia werdyktu."""
+    if rynek == "GPW":  # wytyczne USA; GPW = czysta teoria z książki (user, Dec 2026) → bez oznaczenia
+        return dict(s=None, roce=None, przychody=None, ocf=None, ocf_suma=None, ebit_po_podatku=None)
+    ost5, ost6 = (lata or [])[-5:], (lata or [])[-6:]
+    r = [x.get("roce") for x in ost5]
+    c1 = None if len(r) < 5 or any(v is None for v in r) else all(v >= ROCE_MIN for v in r)
+    rv = [x.get("przychody") for x in ost6]
+    c2 = None if len(rv) < 6 or any(v is None for v in rv) else all(b > a for a, b in zip(rv, rv[1:]))
+    c3, sum_ocf, sum_ebit = None, None, None
+    if len(ost5) == 5 and all(x.get("cfo") is not None and x.get("ebit") is not None for x in ost5):
+        sum_ocf = sum(x["cfo"] for x in ost5)
+        sum_ebit = sum(x["ebit"] * (1 - _stawka_smith(x["rok"], rynek)) for x in ost5)
+        c3 = sum_ocf >= sum_ebit
+    c = [c1, c2, c3]
+    sm = False if any(v is False for v in c) else True if all(v is True for v in c) else None
+    return dict(s=sm, roce=c1, przychody=c2, ocf=c3, ocf_suma=sum_ocf, ebit_po_podatku=sum_ebit)
+
+
+def podwojenie(wiersz):
+    """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): 1 = metoda z książki („spełnia”) + ROCE ≥ 25 % w 5 z 5 lat (`rc` = 1; podwoiło 78 %,
+    strata 2 %) — najważniejsza kombinacja, 2 = dodatkowo pełny Smith (`sm` = 1: przychody 5/5 + OCF po podatku; 81 %, strata 0 %). Sam Smith bez książki nie jest oznaczany. Nie zmienia werdyktu."""
+    if wiersz.get("wd") != "spelnia" or wiersz.get("rc") != 1:
+        return 0
+    return 2 if wiersz.get("sm") == 1 else 1
 
 
 def rok_po_roku(wiersz):
@@ -976,6 +1017,7 @@ def wiersz_listy(karta, o, rynek):
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
+                sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
                 kw=ostatni_kwartal(karta))
 
 

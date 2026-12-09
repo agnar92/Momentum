@@ -325,3 +325,26 @@ def test_dalsze_kontrole_sprawozdan():
     karta["sector"] = "Financial"
     k = {c["k"]: c for c in M.sprawozdania(karta)["kontrole"]}
     assert k["pokrycie_odsetek"]["s"] == "nd" and k["marza_fcf"]["s"] == "nd" and k["zysk_lata"]["s"] != "nd"
+
+
+def _smith_lata(roce=0.3, cfo=100.0, ebit=100.0, rev0=100.0, krok=10.0, rok0=2019):
+    return [dict(rok=f"{rok0 + i}-12-31", przychody=rev0 + krok * i, ebit=ebit, cfo=cfo, roce=roce) for i in range(6)]
+
+
+def test_smith_s123():
+    ok = M.smith(_smith_lata(), "USA")
+    assert ok["s"] is True and ok["roce"] and ok["przychody"] and ok["ocf"]
+    assert M.smith(_smith_lata(roce=0.2), "USA")["s"] is False                   # ROCE poniżej 25 % w którymś roku
+    assert M.smith(_smith_lata(krok=-1.0), "USA")["s"] is False                  # przychody nie rosną
+    assert M.smith(_smith_lata(cfo=70.0), "USA")["s"] is False                   # OCF 70 < EBIT po podatku 79
+    assert M.smith(_smith_lata(cfo=80.0), "USA")["s"] is True
+    assert M.smith(_smith_lata()[1:], "USA")["s"] is None                        # tylko 5 lat: przychody niezdefiniowane, nie fałsz
+    assert M.smith(_smith_lata(rok0=2014, cfo=71.0), "USA")["s"] is True         # FY2015–17: 35 % (65), FY2018–19: 21 % (79) → suma 353 ≤ 355
+    assert M.smith(_smith_lata(cfo=70.0), "GPW")["s"] is None and M.smith(_smith_lata(), "GPW")["roce"] is None   # GPW bez oznaczenia (wytyczne USA)
+
+
+def test_podwojenie_ksiazka_roce():
+    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=1)) == 2
+    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=0)) == 1 and M.podwojenie(dict(wd="spelnia", rc=1, sm=None)) == 1
+    assert M.podwojenie(dict(wd="spelnia", rc=0, sm=0)) == 0 and M.podwojenie(dict(wd="spelnia", rc=None)) == 0
+    assert M.podwojenie(dict(wd="obserwuj", rc=1, sm=1)) == 0            # sam Smith bez książki nie jest oznaczany

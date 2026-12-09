@@ -77,6 +77,7 @@
             const f = fin[r[0]] || {}, ocf = nz(f.ocf), capex = nz(f.capex), zob = nz(f.zob), eq = nz(f.eq);
             return { rok: r[0], przychody: r[1], ebit: kol(r, 5), zysk: kol(r, 2), cfo: ocf, capex, fcf: jest(ocf) && jest(capex) ? ocf - capex : kol(r, 3),
                 aktywa: nz(f.assets), kapital: eq, zobowiazania: zob, aobr: nz(f.aobr), zob_kr: nz(f.lc), naleznosci: nz(f.nal), gotowka: nz(f.cash),
+                roce: jest(kol(r, 5)) && jest(f.assets) && jest(f.lc) && f.assets - f.lc > 0 ? kol(r, 5) / (f.assets - f.lc) : null,
                 dlug_kapital: jest(zob) && eq && eq > 0 ? zob / eq : null, plynnosc: jest(f.aobr) && f.lc ? f.aobr / f.lc : null };
         });
         const os = lata.slice(-LATA);
@@ -524,21 +525,41 @@
                 zk === "ebit_rr" ? "przychody lub zysk operacyjny (EBIT)" : "przychody lub zysk netto (brak kwartalnego EBIT)"),
             chk("przewartosciowanie", "Wycena wyprzedza wartość o kilka lat nawet w optymistycznym scenariuszu", !jest(wyprz) ? "brak" : wyprz >= LATA_WYPRZEDZENIA ? "nie" : "ok", wyprz),
         ];
+        const spr = sprawozdania(karta);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
         const werdykt = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
-            sprawozdania: sprawozdania(karta), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
+            sprawozdania: spr, smith: smith(spr.lata, rynek), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
             ruch: ruch(karta, k, kw) };
     }
 
+    /** Pełna metoda Smitha „S123” (= metoda.smith): ROCE ≥ 25 % w 5 z 5 lat, przychody rosną r/r w 5 z 5 porównań, suma OCF z 5 lat ≥ suma EBIT po podatku (35 % do FY2017, 21 % potem; GPW 19 %). Brak lat = null. */
+    const stawkaSmith = (rok, rynek) => rynek === "GPW" ? PODATEK.GPW : (parseInt(String(rok).slice(0, 4), 10) <= 2017 ? 0.35 : 0.21);
+    function smith(lata, rynek) {
+        if (rynek === "GPW") return { s: null, roce: null, przychody: null, ocf: null, ocf_suma: null, ebit_po_podatku: null };
+        const o5 = (lata || []).slice(-5), o6 = (lata || []).slice(-6);
+        const r = o5.map((x) => x.roce);
+        const c1 = r.length < 5 || r.some((v) => !jest(v)) ? null : r.every((v) => v >= ROCE_MIN);
+        const rv = o6.map((x) => x.przychody);
+        const c2 = rv.length < 6 || rv.some((v) => !jest(v)) ? null : rv.every((v, i) => i === 0 || v > rv[i - 1]);
+        let c3 = null, sOcf = null, sEbit = null;
+        if (o5.length === 5 && o5.every((x) => jest(x.cfo) && jest(x.ebit))) {
+            sOcf = o5.reduce((a, x) => a + x.cfo, 0);
+            sEbit = o5.reduce((a, x) => a + x.ebit * (1 - stawkaSmith(x.rok, rynek)), 0);
+            c3 = sOcf >= sEbit;
+        }
+        const c = [c1, c2, c3];
+        return { s: c.some((v) => v === false) ? false : c.every((v) => v === true) ? true : null, roce: c1, przychody: c2, ocf: c3, ocf_suma: sOcf, ebit_po_podatku: sEbit };
+    }
     /** Wiersz listy skanera (= metoda.wiersz_listy, bez `kw`) — do punktów (M.punkty) i krótkiej listy (M.krotka). */
     function wierszListy(karta, o) {
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
         return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
             sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
             cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
-            fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit) };
+            fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit),
+            sm: o.smith.s === null ? null : +o.smith.s, rc: o.smith.roce === null ? null : +o.smith.roce };
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
