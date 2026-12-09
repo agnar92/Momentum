@@ -254,7 +254,11 @@ percentile 0, falling 3-year profit → PEG 0, FCF ≤ 0 → P/FCF 0 (real missi
   data wins, an older main answer of another model goes to ai_inne; ai_kurs merged; decisions and other fields: the file wins; notatki / thesis joined),
   {ID: {odp}} lists per model, portfolio positions and obs lists by market:ticker, watchlist union; device settings (`KOPIA.USTAWIENIA`: motyw, rynek,
   filters, sort, progi, mom) stay local; `zastap` replaces everything. Nothing is sent anywhere; no automatic sync on purpose (would need an account / key).
-  A NEW localStorage key must start with `fundamenta_` to be included; give it a merge rule in `polacz` if plain „file wins” is wrong.
+  RESET (user, Dec 2026: „muszę mieć możliwość resetu aplikacji”): section 3 of the ⇅ dialog, `KOPIA.zeruj(st, zakres)`: „Wyczyść odpowiedzi AI” (`"ai"`) removes the AI fields
+of every `fundamenta_analiza_v1` entry (`POLA_AI`: ai, ai_model, ai_data, ai_kw, ai_inne, ai_kurs, ai_prog), auto decisions (`d` / `rd` = „auto”) and the keys
+`KLUCZE_AI` (przeglad_v1, uzupelnienia_v1, porownanie_v1, migawka_v1); the user's ✓ / ✕ („ja”), notatki, wycena, portfel, obserwowane and settings stay;
+„Zresetuj całą aplikację” (`"wszystko"`) removes every `fundamenta_*` key, two confirms, optional file backup first (checkbox, default on). Add new AI-only keys to `KLUCZE_AI`.
+A NEW localStorage key must start with `fundamenta_` to be included; give it a merge rule in `polacz` if plain „file wins” is wrong.
 - Answer fields on phones (user, Dec 2026: „na telefonie trudno jest zaznaczać tak długi tekst i go usunąć”): `js/pola.js` (window.POLA, every page,
   test `tests/js/pola.test.js`) adds „📋 Wklej ze schowka” (clipboard.readText → value + input event) and „✕ Wyczyść” (empties the field only; the stored
   answer stays until a new one is pasted) under every editable textarea, also ones rendered later (MutationObserver); skips readonly prompts, `#notatki`,

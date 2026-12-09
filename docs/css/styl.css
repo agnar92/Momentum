@@ -592,3 +592,6 @@ details.skrot[open] > summary { display: none; }
 svg.wyk .pasmo-kr { stroke-dasharray: 5 4; opacity: .8; }
 svg.wyk .punkt { fill: var(--karta); stroke: var(--tekst); stroke-width: 2; }
 svg.wyk .punkt-t { fill: var(--tekst); font-weight: 600; }
+
+/* reset aplikacji w oknie ⇅ */
+dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(--strata, #b3261e); }
