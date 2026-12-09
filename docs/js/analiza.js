@@ -147,11 +147,19 @@
             .map(([n, k, kol, przer]) => ({ n, v: m(k), kolor: kol, przer })).filter((x) => x.v.filter(ok).length >= 3);
         if (!S.length) return "";
         const zmiana = (v) => { const a = v.findIndex(ok), b = v.length - 1 - [...v].reverse().findIndex(ok); return b > a ? [v[a], v[b], v[b] - v[a]] : null; };
+        // opis: zmiana od pierwszego do ostatniego roku ORAZ od szczytu — sama zmiana „od–do” myli, gdy marża rosła, a potem kilka lat spada (GOOGL: FCF 16,7 → 18,2 %, szczyt 26 % w 2021)
         const opis = S.map((x) => {
             const z = zmiana(x.v);
             if (!z) return "";
             const pp = z[2] * 100, znak = Math.abs(pp) < 1 ? "stabilna" : pp > 0 ? "rośnie" : "spada";
-            return `<li><b>${esc(x.n)}</b>: ${pct(z[0], 1, false)} → ${pct(z[1], 1, false)} (${pp >= 0 ? "+" : ""}${num(pp, 1)} pkt proc.) — <span class="${pp < -1 ? "minus" : pp > 1 ? "plus" : "mut"}">${znak}</span></li>`;
+            const ost = x.v.length - 1 - [...x.v].reverse().findIndex(ok);
+            let szczyt = -1;
+            x.v.forEach((v, i) => { if (ok(v) && (szczyt < 0 || v > x.v[szczyt])) szczyt = i; });
+            const odSzczytu = (x.v[ost] - x.v[szczyt]) * 100;
+            const spadaOdSzczytu = szczyt < ost - 1 && odSzczytu < -3;
+            const dop = spadaOdSzczytu ? ` · <span class="minus">ale od szczytu ${pct(x.v[szczyt], 1, false)} (${esc(et[szczyt])}) spadła o ${num(-odSzczytu, 1)} pkt proc. — od ${ost - szczyt} lat w dół</span>` : "";
+            const klasa = spadaOdSzczytu ? "mut" : pp < -1 ? "minus" : pp > 1 ? "plus" : "mut";
+            return `<li><b>${esc(x.n)}</b>: ${pct(z[0], 1, false)} → ${pct(z[1], 1, false)} (${pp >= 0 ? "+" : ""}${num(pp, 1)} pkt proc.) — <span class="${klasa}">${znak} w całym okresie</span>${dop}</li>`;
         }).join("");
         return `<h3 style="margin-top:16px">Marże — czy rosną, czy spadają?</h3>
           <p class="mut male">Rosnące przychody przy rosnącej lub stabilnej marży i małym długu to najlepszy sygnał wzrostu: firma zarabia więcej na każdej sprzedanej złotówce (przewaga nad konkurencją). Spadająca marża przy rosnących przychodach oznacza, że wzrost jest „kupowany” — sprawdź dlaczego. Sama wizualizacja, bez progów i punktów.</p>
