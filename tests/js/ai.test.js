@@ -233,6 +233,9 @@ test("analiza miękka aktualna: krótki prompt tylko „co widzi rynek”, odpow
 test("co widzi rynek: powody wzrostu, cel rynku i terminy do sprawdzenia", () => {
     const rz = { r6: 1, r1: 1.2, werdykt: "odrzuc", slabe: [] };
     const p = AI.promptKurs("X.", rz);
+    assert.match(p, /"glowny_powod"/); assert.match(p, /"kluczowe_zrodla"/); assert.match(p, /wczesna = rynek dopiero/);
+    const ng = AI.normalizuj({ kurs_vs_fundamenty: { co_widzi_rynek: "x", glowny_powod: { powod: "FDA zatwierdziła lek", data: "2026-11-01", zrodlo: "https://fda.gov/x", ile_tlumaczy: "większość" }, kluczowe_zrodla: [{ tytul: "Komunikat", data: "2026-11-01", link: "https://a.b/c", co_wazne: "decyzja" }] } }).kurs[0];
+    assert.equal(ng.glowny.powod, "FDA zatwierdziła lek"); assert.equal(ng.kluczowe[0].link, "https://a.b/c");
     assert.match(p, /"powody_wzrostu"/); assert.match(p, /"cel_rynku"/); assert.match(p, /"kiedy_sprawdzic"/);
     const n = AI.normalizuj({ kurs_vs_fundamenty: { co_widzi_rynek: "x", powody_wzrostu: [{ powod: "Kontrakt", data: "2026-10-01", wplyw: "duży", widac_w_wynikach: "nie" }, "Sentyment"],
         cel_rynku: { srednia: "120,5", niska: 90, wysoka: 150, waluta: "pln", liczba_analitykow: 8 },

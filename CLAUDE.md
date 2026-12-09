@@ -300,6 +300,9 @@ Normalized kurs item: `kat` (potwierdzony = model says so AND an http link), `fu
 `potencjal`, `miejsce`, `terminy[].binarne`; `kursKarty(l, esc, zrodla, kurs, dzis, ruch)` shows the catalyst banner, „Faza i scenariusze” (AI vs our
 phase), „Ryzyka końca ruchu” (AI numbers vs ours, ⚠ when > 5 % / 2 pp apart); `kursSkrot` adds potencjal (median), kat, obserwuj count. The card shows
 kurs answers even without a soft analysis.
+Clearer „Co widzi rynek” (user, Dec 2026: „nie widzę jasnej analizy … nie wyjaśnia fazy … kluczowe odniesienia są pomijane”): the kurs part also asks `glowny_powod`
+{powod, data, zrodlo, ile_tlumaczy} and `kluczowe_zrodla` [{tytul, data, link, co_wazne}] and DEFINES the phases (wczesna / środkowa / późna) and demands 2–3 facts in `faza.uzasadnienie`
+→ `x.glowny`, `x.kluczowe`; the top-10 cell is `rynekKomorka` in przeglad-widok.js (labelled lines: Co pcha cenę, Katalizator, Charakter, Faza (AI) + twarde dane, Wyniki już to pokazują?, Sentyment, Cel, Termin, Ocena; details „Inne powody” / „Kluczowe odniesienia”). Old answers without the new fields still render (first `powody` item). Re-ask the list prompt to get them.
 
 ## Reverted AI extras (user, Dec 2026)
 

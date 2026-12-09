@@ -595,3 +595,7 @@ svg.wyk .punkt-t { fill: var(--tekst); font-weight: 600; }
 
 /* reset aplikacji w oknie ⇅ */
 dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(--strata, #b3261e); }
+.rynek-ai .rynek-lista { list-style: none; margin: 0; padding: 0; }
+.rynek-ai .rynek-lista li { margin: 0 0 3px; }
+.rynek-ai details { margin-top: 4px; }
+.rynek-ai details ul { margin: 2px 0 0 16px; padding: 0; }
