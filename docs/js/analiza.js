@@ -588,6 +588,21 @@
              <details class="tabela"><summary>Tabela zwrotu z zysków (10 lat)</summary><div id="w-tabela"></div></details>`);
     }
     // kurs (koniec miesiąca, 5 lat) i uczciwa wartość = zysk netto 12 m (bez jednorazowych zysków ponad EBIT) na akcję × wzrost × 100; akcje z roku obrotowego (hist.y[8]) albo dzisiejsze
+    // wygładzenie szeregu uczciwej wartości z przeszłości (patrz rysujWycene): Gauss w logarytmach + płynne dojście do wartości „dziś”
+    function kanalWygladz(v, dzis, sigma = 3, blend = 12) {
+        const n = v.length;
+        if (!n) return [];
+        const lg = v.map(Math.log), out = lg.map((_, i) => {
+            let sw = 0, sv = 0;
+            for (let j = Math.max(0, i - 3 * sigma); j <= Math.min(n - 1, i + 3 * sigma); j++) { const wj = Math.exp(-((j - i) ** 2) / (2 * sigma * sigma)); sw += wj; sv += wj * lg[j]; }
+            return sv / sw;
+        });
+        if (dzis > 0) {
+            const luka = Math.log(dzis) - out[n - 1], b = Math.min(blend, n);
+            for (let i = n - b; i < n; i++) { const t = (i - (n - b) + 1) / (b + 1), sm = t * t * (3 - 2 * t); out[i] += luka * sm; }
+        }
+        return out.map(Math.exp);
+    }
     function kanalHistoria(g) {
         const c = K.ceny || {}, h = K.hist || {}, q = (h.q || []).filter((x) => x && ok(x[2])), y = (h.y || []).filter((x) => x && ok(x[8]));
         const akcjeDzis = ok(K.m.mcap) && ok(K.m.price) && K.m.price > 0 ? K.m.mcap / K.m.price : null;
@@ -642,7 +657,10 @@
             // liczonym z ówczesnego zysku netto z 12 miesięcy na akcję × dzisiejsze założenie wzrostu; od „dziś” — z prognozy, 5 lat do przodu
             const hist = kanalHistoria(w.wzrost), np = hist.length;
             const mies_ = Array.from({ length: np + 61 }, (_, i) => i - np);
-            const wart = mies_.map((i) => i < 0 ? hist[np + i].w : k.wartosc * Math.pow(1 + w.wzrost, i / 12));
+            // uczciwa wartość z historii skacze (zysk z 12 mies. zmienia się co kwartał, liczba akcji co rok) — wygładzamy ją jako interpolację:
+            // średnia ważona (Gauss, σ = 3 mies.) w skali logarytmicznej, a ostatnie 12 miesięcy łagodnie (smoothstep) schodzi do dzisiejszej wartości kanału
+            const wyg = kanalWygladz(hist.map((r) => r.w), k.wartosc);
+            const wart = mies_.map((i) => i < 0 ? wyg[np + i] : k.wartosc * Math.pow(1 + w.wzrost, i / 12));
             const kurs = mies_.map((i) => i < 0 ? hist[np + i].c : i === 0 ? s.p : null);
             const etx = (i) => i === 0 ? "dziś" : i < 0 ? hist[np + i].m : "+" + (i / 12).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + " r.";
             const ticks = [...new Set([0, np > 24 ? Math.round(np / 2) : null, np, np + 24, np + 60].filter((x) => x !== null && x <= np + 60))];
@@ -656,7 +674,7 @@
                     poziomy: [{ v: s.p, nazwa: "" }],
                     punkty: k.lata_dol > 0 && k.lata_dol <= 5 ? [{ i: np + Math.round(k.lata_dol * 12), v: s.p, tekst: `po ${num(k.lata_dol, 1)} r.` }] : [],
                     fmt: (x) => cena(x, WAL), tytul: "Kurs akcji w kanale wartości", log: Math.max(...wart) / Math.min(...wart.concat(kurs.filter(ok))) > 8 })
-                + (np ? przyp("Jak liczony jest kanał przed „dziś”", `Do „dziś”: kanał z zysku netto z 12 miesięcy na akcję w danym miesiącu (gdy wyższy niż EBIT — EBIT po podatku, jak w domyślnej prognozie) × dzisiejsze założenie wzrostu (${num(w.wzrost * 100, 1)}%); od „dziś”: z prognozy zysku. Skok w punkcie „dziś” = różnica między zyskiem z ostatnich 12 miesięcy a prognozą na rok do przodu.`) : "")
+                + (np ? przyp("Jak liczony jest kanał przed „dziś”", `Do „dziś”: kanał z zysku netto z 12 miesięcy na akcję w danym miesiącu (gdy wyższy niż EBIT — EBIT po podatku, jak w domyślnej prognozie) × dzisiejsze założenie wzrostu (${num(w.wzrost * 100, 1)}%); od „dziś”: z prognozy zysku. Linia uczciwej wartości jest wygładzona (średnia ważona w skali logarytmicznej, ostatni rok łagodnie dochodzi do dzisiejszej wartości z prognozy), żeby kwartalne skoki zysku nie robiły schodków.`) : "")
                 + `<p class="male">Uczciwa wartość dziś: <b>${cena(k.wartosc, WAL)}</b> (kanał ${cena(k.dol, WAL)} – ${cena(k.gora, WAL)}); za 5 lat ${cena(wart[wart.length - 1], WAL)}, dół kanału ${cena(wart[wart.length - 1] * 0.7, WAL)} = ${pct(wart[wart.length - 1] * 0.7 / s.p - 1, 0)} od dzisiejszej ceny. ${k.lata_dol === 0 ? "Dzisiejsza cena jest <b>poniżej dołu kanału</b> — nawet przy najgorszym sentymencie wartość jest wyższa." : `Dół kanału przebija dzisiejszą cenę po <b>${num(k.lata_dol, 1)} roku</b> — wtedy nawet przy najgorszym sentymencie bylibyśmy na plusie.`}</p>`;
         } else $("w-kanal").innerHTML = '<p class="mut">Kanał wymaga dodatniego wzrostu.</p>';
         krok7Wycena(w);
