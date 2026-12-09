@@ -39,7 +39,9 @@ test("raport z AI liczy metodę tak samo jak nasze dane (te same liczby → te s
         assert.deepEqual(o.skaner.map((c) => c.s), py.skaner.map((c) => c.s), t + " skaner");
         o.skaner.slice(0, 3).forEach((c, i) => { if (c.v != null) assert.ok(Math.abs(c.v - py.skaner[i].v) < 1e-4, `${t} ${c.k} ${c.v} vs ${py.skaner[i].v}`); });
         assert.deepEqual(o.historia.slice(0, 3).map((c) => c.s), py.historia.slice(0, 3).map((c) => c.s), t + " historia");
-        assert.deepEqual(o.sprawozdania.kontrole.map((c) => c.s), py.sprawozdania.kontrole.map((c) => c.s), t + " sprawozdania");
+        // kontrole liczone z hist (7 z książki + zysk / FCF z 5 lat, marże, należności) muszą się zgadzać; SBC, pokrycie odsetek, dług krótki i przejęcia
+        // biorą liczby z m (SEC), których raport z AI nie ma — tam wynik może się różnić
+        assert.deepEqual(o.sprawozdania.kontrole.slice(0, 12).map((c) => c.s), py.sprawozdania.kontrole.slice(0, 12).map((c) => c.s), t + " sprawozdania");
         assert.equal(o.sprzedaz[0].s, py.sprzedaz[0].s, t + " nie_dowozi");
         assert.equal(o.wycena.etykieta, py.wycena.etykieta, t + " wycena");
         n++;

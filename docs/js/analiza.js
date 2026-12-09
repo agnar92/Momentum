@@ -115,6 +115,50 @@
     }
 
     // ---------- 3. Sprawozdania finansowe (rozdział „Jak czytać raporty finansowe”) ----------
+    // kolejne kontrole kroku 3 (użytkownik, grudzień 2026: „wszystko jakie są istotne do oceny firmy … która będzie zarabiać jeszcze przez lata i rosnąć … jako punkty”):
+    // grupy po sensie ekonomicznym; progi nasze (książka ich nie podaje), każda kontrola to punkt w „Warunki”
+    function dalszeKontrole(C) {
+        const lata = (c) => Array.isArray(c.v) && c.v[1] ? `${c.v[0]} z ${c.v[1]} lat` : "–";
+        const p1 = (c) => ok(c.v) ? pct(c.v, 1, false) : "–";
+        const g = (tytul, wiersze) => {
+            const h = wiersze.filter(([c]) => c).map(([c, w, op]) => check(c, w(c), (c.o ? esc(c.o) + " · " : "") + op)).join("");
+            return h ? `<h3 style="margin-top:16px">${tytul}</h3>${h}` : "";
+        };
+        return g("Stabilność zysków i rentowność — czy firma zarabia regularnie?", [
+            [C.zysk_lata, lata, "w ilu z 5 ostatnich lat zysk netto był dodatni; strata w którymkolwiek roku to sygnał do wyjaśnienia (np. jednorazowe zdarzenie czy cykl)"],
+            [C.fcf_lata, lata, "w ilu z 5 lat firma zostawiała po inwestycjach wolną gotówkę"],
+            [C.marza_netto, p1, "ile z każdej złotówki przychodów zostaje akcjonariuszom; wysoka i stabilna marża zwykle oznacza przewagę nad konkurencją (nasz próg 10%)"],
+            [C.marza_fcf, p1, "ile z przychodów zamienia się w wolną gotówkę; to ona finansuje wzrost, dywidendy i skup (nasz próg 10%)"],
+        ]) + g("Jakość zysku i kapitał obrotowy", [
+            [C.naleznosci, (c) => ok(c.v) ? `${c.v >= 0 ? "+" : ""}${num(c.v * 100, 1)} pkt proc.` : "–", "gdy należności rosną szybciej niż przychody, część sprzedaży może być „na kredyt” i nie zamieniać się w gotówkę (próg: do +5 pkt proc. rocznie)"],
+            [C.sbc, p1, "wynagrodzenie akcjami to prawdziwy koszt (rozwadnia akcjonariuszy), którego nie widać w FCF (próg 5% przychodów)"],
+            [C.przejecia, p1, "wzrost z przejęć bywa droższy i mniej trwały niż organiczny; sprawdź w raporcie, czy przejęcia sfinansowano długiem (s. 260)"],
+        ]) + g("Zadłużenie — czy firma udźwignie dług?", [
+            [C.pokrycie_odsetek, (c) => ok(c.v) ? (c.v >= 50 ? "brak odsetek" : num(c.v, 1) + "×") : "–", "ile razy zysk operacyjny pokrywa odsetki; poniżej 3× spółka jest wrażliwa na gorszy rok lub wyższe stopy"],
+            [C.dlug_netto_ebit, (c) => ok(c.v) ? (c.v === 0 ? "gotówka netto" : num(c.v, 1) + " lat") : "–", "po ilu latach zysku operacyjnego spłaciłaby dług po odjęciu gotówki (próg 3 lata, powyżej 5 ryzykowne)"],
+            [C.dlug_krotki, p1, "jaka część długu wymaga spłaty lub refinansowania w ciągu roku; wysoki udział to ryzyko przy droższym kredycie"],
+        ]);
+    }
+    // marże z lat (użytkownik, grudzień 2026: „wykres marż, czy rosną, czy nie spadają … rosnące przychody i marże + mały dług = dobra spółka”):
+    // sama wizualizacja — bez progów i punktów; zmiana liczona od pierwszego do ostatniego roku z danymi
+    function marzeHTML(L, et) {
+        const m = (k) => L.map((r) => ok(r[k]) && r.przychody > 0 ? r[k] / r.przychody : null);
+        const S = [["EBIT (zysk operacyjny)", "ebit", "var(--s1)", false], ["zysk netto", "zysk", "var(--s2)", true], ["wolna gotówka (FCF)", "fcf", "var(--dobry)", false]]
+            .map(([n, k, kol, przer]) => ({ n, v: m(k), kolor: kol, przer })).filter((x) => x.v.filter(ok).length >= 3);
+        if (!S.length) return "";
+        const zmiana = (v) => { const a = v.findIndex(ok), b = v.length - 1 - [...v].reverse().findIndex(ok); return b > a ? [v[a], v[b], v[b] - v[a]] : null; };
+        const opis = S.map((x) => {
+            const z = zmiana(x.v);
+            if (!z) return "";
+            const pp = z[2] * 100, znak = Math.abs(pp) < 1 ? "stabilna" : pp > 0 ? "rośnie" : "spada";
+            return `<li><b>${esc(x.n)}</b>: ${pct(z[0], 1, false)} → ${pct(z[1], 1, false)} (${pp >= 0 ? "+" : ""}${num(pp, 1)} pkt proc.) — <span class="${pp < -1 ? "minus" : pp > 1 ? "plus" : "mut"}">${znak}</span></li>`;
+        }).join("");
+        return `<h3 style="margin-top:16px">Marże — czy rosną, czy spadają?</h3>
+          <p class="mut male">Rosnące przychody przy rosnącej lub stabilnej marży i małym długu to najlepszy sygnał wzrostu: firma zarabia więcej na każdej sprzedanej złotówce (przewaga nad konkurencją). Spadająca marża przy rosnących przychodach oznacza, że wzrost jest „kupowany” — sprawdź dlaczego. Sama wizualizacja, bez progów i punktów.</p>
+          <div class="legenda">${S.map((x) => `<span${x.przer ? ' class="przer"' : ""} style="--k:${x.kolor}">${esc(x.n)}</span>`).join("")}</div>
+          ${WY.linia({ x: et, xTicks: L.map((_, i) => i), serie: S.map((x) => ({ v: x.v, kolor: x.kolor, nazwa: x.n, przer: x.przer })), fmt: (v) => pct(v, 0, false), wys: 220, tytul: "Marże: EBIT, netto i FCF (% przychodów)" })}
+          <ul class="male">${opis}</ul>`;
+    }
     function krokFin() {
         const S = O.sprawozdania;
         if (!S) return "";
@@ -189,7 +233,9 @@
              ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
              ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
-             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze.")}
+             ${marzeHTML(L, et)}
+             ${dalszeKontrole(C)}
+             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0, „nie dotyczy” = 1.")}
              ${tab}`);
     }
 
@@ -231,8 +277,8 @@
         const ruch = M.ruchHTML(O.ruch), odp = AI.sentymentHTML(sl, esc) + (kl.length ? kursAIHTML({ kurs: kl }, zrodla) : "");
         if (!ruch && !rz && !odp) return '<div id="kmom"></div>';
         return `<section class="karta krok krok-poza" id="kmom">
-          <div class="krok-nag"><span class="nr">M</span><h2>Poza metodą z książki — Twoja strategia momentum</h2></div>
-          <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. To nie jest część metody z książki: nie zmienia werdyktu, wyceny, oceny miękkiej ani kroków 1–8.</div>
+          <div class="krok-nag"><span class="nr">M</span><h2>Ruch kursu, katalizator i nastroje</h2></div>
+          <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. Szczegóły do pytań „katalizator”, „nastroje” i „skok” z kroku 5 (Twoje ✓ przy nich liczy się do oceny miękkiej). Nie zmienia werdyktu metody ani wyceny.</div>
           ${ruch}${kursRozjazdHTML()}${odp}
           ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
         </section>`;
@@ -299,6 +345,12 @@
             ["powtarzalne", "Przychody powtarzalne", "Np. model „żyletki i ostrza”: materiały zużywalne, serwis, abonamenty — więcej klientów = więcej stałych przychodów."],
             ["fosa", "Przewaga konkurencyjna (fosa)", "Wyłączność, efekt sieciowy, marka, koszty zmiany dostawcy — coś, czego konkurencja nie skopiuje."],
             ["pole", "Duże pole do rozwoju", "Nowi klienci, produkty i rynki przed spółką na lata."],
+        ]],
+        ["Pozycja, katalizator i nastroje (poza książką — Twoje ✓ liczy się do oceny)", [
+            ["konkurencja", "Pozycja wobec konkurencji", "Wyprzedza głównych rywali (technologia, produkt, udział, kluczowi partnerzy) albo ma wyraźnie lepszą pozycję."],
+            ["katalizator", "Katalizator, który niesie spółkę", "Konkretne, potwierdzone zdarzenie (lek, produkt, kontrakt, zatwierdzenie), które może zmienić skalę biznesu."],
+            ["nastroje", "Nastroje i odbiór firmy", "Rynek, analitycy, media i klienci oceniają spółkę pozytywnie, i opiera się to na faktach."],
+            ["skok", "Wyjaśnienie ruchu kursu", "Znaczący ruch kursu ma pokrycie w potwierdzonych faktach, a fundamenty to potwierdzają lub potwierdzą."],
         ]],
         ["Zrozumienie i zarząd", [
             ["model", "Rozumiem, na czym spółka zarabia", "Potrafię w 2–3 zdaniach opisać model biznesowy i rdzeń wyników."],
@@ -1002,7 +1054,7 @@
             krotka: brak.length ? `poza moją krótką listą (brakuje: ${brak.map((x) => x.n.toLowerCase()).join("; ")})` : "na mojej krótkiej liście",
             wycena: { cz: w.cz, stosunek: w.stosunek, etykieta: w.etykieta ? WYCENA[w.etykieta].t.toLowerCase() : "", wzrost: sw.wzrost, zr: sw.zr, gzr: sw.gzr } });
     }
-    const promptKarty = () => AI.prompt(opisSpolki(), null, flagiTwarde(), raportDlaAI(), new Date().toISOString().slice(0, 10));
+    const promptKarty = () => AI.prompt(opisSpolki(), AI.rozjazd(O, true), flagiTwarde(), raportDlaAI(), new Date().toISOString().slice(0, 10));
     function podsumowanieHTML() {
         const a = AI.dane(moje()), h = a ? AI.podsumowanieHTML(a, esc) : "";
         return `<section class="karta pods-karta" id="pods"><h2>Podsumowanie AI — pełna analiza spółki</h2>

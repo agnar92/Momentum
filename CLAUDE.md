@@ -346,6 +346,28 @@ ends with `AI.ZASADY_JSON` (copies in przeglad.js / raport.js) = one ```json cod
 mistakes listed (no trailing comma, straight quotes, null, plain numbers, ISO 8601 dates); reading is tolerant anyway: `oczysc` / `znajdzJSON` drop a
 trailing comma before } / ] outside strings (`bezPrzecinkow`).
 
+## Pełna analiza spółki: 4 pytania uzupełniające (user, Dec 2026)
+
+User: „pełen obraz … analizy twarde i miękkie z nastrojów i odbioru firmy oraz pozycji względem konkurencji … AMD kontra Intel … Moderna, nowa Okta —
+coś musi być, że cena nagle rośnie”. Choices: ONE analysis (not a separate momentum section), points only after the user's ✓. `AI.PYT_RYNEK` =
+konkurencja, katalizator, nastroje, skok (`PYT_AI` = `PYT_KSIAZKA` (10) + `PYT_RYNEK` (4)); all four in `RECZNE` (AI never auto-accepts, not even a sure „nie”);
+`AI.punkty` max 16 (14 + ROIC / ROE). The card prompt gets `rz = AI.rozjazd(O, true)` so the details (`sentyment`, `kurs_vs_fundamenty`) are always asked as
+evidence for those questions (section „Szczegóły do pytań …”); card section `#kmom` renamed „Ruch kursu, katalizator i nastroje”. Still never the verdict or the order of the book method.
+
+## Dalsze kontrole sprawozdań (user, Dec 2026)
+
+User: „wszystko jakie są istotne do oceny firmy … która będzie zarabiać jeszcze przez lata i rosnąć … nie pytaj mnie konkretnie … jako punkty”. `sprawozdania()` (Python =
+`SILNIK.sprawozdania`) has 10 more checks after the 7 (so `fz` indexes 0–6 stay): zysk_lata, fcf_lata (5 of 5 ok, 4 czesc), marza_netto, marza_fcf (≥ 10 % / 5 %),
+naleznosci (receivables minus revenue growth, ≤ 5 / 10 pp), sbc (≤ 5 / 10 % of revenue, hist.y[4]), pokrycie_odsetek (m.interest_coverage, 50 = no interest, ≥ 8 / 3),
+dlug_netto_ebit (hist.q cash / debt ÷ EBIT TTM, ≤ 3 / 5 years, net cash = ok), dlug_krotki (m.dlug_krotki ≤ 25 / 50 %), przejecia (m.przejecia_3l ≤ 10 / 25 %).
+All thresholds OURS (constants at the top of metoda.py); financial sector „nd” for margin FCF / receivables / interest / net debt / short debt; missing data „brak” (0),
+„nd” 1 point; `M.punkty` counts `fz.slice(0, 17)`, `PUNKTY_MAX` 28 (list rows have 17 `fz`). UI `dalszeKontrole(C)` in step 3; new non-ok checks go to the AI flags
+(`flagiTwarde`). Not yet available (needs new SEC / biznesradar fields and a „Dane spółek” run): gross margin, SG&A and R&D ÷ revenue, inventory vs sales check
+(only `m.zapasy_*` exist), goodwill share of assets. Never the verdict.
+Margin chart (user, Dec 2026: „wykres marż, czy rosną, czy nie spadają … dodaj tylko wizualizację”; Apple / Microsoft profile = revenue up almost every year +
+stable or rising EBIT margin + high FCF margin + no dilution + small debt): `marzeHTML(L, et)` in step 3 = EBIT / net / FCF margin lines over the years with
+first → last change in pp (rośnie / stabilna / spada); VISUALISATION ONLY — no thresholds, no points. The rest of the „compounder” profile is left to the soft analysis (user's decision); no „kompounder” marker.
+
 ## Next work (`PLAN.md`)
 
 User, Dec 2026: core = the book method for long-term stable stocks; plus a SATELLITE of 1–3 momentum stocks with a confirmed catalyst (Moderna-like),

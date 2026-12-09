@@ -12,6 +12,9 @@
     const LATA = 5, REGULARNY = 4, LATA_PO_STRACIE = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
     const WZROST_MAX = 0.30, SKUP_TOLERANCJA = 0.01, LATA_WYPRZEDZENIA = 3, PODATEK = { GPW: 0.19, USA: 0.21 };
     const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8], ROCE_MIN = 0.25;
+    // kolejne kontrole sprawozdań — progi nasze (jak w metoda.py)
+    const ZYSKOWNE_LATA = [5, 4], MARZA_NETTO_FCF = [0.10, 0.05], NALEZNOSCI_PP = [0.05, 0.10], SBC_PRZYCH = [0.05, 0.10], POKRYCIE_ODSETEK = [8.0, 3.0],
+        DLUG_NETTO_EBIT = [3.0, 5.0], DLUG_KROTKI = [0.25, 0.50], PRZEJECIA_PRZYCH = [0.10, 0.25];
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
 
     const jest = (x) => x !== null && x !== undefined;
@@ -122,6 +125,56 @@
         }
         let st7 = !jest(roce) ? "brak" : roce >= ROCE_MIN ? "ok" : "nie";
         if (finansowa(karta)) { st7 = "nd"; op7 = "nie dotyczy spółek finansowych — kapitał zaangażowany banku i ubezpieczyciela to depozyty i rezerwy"; }
+        // kolejne kontrole (nasze progi; brak danych = „brak”, spółki finansowe „nd” tam, gdzie wskaźnik nic nie mówi) — lustro metoda.py
+        const wyzej = (v, p) => !jest(v) ? "brak" : v >= p[0] ? "ok" : v >= p[1] ? "czesc" : "nie";
+        const nizej = (v, p) => !jest(v) ? "brak" : v <= p[0] ? "ok" : v <= p[1] ? "czesc" : "nie";
+        const finNd = finansowa(karta), ndTxt = "nie dotyczy spółek finansowych";
+        const zl = os.map((r) => r.zysk).filter(jest), fl = os.map((r) => r.fcf).filter(jest);
+        const lataDodatnie = (w) => { if (w.length < 3) return ["brak", null]; const n = w.filter((v) => v > 0).length; return [n >= ZYSKOWNE_LATA[0] ? "ok" : n >= ZYSKOWNE_LATA[1] ? "czesc" : "nie", [n, w.length]]; };
+        const [st8, v8] = lataDodatnie(zl);
+        let [st9, v9] = lataDodatnie(fl);
+        if (finNd) { st9 = "nd"; v9 = null; }
+        const marza = (k) => { const w = os.filter((r) => jest(r[k]) && r.przychody).map((r) => [r[k], r.przychody]); return w.length >= 3 ? suma(w.map((x) => x[0])) / suma(w.map((x) => x[1])) : null; };
+        const mn = marza("zysk"), mf = marza("fcf");
+        const st10 = wyzej(mn, MARZA_NETTO_FCF);
+        let st11 = wyzej(mf, MARZA_NETTO_FCF);
+        if (finNd) st11 = "nd";
+        let nalPp = null, op12 = null;
+        const zNal = lata.map((r, i) => [i, r]).filter(([, r]) => r.naleznosci && r.naleznosci > 0 && r.przychody && r.przychody > 0);
+        if (zNal.length >= 2) {
+            const [i0, a] = zNal[zNal.length < 4 ? 0 : zNal.length - 4], [i1, b] = ost(zNal), n = i1 - i0;
+            if (n >= 3) {
+                nalPp = (b.naleznosci / a.naleznosci) ** (1 / n) - (b.przychody / a.przychody) ** (1 / n);
+                op12 = `należności ${a.rok.slice(0, 4)}→${b.rok.slice(0, 4)} vs przychody, różnica tempa w pkt proc. rocznie`;
+            }
+        }
+        let st12 = nizej(nalPp, NALEZNOSCI_PP);
+        if (finNd) st12 = "nd";
+        const ySbc = (hist.y || []).filter((r) => r && r[1]).map((r) => [kol(r, 4), r[1]]);
+        const sbcO = (() => { for (let i = ySbc.length - 1; i >= 0; i--) if (jest(ySbc[i][0]) && ySbc[i][1]) return ySbc[i][0] / ySbc[i][1]; return null; })();
+        const st13 = !jest(sbcO) ? "nd" : nizej(sbcO, SBC_PRZYCH);
+        const pok = nz(m.interest_coverage);
+        let st14 = wyzej(pok, POKRYCIE_ODSETEK);
+        if (finNd) st14 = "nd";
+        const qs = [...(hist.q || [])].filter((r) => r && r[0]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+        let dn = null, ebitT = null, st15, v15 = null, op15 = null;
+        if (qs.length && qs[qs.length - 1].length > 5 && jest(qs[qs.length - 1][4]) && jest(qs[qs.length - 1][5])) {
+            const lq = qs[qs.length - 1];
+            dn = lq[5] - lq[4];
+            ebitT = lq.length > 6 ? ttm(qs, qs.length - 1, 6) : null;
+            if (!jest(ebitT) && lata.length && jest(ost(lata).ebit)) ebitT = ost(lata).ebit;
+        }
+        if (!jest(dn)) st15 = "brak";
+        else if (dn <= 0) { st15 = "ok"; v15 = 0.0; op15 = "gotówka netto — gotówka większa niż dług"; }
+        else if (!jest(ebitT)) st15 = "brak";
+        else if (ebitT <= 0) { st15 = "nie"; op15 = "dług netto przy braku zysku operacyjnego"; }
+        else { v15 = dn / ebitT; st15 = nizej(v15, DLUG_NETTO_EBIT); }
+        if (finNd) { st15 = "nd"; v15 = null; }
+        const dkKr = nz(m.dlug_krotki);
+        let st16 = !jest(dkKr) ? "nd" : nizej(dkKr, DLUG_KROTKI);
+        if (finNd) st16 = "nd";
+        const pj = nz(m.przejecia_3l);
+        const st17 = !jest(pj) ? "nd" : nizej(pj, PRZEJECIA_PRZYCH);
         const kontrole = [
             chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
             chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], ujemne ? `ujemne CFO w ${ujemne} z ${os.length} lat` : null),
@@ -131,6 +184,16 @@
                 st5 === "nd" ? "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" : null),
             chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
             chk("roce", "ROCE co najmniej 25% (zwrot z zaangażowanego kapitału)", st7, roce, op7),
+            chk("zysk_lata", "Zysk netto dodatni w każdym z ostatnich 5 lat", st8, v8, null),
+            chk("fcf_lata", "Wolne przepływy (FCF) dodatnie w każdym z ostatnich 5 lat", st9, v9, st9 === "nd" ? ndTxt : null),
+            chk("marza_netto", "Marża netto (zysk ÷ przychody, 5 lat) co najmniej 10%", st10, mn, null),
+            chk("marza_fcf", "Marża FCF (wolna gotówka ÷ przychody, 5 lat) co najmniej 10%", st11, mf, st11 === "nd" ? ndTxt : null),
+            chk("naleznosci", "Należności nie rosną szybciej niż przychody", st12, nalPp, st12 === "nd" ? ndTxt : op12),
+            chk("sbc", "Koszt programów akcyjnych (SBC) do 5% przychodów", st13, sbcO, st13 === "nd" ? "spółka nie raportuje kosztu programów akcyjnych" : null),
+            chk("pokrycie_odsetek", "Zysk operacyjny pokrywa odsetki co najmniej 8×", st14, pok, st14 === "nd" ? ndTxt : (jest(pok) && pok >= 50 ? "brak odsetek do zapłaty" : null)),
+            chk("dlug_netto_ebit", "Dług netto ÷ EBIT do 3 lat zysku operacyjnego", st15, v15, st15 === "nd" ? ndTxt : op15),
+            chk("dlug_krotki", "Dług wymagalny w ciągu roku do 25% całego długu", st16, dkKr, finNd ? ndTxt : st16 === "nd" ? "brak długu" : null),
+            chk("przejecia", "Przejęcia z 3 lat do 10% przychodów (wzrost organiczny)", st17, pj, st17 === "nd" ? "brak przejęć w danych" : null),
         ];
         return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
     }

@@ -53,9 +53,11 @@ test("punkty: ✓ = 1, ◐ = ½, ✕ = 0, sygnał sprzedaży odejmuje punkt", ()
     const r = { wd: "spelnia", sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "czesc"], wr: [1, 2, 3, 4, 5, 6],
         fz: ["ok", "nie", "czesc", "ok", "ok", "ok", "nie"], sp: 1, et: "atrakcyjnie" };
     assert.strictEqual(M.punkty(r), 4 + 3.5 + 1 + 4.5 + 1);
-    assert.strictEqual(M.punkty({ ...r, sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "ok"], fz: Array(7).fill("ok"), sp: 0 }), M.PUNKTY_MAX);
+    assert.strictEqual(M.punkty({ ...r, sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "ok"], fz: Array(17).fill("ok"), sp: 0 }), M.PUNKTY_MAX);
     assert.strictEqual(M.punkty({ ...r, fz: [...r.fz.slice(0, 6), "ok"] }), 4 + 3.5 + 1 + 5.5 + 1);   // ROCE ≥ 25% = punkt
-    assert.strictEqual(M.PUNKTY_MAX, 18);
+    assert.strictEqual(M.PUNKTY_MAX, 28);
+    // dalsze kontrole sprawozdań (indeksy 7–16) też są po punkcie; „brak” = 0, „nd” = 1
+    assert.strictEqual(M.punkty({ ...r, fz: [...r.fz, "ok", "czesc", "nie", "brak", "nd"] }), 4 + 3.5 + 1 + 4.5 + 1 + 1 + 0.5 + 0 + 0 + 1);
 });
 
 test("ruch kursu: znaczniki fazy i fundamentów, blok z sygnałami późnej fazy", () => {

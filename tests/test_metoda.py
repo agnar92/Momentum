@@ -307,3 +307,21 @@ def test_roce_punkt_w_sprawozdaniach():
     assert c["s"] == "ok" and abs(c["v"] - 60 / 150) < 1e-9
     k["sector"] = "Financial"
     assert {x["k"]: x for x in metoda.sprawozdania(k)["kontrole"]}["roce"]["s"] == "nd"
+
+
+def test_dalsze_kontrole_sprawozdan():
+    def rok(i, ni, fcf):
+        return [f"{2020 + i}-12-31", 1000, ni, fcf, 20, 150, None, None, 100]
+    karta = {"sector": "Technology", "m": {"interest_coverage": 50.0, "dlug_krotki": 0.1, "przejecia_3l": 0.3},
+             "hist": {"y": [rok(0, 100, 120), rok(1, 100, 120), rok(2, -5, 120), rok(3, 100, 120), rok(4, 120, 120), rok(5, 120, 120)],
+                      "q": [["2025-12-31", 300, 30, 30, 500, 100, 40], ["2026-03-31", 300, 30, 30, 500, 100, 40]]}}
+    k = {c["k"]: c for c in M.sprawozdania(karta)["kontrole"]}
+    assert len(k) == 17
+    assert k["zysk_lata"]["s"] == "czesc" and k["zysk_lata"]["v"] == [4, 5]
+    assert k["fcf_lata"]["s"] == "ok"
+    assert k["marza_fcf"]["s"] == "ok" and k["sbc"]["s"] == "ok"        # 120 ÷ 1000 = 12 %, SBC 2 %
+    assert k["pokrycie_odsetek"]["s"] == "ok" and k["dlug_netto_ebit"]["s"] == "ok"   # gotówka netto
+    assert k["przejecia"]["s"] == "nie"
+    karta["sector"] = "Financial"
+    k = {c["k"]: c for c in M.sprawozdania(karta)["kontrole"]}
+    assert k["pokrycie_odsetek"]["s"] == "nd" and k["marza_fcf"]["s"] == "nd" and k["zysk_lata"]["s"] != "nd"
