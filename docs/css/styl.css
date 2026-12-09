@@ -426,6 +426,8 @@ a:has(> .ryz-zn) { text-decoration: none; }
 .kurs-scen td.n, .kurs-scen th.n { text-align: right; white-space: nowrap; }
 .kurs-scen tr.rozne td { color: var(--zly); }
 .prz-lista-prompt { margin-top: 12px; }
+.mod-lista { display: inline-block; margin: 0 10px 4px 0; padding: 2px 8px; border: 1px solid var(--linia, #ccc); border-radius: 6px; }
+.mod-lista button { margin-left: 6px; font-size: 12px; }
 
 /* kopia danych / przenoszenie między urządzeniami (js/kopia.js) */
 dialog.kopia { max-width: 560px; width: calc(100% - 32px); border: 1px solid var(--linia); border-radius: 12px; background: var(--karta); color: var(--tekst); padding: 20px 22px; }

@@ -295,7 +295,7 @@ source link + date, otherwise „brak źródła”) and asks `katalizator` {co, 
 `liczby` (SMA10, shares now / a year ago, mcap — compared with ours), `faza`, `scenariusze` (12 m bull / base / bear, %, price), `potencjal` 1–5; our hard
 data go into the prompt (`AI.rozjazd` returns `ruch`, `AI.opisRuchu`). `AI.promptLista(spolki, rynek, dzis)` = ONE prompt for the whole top 10 (today's date,
 hard data per stock, `ranking` + `spolki` [{ticker, kurs_vs_fundamenty, sentyment}]); `AI.rozdzielListe(tekst, tickery)` splits the answer into per-stock
-kurs-only answers (rank → `kurs_vs_fundamenty.miejsce`) saved with `AI.dodajOdpowiedz` → `ai_kurs` (box under each top-10 table, `data-lista-*`).
+kurs-only answers (rank → `kurs_vs_fundamenty.miejsce`) saved with `AI.dodajOdpowiedz` → `ai_kurs` (box under each top-10 table, `data-lista-*`); user, Dec 2026: „Momentum nie pozwala usunąć analizy zbiorczej … chcę zamienić” → under the prompt `.mod-lista` lists the models stored in `ai_kurs` of the top 10, `data-lista-usun` removes that model's answer from every stock of the list (soft analysis on the card untouched); the same model name pasted again replaces it.
 Normalized kurs item: `kat` (potwierdzony = model says so AND an http link), `fund`, `ryzKonca`, `insiderzy`, `liczby` (+ akcje_rr), `faza`, `scen`,
 `potencjal`, `miejsce`, `terminy[].binarne`; `kursKarty(l, esc, zrodla, kurs, dzis, ruch)` shows the catalyst banner, „Faza i scenariusze” (AI vs our
 phase), „Ryzyka końca ruchu” (AI numbers vs ours, ⚠ when > 5 % / 2 pp apart); `kursSkrot` adds potencjal (median), kat, obserwuj count. The card shows
