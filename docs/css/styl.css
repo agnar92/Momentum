@@ -643,3 +643,5 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 }
 @media (max-width: 760px) and (prefers-reduced-motion: no-preference) { .tabbar a { transition: transform .12s ease, background-color .2s ease; } }
 .dodatki { display: inline-flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+#wiecej { margin: 10px auto; }
+#wiecej:not([hidden]) { display: block; }

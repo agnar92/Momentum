@@ -175,15 +175,19 @@
     }
 
     // dodatkowe filtry (zawężają listę z kafelka / listy rozwijanej, razem = AND)
-    const KEY_DOD = "fundamenta_filtr_dod", DODATKI = { smith: (r) => M.podwojenie(r, r.wdU) > 0, roce: (r) => r.rc === 1 };
+    const KEY_DOD = "fundamenta_filtr_dod", DODATKI = { smith: (r) => r.sm === 1, roce: (r) => r.rc === 1 };
     let dod = load(KEY_DOD, []);
     if (!Array.isArray(dod)) dod = [];
     const dodOk = (r) => dod.every((k) => !DODATKI[k] || DODATKI[k](r));
+    const LIMIT_WIERSZY = 150;
+    let limitWierszy = LIMIT_WIERSZY, ostatniKlucz = "";
     function render() {
         // wyszukiwanie szuka we WSZYSTKICH spółkach — kafelek, werdykt, sektor, indeks i „obserwowane” nie zawężają wyników (użytkownik, grudzień 2026:
         // „jak wpisuję MU, a mam krótką listę, to mi nie wyszukuje”)
         const q = $("q").value.trim().toLowerCase(), szukam = !!q;
         const wd = szukam ? "" : $("wd").value, sek = szukam ? "" : $("sektor").value, ind = szukam ? "" : $("ind").value, tylkoObs = !szukam && $("obs").checked;
+        const kluczFiltra = [q, wd, kafel, sek, ind, tylkoObs, dod.join(), sort.k, sort.d, rynek].join("|");
+        if (kluczFiltra !== ostatniKlucz) { ostatniKlucz = kluczFiltra; limitWierszy = LIMIT_WIERSZY; }
         let v = rows.filter((r) => (!q || (r.n + " " + r.t).toLowerCase().includes(q))
             && (!wd || (wd === "kafel" ? (KAFLE[kafel] ? KAFLE[kafel].f(r) : true) : wd === "krotka" ? r.kl : wd === "dobre" ? r.wdU !== "odrzuc" : r.wdU === wd))
             && (szukam || dodOk(r))
@@ -261,7 +265,10 @@
         $("ile").textContent = (szukam ? `Szukam „${$("q").value.trim()}” we wszystkich spółkach (filtry pominięte): ` : "") + (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         const wOpt = $("wd").selectedOptions[0];
         $("filtr-akt").textContent = "— teraz: " + (wOpt ? wOpt.textContent : "wszystkie") + (dod.length && !szukam ? " + " + dod.map((k) => ({ smith: "Smith", roce: "ROCE ≥ 25 % ×5" })[k]).join(" + ") : "") + (szukam ? " (wyszukiwanie pomija filtry)" : "");
-        $("lista").innerHTML = v.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
+        // długa lista (np. „Wszystkie spółki” = ~2000 wierszy) mrozi telefon — pokazujemy porcję, resztę na żądanie
+        const widoczne = v.slice(0, limitWierszy), wiecej = $("wiecej");
+        if (wiecej) { wiecej.hidden = v.length <= widoczne.length; wiecej.textContent = `Pokaż kolejne ${Math.min(LIMIT_WIERSZY, v.length - widoczne.length)} (jeszcze ${v.length - widoczne.length})`; }
+        $("lista").innerHTML = widoczne.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
         // kolejność spółek widocznych w tabelach (od góry) → strzałki ← → na karcie spółki
@@ -473,6 +480,7 @@
     $("filtry").addEventListener("toggle", () => save(KEY_PANEL, $("filtry").open));
     ["lejek", "lejek2"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
     $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });
+    $("wiecej").addEventListener("click", () => { limitWierszy += LIMIT_WIERSZY; render(); });
     $("wd").value = load(KEY_WD, "krotka");
     if (load(KEY_WD, "") === "podw") { $("wd").value = "krotka"; dod = ["smith"]; save(KEY_DOD, dod); }
     document.querySelectorAll("[data-dod]").forEach((c) => { c.checked = dod.includes(c.dataset.dod); c.addEventListener("input", () => { dod = [...document.querySelectorAll("[data-dod]")].filter((x) => x.checked).map((x) => x.dataset.dod); save(KEY_DOD, dod); render(); }); });
