@@ -5,7 +5,7 @@
 "use strict";
 (function (root) {
     // wszystkie pytania z kroku 5 (s. 249–251); „model” i „czynniki” to zrozumienie użytkownika — AI je opisuje, ale nigdy nie przyjmuje samo
-    const PYT_AI = [
+    const PYT_KSIAZKA = [
         ["rynek", "Rosnący, perspektywiczny rynek", "Czy rynek, na którym działa spółka, rośnie i ma długoterminowe prognozy wzrostu (a nie zwija się jak wydobycie węgla)? Podaj prognozę tempa wzrostu rynku i jej źródło."],
         ["monopol", "Rdzeń biznesu: monopol lub oligopol", "Czy rdzeń biznesu to monopol lub oligopol — bardzo silna pozycja albo biznes ekstremalnie trudny do skopiowania? Kto jest głównym konkurentem i jaki ma udział?"],
         ["ekspansja", "Udana ekspansja zagraniczna lub daleki sufit", "Czy ekspansja zagraniczna się udaje albo czy sufit rozwoju na rodzimym rynku jest jeszcze daleko?"],
@@ -17,6 +17,16 @@
         ["zarzad", "Zarząd spełnia obietnice", "Jakie cele i prognozy zarząd ogłaszał w ostatnich latach (konferencje, wywiady, strategia) i czy je dowiózł?"],
         ["niecykliczna", "Wyniki nie zależą głównie od cyklu", "Czy wzrost jest organiczny, a wyniki NIE zależą głównie od cyklu koniunkturalnego lub chwilowo dobrych warunków (np. banki przy wysokich stopach)? tak = niecykliczna."],
     ];
+    // cztery pytania spoza książki, ale w tej samej analizie i z punktami po Twoim ✓ (użytkownik, grudzień 2026: „pełen obraz biznesu … analiza miękka
+    // z nastrojów i odbioru firmy oraz pozycji względem konkurencji … AMD kontra Intel … Moderna, nowa Okta — coś musi być, że cena nagle rośnie”);
+    // AI nigdy nie przyjmuje ich samo (RECZNE) — każdy punkt to Twoja decyzja
+    const PYT_RYNEK = [
+        ["konkurencja", "Pozycja wobec konkurencji", "Czy spółka wyprzedza głównych rywali (technologia, produkt, udział, kluczowi partnerzy i kontrakty), czy raczej goni? Porównaj z 2–3 największymi konkurentami: kto jest z przodu i dlaczego (np. AMD kontra Intel — przewaga dzięki produkcji u zewnętrznego dostawcy). tak = wyprzedza lub ma wyraźnie lepszą pozycję."],
+        ["katalizator", "Katalizator, który niesie spółkę", "Czy jest konkretne, potwierdzone zdarzenie, które może zmienić skalę biznesu (nowy lek lub produkt, duży kontrakt, zatwierdzenie regulatora, przełom technologiczny, zmiana modelu)? Podaj co, kiedy i źródło. tak = potwierdzone w dokumentach i już widać pierwsze skutki w wynikach lub zamówieniach."],
+        ["nastroje", "Nastroje i odbiór firmy", "Jak spółkę odbierają rynek, analitycy, media i klienci (newsy z ostatnich 6 miesięcy, zmiany rekomendacji, opinie klientów)? tak = nastroje pozytywne i oparte na faktach; nie = negatywne albo oparte wyłącznie na plotkach i emocjach."],
+        ["skok", "Wyjaśnienie ruchu kursu", "Czy znaczący wzrost lub spadek kursu w ostatnich miesiącach da się wyjaśnić potwierdzonymi faktami i czy fundamenty to już potwierdzają lub potwierdzą? tak = ruch ma pokrycie w faktach; nie = brak wyjaśnienia albo czysta spekulacja; nie wiem = kurs spokojny."],
+    ];
+    const PYT_AI = PYT_KSIAZKA.concat(PYT_RYNEK);
     // liczby do Twojej akceptacji (użytkownik, grudzień 2026: „ROIC do sprawdzenia przeze mnie jako wartość czy akceptuję i ROE też”):
     // AI o nie nie pyta — karta pokazuje wartość i 5 lat, Ty decydujesz ✓ / ½ / ✕; liczą się do oceny miękkiej jak pytania kroku 5, bez progu
     const PYT_WLASNE = [
@@ -24,7 +34,7 @@
         ["roe", "ROE — zwrot z kapitału własnego", "Zysk netto ÷ kapitał własny. Czy akceptujesz poziom i trend z ostatnich lat (i czy nie jest zawyżony długiem albo skupem akcji)?"],
     ];
     const PYT_DECYZJE = PYT_AI.concat(PYT_WLASNE);           // wszystko, co rozstrzygasz w kroku 5 — liczy się do oceny miękkiej
-    const RECZNE = new Set(["model", "czynniki"]);          // zawsze do przeczytania i akceptacji przez użytkownika
+    const RECZNE = new Set(["model", "czynniki"].concat(PYT_RYNEK.map(([k]) => k)));          // zawsze do przeczytania i akceptacji przez użytkownika
     const RYZ_AI = [
         ["konkurent", "Wejście na rynek silnego, zagranicznego konkurenta"],
         ["regulacje", "Odgórne zmiany regulacyjne"],
@@ -438,14 +448,18 @@ Moje twarde dane (notowania tygodniowe i sprawozdania, stan na ostatnie notowani
         // analiza miękka już aktualna → tylko pytanie „co widzi rynek” (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana”)
         if (tylkoKurs) return rz ? { zasady: kursZasady + "\n\n" + sentZasady, pola: "  " + kursPola + ",\n  " + sentPola, tylkoKurs: true } : null;
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
-        const zasady = `### 1. Dziesięć pytań z książki (pole "oceny", klucze jak niżej)
-${PYT_AI.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
+        const zasady = `### 1. Pytania do oceny (pole "oceny", klucze jak niżej)
+Pierwsze 10 pochodzi z książki:
+${PYT_KSIAZKA.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
+
+Cztery uzupełniające (poza książką, ale liczą się do mojej oceny miękkiej, gdy je potwierdzę) — oprzyj je na wyszukanych newsach, komunikatach spółki i raportach, nie na ogólnej opinii:
+${PYT_RYNEK.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
 Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić, że znana spółka jest dobra:
 - "ocena": JEDNO słowo — tak, częściowo, nie albo nie wiem;
 - "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
 - "uzasadnienie": 1–2 zdania — najpierw fakt z liczbą i datą, potem „Przeciw: …” z najmocniejszym kontrargumentem;
-- typowa dobra spółka ma 5–7 odpowiedzi "tak" na 10; jeśli wychodzi Ci 9–10, sprawdź każdą odpowiedź jeszcze raz;
+- typowa dobra spółka ma 5–7 odpowiedzi "tak" na pierwsze 10 pytań; jeśli wychodzi Ci 9–10, sprawdź każdą odpowiedź jeszcze raz; w czterech uzupełniających "tak" tylko z potwierdzonym faktem i datą (plotka, opinia forum czy sam wzrost kursu to nie dowód);
 - niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna (półprzewodniki, surowce, chemia, motoryzacja, reklama, budownictwo, banki) — wtedy "nie" albo "częściowo";
 - pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;
 - "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
@@ -481,7 +495,7 @@ Dane alternatywne: wygrane przetargi i kontrakty, trend wyszukiwań (Google Tren
 Jedna pozycja na każdą flagę; pole "flaga" przepisz dokładnie:
 ${(flagi && flagi.length ? flagi : []).concat([FLAGA_PRZEJECIA]).map((f) => `- ${f}`).join("\n")}${rz ? `
 
-### OSOBNO — moja własna strategia momentum, POZA metodą z książki (te pola nie wpływają na ocenę spółki ani na pytania powyżej)
+### Szczegóły do pytań katalizator, nastroje i skok (pola "sentyment" i "kurs_vs_fundamenty") — dowody dla odpowiedzi z punktu 1; nie zmieniają werdyktu metody
 
 ${sentZasady}
 
@@ -523,7 +537,7 @@ Cel: ${raport ? "pełna ocena spółki na lata według metody z książki „Inw
 Jak pracować:
 1. ${raport ? "Przeczytaj mój raport z liczbami — dane ze sprawozdań są już policzone, nie zbieraj ich drugi raz." : "Liczb ze sprawozdań nie zbieraj — mam je."}
 2. Wyszukaj najnowsze źródła: raporty roczne i kwartalne, prezentacje wynikowe i transkrypcje konferencji, wywiady zarządu, raporty branżowe, rekomendacje domów maklerskich (tylko prognozy wyników, szanse i zagrożenia — bez cen docelowych). Przy faktach podawaj datę i link.
-3. Odpowiedz na punkty 1–6${ps ? ", a na końcu złóż podsumowanie (punkt 7)" : ""}${rz ? " i część „OSOBNO”" : ""}.
+3. Odpowiedz na punkty 1–6${ps ? ", a na końcu złóż podsumowanie (punkt 7)" : ""}${rz ? " i część „Szczegóły do pytań katalizator, nastroje i skok”" : ""}.
 4. Oddaj wszystko jako JEDEN obiekt JSON w jednym bloku kodu, według „Formatu odpowiedzi” na końcu.${ps ? " Podsumowanie to pole \"podsumowanie\" wewnątrz tego JSON-a, nie tekst pod nim." : ""} Nie pisz nic przed blokiem ani po nim — jeśli chcesz coś dodać, wpisz to w pole "uwagi".
 ${raport ? `\n${raport}\n` : ""}
 ${c.zasady}${ps ? `\n\n${ps.zasady}` : ""}
@@ -1294,7 +1308,7 @@ ${koniecJSON()}`;
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

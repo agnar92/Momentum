@@ -231,8 +231,8 @@
         const ruch = M.ruchHTML(O.ruch), odp = AI.sentymentHTML(sl, esc) + (kl.length ? kursAIHTML({ kurs: kl }, zrodla) : "");
         if (!ruch && !rz && !odp) return '<div id="kmom"></div>';
         return `<section class="karta krok krok-poza" id="kmom">
-          <div class="krok-nag"><span class="nr">M</span><h2>Poza metodą z książki — Twoja strategia momentum</h2></div>
-          <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. To nie jest część metody z książki: nie zmienia werdyktu, wyceny, oceny miękkiej ani kroków 1–8.</div>
+          <div class="krok-nag"><span class="nr">M</span><h2>Ruch kursu, katalizator i nastroje</h2></div>
+          <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. Szczegóły do pytań „katalizator”, „nastroje” i „skok” z kroku 5 (Twoje ✓ przy nich liczy się do oceny miękkiej). Nie zmienia werdyktu metody ani wyceny.</div>
           ${ruch}${kursRozjazdHTML()}${odp}
           ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
         </section>`;
@@ -299,6 +299,12 @@
             ["powtarzalne", "Przychody powtarzalne", "Np. model „żyletki i ostrza”: materiały zużywalne, serwis, abonamenty — więcej klientów = więcej stałych przychodów."],
             ["fosa", "Przewaga konkurencyjna (fosa)", "Wyłączność, efekt sieciowy, marka, koszty zmiany dostawcy — coś, czego konkurencja nie skopiuje."],
             ["pole", "Duże pole do rozwoju", "Nowi klienci, produkty i rynki przed spółką na lata."],
+        ]],
+        ["Pozycja, katalizator i nastroje (poza książką — Twoje ✓ liczy się do oceny)", [
+            ["konkurencja", "Pozycja wobec konkurencji", "Wyprzedza głównych rywali (technologia, produkt, udział, kluczowi partnerzy) albo ma wyraźnie lepszą pozycję."],
+            ["katalizator", "Katalizator, który niesie spółkę", "Konkretne, potwierdzone zdarzenie (lek, produkt, kontrakt, zatwierdzenie), które może zmienić skalę biznesu."],
+            ["nastroje", "Nastroje i odbiór firmy", "Rynek, analitycy, media i klienci oceniają spółkę pozytywnie, i opiera się to na faktach."],
+            ["skok", "Wyjaśnienie ruchu kursu", "Znaczący ruch kursu ma pokrycie w potwierdzonych faktach, a fundamenty to potwierdzają lub potwierdzą."],
         ]],
         ["Zrozumienie i zarząd", [
             ["model", "Rozumiem, na czym spółka zarabia", "Potrafię w 2–3 zdaniach opisać model biznesowy i rdzeń wyników."],
@@ -1002,7 +1008,7 @@
             krotka: brak.length ? `poza moją krótką listą (brakuje: ${brak.map((x) => x.n.toLowerCase()).join("; ")})` : "na mojej krótkiej liście",
             wycena: { cz: w.cz, stosunek: w.stosunek, etykieta: w.etykieta ? WYCENA[w.etykieta].t.toLowerCase() : "", wzrost: sw.wzrost, zr: sw.zr, gzr: sw.gzr } });
     }
-    const promptKarty = () => AI.prompt(opisSpolki(), null, flagiTwarde(), raportDlaAI(), new Date().toISOString().slice(0, 10));
+    const promptKarty = () => AI.prompt(opisSpolki(), AI.rozjazd(O, true), flagiTwarde(), raportDlaAI(), new Date().toISOString().slice(0, 10));
     function podsumowanieHTML() {
         const a = AI.dane(moje()), h = a ? AI.podsumowanieHTML(a, esc) : "";
         return `<section class="karta pods-karta" id="pods"><h2>Podsumowanie AI — pełna analiza spółki</h2>

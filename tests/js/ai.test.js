@@ -34,8 +34,8 @@ test("normalizuj: oceny, ryzyka, segmenty, obietnice", () => {
     assert.strictEqual(n.wzrost.przychody, 12);
 });
 
-test("punkty: tak 1, częściowo ½, reszta 0, max 12 (10 pytań kroku 5 + ROIC i ROE)", () => {
-    assert.deepStrictEqual(AI.punkty(AI.normalizuj(JSON_AI)), { suma: 1.5, max: 12, ocenione: 4, ai: 1.5, czeka: 0 });
+test("punkty: tak 1, częściowo ½, reszta 0, max 16 (10 pytań z książki + 4 uzupełniające + ROIC i ROE)", () => {
+    assert.deepStrictEqual(AI.punkty(AI.normalizuj(JSON_AI)), { suma: 1.5, max: 16, ocenione: 4, ai: 1.5, czeka: 0 });
 });
 
 test("prompt: sam JSON, wszystkie pytania kroku 5 i ryzyka", () => {
@@ -71,7 +71,7 @@ test("stan: brak, aktualna i wygasła po nowym kwartale", () => {
     assert.strictEqual(AI.stan(wpis, "2026-09-30").s, "ok");
     assert.strictEqual(AI.stan(wpis, "2026-09-30").pk.suma, 0);          // nic nie potwierdzone — liczą się tylko Twoje ✓
     assert.strictEqual(AI.stan(wpis, "2026-09-30").pk.ai, 1.5);
-    assert.strictEqual(AI.stan(wpis, "2026-09-30").czeka, 12);
+    assert.strictEqual(AI.stan(wpis, "2026-09-30").czeka, 16);
     assert.strictEqual(AI.stan(wpis, "2026-12-31").s, "stara");
     // starszy zapis bez ai_kw — granicą jest data zapisu
     assert.strictEqual(AI.stan({ ai: "x", ai_data: "2026-12-07" }, "2026-09-30").s, "ok");
@@ -82,10 +82,10 @@ test("punkty: liczą się tylko Twoje ✓; czekające i dawne automatyczne „ta
     const n = AI.normalizuj({ oceny: { rynek: { ocena: "tak" }, fosa: { ocena: "częściowo" }, pole: { ocena: "tak" } } });
     assert.strictEqual(AI.punkty(n).suma, 2.5);
     const my = { t: { rynek: false, zarzad: true, pole: true, fosa: false }, d: { rynek: "ja", zarzad: "ja", pole: "auto", fosa: "auto" } };
-    assert.deepStrictEqual(AI.punkty(n, my), { suma: 1, max: 12, ocenione: 3, ai: 2.5, czeka: 9 });
+    assert.deepStrictEqual(AI.punkty(n, my), { suma: 1, max: 16, ocenione: 3, ai: 2.5, czeka: 13 });
     // ROIC i ROE: tylko Twoja decyzja (AI o nie nie pyta), ✓ = 1, ½ = ½
     const my2 = { t: { ...my.t, roic: true, roe: 0.5 }, d: { ...my.d, roic: "ja", roe: "ja" } };
-    assert.deepStrictEqual(AI.punkty(n, my2), { suma: 2.5, max: 12, ocenione: 5, ai: 2.5, czeka: 7 });
+    assert.deepStrictEqual(AI.punkty(n, my2), { suma: 2.5, max: 16, ocenione: 5, ai: 2.5, czeka: 11 });
     assert.ok(!AI.prompt("X").includes('"roic"'));
     assert.strictEqual(AI.rozstrzygniecie(my, "pole"), "");          // dawne automatyczne „tak” wraca do decyzji
     assert.strictEqual(AI.rozstrzygniecie(my, "fosa"), "nie");       // automatyczne „nie” zostaje
@@ -96,7 +96,7 @@ test("normalizuj: przepisany szablon to „nie wiem”, nie „tak”; prompt ka
     assert.strictEqual(n.oceny.rynek.ocena, "nie_wiem");
     assert.strictEqual(n.oceny.rynek.pewnosc, "");
     const p = AI.prompt("X");
-    assert.match(p, /5–7 odpowiedzi "tak" na 10/);
+    assert.match(p, /5–7 odpowiedzi "tak" na pierwsze 10/);
     assert.match(p, /Przeciw:/);
     assert.match(p, /półprzewodniki/);
 });
@@ -252,7 +252,7 @@ test("sentyment i obserwuj / nie: prompt, normalizacja, ai_kurs, widok", () => {
     const rz = { r1: 1, r6: 0.8, werdykt: "odrzuc", slabe: [] };
     // karta (metoda z książki): bez sentymentu i „co widzi rynek”; zakładka Analiza z momentum: osobna część
     assert.ok(!AI.prompt("X.").includes('"sentyment"') && !AI.prompt("X.").includes("kurs_vs_fundamenty"));
-    assert.ok(AI.prompt("X.", rz).includes('"sentyment"') && AI.prompt("X.", rz).includes("OSOBNO — moja własna strategia momentum"));
+    assert.ok(AI.prompt("X.", rz).includes('"sentyment"') && AI.prompt("X.", rz).includes("Szczegóły do pytań katalizator"));
     const pk = AI.promptKurs("X", rz);
     assert.ok(pk.includes('"obserwuj"') && !pk.includes("wielkosc_proc") && pk.includes('"sentyment"') && pk.includes("PRZESZUKAJ"));
     const j = { oceny: {}, sentyment: { nastawienie: "Bardzo pozytywne", newsy: [{ data: "2026-11-01", news: "Szczepionka na czerniaka", znaczenie: "przełomowe", potwierdzone: "tak" }], czy_w_cenie: "częściowo" },
@@ -505,4 +505,13 @@ test("podsumowanie: teza wyróżniona, co zmieni ocenę posortowane po dacie, uw
     assert.ok(h.includes('class="pods-teza"'));
     assert.ok(h.indexOf("wcześniej") < h.indexOf("później"));
     assert.ok(/<details class="pods-uwagi">[^]*U/.test(h));
+});
+
+test("cztery pytania uzupełniające (konkurencja, katalizator, nastroje, skok): w prompcie i w punktach, ale nigdy automatycznie", () => {
+    assert.deepStrictEqual(AI.PYT_RYNEK.map(([k]) => k), ["konkurencja", "katalizator", "nastroje", "skok"]);
+    assert.strictEqual(AI.PYT_KSIAZKA.length, 10);
+    const n = AI.normalizuj({ oceny: { konkurencja: { ocena: "nie", pewnosc: "wysoka", uzasadnienie: "x" } } });
+    assert.strictEqual(AI.pewna("konkurencja", n.oceny.konkurencja), false);
+    const my = AI.zastosuj(n, { t: {}, d: {}, r: {}, rd: {} });
+    assert.ok(!my.d.konkurencja);
 });
