@@ -978,11 +978,11 @@ def smith(lata, rynek):
 
 
 def podwojenie(wiersz):
-    """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etapy 141c / 145): 1 = pełna metoda Smitha (`sm` = 1; Smith samodzielnie 74 % podwojeń
-    w 5 lat wobec 41 % bazowo), 2 = Smith + metoda z książki („spełnia”; zbliżone do wariantu 81 % z etapu 145). Nie zmienia werdyktu."""
-    if wiersz.get("sm") != 1:
+    """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): 1 = metoda z książki („spełnia”) + ROCE ≥ 25 % w 5 z 5 lat (`rc` = 1; podwoiło 78 %,
+    strata 2 %) — najważniejsza kombinacja, 2 = dodatkowo pełny Smith (`sm` = 1: przychody 5/5 + OCF po podatku; 81 %, strata 0 %). Sam Smith bez książki nie jest oznaczany. Nie zmienia werdyktu."""
+    if wiersz.get("wd") != "spelnia" or wiersz.get("rc") != 1:
         return 0
-    return 2 if wiersz.get("wd") == "spelnia" else 1
+    return 2 if wiersz.get("sm") == 1 else 1
 
 
 def rok_po_roku(wiersz):
@@ -1015,7 +1015,7 @@ def wiersz_listy(karta, o, rynek):
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
                 r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
-                sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]),
+                sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
                 kw=ostatni_kwartal(karta))
 
 
