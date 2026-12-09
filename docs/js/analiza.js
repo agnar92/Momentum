@@ -115,6 +115,30 @@
     }
 
     // ---------- 3. Sprawozdania finansowe (rozdział „Jak czytać raporty finansowe”) ----------
+    // kolejne kontrole kroku 3 (użytkownik, grudzień 2026: „wszystko jakie są istotne do oceny firmy … która będzie zarabiać jeszcze przez lata i rosnąć … jako punkty”):
+    // grupy po sensie ekonomicznym; progi nasze (książka ich nie podaje), każda kontrola to punkt w „Warunki”
+    function dalszeKontrole(C) {
+        const lata = (c) => Array.isArray(c.v) && c.v[1] ? `${c.v[0]} z ${c.v[1]} lat` : "–";
+        const p1 = (c) => ok(c.v) ? pct(c.v, 1, false) : "–";
+        const g = (tytul, wiersze) => {
+            const h = wiersze.filter(([c]) => c).map(([c, w, op]) => check(c, w(c), (c.o ? esc(c.o) + " · " : "") + op)).join("");
+            return h ? `<h3 style="margin-top:16px">${tytul}</h3>${h}` : "";
+        };
+        return g("Stabilność zysków i rentowność — czy firma zarabia regularnie?", [
+            [C.zysk_lata, lata, "w ilu z 5 ostatnich lat zysk netto był dodatni; strata w którymkolwiek roku to sygnał do wyjaśnienia (np. jednorazowe zdarzenie czy cykl)"],
+            [C.fcf_lata, lata, "w ilu z 5 lat firma zostawiała po inwestycjach wolną gotówkę"],
+            [C.marza_netto, p1, "ile z każdej złotówki przychodów zostaje akcjonariuszom; wysoka i stabilna marża zwykle oznacza przewagę nad konkurencją (nasz próg 10%)"],
+            [C.marza_fcf, p1, "ile z przychodów zamienia się w wolną gotówkę; to ona finansuje wzrost, dywidendy i skup (nasz próg 10%)"],
+        ]) + g("Jakość zysku i kapitał obrotowy", [
+            [C.naleznosci, (c) => ok(c.v) ? `${c.v >= 0 ? "+" : ""}${num(c.v * 100, 1)} pkt proc.` : "–", "gdy należności rosną szybciej niż przychody, część sprzedaży może być „na kredyt” i nie zamieniać się w gotówkę (próg: do +5 pkt proc. rocznie)"],
+            [C.sbc, p1, "wynagrodzenie akcjami to prawdziwy koszt (rozwadnia akcjonariuszy), którego nie widać w FCF (próg 5% przychodów)"],
+            [C.przejecia, p1, "wzrost z przejęć bywa droższy i mniej trwały niż organiczny; sprawdź w raporcie, czy przejęcia sfinansowano długiem (s. 260)"],
+        ]) + g("Zadłużenie — czy firma udźwignie dług?", [
+            [C.pokrycie_odsetek, (c) => ok(c.v) ? (c.v >= 50 ? "brak odsetek" : num(c.v, 1) + "×") : "–", "ile razy zysk operacyjny pokrywa odsetki; poniżej 3× spółka jest wrażliwa na gorszy rok lub wyższe stopy"],
+            [C.dlug_netto_ebit, (c) => ok(c.v) ? (c.v === 0 ? "gotówka netto" : num(c.v, 1) + " lat") : "–", "po ilu latach zysku operacyjnego spłaciłaby dług po odjęciu gotówki (próg 3 lata, powyżej 5 ryzykowne)"],
+            [C.dlug_krotki, p1, "jaka część długu wymaga spłaty lub refinansowania w ciągu roku; wysoki udział to ryzyko przy droższym kredycie"],
+        ]);
+    }
     function krokFin() {
         const S = O.sprawozdania;
         if (!S) return "";
@@ -189,7 +213,8 @@
              ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
              ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
-             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze.")}
+             ${dalszeKontrole(C)}
+             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0, „nie dotyczy” = 1.")}
              ${tab}`);
     }
 

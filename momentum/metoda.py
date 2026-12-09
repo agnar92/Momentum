@@ -48,6 +48,16 @@ PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
 DLUG_KAPITAL = (1.0, 2.0)  # zobowiązania ÷ kapitał własny: < 1 bezpiecznie; ≥ 2 („dwa–trzy razy większy”) = rozwój mocno na długu
 PLYNNOSC_MIN = 1.0       # aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 = firma ma czym spłacić bieżące zobowiązania
 ROCE_MIN = 0.25          # nasz próg (użytkownik, grudzień 2026: „dodaj ROCE >= 25 do naszych kryteriów”) — punkt w „Warunki”, nie filtr
+# kolejne kontrole kroku „Sprawozdania” (użytkownik, grudzień 2026: „wszystko jakie są istotne do oceny firmy … która będzie zarabiać jeszcze przez lata
+# i rosnąć … jako punkty”); progi NASZE (książka ich nie podaje): (ok, częściowo) — „≥” dla marż i pokrycia odsetek, „≤” dla reszty
+ZYSKOWNE_LATA = (5, 4)       # lat z dodatnim zyskiem netto / FCF z ostatnich 5
+MARZA_NETTO_FCF = (0.10, 0.05)   # marża netto i marża FCF (suma 5 lat ÷ suma przychodów)
+NALEZNOSCI_PP = (0.05, 0.10)     # tempo wzrostu należności minus tempo wzrostu przychodów (pkt proc. rocznie, 3+ lat)
+SBC_PRZYCH = (0.05, 0.10)        # koszt programów akcyjnych ÷ przychody
+POKRYCIE_ODSETEK = (8.0, 3.0)    # zysk operacyjny ÷ odsetki
+DLUG_NETTO_EBIT = (3.0, 5.0)     # dług netto ÷ EBIT (lata potrzebne na spłatę z zysku operacyjnego)
+DLUG_KROTKI = (0.25, 0.50)       # udział długu wymagalnego w roku w całym długu
+PRZEJECIA_PRZYCH = (0.10, 0.25)  # przejęcia z 3 lat ÷ przychody
 GOTOWKA_ZYSK = (1.0, 0.8)  # nasze progi: CFO ÷ zysk netto (5 lat) ≥ 1 potwierdza zysk, < 0,8 — sprawdź należności
 EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny” (ocena.ebit_zastepczy; użytkownik, grudzień 2026)
     "przed_pod": "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
@@ -273,6 +283,89 @@ def sprawozdania(karta):
     # 6. skąd pieniądze na wypłaty (skup + dywidendy): z wolnej gotówki czy z długu (s. 263: FCF można przeznaczyć m.in. na skup lub dywidendę)
     st6, w6, op6 = _wyplaty_z_fcf(lata, hist)
 
+    # ----- kolejne kontrole (nasze progi, zob. stałe wyżej); brak danych = „brak”, spółki finansowe: „nd” tam, gdzie wskaźnik nic nie mówi -----
+    def _wyzej(v, prog):
+        return "brak" if v is None else "ok" if v >= prog[0] else "czesc" if v >= prog[1] else "nie"
+
+    def _nizej(v, prog):
+        return "brak" if v is None else "ok" if v <= prog[0] else "czesc" if v <= prog[1] else "nie"
+
+    fin_nd = finansowa(karta)
+    nd_txt = "nie dotyczy spółek finansowych"
+    # 8–9. regularność: lata z dodatnim zyskiem netto i FCF (z 5)
+    zl = [r["zysk"] for r in ost if r["zysk"] is not None]
+    fl = [r["fcf"] for r in ost if r["fcf"] is not None]
+
+    def _lata_dodatnie(w):
+        if len(w) < 3:
+            return "brak", None
+        n = sum(1 for v in w if v > 0)
+        return ("ok" if n >= ZYSKOWNE_LATA[0] else "czesc" if n >= ZYSKOWNE_LATA[1] else "nie"), [n, len(w)]
+
+    st8, v8 = _lata_dodatnie(zl)
+    st9, v9 = _lata_dodatnie(fl)
+    if fin_nd:
+        st9, v9 = "nd", None
+    # 10–11. marża netto i marża FCF (suma 5 lat ÷ suma przychodów)
+    def _marza(klucz):
+        w = [(r[klucz], r["przychody"]) for r in ost if r[klucz] is not None and r["przychody"]]
+        return sum(a for a, _ in w) / sum(b for _, b in w) if len(w) >= 3 else None
+
+    mn, mf = _marza("zysk"), _marza("fcf")
+    st10, st11 = _wyzej(mn, MARZA_NETTO_FCF), _wyzej(mf, MARZA_NETTO_FCF)
+    if fin_nd:
+        st11 = "nd"
+    # 12. należności rosną szybciej niż przychody? (sprzedaż „na kredyt” — s. 255–266: sprawdź należności)
+    nal_pp, op12 = None, None
+    z_nal = [(i, r) for i, r in enumerate(lata) if r["naleznosci"] and r["naleznosci"] > 0 and r["przychody"] and r["przychody"] > 0]
+    if len(z_nal) >= 2:
+        (i0, a), (i1, b) = z_nal[0 if len(z_nal) < 4 else -4], z_nal[-1]
+        n = i1 - i0
+        if n >= 3:
+            nal_pp = (b["naleznosci"] / a["naleznosci"]) ** (1 / n) - (b["przychody"] / a["przychody"]) ** (1 / n)
+            op12 = f"należności {a['rok'][:4]}→{b['rok'][:4]} vs przychody, różnica tempa w pkt proc. rocznie"
+    st12 = _nizej(nal_pp, NALEZNOSCI_PP)
+    if fin_nd:
+        st12 = "nd"
+    # 13. koszt programów akcyjnych (SBC) ÷ przychody — ukryty koszt, którego nie widać w FCF
+    y_sbc = [(r[0], _rok(r, 4), r[1]) for r in hist.get("y") or [] if r and r[1]]
+    sbc_o = next(((a / c) for _, a, c in reversed(y_sbc) if a is not None and c), None)
+    st13 = "nd" if sbc_o is None else _nizej(sbc_o, SBC_PRZYCH)
+    # 14. pokrycie odsetek zyskiem operacyjnym (m.interest_coverage, 50 = brak odsetek)
+    pok = m.get("interest_coverage")
+    st14 = _wyzej(pok, POKRYCIE_ODSETEK)
+    if fin_nd:
+        st14 = "nd"
+    # 15. dług netto ÷ EBIT: ile lat zysku operacyjnego trzeba, by spłacić dług po odjęciu gotówki
+    q = sorted((r for r in hist.get("q") or [] if r and r[0]), key=lambda r: r[0])
+    dn, ebit_t, op15 = None, None, None
+    if q and len(q[-1]) > 5 and q[-1][4] is not None and q[-1][5] is not None:
+        dn = q[-1][5] - q[-1][4]
+        ebit_t = _ttm(q, len(q) - 1, 6) if len(q[-1]) > 6 else None
+        if ebit_t is None and lata and lata[-1]["ebit"] is not None:
+            ebit_t = lata[-1]["ebit"]
+    if dn is None:
+        st15, v15 = "brak", None
+    elif dn <= 0:
+        st15, v15, op15 = "ok", 0.0, "gotówka netto — gotówka większa niż dług"
+    elif ebit_t is None:
+        st15, v15 = "brak", None
+    elif ebit_t <= 0:
+        st15, v15, op15 = "nie", None, "dług netto przy braku zysku operacyjnego"
+    else:
+        v15 = dn / ebit_t
+        st15 = _nizej(v15, DLUG_NETTO_EBIT)
+    if fin_nd:
+        st15, v15 = "nd", None
+    # 16. udział długu wymagalnego w ciągu roku (ryzyko refinansowania, Lynch) — brak długu = ok
+    dk_kr = m.get("dlug_krotki")
+    st16 = "nd" if dk_kr is None else _nizej(dk_kr, DLUG_KROTKI)
+    if fin_nd:
+        st16 = "nd"
+    # 17. przejęcia: wzrost z przejęć na kredyt to ryzyko (s. 260 — organiczny czy z przejęć)
+    pj = m.get("przejecia_3l")
+    st17 = "nd" if pj is None else _nizej(pj, PRZEJECIA_PRZYCH)
+
     kontrole = [
         _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
         _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
@@ -282,6 +375,16 @@ def sprawozdania(karta):
              "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" if st5 == "nd" else None),
         _chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
         _chk("roce", "ROCE co najmniej 25% (zwrot z zaangażowanego kapitału)", st7, roce, op7),
+        _chk("zysk_lata", "Zysk netto dodatni w każdym z ostatnich 5 lat", st8, v8, None),
+        _chk("fcf_lata", "Wolne przepływy (FCF) dodatnie w każdym z ostatnich 5 lat", st9, v9, nd_txt if st9 == "nd" else None),
+        _chk("marza_netto", "Marża netto (zysk ÷ przychody, 5 lat) co najmniej 10%", st10, mn, None),
+        _chk("marza_fcf", "Marża FCF (wolna gotówka ÷ przychody, 5 lat) co najmniej 10%", st11, mf, nd_txt if st11 == "nd" else None),
+        _chk("naleznosci", "Należności nie rosną szybciej niż przychody", st12, nal_pp, nd_txt if st12 == "nd" else op12),
+        _chk("sbc", "Koszt programów akcyjnych (SBC) do 5% przychodów", st13, sbc_o, "spółka nie raportuje kosztu programów akcyjnych" if st13 == "nd" else None),
+        _chk("pokrycie_odsetek", "Zysk operacyjny pokrywa odsetki co najmniej 8×", st14, pok, nd_txt if st14 == "nd" else ("brak odsetek do zapłaty" if pok is not None and pok >= 50 else None)),
+        _chk("dlug_netto_ebit", "Dług netto ÷ EBIT do 3 lat zysku operacyjnego", st15, v15, nd_txt if st15 == "nd" else op15),
+        _chk("dlug_krotki", "Dług wymagalny w ciągu roku do 25% całego długu", st16, dk_kr, nd_txt if fin_nd else "brak długu" if st16 == "nd" else None),
+        _chk("przejecia", "Przejęcia z 3 lat do 10% przychodów (wzrost organiczny)", st17, pj, "brak przejęć w danych" if st17 == "nd" else None),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
 
