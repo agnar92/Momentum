@@ -537,6 +537,7 @@
     /** Pełna metoda Smitha „S123” (= metoda.smith): ROCE ≥ 25 % w 5 z 5 lat, przychody rosną r/r w 5 z 5 porównań, suma OCF z 5 lat ≥ suma EBIT po podatku (35 % do FY2017, 21 % potem; GPW 19 %). Brak lat = null. */
     const stawkaSmith = (rok, rynek) => rynek === "GPW" ? PODATEK.GPW : (parseInt(String(rok).slice(0, 4), 10) <= 2017 ? 0.35 : 0.21);
     function smith(lata, rynek) {
+        if (rynek === "GPW") return { s: null, roce: null, przychody: null, ocf: null, ocf_suma: null, ebit_po_podatku: null };
         const o5 = (lata || []).slice(-5), o6 = (lata || []).slice(-6);
         const r = o5.map((x) => x.roce);
         const c1 = r.length < 5 || r.some((v) => !jest(v)) ? null : r.every((v) => v >= ROCE_MIN);

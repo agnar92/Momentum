@@ -340,7 +340,7 @@ def test_smith_s123():
     assert M.smith(_smith_lata(cfo=80.0), "USA")["s"] is True
     assert M.smith(_smith_lata()[1:], "USA")["s"] is None                        # tylko 5 lat: przychody niezdefiniowane, nie fałsz
     assert M.smith(_smith_lata(rok0=2014, cfo=71.0), "USA")["s"] is True         # FY2015–17: 35 % (65), FY2018–19: 21 % (79) → suma 353 ≤ 355
-    assert M.smith(_smith_lata(cfo=70.0), "GPW")["s"] is False                   # GPW 19 % → 81
+    assert M.smith(_smith_lata(cfo=70.0), "GPW")["s"] is None and M.smith(_smith_lata(), "GPW")["roce"] is None   # GPW bez oznaczenia (wytyczne USA)
 
 
 def test_podwojenie_ksiazka_roce():

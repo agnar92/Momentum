@@ -959,9 +959,11 @@ def smith(lata, rynek):
     """Pełna metoda Terry'ego Smitha — grupa „S123” z badań użytkownika (etapy 141c i 145), bez dodatków z książki. Trzy warunki naraz:
     (1) ROCE ≥ 25 % w każdym z 5 ostatnich lat obrotowych (EBIT ÷ (aktywa − zobowiązania krótkoterminowe) na koniec roku),
     (2) przychody wyższe r/r we wszystkich 5 porównaniach (6 lat obrotowych),
-    (3) suma OCF z 5 lat ≥ suma zysku operacyjnego po podatku z 5 lat (stawka USA 35 % do FY2017, 21 % od FY2018; GPW 19 % — nasze przyjęcie).
+    (3) suma OCF z 5 lat ≥ suma zysku operacyjnego po podatku z 5 lat (stawka USA 35 % do FY2017, 21 % od FY2018; tylko USA — GPW bez oznaczenia).
     Brak któregokolwiek z potrzebnych lat = warunek niezdefiniowany (None), nie „fałsz”. Wynik: s = True / False / None (False, gdy któryś warunek jest fałszywy).
     Własne badanie, NIE reguła z książki; nie zmienia werdyktu."""
+    if rynek == "GPW":  # wytyczne USA; GPW = czysta teoria z książki (user, Dec 2026) → bez oznaczenia
+        return dict(s=None, roce=None, przychody=None, ocf=None, ocf_suma=None, ebit_po_podatku=None)
     ost5, ost6 = (lata or [])[-5:], (lata or [])[-6:]
     r = [x.get("roce") for x in ost5]
     c1 = None if len(r) < 5 or any(v is None for v in r) else all(v >= ROCE_MIN for v in r)
