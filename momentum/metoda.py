@@ -980,11 +980,9 @@ def smith(lata, rynek):
 
 
 def podwojenie(wiersz):
-    """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): 1 = metoda z książki („spełnia”) + ROCE ≥ 25 % w 5 z 5 lat (`rc` = 1; podwoiło 78 %,
-    strata 2 %) — najważniejsza kombinacja, 2 = dodatkowo pełny Smith (`sm` = 1: przychody 5/5 + OCF po podatku; 81 %, strata 0 %). Sam Smith bez książki nie jest oznaczany. Nie zmienia werdyktu."""
-    if wiersz.get("wd") != "spelnia" or wiersz.get("rc") != 1:
-        return 0
-    return 2 if wiersz.get("sm") == 1 else 1
+    """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): metoda z książki („spełnia”) + wszystkie trzy cechy z filmu Smitha (`sm` = 1: ROCE ≥ 25 % w 5 z 5 lat,
+    przychody rosną 5 lat z rzędu, OCF ≥ EBIT po podatku; podwoiło 81 %, strata 0 %). Zwraca 1 / 0. Nie zmienia werdyktu."""
+    return 1 if wiersz.get("wd") == "spelnia" and wiersz.get("sm") == 1 else 0
 
 
 def rok_po_roku(wiersz):

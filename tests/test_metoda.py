@@ -343,8 +343,7 @@ def test_smith_s123():
     assert M.smith(_smith_lata(cfo=70.0), "GPW")["s"] is None and M.smith(_smith_lata(), "GPW")["roce"] is None   # GPW bez oznaczenia (wytyczne USA)
 
 
-def test_podwojenie_ksiazka_roce():
-    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=1)) == 2
-    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=0)) == 1 and M.podwojenie(dict(wd="spelnia", rc=1, sm=None)) == 1
-    assert M.podwojenie(dict(wd="spelnia", rc=0, sm=0)) == 0 and M.podwojenie(dict(wd="spelnia", rc=None)) == 0
+def test_podwojenie_ksiazka_smith():
+    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=1)) == 1
+    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=0)) == 0 and M.podwojenie(dict(wd="spelnia", rc=1, sm=None)) == 0   # samo ROCE nie wystarcza
     assert M.podwojenie(dict(wd="obserwuj", rc=1, sm=1)) == 0            # sam Smith bez książki nie jest oznaczany

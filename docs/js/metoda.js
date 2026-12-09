@@ -85,10 +85,9 @@
         return { spelnia: (wd || r.wd) === "spelnia", dzwignia: (r.h || [])[2] === "ok", dlug: fz[3] !== "nie", plynnosc: fz[4] !== "nie",
             dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
     }
-    /** Kandydat na podwojenie (własne badanie, etap 145; = metoda.podwojenie): 1 = „spełnia” metodę z książki + ROCE ≥ 25 % w 5 z 5 lat (`rc` = 1), 2 = dodatkowo pełny Smith (`sm` = 1). Nie zmienia werdyktu. */
+    /** Kandydat na podwojenie (własne badanie, etap 145; = metoda.podwojenie): „spełnia” metodę z książki + pełny Smith z filmu (`sm` = 1). 1 / 0, nie zmienia werdyktu. */
     function podwojenie(r, wd) {
-        if ((wd || r.wd) !== "spelnia" || r.rc !== 1) return 0;
-        return r.sm === 1 ? 2 : 1;
+        return (wd || r.wd) === "spelnia" && r.sm === 1 ? 1 : 0;
     }
     const naKrotkiej = (r, wd) => Object.values(krotka(r, wd)).every(Boolean);
     // Ile warunków metody spółka spełnia — do kolejności „od najlepszej do najgorszej”: liczymy warunki z książki
