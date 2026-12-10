@@ -246,7 +246,7 @@
         };
         // „do odświeżenia” po nowym kwartale tylko na krótkiej liście i w portfelu (audyt, grudzień 2026) — reszta zostaje potwierdzona
         const pf = new Set((load("fundamenta_portfel", { pozycje: [] }).pozycje || []).map((p) => (p.market || "USA") + ":" + p.t));
-        const pilnuj = (r) => !!r.kl || pf.has(rynek + ":" + r.t);
+        const pilnuj = (r) => !!r.kl || (rynek === "GPW" && r.wdU === "spelnia") || pf.has(rynek + ":" + r.t);
         // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
         rows.forEach((r) => {
             const st = AI.stan(analizy[rynek + ":" + r.t], r.kw, pilnuj(r));
@@ -415,6 +415,8 @@
     const PACZKA_ZB = 5, KEY_UZ = "fundamenta_uzupelnienia_v1";
     const kartyZb = {};       // "USA:T" → Promise<karta | null>
     let zbKand = [], zbNr = 0;
+    // USA: krótka lista; GPW: spółki spełniające metodę (użytkownik, grudzień 2026: „dla GPW analiza miękka dla spełnia metodę … USA bez zmian”)
+    const wZb = (r) => rynek === "GPW" ? r.wdU === "spelnia" : !!r.kl, nazwaZb = () => rynek === "GPW" ? "spełniających metodę" : "z krótkiej listy";
     const kartaZb = (t) => {
         const k = rynek + ":" + t;
         if (!kartyZb[k]) kartyZb[k] = fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(t) + ".json").then((x) => x.ok ? x.json() : null).catch(() => null);
@@ -427,21 +429,22 @@
     }
     function zbKandydaci() {
         const pomin = $("zb-pomin").checked;
-        const kl = rows.filter((r) => r.kl).slice().sort((a, b) => b.pk - a.pk || (a.t < b.t ? -1 : 1));
+        const kl = rows.filter(wZb).slice().sort((a, b) => b.pk - a.pk || (a.t < b.t ? -1 : 1));
         // bez filtra „pomiń” wszystkie; z filtrem — tylko spółki bez aktualnej analizy miękkiej (braki danych sprawdzimy dopiero po pobraniu karty)
         return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s !== "ok") : kl;
     }
     function zbiorczyListy() {
+        $("zb-tyt").textContent = rynek === "GPW" ? "Analiza miękka i brakujące dane dla spółek spełniających metodę" : "Analiza miękka i brakujące dane dla krótkiej listy";
         zbKand = zbKandydaci();
         const n = Math.ceil(zbKand.length / PACZKA_ZB), sel = $("zb-paczka"), byla = +sel.value || 0;
         sel.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i}">${i + 1} z ${n}</option>`).join("");
         sel.value = String(Math.min(byla, Math.max(0, n - 1)));
         zbNr = +sel.value || 0;
         const paczka = zbKand.slice(zbNr * PACZKA_ZB, (zbNr + 1) * PACZKA_ZB), dzis = new Date().toISOString().slice(0, 10), nr = ++zbLicznik;
-        $("zb-ile").textContent = `${zbKand.length} spółek z krótkiej listy${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
-        const ok = rows.filter((r) => r.kl && AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s === "ok").length, kl = rows.filter((r) => r.kl).length;
+        $("zb-ile").textContent = `${zbKand.length} spółek ${nazwaZb()}${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
+        const ok = rows.filter((r) => wZb(r) && AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s === "ok").length, kl = rows.filter(wZb).length;
         $("zb-stan").innerHTML = kl ? `<span class="ai-zn">analiza miękka: ${ok} z ${kl}</span>` : "";
-        if (!paczka.length) { $("zb-prompt").textContent = kl ? "Wszystkie spółki z krótkiej listy mają aktualną analizę miękką — odznacz „pomiń”, aby zapytać ponownie." : "Krótka lista jest pusta."; return; }
+        if (!paczka.length) { $("zb-prompt").textContent = kl ? `Wszystkie spółki ${nazwaZb()} mają aktualną analizę miękką — odznacz „pomiń”, aby zapytać ponownie.` : (rynek === "GPW" ? "Brak spółek spełniających metodę." : "Krótka lista jest pusta."); return; }
         $("zb-prompt").textContent = "Pobieram dane spółek…";
         Promise.all(paczka.map((r) => kartaZb(r.t))).then((karty) => {
             if (nr !== zbLicznik) return;                       // w międzyczasie przebudowano listę
