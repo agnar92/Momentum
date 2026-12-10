@@ -394,7 +394,11 @@ def test_historia_krotkiej_listy_tylko_dane_znane_w_dniu():
 
 def test_skany_usa():
     ok = ["ok"] * 17
-    assert M.skany_usa({"sk": ["nie", "nie", "ok", "ok"], "fz": ok, "et": "atrakcyjnie"}) == (1, 1)
-    assert M.skany_usa({"sk": ["nie", "nie", "ok", "ok"], "fz": ok, "et": "drogo"}) == (0, 1)
-    assert M.skany_usa({"sk": ["ok", "ok", "nie", "ok"], "fz": ok, "et": "atrakcyjnie"}) == (0, 0)
-    assert M.skany_usa({"sk": ["ok", "ok", "ok", "nie"], "fz": ok, "et": "bardzo_tanio"}) == (1, 0)
+    stab = {"wr": [100, 101, 102, 103, 104, 105], "we": [10, 11, 12, 13, 14, 15], "cz": 15}
+    sk = ["nie", "nie", "ok", "ok"]
+    assert M.skany_usa({"sk": sk, "fz": ok, "et": "atrakcyjnie", **stab}) == (1, 1)
+    assert M.skany_usa({"sk": sk, "fz": ok, "et": "drogo", **stab}) == (0, 1)
+    assert M.skany_usa({"sk": ["ok", "ok", "nie", "ok"], "fz": ok, "et": "atrakcyjnie", **stab}) == (0, 0)
+    assert M.konie_kroki({"sk": sk, "fz": ok, **stab, "cz": 20}) == [1, 0, 1, 1, 1]
+    assert M.konie_kroki({"sk": sk, "fz": ok, **stab, "wr": [100, 120, 140, 160, 180, 200]}) == [1, 1, 1, 1, 0]
+    assert M.konie_kroki({"sk": sk, "fz": ok, **stab, "we": [10, 20, 8, 25, 5, 30]}) == [1, 1, 1, 0, 1]

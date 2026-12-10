@@ -140,6 +140,15 @@
         }).join("");
         // lejek skanera wzrostowego USA: 7 twardych warunków (r.sw = statusy), potem prognozy AI
         $("blok-szeroki").hidden = rynek !== "USA";
+        $("blok-konie").hidden = rynek !== "USA";
+        if (rynek === "USA") {
+            // „stabilny zysk w rozsądnej cenie” (badanie 129): 5 kroków z M.konieKroki (kapitalizacja wg progów ustawionych w skanerze)
+            const kn = ["+ kapitalizacja ≥ progu", "+ C/Z ≤ " + String(M.KONIE.cz).replace(".", ","), "+ marża netto w normie", "+ stabilny EBIT (wzrosty ≤ " + Math.round(M.KONIE.ebitOdch * 100) + " pp odchylenia)", "Stabilny zysk w rozsądnej cenie: + wzrost przychodów ≤ " + String(+(M.KONIE.przychody * 100).toFixed(1)).replace(".", ",") + " % rocznie"];
+            rows.forEach((r) => { r._kk = M.konieKroki(r, r.skU); });
+            const kk = (r) => r._kk;
+            $("lejek4").innerHTML = etap("l4-0", "Wszystkie spółki", () => true, rows.length)
+                + kn.map((n, i) => etap("l4-" + (i + 1), n, (r) => kk(r).slice(0, i + 1).every(Boolean), rows.length)).join("");
+        }
         if (rynek === "USA") {
             const przechodzi = (r, i) => !!r.sw && (r.sw[i] === "ok" || r.sw[i] === "nd");
             const nazwy = ["kapitalizacja ≥ 5 mld USD", "dług ÷ aktywa ≤ 50 %", "CFO ÷ dług ≥ 0,1 / kw.", "pokrycie odsetek > 2", "płynność > 1", "Ohlson < 10 %", "przychody ≥ 8 % (mediana 5 l)", "EPS ≥ 8 % (mediana 5 l)"];
@@ -582,7 +591,7 @@
     const KEY_PANEL = "fundamenta_filtry_panel", panel = load(KEY_PANEL, null);
     $("filtry").open = panel == null ? !window.matchMedia("(max-width: 760px)").matches : !!panel;
     $("filtry").addEventListener("toggle", () => save(KEY_PANEL, $("filtry").open));
-    ["lejek", "lejek2", "lejek3"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
+    ["lejek", "lejek2", "lejek3", "lejek4"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
     $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka" || $("wd").value === "szeroki") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });
     $("wiecej").addEventListener("click", () => { limitWierszy += LIMIT_WIERSZY; render(); });
     // skaner wzrostowy jest tylko dla USA (domyślny tam); GPW zostaje przy skanerze z książki
