@@ -23,14 +23,14 @@
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
     // USA (użytkownik, grudzień 2026: „sam elementy z indeksu nasdaq100 lub sp500, daj mi przełączyć … zwrot z 3 msc dodatni, 12 msc > 20 %, sortowanie po 6 msc”):
-    // tylko składniki wybranego indeksu (docs/data/indeksy_usa.json), zwrot 3 m > 0 i 12 m > +20 %; GPW bez zmian
+    // tylko składniki wybranego indeksu (docs/data/indeksy_usa.json), zwrot 1 m > 0 i 12 m > +20 % (jak filtr Finviz „Month Up” + „Year +20 %” na idx:ndx); GPW bez zmian
     let SKL = {};
     const MOM_R12 = 0.2;
     const mcOk = (rynek, w) => {
         if (rynek !== "USA") return true;
         const w1 = (SKL.sp500 || []).includes(w.t), w2 = (SKL.nasdaq100 || []).includes(w.t);
         const wInd = mom.indeks === "sp500" ? w1 : mom.indeks === "nasdaq100" ? w2 : (w1 || w2);
-        return wInd && ok(w.m3) && w.m3 > 0 && ok(w.r1) && w.r1 > MOM_R12;
+        return wInd && ok(w.m1) && w.m1 > 0 && ok(w.r1) && w.r1 > MOM_R12;
     };
     const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && mcOk(rynek, w) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
