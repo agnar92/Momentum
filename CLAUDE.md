@@ -508,3 +508,9 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   EPS × current shares (card: mcap ÷ price, scanner: mc ÷ cena); the card button shows only when there is a profit or growth to use, otherwise
   an explanation; `#w-bez` says the AI analysis gave no profit forecast when one exists. `AI.podsumowanieHTML` layout: teza box, Za / Przeciw and
   Metoda / Sentyment as `.pods-box` pairs, „Co zmieni ocenę” table sorted by date, model `uwagi` collapsed at the bottom.
+
+## Strategia długoterminowa i Ohlson (user, Dec 2026)
+
+User: „strategia długoterminowa … pierwszy rok zysków nie zakładam, inwestycja zwraca się w 3 roku, największy zysk po 5 latach — Buffett i Lynch. Cierpliwość i czas na rynku bije momentum i sentyment. Sentyment tylko rozszerza analizę, nie jest wyznacznikiem … ekspozycja na największe spółki USA wzrostowe (Fast Growers Lyncha) + GPW (główna część)”. Skutki:
+- Prompty prognoz (karta, sekcja 3, i `promptPrognozy`) szukają PRZEDE WSZYSTKIM estymacji 3–5-letnich (`wzrost_zysku_5_lat_proc_rocznie`, `wzrost_zysku_3_lata_proc_rocznie`, `zysk_netto_za_3_lata_mln`, `zysk_netto_za_5_lat_mln`, `wzrost_przychodow_5_lat_proc_rocznie`, `pewnosc_dlugoterminowa`, `zrodlo_dlugoterminowe`); roczna prognoza jest pomocnicza. `AI.prognozaZ`: `wzrost` = 5 l ?? 3 l ?? ogólny (stare odpowiedzi działają), karta pokazuje linię „Długoterminowo (3–5 lat)”. Momentum i sentyment zostają dodatkiem, nigdy werdyktem.
+- 18. kontrola sprawozdań `ohlson` (INFORMACYJNA, bez punktu — `M.punkty` liczy `fz.slice(0, 17)`): prawdopodobieństwo bankructwa wg Ohlsona (O-score z CFO zamiast „funduszy”, `OHLSON` 10 % / 50 %, `OHLSON_DEFLATOR` 6); tylko USA i nie-finansowe, GPW / finanse = „nd”. Fałszywe alarmy: ujemny kapitał po skupach (FICO, DPZ, VRSN, WING) — opisane w notce kontroli. `metoda.py` = `silnik.js`.
