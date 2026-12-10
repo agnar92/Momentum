@@ -209,6 +209,39 @@ if __name__ == '__main__':
                     if len(g) >= 4: o['b7v'] = float(np.median(g))
                 g = [EPS[j] / EPS[j + 1] - 1 for j in range(5) if np.isfinite(EPS[j]) and np.isfinite(EPS[j + 1]) and EPS[j + 1] > 0]
                 if len(g) >= 4: o['b8v'] = float(np.median(g))
+            # C (etap 149)
+            if np.isfinite(rv) and rv > 0 and np.isfinite(eb): o['c1n'] = eb / rv
+            if np.isfinite(rv5) and rv5 > 0 and np.isfinite(eb5): o['c1o'] = eb5 / rv5
+            if np.isfinite(zob) and np.isfinite(eq): o['c2v'] = 99.0 if eq <= 0 else zob / eq
+            def q4(k, Ej):
+                v = co.qtr(k, Ej, D)
+                if np.isfinite(v): return v
+                fyv = co.ann(k, Ej, D)
+                if not np.isfinite(fyv): return np.nan
+                Ep = ORD(pd.Timestamp.fromordinal(Ej) - pd.DateOffset(months=3))
+                for s_, e_, ent_ in co.flows(k, Ep, (260, 285)):
+                    y9 = co.pick(ent_, D)
+                    if np.isfinite(y9): return fyv - y9
+                return np.nan
+            nd = nk = 0
+            for j in range(4):
+                Ej = ORD(pd.Timestamp.fromordinal(E) - pd.DateOffset(months=3 * j)); Ej1 = ORD(pd.Timestamp.fromordinal(Ej) - pd.DateOffset(years=1))
+                dec = None
+                for kk in ('rev', 'ebit'):
+                    cu, pr_ = q4(kk, Ej), q4(kk, Ej1)
+                    if np.isfinite(cu) and np.isfinite(pr_): dec = bool(dec) or (cu < pr_)
+                ce, pe_ = q4('ebit', Ej), q4('ebit', Ej1)
+                if not (np.isfinite(ce) and np.isfinite(pe_)):
+                    cn, pn = q4('ni', Ej), q4('ni', Ej1)
+                    if np.isfinite(cn) and np.isfinite(pn): dec = bool(dec) or (cn < pn)
+                if dec is not None: nk += 1; nd += int(dec)
+            o['c4n'] = nd; o['c4k'] = nk
+            nu = ni
+            if np.isfinite(eb) and (not np.isfinite(nu) or eb > nu): nu = eb * 0.79
+            if np.isfinite(nu):
+                if nu <= 0: o['c5r'] = -1.0
+                elif np.isfinite(o.get('a1v', np.nan)) and np.isfinite(o.get('a2v', np.nan)):
+                    gg = min(max(min(o['a1v'], o['a2v']), 0.0), 0.30); o['c5r'] = gg * 100 / (cap / nu)
             rows.append(o)
         print(D0.date(), len(rows), flush=True)
     df = pd.DataFrame(rows)

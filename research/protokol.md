@@ -2023,3 +2023,22 @@ B1 kap. ≥ 5 mld USD bieżących; B2 dług ÷ aktywa ≤ 0,5 (dług = długoter
 
 ### Grupy, metryki, statystyka, odporność
 Grupy A, B, A∧B, A\B, B\A, baza (wszystkie z uniwersum o kap. ≥ 2 mld bieżących) oraz SPY. Metryki: nadwyżka nad SPY (średnia i mediana grupy; najpierw średnia w dacie, potem po datach), odsetek bijących SPY / ze stratą / podwajających (60 m) / p10 zwrotu; portfel równych wag (CAGR, odchylenie, max DD, Sharpe, podokresy). Bootstrap blokowy po datach decyzji (≥ 2000 losowań, 95 %); „potwierdzone” = CI bez zera I ten sam znak w obu połowach dat. Tabele: osobno daty 2015–2018; odporność: progi nominalne, A bez trendu, B z CFO/dług ≥ 0,1 z jednego kwartału, usunięcie każdego warunku B i A po kolei, A∧B tech vs bez tech (SIC 3570–3579, 3661–3679, 7370–7379). Wszystko wylicza jeden skrypt (`research/dane/d40_etap148.py`), wyniki: `research/wyniki/r186_etap148.md`.
+
+## Etap 149 — Filtr C („krótka lista”: A + 5 dodatkowych warunków) vs A i B (protokół przed uruchomieniem, 2026-12-10)
+
+Zlecenie użytkownika: punkty 3C, 5C, 8C (rozszerzenie etapu 148; wszystkie zasady z etapu 148 — dane PIT, ceny, daty decyzji, bootstrap po datach, „potwierdzone” = CI bez zera + ten sam znak w obu połowach — bez zmian, w tym odstępstwa: decyzje VI 2015–2025, 60 m tylko 7 dat, obciążenie przeżywalności). Sprawdzenie, nie rekomendacja. Nic na stronie.
+
+**Filtr C = A ∧ C1 ∧ C2 ∧ C3 ∧ C4 ∧ C5** (A = wersja bazowa z A6):
+- C1 dźwignia operacyjna: marża EBIT TTM (EBIT ÷ przychody TTM) dziś > marża TTM sprzed 5 lat (ten sam kwartał); brak danych = nie przechodzi (jak A: dane potrzebne do A i tak istnieją).
+- C2 zobowiązania ogółem ÷ kapitał własny < 2 (ostatni raport dostępny w dacie); kapitał ≤ 0 = nie przechodzi; brak danych = nie blokuje.
+- C3 wskaźnik płynności bieżącej > 1 (jak B5); brak danych = nie blokuje (dla sektora finansowego też nie blokuje).
+- C4 dowożenie: NIE w ≥ 3 z ostatnich 4 kwartałów przychody lub EBIT (kwartał r/r) spadły; brak kwartalnego EBIT → zysk netto; Q4 = rok − 9M; kwartał bez danych = nie liczy się jako spadek (brak danych nie blokuje).
+- C5 wycena: C/Z = kapitalizacja ÷ zysk netto TTM (gdy EBIT TTM > zysk netto, użyj EBIT × (1 − 21 %)); g = min(a1v, a2v) obcięte do 0–30 %; wskaźnik = g[%] ÷ C/Z; ≤ 0,5 → odpada. Zysk (po zastosowaniu reguły) ≤ 0 → odpada (brak wyceny); brak zysku → nie blokuje. PRZYBLIŻENIE (brak prognoz analityków; g historyczne).
+- Jedna spółka na jedną firmę: w grupach C i C0 przy tym samym `cik` w danej dacie zostaje wiersz o największej kapitalizacji (liczba akcji i tak z jednej klasy — dei). Inne grupy bez zmian.
+- **C0** = C bez C5.
+
+**Grupy (5C):** A, B, C, C0, A∧B, C∧B, C\B, B\C, baza (kap. ≥ 2 mld USD bieżących), SPY. Dla każdej pary z listy (poza SPY) różnica średniej nadwyżki nad SPY po datach z CI (bootstrap 2000, po datach) i oceną „potwierdzone” / „niepotwierdzone”; liczebność grup w każdej dacie; < 8 spółek na datę = ⚠ mało wiarygodne.
+
+**Odporność (8C):** C bez C1…C5 (każdy osobno) — nadwyżka i różnica względem samego A; bez lat 2019–2026 (decyzje 2015–2018); XII jako data decyzji; portfel równych wag z rocznym rebalansem (koszt 0,4 %/rok). Odpowiedzi wprost: czy C lepsze od A i od B; czy C∧B lepsze od C i od B osobno; „niepotwierdzone”, gdy CI obejmuje 0 lub znaki połówek różne.
+
+Kod: `research/dane/d40_cechy148.py` (nowe kolumny c1n, c1o, c2v, c4n, c4k, c5r), `research/dane/d44_etap149.py`; wynik `research/wyniki/r187_etap149.md`.
