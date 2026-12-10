@@ -571,6 +571,18 @@
         return { zysk, wzrost, mc, p, zr, gzr, aiZ, aiG, bezPrognozy: !ok(my.zysk) && !aiZ && !zRaportu(w.zysk_zrodlo),
             wynik: M.wycena(mc, zysk, wzrost, p), wlasne: ok(my.zysk) || ok(my.wzrost) };
     }
+    // P/S (kapitalizacja ÷ przychody 12 m) w czasie z medianą z 3 lat (użytkownik, grudzień 2026) — sam fakt do oceny, bez progów i punktów
+    function psHTML() {
+        const p = M.psSeria(K);
+        if (!p) return "";
+        const wykPS = WY.linia({ szer: 1100, wys: 240, x: p.d, xfmt: mies, serie: [{ v: p.ps, kolor: "var(--s1)", nazwa: "P/S", koniec: false }],
+            poziomy: [{ v: p.mediana3, nazwa: "med. 3 l" }], fmt: (x) => num(x, 1), tytul: "Wskaźnik P/S (kapitalizacja ÷ przychody z 12 miesięcy)" });
+        const kl = p.odMediany > 0 ? "minus" : "plus";
+        return `<div class="wyk-box" id="ps-wyk"><h3>P/S na tle mediany z 3 lat</h3>
+          <p class="mut">dziś <b>${num(p.teraz, 1)}</b> · mediana z 3 lat <b>${num(p.mediana3, 1)}</b> · <b class="${kl}">${p.odMediany >= 0 ? "+" : ""}${num(p.odMediany * 100, 0)}%</b> ${p.odMediany >= 0 ? "powyżej" : "poniżej"} mediany</p>
+          ${wykPS}
+          <p class="male mut">Cena × liczba akcji ÷ przychody z 4 ostatnich kwartałów (dostępnych po 45 dniach od końca kwartału), z notowań tygodniowych z 5 lat. Sam fakt do oceny — bez progów i punktów, nie zmienia werdyktu.</p></div>`;
+    }
     function krok6() {
         const w = O.wycena || {};
         return krok(7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
@@ -586,7 +598,8 @@
                <div class="wyk-box"><h3>Ile lat spółka „zwraca się” z zysków</h3><p class="mut">skumulowany zysk na akcję przy założonym wzroście vs dzisiejsza cena</p><div id="w-zwrot"></div></div>
                <div class="wyk-box"><h3>Kanał ±30% wokół rosnącej wartości</h3><p class="mut">uczciwa wartość = zysk na akcję × wzrost (C/Z równe wzrostowi); cena wahająca się w kanale jest naturalna</p><div id="w-kanal"></div></div>
              </div>
-             <details class="tabela"><summary>Tabela zwrotu z zysków (10 lat)</summary><div id="w-tabela"></div></details>`);
+             <details class="tabela"><summary>Tabela zwrotu z zysków (10 lat)</summary><div id="w-tabela"></div></details>
+             ${psHTML()}`);
     }
     // kurs (koniec miesiąca, 5 lat) i uczciwa wartość = zysk netto 12 m (bez jednorazowych zysków ponad EBIT) na akcję × wzrost × 100; akcje z roku obrotowego (hist.y[8]) albo dzisiejsze
     // wygładzenie szeregu uczciwej wartości z przeszłości (patrz rysujWycene): Gauss w logarytmach + płynne dojście do wartości „dziś”
