@@ -179,7 +179,55 @@
           <p class="male mut">Z notowań tygodniowych i sprawozdań kwartalnych. Progi nasze, do sprawdzenia w praktyce. Nie zmienia werdyktu metody.</p></div>`;
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML };
+    /** P/S w czasie (użytkownik, grudzień 2026: „wykres P/S ratio i mediana z 3 lat”): cena × akcje ÷ przychody z 12 miesięcy, dla każdego tygodnia z notowań.
+     *  Przychody z 4 kolejnych kwartałów dostępne po 45 dniach od końca kwartału (bez znajomości przyszłości), liczba akcji interpolowana między końcami lat
+     *  obrotowych (w dzisiejszych akcjach po splitach) i ostatnim kwartałem. Ceny skorygowane (dywidendy obniżają dawne P/S o ułamek procenta).
+     *  Zwraca {d, ps, mediana3, teraz, odMediany} albo null, gdy brakuje danych. */
+    function psSeria(karta) {
+        const ce = (karta && karta.ceny) || {}, h = (karta && karta.hist) || {}, d = ce.d || [], c = ce.c || [];
+        const t = (x) => Date.parse(x), dni = (a, b) => (t(b) - t(a)) / 864e5;
+        const q = (h.q || []).filter((r) => r && r[0] && ok(r[1])).sort((a, b) => t(a[0]) - t(b[0]));
+        const ak = (h.y || []).filter((r) => r && r[0] && ok(r[8]) && r[8] > 0).map((r) => [t(r[0]), r[8]]);
+        if (h.ltm && h.ltm[0] && ok(h.ltm[5]) && h.ltm[5] > 0) ak.push([t(h.ltm[0]), h.ltm[5]]);
+        ak.sort((a, b) => a[0] - b[0]);
+        if (d.length < 30 || q.length < 4 || !ak.length) return null;
+        const ttm = [];
+        for (let i = 3; i < q.length; i++) {
+            let dobre = true;
+            for (let j = i - 3; j < i; j++) { const g = dni(q[j][0], q[j + 1][0]); if (g < 60 || g > 115) dobre = false; }
+            if (dobre) ttm.push({ kon: t(q[i][0]), rev: q[i][1] + q[i - 1][1] + q[i - 2][1] + q[i - 3][1] });
+        }
+        const akcje = (x) => {
+            if (x <= ak[0][0]) return ak[0][1];
+            for (let i = 1; i < ak.length; i++) if (x <= ak[i][0]) return ak[i - 1][1] + (ak[i][1] - ak[i - 1][1]) * (x - ak[i - 1][0]) / (ak[i][0] - ak[i - 1][0] || 1);
+            return ak[ak.length - 1][1];
+        };
+        const dat = [], ps = [];
+        d.forEach((x, i) => {
+            if (!ok(c[i]) || c[i] <= 0) return;
+            const lim = t(x) - 45 * 864e5;
+            let r = null;
+            for (let j = ttm.length - 1; j >= 0; j--) if (ttm[j].kon <= lim) { r = ttm[j]; break; }
+            if (!r || r.rev <= 0) return;
+            dat.push(x); ps.push(c[i] * akcje(t(x)) / r.rev);
+        });
+        if (ps.length < 30) return null;
+        const od = t(dat[dat.length - 1]) - 3 * 365 * 864e5, o3 = ps.filter((_, i) => t(dat[i]) >= od).sort((a, b) => a - b);
+        if (o3.length < 26) return null;
+        const n = o3.length, mediana3 = n % 2 ? o3[(n - 1) / 2] : (o3[n / 2 - 1] + o3[n / 2]) / 2, teraz = ps[ps.length - 1];
+        return { d: dat, ps, mediana3, teraz, odMediany: teraz / mediana3 - 1 };
+    }
+
+    /** Ocena P/S względem własnej mediany z 3 lat (użytkownik, grudzień 2026: „pod swoją medianą to raczej dobry moment na zakup”): próg ±10 % (nasz). */
+    const PS_PROG = 0.10;
+    function psOcena(odMediany) {
+        if (!ok(odMediany)) return null;
+        return odMediany <= -PS_PROG ? { k: "tanio", t: "Poniżej mediany — raczej dobry moment na zakup", kl: "plus" }
+            : odMediany >= PS_PROG ? { k: "drogo", t: "Powyżej mediany — raczej drogo względem własnej historii", kl: "minus" }
+            : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
+    }
+
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

@@ -75,3 +75,24 @@ test("kandydat na podwojenie: książka + pełny Smith", () => {
     assert.equal(M.podwojenie({ wd: "spelnia", rc: 1, sm: 0 }), 0);
     assert.equal(M.podwojenie({ wd: "obserwuj", rc: 1, sm: 1 }), 0);
 });
+
+test("P/S w czasie: cena × akcje ÷ przychody 12 m, mediana z 3 lat", () => {
+    // przychody 100 / kwartał (400 / rok), 10 akcji, cena 40 → 80: P/S 1 → 2
+    const q = [], d = [], c = [];
+    for (let i = 0; i < 24; i++) { const m = new Date(Date.UTC(2021, 2 + 3 * i, 1)); m.setUTCDate(0); q.push([m.toISOString().slice(0, 10), 100, 10, 10, 0, 0, 0]); }
+    for (let i = 0; i < 260; i++) { d.push(new Date(Date.UTC(2021, 11, 1) + i * 7 * 864e5).toISOString().slice(0, 10)); c.push(i < 220 ? 40 : 80); }
+    const k = { ceny: { d, c }, hist: { q, y: [["2022-12-31", 400, 0, 0, 0, 0, 0, 0, 10]], ltm: ["2026-12-31", 400, 0, 0, 0, 10] } };
+    const p = M.psSeria(k);
+    assert.ok(p);
+    assert.ok(Math.abs(p.ps[0] - 1) < 1e-9);
+    assert.ok(Math.abs(p.teraz - 2) < 1e-9);
+    assert.ok(Math.abs(p.mediana3 - 1) < 1e-9 && Math.abs(p.odMediany - 1) < 1e-9);
+    assert.equal(M.psSeria({ ceny: { d, c }, hist: { q: q.slice(0, 2), y: [] } }), null);
+});
+
+test("ocena P/S względem mediany: ±10 %", () => {
+    assert.equal(M.psOcena(-0.2).k, "tanio");
+    assert.equal(M.psOcena(0.05).k, "srodek");
+    assert.equal(M.psOcena(0.3).k, "drogo");
+    assert.equal(M.psOcena(null), null);
+});
