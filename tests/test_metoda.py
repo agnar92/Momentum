@@ -356,3 +356,19 @@ def test_ohlson():
     zla = dict(aktywa=100e6, zobowiazania=130e6, aobr=20e6, zob_kr=60e6, zysk=-30e6, cfo=-10e6)
     assert M.ohlson(zla, dict(zysk=-20e6)) > 0.5          # ujemny kapitał, straty dwa lata, ujemne CFO
     assert M.ohlson(dict(x, cfo=None), dict(zysk=8e6)) is None
+
+
+def test_szeroki_skaner_usa():
+    """Skaner „rynek szeroki” USA: 7 twardych warunków; GPW bez skanera; brak danych nie przechodzi, finanse „nd”."""
+    zdrowa = dict(sector="Technology", m=dict(debt_assets=0.2, ocf_dlug=0.8, interest_coverage=20, rev_lata=[0.1, 0.12, 0.09, 0.2, 0.15],
+                                                eps_growth_median5=0.12, eps_growth_observations=5))
+    spr = dict(lata=[dict(plynnosc=1.4)], kontrole=[dict(k="ohlson", s="ok", v=0.01)])
+    r = M.szeroki(zdrowa, spr, "USA")
+    assert r["s"] is True and [c["s"] for c in r["kontrole"]] == ["ok"] * 7
+    zly = dict(zdrowa, m=dict(zdrowa["m"], debt_assets=0.6))
+    assert M.szeroki(zly, spr, "USA")["s"] is False
+    brak = dict(zdrowa, m=dict(zdrowa["m"], eps_growth_observations=2))
+    assert M.szeroki(brak, spr, "USA")["s"] is None
+    fin = dict(zdrowa, sector="Financial", m=dict(zdrowa["m"], debt_assets=0.9))
+    assert M.szeroki(fin, dict(lata=[], kontrole=[dict(k="ohlson", s="nd", v=None)]), "USA")["kontrole"][0]["s"] == "nd"
+    assert M.szeroki(zdrowa, spr, "GPW") == dict(s=None, kontrole=[])

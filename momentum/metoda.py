@@ -960,7 +960,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         werdykt = "odrzuc"
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=spr, smith=smith(spr["lata"], rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                sprawozdania=spr, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
                 ruch=ruch(karta, k, kw))
 
 
@@ -978,6 +978,44 @@ def _stawka_smith(rok, rynek):
     if rynek == "GPW":
         return PODATEK["GPW"]
     return 0.35 if int(str(rok)[:4]) <= 2017 else 0.21
+
+
+SZEROKI = dict(dlug_aktywa=0.50, ocf_dlug=0.10, pokrycie=2.0, plynnosc=1.0, ohlson=0.10, przychody=0.08, eps=0.08)
+
+
+def szeroki(karta, spr, rynek="USA"):
+    """Skaner „rynek szeroki” USA (użytkownik, grudzień 2026: skaner wzrostowy autora z filmu zamiast skanera z książki, który był pod GPW):
+    twarde, policzalne warunki — dług ÷ aktywa ≤ 50 %, OCF ÷ dług ≥ 0,1, pokrycie odsetek > 2, płynność bieżąca > 1, Ohlson < 10 %,
+    mediana rocznego wzrostu przychodów (5 l) ≥ 8 % i mediana wzrostu EPS (5 l) ≥ 8 %. Prognozy analityków (EPS 2 l ≥ 7 %, przychody 2 l ≥ 5 %,
+    EPS 5 l ≥ 7 %) pochodzą z AI i są sprawdzane w przeglądarce. Tylko USA; spółki finansowe: „nd” przy długu, płynności i odsetkach.
+    s = False przy jakimkolwiek „nie”, True gdy wszystkie ok / nd, inaczej None (brak danych)."""
+    if rynek != "USA":
+        return dict(s=None, kontrole=[])
+    m = karta.get("m") or {}
+    fin_nd = finansowa(karta)
+    lata = (spr or {}).get("lata") or []
+    pl = next((r["plynnosc"] for r in reversed(lata) if r.get("plynnosc") is not None), None)
+    oh = next((c for c in (spr or {}).get("kontrole", []) if c["k"] == "ohlson"), None)
+    rl = [x for x in (m.get("rev_lata") or []) if x is not None]
+    eps_ok = (m.get("eps_growth_observations") or 0) >= 4
+
+    def st(v, ok, nd=False):
+        return "nd" if nd else "brak" if v is None else "ok" if ok(v) else "nie"
+    mr = statistics.median(rl) if len(rl) >= 4 else None
+    me = m.get("eps_growth_median5") if eps_ok else None
+    k = [
+        _chk("dlug_aktywa", "Dług ÷ aktywa ≤ 50 %", st(m.get("debt_assets"), lambda v: v <= SZEROKI["dlug_aktywa"], fin_nd), m.get("debt_assets")),
+        _chk("ocf_dlug", "Przepływy operacyjne (CFO) ÷ dług ≥ 0,1", st(m.get("ocf_dlug"), lambda v: v >= SZEROKI["ocf_dlug"], fin_nd), m.get("ocf_dlug"),
+             "OCF z 12 miesięcy ÷ dług; autor liczy ostatni kwartał"),
+        _chk("pokrycie", "Pokrycie odsetek (zysk operacyjny ÷ odsetki) > 2", st(m.get("interest_coverage"), lambda v: v > SZEROKI["pokrycie"], fin_nd), m.get("interest_coverage")),
+        _chk("plynnosc", "Płynność bieżąca > 1", st(pl, lambda v: v > SZEROKI["plynnosc"], fin_nd), pl),
+        _chk("ohlson", "Prawdopodobieństwo bankructwa (Ohlson) < 10 %",
+             "nd" if oh and oh["s"] == "nd" else st(oh["v"] if oh else None, lambda v: v < SZEROKI["ohlson"]), oh["v"] if oh else None),
+        _chk("przychody", "Przychody: mediana rocznego wzrostu z 5 lat ≥ 8 %", st(mr, lambda v: v >= SZEROKI["przychody"]), mr),
+        _chk("eps", "EPS: mediana rocznego wzrostu z 5 lat ≥ 8 %", st(me, lambda v: v >= SZEROKI["eps"]), me),
+    ]
+    sts = [c["s"] for c in k]
+    return dict(s=False if "nie" in sts else True if all(x in ("ok", "nd") for x in sts) else None, kontrole=k)
 
 
 def smith(lata, rynek):
@@ -1041,6 +1079,8 @@ def wiersz_listy(karta, o, rynek):
                 r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
+                sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
+                sws=None if (o.get("szeroki") or {}).get("s") is None else int(o["szeroki"]["s"]),
                 kw=ostatni_kwartal(karta))
 
 
