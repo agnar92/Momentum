@@ -70,12 +70,16 @@ def lista_na_dzien(karty, rynek, dzien, indeksy):
         rows.append(r)
         c = (karta.get("ceny") or {}).get("c") or []
         ceny_dzis[karta.get("t")] = c[-1] if c else None
-    # oba rynki: spółki ze statusem „spełnia metodę” (użytkownik, grudzień 2026: „daj spełnia metodę jednak w historii USA nie krótka lista”)
-    wybrane = [r for r in rows if r.get("wd") == "spelnia"]
+    # trzy listy do wyboru na stronie Historia (użytkownik, grudzień 2026: „możliwość wyboru krótkiej listy i tych co spełniły 28/28”):
+    # spełnia metodę (domyślna), krótka lista (`kl`), komplet punktów (`pk` = PUNKTY_MAX)
+    metoda.oznacz_krotka(rows)
+    for r in rows:
+        r["pk"] = metoda.punkty(r)
+    wybrane = [r for r in rows if r.get("wd") == "spelnia" or r.get("kl") or r["pk"] >= metoda.PUNKTY_MAX]
     out = []
     for r in sorted(wybrane, key=lambda r: -(r.get("mc") or 0)):
         dzis = ceny_dzis.get(r["t"])
-        out.append(dict(t=r["t"], n=r["n"], s=r["s"], mc=r["mc"], cena=r["cena"], rev=r["rev"], ebit=r["ebit"], et=r["et"], cz=r["cz"], sm=r.get("sm"),
+        out.append(dict(t=r["t"], n=r["n"], s=r["s"], mc=r["mc"], cena=r["cena"], rev=r["rev"], ebit=r["ebit"], et=r["et"], cz=r["cz"], sm=r.get("sm"), wd=r.get("wd"), kl=int(bool(r.get("kl"))), pk=r["pk"],
                         zw=(dzis / r["cena"] - 1) if dzis and r["cena"] else None))
     return out, len(rows)
 
@@ -99,7 +103,7 @@ def zbuduj(katalog_danych, log=print, dzis=None):
             lista, n = lista_na_dzien(karty, rynek, dzien, idx)
             wynik[rynek][dzien] = dict(lista=lista, ocenione=n)
             log(f"{rynek} {dzien}: {len(lista)} spółek na krótkiej liście (ocenionych {n})")
-    out = dict(generated_at=(dzis or date.today()).isoformat(), daty=daty, typ=dict(USA="spelnia", GPW="spelnia"), rynki=wynik)
+    out = dict(generated_at=(dzis or date.today()).isoformat(), daty=daty, rynki=wynik)
     with open(os.path.join(katalog_danych, "historia_kl.json"), "w") as fh:
         json.dump(metoda._czysc(out), fh, ensure_ascii=False, separators=(",", ":"))
     return out
