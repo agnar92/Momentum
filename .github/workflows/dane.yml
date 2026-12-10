@@ -42,9 +42,6 @@ jobs:
       - name: Dane GPW (WIG20 + mWIG40 + sWIG80)
         continue-on-error: true
         run: python -u gpw.py --cache .cache/dane/gpw
-      - name: Historia krótkiej listy (5 lat wstecz)
-        continue-on-error: true
-        run: python -u -m momentum.historia docs/data
       - name: Commit data
         run: |
           if [ -z "$(git status --porcelain docs/data)" ]; then
