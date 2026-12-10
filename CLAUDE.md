@@ -93,6 +93,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    main table (search still finds them) and are listed in `<details id="archiwum">` (`#lista-arch`: ↩ Przywróć, „Usuń analizę” = `AI.resetuj(w, true)`);
    the analysis itself is kept; the „Niepotwierdzone” heading is `#niepotw-h` outside `#potw`.
 5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
+   Prompt (user, Dec 2026: „ryzyko zawsze jest, prompt źle działa” — in the user's data 41 of 41 answers had „konkurent: przejściowe”): default „nie dotyczy”, a general / theoretical risk is not a risk, „przejściowe” / „trwałe” need a concrete dated fact with scale (% of revenue / margin) and source, typical company 0–1 risks. Old answers are not recomputed — re-ask to get the stricter ratings.
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: NI TTM on both markets until an AI forecast / the user's value (Yahoo forward P/E dropped Dec 2026); NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
    clipped 0–30 % (p. 246 top example; user, Dec 2026: „jeżeli ten limit przeszkadza to zdejmij” — no cap gave TGTX 413 %, INTC 92 % „bardzo tanio”). Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.
@@ -288,7 +289,7 @@ previous 3 quarters' mean, EBIT TTM up vs a year earlier, EBIT margin TTM up; �
 `RUCH_EMISJA` (user: share count rising with market cap = trend fading), price under SMA10 or SMA10 falling) and `faza` (only when r6 > 0): pozna ≥ 2
 signals, wczesna = none + < +60 % from the low + accelerating + above a rising SMA10, else srodkowa. Our thresholds, informational, never the verdict.
 List fields `fr` (faza), `fd` (fundamenty). UI: `M.ruchHTML` / `M.ruchSkrot` (`M.FAZA`, `M.FUNDAMENTY`), card step Kurs, Analiza top-10 column „Ruch” and
-option USA „kapitalizacja od” (`mom.mcMin`, 2 / 5 / 10 / 20 mld USD, default 5; user, Dec 2026: „top 10 … od mid-cap … widzę dziwne spółki”; GPW unfiltered) and option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
+USA filter (user, Dec 2026: „Momentum dla USA … sam elementy z indeksu nasdaq100 lub sp500, daj mi przełączyć i zwrot z 3 msc dodatni, z 12 ms > 20 %, sortowanie po 6 ms”; replaced the „kapitalizacja od” option): only members of the chosen index (`mom.indeks` oba / sp500 / nasdaq100, select `#prz-mom-ind`; `docs/data/indeksy_usa.json` from `momentum/skladniki.py` — S&P 500 from Wikipedia, Nasdaq-100 from api.nasdaq.com — refreshed by `spolki.py`), 3-month return > 0 (list field `m3` = `ruch.r3m`, metoda.py = silnik.js; user, Dec 2026: a Finviz screen with „Month Up” was his mistake, 3 months is what he wants) and 12-month `r1` > +20 % (`MOM_R12`), still sorted by 6 m; GPW unfiltered and option „bez późnej fazy” (`mom.bezPoznej`; the USA top 10 by 6 m are usually all late, ≥ +150 %). Insider / 8-K data are no longer in the cards.
 
 PLAN.md stage 3 — AI on the momentum list: the kurs part of every soft prompt (`czescMiekka`, `promptKurs`) now requires CONFIRMED facts only (primary
 source link + date, otherwise „brak źródła”) and asks `katalizator` {co, data, typ jednorazowy / binarny / trwała zmiana biznesu, zrodlo, potwierdzony},
@@ -447,8 +448,8 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   „nd” (STATUS.nd „Nie dotyczy”, counts as 1 point in `M.punkty`, never „nie”).
 - Momentum „co widzi rynek”: ONE prompt = the top-10 list prompt (`AI.promptLista`) in Analiza; the card and the Analiza detail no longer have their
   own kurs prompt (card links to `przeglad.html#prz-mom-usa|gpw`, which scrolls there); stored kurs answers are still shown.
-- Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ odpowiednio
-  without ⏳ → inwestuj unless correlation ≥ 0.7 with a higher „inwestuj” → obserwuj; rest obserwuj; `#porow-reguly`); the AI prompt stays as
+- Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ „raczej drogo”
+  (user, Dec 2026: „progi za ostre, nie mam w co zainwestować”; ⏳ no longer blocks, only noted) → inwestuj unless correlation ≥ 0.7 with a higher „inwestuj” → obserwuj; rest obserwuj; `#porow-reguly`); the AI prompt stays as
   „Alternatywa: zapytaj AI” (user: „daj mi alternatywę w postaci AI … fajnie to porównać”).
 - „Do odświeżenia” only for the krótka lista and the portfolio: `AI.stan(wpis, kw, pilnuj)`; pilnuj = false → stale answer stays „ok” with `dawna`.
 - Verdict from AI numbers (AI report card or AI fill-ins) = `M.werdyktPill` „Spełnia metodę*” + „* liczby od AI”.

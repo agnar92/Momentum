@@ -474,7 +474,11 @@ Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić,
 - "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
 
 ### 2. Ryzyka (pole "ryzyka", klucze jak niżej)
-Ocena: "nie dotyczy", "przejściowe" albo "trwałe" — czy ryzyko realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju:
+Ocena każdego ryzyka to "nie dotyczy", "przejściowe" albo "trwałe". Domyślnie "nie dotyczy": ogólne, teoretyczne zagrożenie, które istnieje u każdej firmy (każda spółka może kiedyś mieć konkurenta, nową regulację, wahania walut lub wpadkę), NIE jest ryzykiem. Typowa dobra spółka ma 0–1 ryzyka różne od "nie dotyczy"; jeśli wychodzi Ci więcej, zaostrz kryteria.
+- "przejściowe": tylko gdy istnieje KONKRETNE, udokumentowane zdarzenie lub proces trwający teraz albo zapowiedziany w ciągu 12 miesięcy (np. toczące się postępowanie, wprowadzana regulacja z datą, nowy konkurent, który już zabiera klientów, ekspozycja walutowa przy znacznej części przychodów lub kosztów) i jego wpływ na zysk wygaśnie lub da się go wchłonąć.
+- "trwałe": tylko gdy to zdarzenie lub struktura rynku obniża zyski na stałe i można podać skalę (np. udział przychodów objętych ryzykiem w %, szacowany wpływ na marżę), z datą i źródłem.
+- W "uzasadnienie" dla "przejściowe" i "trwałe" podaj fakt: co, kiedy, jaka skala (% przychodów / marży) i źródło. Bez takiego faktu wpisz "nie dotyczy". W "uzasadnienie" dla "nie dotyczy" napisz jednym zdaniem, czemu nie (np. 90% przychodów w USD, brak regulatora z mocą zmiany modelu).
+- Ryzyko "ogólne dla całej branży" lub "możliwe w przyszłości" bez konkretu = "nie dotyczy".
 ${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 
 ### 3. Prognoza zysku — przede wszystkim DŁUGOTERMINOWA 3–5 lat, potem najbliższy rok (pole "prognoza_zysku", s. 244–246 książki)
@@ -1366,7 +1370,7 @@ ${koniecJSON("dane_finansowe")}`;
         `spolki` w kolejności listy potwierdzonych (punkty metody + Twoja ocena miękka): {t, etK (klucz wyceny), sp (sygnały sprzedaży), ryz {trwale, przejsciowe}}.
         Reguły (nasze, tylko podpowiedź): sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio”
         i bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak wyżej postawiona spółka „inwestuj” (korelacja ≥ 0,7) → obserwuj; reszta → obserwuj. */
-    const WYCENA_DOBRA = ["bardzo_tanio", "atrakcyjnie", "odpowiednio"];
+    const WYCENA_DOBRA = ["bardzo_tanio", "atrakcyjnie", "odpowiednio", "raczej_drogo"];   // user, Dec 2026: progi za ostre, „nie mam w co zainwestować” → „raczej drogo” też przechodzi (książka: za jakość trzeba płacić)
     const KOR_PROG = 0.7;
     function rekomendacjaProsta(spolki, kor) {
         const r = {};
@@ -1379,11 +1383,10 @@ ${koniecJSON("dane_finansowe")}`;
             else if (ryz.trwale.length) [decyzja, dlaczego] = ["pomin", `ryzyko trwałe: ${ryz.trwale.join(", ")} — poczekaj na wyjaśnienie`];
             else if (x.etK === "drogo") [decyzja, dlaczego] = ["pomin", "drogo — wzrost zysku najwyżej połowa C/Z"];
             else if (!WYCENA_DOBRA.includes(x.etK)) [decyzja, dlaczego] = ["obserwuj", `${wyc} — poczekaj na lepszą cenę`];
-            else if (ryz.przejsciowe.length) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale ryzyko przejściowe: ${ryz.przejsciowe.join(", ")}`];
             else {
                 const podobna = wybrane.map((t) => [t, r[x.t + "|" + t]]).filter(([, v]) => v != null && v >= KOR_PROG).sort((a, b) => b[1] - a[1])[0];
                 if (podobna) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale kurs chodzi jak ${podobna[0]} (korelacja ${podobna[1].toFixed(2).replace(".", ",")}) — mniejsza dywersyfikacja`];
-                else { [decyzja, dlaczego] = ["inwestuj", `${wyc}, bez sygnałów sprzedaży i ryzyk${i < 3 ? ", wysoko w rankingu" : ""}`]; wybrane.push(x.t); }
+                else { [decyzja, dlaczego] = ["inwestuj", `${wyc}, bez sygnałów sprzedaży i ryzyk trwałych${ryz.przejsciowe.length ? ` (ryzyko przejściowe do śledzenia: ${ryz.przejsciowe.join(", ")})` : ""}${i < 3 ? ", wysoko w rankingu" : ""}`]; wybrane.push(x.t); }
             }
             return { ticker: x.t, miejsce: i + 1, decyzja, dlaczego };
         });

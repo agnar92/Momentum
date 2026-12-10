@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, indeksy, metoda, ocena, zdarzenia
+from momentum import fundamenty, indeksy, metoda, ocena, skladniki, zdarzenia
 
 OUT = os.path.join("docs", "data")
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -563,6 +563,7 @@ def main(argv=None):
     pln = kursy(["PLN"]).get("PLN")
     zapisz(rows, a.out, usdpln=1 / pln if pln else None)
     indeksy.pobierz(a.out)
+    skladniki.pobierz(a.out)
     metoda.przelicz(os.path.join(a.out, "spolki"), os.path.join(a.out, "lista.json"), "USA")
     print(f"Zapisano {len(rows)} spółek USA dla strategii; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")
     return 0

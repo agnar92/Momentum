@@ -431,9 +431,9 @@ test("rekomendacjaProsta: reguły bez AI — sygnał / ryzyko trwałe / drogo �
     ];
     const kor = { pary: [["A", "B", 0.82], ["A", "G", 0.3]], srednia: { A: 0.5, G: 0.3 } };
     const w = AI.rekomendacjaProsta(sp, kor), d = Object.fromEntries(w.kolejnosc.map((x) => [x.ticker, x.decyzja]));
-    assert.deepEqual(d, { A: "inwestuj", B: "obserwuj", C: "pomin", D: "pomin", E: "obserwuj", F: "pomin", G: "inwestuj" });
+    assert.deepEqual(d, { A: "inwestuj", B: "obserwuj", C: "pomin", D: "pomin", E: "inwestuj", F: "pomin", G: "inwestuj" });
     assert.match(w.kolejnosc[1].dlaczego, /jak A \(korelacja 0,82\)/);
-    assert.match(w.dywersyfikacja, /A, G/);
+    assert.match(w.dywersyfikacja, /A, E, G/);
     assert.equal(AI.rekomendacjaProsta(sp.slice(0, 2), null).kolejnosc[1].decyzja, "inwestuj");   // bez korelacji nie wiemy, że są podobne
 });
 
