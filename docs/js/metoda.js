@@ -95,6 +95,13 @@
     // + sprawozdania (6) + ROCE ≥ 25% (1, nasze) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
     const PUNKTY_MAX = 28;
     const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
+    // Dwa skany tylko dla USA (= metoda.py `skany_usa`, badanie 127; informacyjnie, nigdy werdykt): [mt, jz]
+    function skanyUSA(r) {
+        const sk = r.sk || [], fz = r.fz || [], dobry = (i) => fz[i] === "ok" || fz[i] === "nd", kap = sk[2] === "ok";
+        const mt = kap && dobry(9) && (r.et === "bardzo_tanio" || r.et === "atrakcyjnie");
+        const jz = kap && sk[3] === "ok" && [0, 7, 8, 9, 10, 12].every(dobry);
+        return [mt ? 1 : 0, jz ? 1 : 0];
+    }
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
         return suma(sk || r.sk) + suma(r.h) + (rokPoRoku(r) ? 1 : 0) + suma((r.fz || []).slice(0, 17))
@@ -227,7 +234,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, skanyUSA, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

@@ -1107,6 +1107,26 @@ def punkty(wiersz):
             + (suma(sz) if sz else max(0, 2 - (wiersz.get("sp") or 0))))
 
 
+# Dwa skany tylko dla USA (użytkownik, grudzień 2026, badanie 127 „co łączyło spółki na plusie od każdej z 5 dat”; książka jest pisana pod GPW).
+# INFORMACYJNIE, poza metodą z książki, nigdy werdykt. Oba wymagają kapitalizacji ≥ progu (sk[2]); fz: 0 zysk_gotowka, 7 zysk_lata, 8 fcf_lata,
+# 9 marza_netto, 10 marza_fcf, 12 sbc; sk[3] = dywidenda. = JS `M.skanyUSA`.
+SKAN_JAKOSC_FZ = (0, 7, 8, 9, 10, 12)
+SKAN_TANIA = ("bardzo_tanio", "atrakcyjnie")
+
+
+def skany_usa(wiersz):
+    """(`mt`, `jz`): mt = marża netto ok + wycena „atrakcyjnie” lub tańsza; jz = „jakość zysku”: dywidenda 4 z 5 lat + zysk poparty gotówką, zysk / FCF dodatni w latach, marża netto i FCF, SBC w normie."""
+    sk, fz = wiersz.get("sk") or [], wiersz.get("fz") or []
+
+    def dobry(i):
+        return len(fz) > i and fz[i] in ("ok", "nd")
+
+    kap = len(sk) > 3 and sk[2] == "ok"
+    mt = int(kap and dobry(9) and wiersz.get("et") in SKAN_TANIA)
+    jz = int(kap and sk[3] == "ok" and all(dobry(i) for i in SKAN_JAKOSC_FZ))
+    return mt, jz
+
+
 def oznacz_krotka(rows):
     """`kl` = 1 dla spółek z krótkiej listy; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa."""
     byly = set()
