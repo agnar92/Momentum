@@ -599,7 +599,7 @@
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
         return { t: karta.t, n: karta.n, s: karta.sector, i: karta.industry, mc: nz(m.mcap), cena: nz(m.price), wd: o.werdykt,
             sk: o.skaner.map((c) => c.s), h: o.historia.map((c) => c.s), rev: sk.przychody, ebit: sk.ebit, wyp: sk.wyplaty,
-            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
+            cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), m3: nz((o.ruch || {}).r3m), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit),
             sm: o.smith.s === null ? null : +o.smith.s, rc: o.smith.roce === null ? null : +o.smith.roce,
             sw: ((o.szeroki || {}).kontrole || []).length ? o.szeroki.kontrole.map((c) => c.s) : null, sws: !o.szeroki || o.szeroki.s === null ? null : +o.szeroki.s };
