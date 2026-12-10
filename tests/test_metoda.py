@@ -316,7 +316,7 @@ def test_dalsze_kontrole_sprawozdan():
              "hist": {"y": [rok(0, 100, 120), rok(1, 100, 120), rok(2, -5, 120), rok(3, 100, 120), rok(4, 120, 120), rok(5, 120, 120)],
                       "q": [["2025-12-31", 300, 30, 30, 500, 100, 40], ["2026-03-31", 300, 30, 30, 500, 100, 40]]}}
     k = {c["k"]: c for c in M.sprawozdania(karta)["kontrole"]}
-    assert len(k) == 17
+    assert len(k) == 18 and k["ohlson"]["s"] == "brak"   # brak bilansu w tych danych
     assert k["zysk_lata"]["s"] == "czesc" and k["zysk_lata"]["v"] == [4, 5]
     assert k["fcf_lata"]["s"] == "ok"
     assert k["marza_fcf"]["s"] == "ok" and k["sbc"]["s"] == "ok"        # 120 ÷ 1000 = 12 %, SBC 2 %
@@ -347,3 +347,12 @@ def test_podwojenie_ksiazka_smith():
     assert M.podwojenie(dict(wd="spelnia", rc=1, sm=1)) == 1
     assert M.podwojenie(dict(wd="spelnia", rc=1, sm=0)) == 0 and M.podwojenie(dict(wd="spelnia", rc=1, sm=None)) == 0   # samo ROCE nie wystarcza
     assert M.podwojenie(dict(wd="obserwuj", rc=1, sm=1)) == 0            # sam Smith bez książki nie jest oznaczany
+
+
+def test_ohlson():
+    x = dict(aktywa=100e6, zobowiazania=40e6, aobr=50e6, zob_kr=20e6, zysk=10e6, cfo=15e6)
+    p = M.ohlson(x, dict(zysk=8e6))
+    assert 0 < p < 0.05                                   # zdrowa spółka: bliskie zera
+    zla = dict(aktywa=100e6, zobowiazania=130e6, aobr=20e6, zob_kr=60e6, zysk=-30e6, cfo=-10e6)
+    assert M.ohlson(zla, dict(zysk=-20e6)) > 0.5          # ujemny kapitał, straty dwa lata, ujemne CFO
+    assert M.ohlson(dict(x, cfo=None), dict(zysk=8e6)) is None

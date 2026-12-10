@@ -229,7 +229,12 @@
         const eps = liczba(p.eps_nastepny_rok), akcje = liczba(p.akcje_mln), z0 = liczba(p.zysk_netto_nastepny_rok_mln);
         // sam EPS: zysk = EPS × liczba akcji (przeliczenie, nie prognoza z historii); bez liczby akcji przelicza wycena (kapitalizacja ÷ cena)
         const zEps = z0 == null && eps != null && eps > 0 && akcje != null && akcje > 0;
-        return { zysk: zEps ? eps * akcje : z0, zEps, eps, przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: liczba(p.wzrost_zysku_proc_rocznie),
+        // horyzont 3–5 lat jest ważniejszy niż najbliższy rok (użytkownik, grudzień 2026: „pierwszy rok zysków nie zakładam … zwrot dopiero w 3. roku, największy po 5 latach”):
+        // `wzrost` = średnioroczny wzrost zysku z najdłuższego podanego horyzontu (5 l, potem 3 l, potem ogólne pole)
+        const w5 = liczba(p.wzrost_zysku_5_lat_proc_rocznie), w3 = liczba(p.wzrost_zysku_3_lata_proc_rocznie), wOgolny = liczba(p.wzrost_zysku_proc_rocznie);
+        return { zysk: zEps ? eps * akcje : z0, zEps, eps, przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: w5 ?? w3 ?? wOgolny, wzrost5: w5, wzrost3: w3,
+            zysk3: liczba(p.zysk_netto_za_3_lata_mln), zysk5: liczba(p.zysk_netto_za_5_lat_mln), przychody5: liczba(p.wzrost_przychodow_5_lat_proc_rocznie),
+            pewnoscDl: txt(p.pewnosc_dlugoterminowa), zrodloDl: txt(p.zrodlo_dlugoterminowe),
             rok: txt(p.rok), zrodlo: txt(p.zrodlo), korekta: txt(p.korekta_zarzadu), szanse: tab(p.szanse).map(txt).filter(Boolean), zagrozenia: tab(p.zagrozenia).map(txt).filter(Boolean) };
     }
     /** Ujednolica dane z JSON: oceny 10 pytań, ryzyka, opis modelu, czynniki, segmenty, SWOT, KPI, obietnice zarządu, wzrost 3–5 lat, prognoza zysku. */
@@ -472,12 +477,14 @@ Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić,
 Ocena: "nie dotyczy", "przejściowe" albo "trwałe" — czy ryzyko realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju:
 ${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 
-### 3. Prognoza zysku na najbliższy rok obrotowy (pole "prognoza_zysku", s. 244–246 książki)
+### 3. Prognoza zysku — przede wszystkim DŁUGOTERMINOWA 3–5 lat, potem najbliższy rok (pole "prognoza_zysku", s. 244–246 książki)
 - Weź prognozę przychodów i zysku netto z najnowszych rekomendacji domów maklerskich lub konsensusu (dom maklerski i data; na GPW m.in. biznesradar.pl, stockwatch.pl, strefainwestorow.pl; w USA konsensus analityków i guidance z earnings call).
 - Nie przepisuj konsensusu bezkrytycznie — porównaj go z prognozą zarządu, z tempem z ostatnich kwartałów i z trafnością dawnych prognoz dla tej spółki; jeśli zarząd lub wyniki mówią co innego, wpisz wartość skorygowaną i wyjaśnij w "korekta_zarzadu".
 - Kwoty w milionach waluty notowań; jeśli źródła podają tylko zysk skorygowany (non-GAAP), podaj go i napisz to w "zrodlo" — nie zostawiaj null tylko z tego powodu.
 - Jeśli konsensus podaje tylko prognozę EPS, wpisz ją w "eps_nastepny_rok" (na akcję, w walucie notowań) i obecną liczbę akcji w "akcje_mln"; "zysk_netto_nastepny_rok_mln" = EPS × liczba akcji (to przeliczenie, a nie liczenie prognozy z historii).
-- Dodaj długoterminowe tempo wzrostu zysku netto (3–5 lat) oraz szanse i zagrożenia z rekomendacji.
+- Horyzont: inwestuję długoterminowo, jak Buffett i Peter Lynch — cierpliwość i czas na rynku biją momentum i sentyment. Pierwszego roku zysków NIE zakładam jako podstawy: inwestycja zaczyna się zwracać dopiero w 3. roku, a największy zysk przychodzi po 5 latach. Dlatego SZUKAJ PRZEDE WSZYSTKIM ESTYMACJI DŁUGOTERMINOWYCH, nie rocznych: średniorocznego wzrostu zysku netto / EPS na 3 i na 5 lat (konsensus „long-term growth”, „EPS growth next 5Y”, prognozy na lata +2, +3 i dalsze, cele zarządu na 3–5 lat, raporty branżowe o rozmiarze rynku), prognozowanego zysku netto za 3 i 5 lat oraz średniorocznego wzrostu przychodów na 5 lat. Prognoza na najbliższy rok jest tylko pomocnicza (baza do C/Z) — nie opieraj na niej oceny. Jeśli dostępne są tylko prognozy roczne, rozciągnij je na kolejne lata (+2, +3) i napisz, że to ekstrapolacja z konsensusu. Rozróżniaj, co jest estymacją analityków (z datą i źródłem), a co Twoją oceną — przy długim horyzoncie liczy się wiarygodność (pewność wysoka / średnia / niska).
+- Pola długoterminowe: "wzrost_zysku_5_lat_proc_rocznie" i "wzrost_zysku_3_lata_proc_rocznie" (średniorocznie, w %), "zysk_netto_za_3_lata_mln" i "zysk_netto_za_5_lat_mln", "wzrost_przychodow_5_lat_proc_rocznie", "pewnosc_dlugoterminowa", "zrodlo_dlugoterminowe"; "wzrost_zysku_proc_rocznie" = ten sam wzrost z najdłuższego dostępnego horyzontu (5 lat, a gdy brak — 3 lata).
+- Dodaj szanse i zagrożenia z rekomendacji.
 - Bez cen docelowych i zaleceń „kupuj / trzymaj / sprzedaj” — ta metoda ich nie używa. Brak rekomendacji i prognozy zarządu → liczby null i "brak prognozy" w "zrodlo"; nie licz prognozy sam z historii.
 
 ### 4. Zarząd: zapowiedzi a wyniki (pola "prognozy_zarzadu" i "dowozi_zapowiedzi", s. 249–250)
@@ -518,7 +525,7 @@ ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwa�
   "prognozy_zarzadu": [{"data": "RRRR-MM", "obietnica": "konkretna liczba lub cel", "wynik_faktyczny": "co wyszło (liczba, okres)", "czy_dowiezione": "tak | nie | w toku"}],
   "dowozi_zapowiedzi": {"ocena": "tak | częściowo | nie | nie wiem", "kwartaly_ponizej": 0, "uzasadnienie": "ile z ostatnich 4 kwartałów wyraźnie poniżej zapowiedzi i dlaczego"},
   "wzrost_3_5_lat": {"ocena": "tak | częściowo | nie", "przychody_proc_rocznie": 12, "uzasadnienie": "czy wzrost przychodów i zysku operacyjnego da się utrzymać 3–5 lat"},
-  "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "eps_nastepny_rok": 0, "akcje_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
+  "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "eps_nastepny_rok": 0, "akcje_mln": 0, "wzrost_zysku_5_lat_proc_rocznie": 0, "wzrost_zysku_3_lata_proc_rocznie": 0, "zysk_netto_za_3_lata_mln": 0, "zysk_netto_za_5_lat_mln": 0, "wzrost_przychodow_5_lat_proc_rocznie": 0, "wzrost_zysku_proc_rocznie": 0, "pewnosc_dlugoterminowa": "wysoka | średnia | niska", "zrodlo_dlugoterminowe": "konsensus / zarząd / raport branżowy — z datą (albo: brak estymacji długoterminowych)", "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]},
   "dane_alternatywne": [{"co": "przetargi | Google Trends | opinie klientów | inne", "obserwacja": "co pokazują", "data": "RRRR-MM", "zrodlo": "link"}],
   "fakty_spoza_raportow": {"rynek": {"wielkosc_mln": 0, "waluta": "USD | PLN", "wzrost_proc_rocznie": 0, "udzial_spolki_proc": 0, "konkurenci": [{"nazwa": "…", "udzial_proc": 0}], "data": "RRRR", "zrodlo": "link"}, "klienci": {"najwiekszy_klient_proc": 0, "top10_proc": 0, "przychody_powtarzalne_proc": 0, "retencja": "…", "data": "RRRR", "zrodlo": "link"}, "zamowienia": {"wartosc_mln": 0, "zmiana_rr_proc": 0, "data": "RRRR-MM", "zrodlo": "link"}, "sila_cenowa": {"opis": "podwyżki i reakcja klientów", "data": "RRRR-MM", "zrodlo": "link"}, "zarzad": {"prezes": "…", "od_roku": "RRRR", "zalozyciel": "tak | nie", "udzial_zarzadu_proc": 0, "insiderzy_12m": "kupują | sprzedają | brak transakcji — kto, ile", "zmiany": "…", "zrodlo": "link"}, "kapital": {"emisje": "…", "przejecia": "…", "zapadalnosc_dlugu": "…", "zrodlo": "link"}, "prawne": [{"sprawa": "…", "mozliwy_wplyw": "…", "status": "…", "zrodlo": "link"}], "terminy": [{"data": "RRRR-MM-DD", "zdarzenie": "…"}]},
   "wyjasnienia_flag": [{"flaga": "…", "wyjasnienie": "dlaczego tak jest", "ocena": "zdrowe | do sprawdzenia | groźne", "zrodla": ["…"]}]${rz ? ",\n  " + sentPola + ",\n  " + kursPola : ""}`;
@@ -974,7 +981,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             if ((p.zysk != null || p.wzrost != null || p.eps != null) && (!naj[e.model] || (e.data || "") >= naj[e.model].data)) naj[e.model] = Object.assign({ model: e.model, data: e.data || "" }, p);
         });
         const l = Object.values(naj);
-        const lp = l.length ? { zysk: mediana(l.map((x) => x.zysk)), eps: mediana(l.map((x) => x.eps)), zEps: l.some((x) => x.zEps), przychody: mediana(l.map((x) => x.przychody)), wzrost: mediana(l.map((x) => x.wzrost)), rok: (l.find((x) => x.rok) || {}).rok || "",
+        const lp = l.length ? { zysk: mediana(l.map((x) => x.zysk)), eps: mediana(l.map((x) => x.eps)), zEps: l.some((x) => x.zEps), przychody: mediana(l.map((x) => x.przychody)), wzrost: mediana(l.map((x) => x.wzrost)), wzrost5: mediana(l.map((x) => x.wzrost5)), wzrost3: mediana(l.map((x) => x.wzrost3)), zysk3: mediana(l.map((x) => x.zysk3)), zysk5: mediana(l.map((x) => x.zysk5)), przychody5: mediana(l.map((x) => x.przychody5)), zrodloDl: l.map((x) => x.zrodloDl ? `${x.model}: ${x.zrodloDl}` : "").filter(Boolean).join(" | "), rok: (l.find((x) => x.rok) || {}).rok || "",
             zrodlo: l.map((x) => `${x.model}: ${x.zrodlo || "bez źródła"}`).join(" | ") + (l.length > 1 ? " (mediana modeli)" : ""), korekta: l.map((x) => x.korekta ? `${x.model}: ${x.korekta}` : "").filter(Boolean).join(" | "),
             szanse: unikalne(l.flatMap((x) => x.szanse)).slice(0, 6), zagrozenia: unikalne(l.flatMap((x) => x.zagrozenia)).slice(0, 6), data: l.map((x) => x.data).sort().pop(), lista: true } : null;
         if (!gl) return lp;
@@ -1191,10 +1198,14 @@ ${koniecJSON()}`;
         const lista = (spolki || []).map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.s ? ` (${x.s}${x.ind ? ", " + x.ind : ""})` : ""}: kapitalizacja ${mln(x.mc)}; moje obecne założenie: zysk netto ${mln(x.zysk)}${x.zysk_zr ? ` (${x.zysk_zr})` : ""}, wzrost ${x.wz == null ? "brak" : Math.round(x.wz * 1000) / 10 + "% rocznie"}${x.wz_zr ? ` (${x.wz_zr})` : ""}`).join("\n");
         return `Jesteś doświadczonym analitykiem giełdowym. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
 
-Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk netto na najbliższy rok obrotowy, porównany z długoterminowym tempem wzrostu zysku. Potrzebuję od Ciebie tylko prognoz — dla każdej spółki z listy:
-- prognoza przychodów i zysku netto (przypisanego akcjonariuszom jednostki dominującej) na najbliższy rok obrotowy z najnowszych rekomendacji domów maklerskich lub konsensusu (${gpw ? "rekomendacje w biznesradar.pl, stockwatch.pl, strefainwestorow.pl, raporty domów maklerskich" : "konsensus i raporty analityków"}), podaj źródło i datę;
+Wyceniam spółki metodą z książki: C/Z = kapitalizacja ÷ PROGNOZOWANY zysk netto, porównany z długoterminowym tempem wzrostu zysku. Potrzebuję od Ciebie tylko prognoz — dla każdej spółki z listy:
+
+Horyzont: inwestuję długoterminowo, jak Buffett i Peter Lynch — cierpliwość i czas na rynku biją momentum i sentyment. Pierwszego roku zysków NIE zakładam jako podstawy: inwestycja zaczyna się zwracać dopiero w 3. roku, a największy zysk przychodzi po 5 latach. Dlatego SZUKAJ PRZEDE WSZYSTKIM ESTYMACJI DŁUGOTERMINOWYCH, nie rocznych: średniorocznego wzrostu zysku netto / EPS na 3 i na 5 lat (konsensus „long-term growth”, „EPS growth next 5Y”, prognozy na lata +2, +3 i dalsze, cele zarządu na 3–5 lat, raporty branżowe o rozmiarze rynku), prognozowanego zysku netto za 3 i 5 lat oraz średniorocznego wzrostu przychodów na 5 lat. Prognoza na najbliższy rok jest tylko pomocnicza (baza do C/Z) — nie opieraj na niej oceny. Jeśli dostępne są tylko prognozy roczne, rozciągnij je na kolejne lata (+2, +3) i napisz, że to ekstrapolacja z konsensusu. Rozróżniaj, co jest estymacją analityków (z datą i źródłem), a co Twoją oceną — przy długim horyzoncie liczy się wiarygodność (pewność wysoka / średnia / niska).
+
+Dla każdej spółki:
+- pomocniczo: prognoza przychodów i zysku netto (przypisanego akcjonariuszom jednostki dominującej) na najbliższy rok obrotowy z najnowszych rekomendacji domów maklerskich lub konsensusu (${gpw ? "rekomendacje w biznesradar.pl, stockwatch.pl, strefainwestorow.pl, raporty domów maklerskich" : "konsensus i raporty analityków"}), podaj źródło i datę;
 - skoryguj ją o wypowiedzi zarządu (${gpw ? "prezentacje wynikowe, czaty inwestorskie, wywiady, raporty bieżące ESPI" : "guidance z earnings call i raportów 8-K / 10-Q"}): nie przepisuj konsensusu bezkrytycznie — analitycy bywają zbyt optymistyczni; porównaj z guidance zarządu, z tempem z ostatnich kwartałów i z trafnością wcześniejszych prognoz; korektę wyjaśnij w "korekta_zarzadu";
-- długoterminowe tempo wzrostu zysku netto (3–5 lat) — z uzasadnieniem;
+- NAJWAŻNIEJSZE: długoterminowe estymacje — średnioroczny wzrost zysku netto / EPS na 5 i na 3 lata, prognozowany zysk netto za 3 i 5 lat, średnioroczny wzrost przychodów na 5 lat — z uzasadnieniem, źródłem, datą i pewnością;
 - szanse i zagrożenia opisane w rekomendacjach.
 
 ZASADY:
@@ -1213,7 +1224,7 @@ ${ZASADY_JSON} Format:
   "model": "nazwa i wersja modelu AI, który odpowiada",
   "data": "${dzis}",
   "spolki": [
-    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "eps_nastepny_rok": 0, "akcje_mln": 0, "wzrost_zysku_proc_rocznie": 0, "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
+    {"ticker": "TICKER", "prognoza_zysku": {"rok": "RRRR", "przychody_nastepny_rok_mln": 0, "zysk_netto_nastepny_rok_mln": 0, "eps_nastepny_rok": 0, "akcje_mln": 0, "wzrost_zysku_5_lat_proc_rocznie": 0, "wzrost_zysku_3_lata_proc_rocznie": 0, "zysk_netto_za_3_lata_mln": 0, "zysk_netto_za_5_lat_mln": 0, "wzrost_przychodow_5_lat_proc_rocznie": 0, "wzrost_zysku_proc_rocznie": 0, "pewnosc_dlugoterminowa": "wysoka | średnia | niska", "zrodlo_dlugoterminowe": "konsensus / zarząd / raport branżowy — z datą (albo: brak estymacji długoterminowych)", "zrodlo": "dom maklerski / konsensus / zarząd — z datą (albo: brak prognozy)", "korekta_zarzadu": "co mówi zarząd i jak to zmienia prognozę", "szanse": ["…"], "zagrozenia": ["…"]}}
   ]
 }
 

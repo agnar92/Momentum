@@ -58,6 +58,8 @@ POKRYCIE_ODSETEK = (8.0, 3.0)    # zysk operacyjny ÷ odsetki
 DLUG_NETTO_EBIT = (3.0, 5.0)     # dług netto ÷ EBIT (lata potrzebne na spłatę z zysku operacyjnego)
 DLUG_KROTKI = (0.25, 0.50)       # udział długu wymagalnego w roku w całym długu
 PRZEJECIA_PRZYCH = (0.10, 0.25)  # przejęcia z 3 lat ÷ przychody
+OHLSON = (0.10, 0.50)            # prawdopodobieństwo bankructwa wg O-score Ohlsona (film: „poniżej 10 %”, około 50 % = poważny alarm); INFORMACJA
+OHLSON_DEFLATOR = 6.0            # nasze przybliżenie: wskaźnik cen PKB USA dziś ÷ 1968 (Ohlson deflował aktywa do dolarów z 1968 r.)
 GOTOWKA_ZYSK = (1.0, 0.8)  # nasze progi: CFO ÷ zysk netto (5 lat) ≥ 1 potwierdza zysk, < 0,8 — sprawdź należności
 EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny” (ocena.ebit_zastepczy; użytkownik, grudzień 2026)
     "przed_pod": "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
@@ -196,7 +198,21 @@ def finansowa(karta):
     return karta.get("sector") in SEKTORY_FINANSOWE
 
 
-def sprawozdania(karta):
+def ohlson(x, poprz):
+    """Prawdopodobieństwo bankructwa wg O-score Ohlsona (1980) z ostatniego roku `x` i poprzedniego `poprz` (słowniki z `sprawozdania.lata`).
+    Zamiast „funduszy z działalności” bierzemy CFO (nasze przybliżenie), rozmiar = ln(aktywa w tys. USD ÷ OHLSON_DEFLATOR). → P albo None."""
+    import math
+    ta, tl, ca, cl = x.get("aktywa"), x.get("zobowiazania"), x.get("aobr"), x.get("zob_kr")
+    ni, ni0, cfo = x.get("zysk"), (poprz or {}).get("zysk"), x.get("cfo")
+    if None in (ta, tl, ca, cl, ni, ni0, cfo) or ta <= 0 or tl <= 0 or ca <= 0:
+        return None
+    chin = (ni - ni0) / (abs(ni) + abs(ni0)) if abs(ni) + abs(ni0) else 0.0
+    o = (-1.32 - 0.407 * math.log(ta / 1000 / OHLSON_DEFLATOR) + 6.03 * tl / ta - 1.43 * (ca - cl) / ta + 0.0757 * cl / ca
+         - 2.37 * ni / ta - 1.83 * cfo / tl + 0.285 * (1 if ni < 0 and ni0 < 0 else 0) - 1.72 * (1 if tl > ta else 0) - 0.521 * chin)
+    return 1 / (1 + math.exp(-o)) if o > -700 else 0.0
+
+
+def sprawozdania(karta, rynek="USA"):
     """Krok „Sprawozdania finansowe”: rachunek zysków i strat (ostatni rok), CFO vs zysk netto, FCF, bilans.
     Informacyjnie — autor: „żaden wskaźnik finansowy nie myśli za inwestora”."""
     m = karta.get("m") or {}
@@ -368,6 +384,13 @@ def sprawozdania(karta):
     pj = m.get("przejecia_3l")
     st17 = "nd" if pj is None else _nizej(pj, PRZEJECIA_PRZYCH)
 
+    # 18. prawdopodobieństwo bankructwa (Ohlson) — INFORMACJA, nie punkt (film o skanerze USA); skalibrowane na spółkach USA, więc GPW i finansowe „nd”
+    po = ohlson(lata[-1], lata[-2]) if len(lata) >= 2 and not fin_nd and rynek == "USA" else None
+    st18 = "nd" if fin_nd or rynek != "USA" else _nizej(po, OHLSON)
+    op18 = "informacja, bez punktu; CFO zamiast „funduszy z działalności”"
+    if lata and lata[-1].get("zobowiazania") is not None and lata[-1].get("aktywa") and lata[-1]["zobowiazania"] > lata[-1]["aktywa"]:
+        op18 = "zobowiązania większe od aktywów (często po skupach akcji) — model ostro to karze, sprawdź, czy spółka generuje gotówkę"
+
     kontrole = [
         _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
         _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
@@ -387,6 +410,8 @@ def sprawozdania(karta):
         _chk("dlug_netto_ebit", "Dług netto ÷ EBIT do 3 lat zysku operacyjnego", st15, v15, nd_txt if st15 == "nd" else op15),
         _chk("dlug_krotki", "Dług wymagalny w ciągu roku do 25% całego długu", st16, dk_kr, nd_txt if fin_nd else "brak długu" if st16 == "nd" else None),
         _chk("przejecia", "Przejęcia z 3 lat do 10% przychodów (wzrost organiczny)", st17, pj, "brak przejęć w danych" if st17 == "nd" else None),
+        _chk("ohlson", "Prawdopodobieństwo bankructwa (Ohlson) poniżej 10%", st18, po,
+             "tylko spółki USA spoza sektora finansowego (wskaźnik skalibrowany na ich danych)" if st18 == "nd" else op18),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
 
@@ -923,7 +948,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
              "brak" if wyprz is None else ("nie" if wyprz >= LATA_WYPRZEDZENIA else "ok"), wyprz),
     ]
 
-    spr = sprawozdania(karta)
+    spr = sprawozdania(karta, rynek)
     # Werdykt
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]

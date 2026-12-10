@@ -14,7 +14,7 @@
     const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8], ROCE_MIN = 0.25;
     // kolejne kontrole sprawozdań — progi nasze (jak w metoda.py)
     const ZYSKOWNE_LATA = [5, 4], MARZA_NETTO_FCF = [0.10, 0.05], NALEZNOSCI_PP = [0.05, 0.10], SBC_PRZYCH = [0.05, 0.10], POKRYCIE_ODSETEK = [8.0, 3.0],
-        DLUG_NETTO_EBIT = [3.0, 5.0], DLUG_KROTKI = [0.25, 0.50], PRZEJECIA_PRZYCH = [0.10, 0.25];
+        DLUG_NETTO_EBIT = [3.0, 5.0], DLUG_KROTKI = [0.25, 0.50], PRZEJECIA_PRZYCH = [0.10, 0.25], OHLSON = [0.10, 0.50], OHLSON_DEFLATOR = 6.0;
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
 
     const jest = (x) => x !== null && x !== undefined;
@@ -70,7 +70,16 @@
     }
     const SEKTORY_FINANSOWE = ["Financial", "Financial Services"];
     const finansowa = (karta) => SEKTORY_FINANSOWE.includes(karta.sector);
-    function sprawozdania(karta) {
+    // prawdopodobieństwo bankructwa wg O-score Ohlsona (lustro metoda.py: ohlson)
+    function ohlson(x, poprz) {
+        const ta = x.aktywa, tl = x.zobowiazania, ca = x.aobr, cl = x.zob_kr, ni = x.zysk, cfo = x.cfo, ni0 = poprz ? poprz.zysk : null;
+        if ([ta, tl, ca, cl, ni, ni0, cfo].some((v) => !jest(v)) || ta <= 0 || tl <= 0 || ca <= 0) return null;
+        const chin = Math.abs(ni) + Math.abs(ni0) ? (ni - ni0) / (Math.abs(ni) + Math.abs(ni0)) : 0.0;
+        const o = -1.32 - 0.407 * Math.log(ta / 1000 / OHLSON_DEFLATOR) + 6.03 * tl / ta - 1.43 * (ca - cl) / ta + 0.0757 * cl / ca
+            - 2.37 * ni / ta - 1.83 * cfo / tl + 0.285 * (ni < 0 && ni0 < 0 ? 1 : 0) - 1.72 * (tl > ta ? 1 : 0) - 0.521 * chin;
+        return o > -700 ? 1 / (1 + Math.exp(-o)) : 0.0;
+    }
+    function sprawozdania(karta, rynek) {
         const m = karta.m || {}, hist = karta.hist || {}, fin = {};
         (hist.fin || []).forEach((r) => { if (r) fin[r[0]] = Object.fromEntries(FIN_POLA.map((k, i) => [k, nz(r[i + 1])])); });
         const lata = (hist.y || []).filter((r) => r && jest(r[1])).slice(-8).map((r) => {
@@ -176,6 +185,12 @@
         if (finNd) st16 = "nd";
         const pj = nz(m.przejecia_3l);
         const st17 = !jest(pj) ? "nd" : nizej(pj, PRZEJECIA_PRZYCH);
+        const po = lata.length >= 2 && !finNd && rynek === "USA" ? ohlson(lata[lata.length - 1], lata[lata.length - 2]) : null;
+        const st18 = finNd || rynek !== "USA" ? "nd" : nizej(po, OHLSON);
+        const lu = lata.length ? lata[lata.length - 1] : null;
+        const op18 = lu && jest(lu.zobowiazania) && lu.aktywa && lu.zobowiazania > lu.aktywa
+            ? "zobowiązania większe od aktywów (często po skupach akcji) — model ostro to karze, sprawdź, czy spółka generuje gotówkę"
+            : "informacja, bez punktu; CFO zamiast „funduszy z działalności”";
         const kontrole = [
             chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
             chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], ujemne ? `ujemne CFO w ${ujemne} z ${os.length} lat` : null),
@@ -195,6 +210,8 @@
             chk("dlug_netto_ebit", "Dług netto ÷ EBIT do 3 lat zysku operacyjnego", st15, v15, st15 === "nd" ? ndTxt : op15),
             chk("dlug_krotki", "Dług wymagalny w ciągu roku do 25% całego długu", st16, dkKr, finNd ? ndTxt : st16 === "nd" ? "brak długu" : null),
             chk("przejecia", "Przejęcia z 3 lat do 10% przychodów (wzrost organiczny)", st17, pj, st17 === "nd" ? "brak przejęć w danych" : null),
+            chk("ohlson", "Prawdopodobieństwo bankructwa (Ohlson) poniżej 10%", st18, po,
+                st18 === "nd" ? "tylko spółki USA spoza sektora finansowego (wskaźnik skalibrowany na ich danych)" : op18),
         ];
         return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
     }
@@ -525,7 +542,7 @@
                 zk === "ebit_rr" ? "przychody lub zysk operacyjny (EBIT)" : "przychody lub zysk netto (brak kwartalnego EBIT)"),
             chk("przewartosciowanie", "Wycena wyprzedza wartość o kilka lat nawet w optymistycznym scenariuszu", !jest(wyprz) ? "brak" : wyprz >= LATA_WYPRZEDZENIA ? "nie" : "ok", wyprz),
         ];
-        const spr = sprawozdania(karta);
+        const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
         const werdykt = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";

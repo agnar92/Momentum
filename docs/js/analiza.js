@@ -137,6 +137,7 @@
             [C.pokrycie_odsetek, (c) => ok(c.v) ? (c.v >= 50 ? "brak odsetek" : num(c.v, 1) + "×") : "–", "ile razy zysk operacyjny pokrywa odsetki; poniżej 3× spółka jest wrażliwa na gorszy rok lub wyższe stopy"],
             [C.dlug_netto_ebit, (c) => ok(c.v) ? (c.v === 0 ? "gotówka netto" : num(c.v, 1) + " lat") : "–", "po ilu latach zysku operacyjnego spłaciłaby dług po odjęciu gotówki (próg 3 lata, powyżej 5 ryzykowne)"],
             [C.dlug_krotki, p1, "jaka część długu wymaga spłaty lub refinansowania w ciągu roku; wysoki udział to ryzyko przy droższym kredycie"],
+            [C.ohlson, (c) => ok(c.v) ? (c.v < 0.001 ? "< 0,1 %" : pct(c.v, 1, false)) : "–", "prawdopodobieństwo bankructwa wg modelu Ohlsona (9 składników: rozmiar, zadłużenie, płynność, zyski, przepływy); blisko zera = bezpiecznie, około 50 % = poważny alarm. Tylko informacja — nie daje punktu (CFO zamiast „funduszy z działalności”)"],
         ]);
     }
     // marże z lat (użytkownik, grudzień 2026: „wykres marż, czy rosną, czy nie spadają … rosnące przychody i marże + mały dług = dobra spółka”):
@@ -1156,6 +1157,7 @@
           ${uw.length ? "" : '<p class="male plus">Liczby przeszły kontrole spójności.</p>'}
           ${rozb ? `<details class="tabela"><summary>Różnice między modelami (${a.rozbieznosci.length})</summary><ul class="male">${rozb}</ul></details>` : ""}
           <details class="tabela"><summary>Źródła liczb</summary><h4>Lata obrotowe</h4><ul class="male">${zr(a.zrodla_lat)}</ul><h4>Kwartały</h4><ul class="male">${zr(a.zrodla_kw)}</ul>
+            ${a.prognoza && (ok(a.prognoza.wzrost5) || ok(a.prognoza.wzrost3) || ok(a.prognoza.zysk3) || ok(a.prognoza.zysk5)) ? `<p class="male"><b>Długoterminowo (3–5 lat):</b> ${[ok(a.prognoza.wzrost5) ? `zysk +${num(a.prognoza.wzrost5, 1)}% rocznie (5 l)` : "", ok(a.prognoza.wzrost3) ? `+${num(a.prognoza.wzrost3, 1)}% rocznie (3 l)` : "", ok(a.prognoza.zysk3) ? `zysk za 3 lata ${num(a.prognoza.zysk3, 0)} mln` : "", ok(a.prognoza.zysk5) ? `za 5 lat ${num(a.prognoza.zysk5, 0)} mln` : "", ok(a.prognoza.przychody5) ? `przychody +${num(a.prognoza.przychody5, 1)}% rocznie (5 l)` : ""].filter(Boolean).join(" · ")}${a.prognoza.zrodloDl ? ` — ${esc(a.prognoza.zrodloDl)}` : ""}</p>` : ""}
             ${a.prognoza && a.prognoza.zrodlo ? `<p class="male"><b>Prognoza:</b> ${esc(a.prognoza.zrodlo)}</p>` : ""}</details>
           <p class="male"><a href="index.html#${encodeURIComponent(ID)}">Odpowiedzi modeli w skanerze →</a></p></section>`;
     }
