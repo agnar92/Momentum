@@ -89,3 +89,10 @@ test("P/S w czasie: cena × akcje ÷ przychody 12 m, mediana z 3 lat", () => {
     assert.ok(Math.abs(p.mediana3 - 1) < 1e-9 && Math.abs(p.odMediany - 1) < 1e-9);
     assert.equal(M.psSeria({ ceny: { d, c }, hist: { q: q.slice(0, 2), y: [] } }), null);
 });
+
+test("ocena P/S względem mediany: ±10 %", () => {
+    assert.equal(M.psOcena(-0.2).k, "tanio");
+    assert.equal(M.psOcena(0.05).k, "srodek");
+    assert.equal(M.psOcena(0.3).k, "drogo");
+    assert.equal(M.psOcena(null), null);
+});

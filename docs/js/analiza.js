@@ -577,11 +577,12 @@
         if (!p) return "";
         const wykPS = WY.linia({ szer: 1100, wys: 240, x: p.d, xfmt: mies, serie: [{ v: p.ps, kolor: "var(--s1)", nazwa: "P/S", koniec: false }],
             poziomy: [{ v: p.mediana3, nazwa: "med. 3 l" }], fmt: (x) => num(x, 1), tytul: "Wskaźnik P/S (kapitalizacja ÷ przychody z 12 miesięcy)" });
-        const kl = p.odMediany > 0 ? "minus" : "plus";
+        const kl = p.odMediany > 0 ? "minus" : "plus", oc = M.psOcena(p.odMediany);
         return `<div class="wyk-box" id="ps-wyk"><h3>P/S na tle mediany z 3 lat</h3>
           <p class="mut">dziś <b>${num(p.teraz, 1)}</b> · mediana z 3 lat <b>${num(p.mediana3, 1)}</b> · <b class="${kl}">${p.odMediany >= 0 ? "+" : ""}${num(p.odMediany * 100, 0)}%</b> ${p.odMediany >= 0 ? "powyżej" : "poniżej"} mediany</p>
+          ${oc ? `<p class="${oc.kl}"><b>${oc.k === "tanio" ? "✓" : oc.k === "drogo" ? "⚠" : "≈"} ${esc(oc.t)}</b></p>` : ""}
           ${wykPS}
-          <p class="male mut">Cena × liczba akcji ÷ przychody z 4 ostatnich kwartałów (dostępnych po 45 dniach od końca kwartału), z notowań tygodniowych z 5 lat. Sam fakt do oceny — bez progów i punktów, nie zmienia werdyktu.</p></div>`;
+          <p class="male mut">Cena × liczba akcji ÷ przychody z 4 ostatnich kwartałów (dostępnych po 45 dniach od końca kwartału), z notowań tygodniowych z 5 lat. Ocena: poniżej mediany o ≥ 10 % = raczej dobry moment, powyżej o ≥ 10 % = raczej drogo (próg nasz); jedna miara wyceny, nie punkty i nie werdykt.</p></div>`;
     }
     function krok6() {
         const w = O.wycena || {};

@@ -218,7 +218,16 @@
         return { d: dat, ps, mediana3, teraz, odMediany: teraz / mediana3 - 1 };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria };
+    /** Ocena P/S względem własnej mediany z 3 lat (użytkownik, grudzień 2026: „pod swoją medianą to raczej dobry moment na zakup”): próg ±10 % (nasz). */
+    const PS_PROG = 0.10;
+    function psOcena(odMediany) {
+        if (!ok(odMediany)) return null;
+        return odMediany <= -PS_PROG ? { k: "tanio", t: "Poniżej mediany — raczej dobry moment na zakup", kl: "plus" }
+            : odMediany >= PS_PROG ? { k: "drogo", t: "Powyżej mediany — raczej drogo względem własnej historii", kl: "minus" }
+            : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
+    }
+
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
