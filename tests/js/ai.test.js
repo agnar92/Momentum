@@ -531,3 +531,21 @@ test("cztery pytania uzupełniające (konkurencja, katalizator, nastroje, skok):
     const my = AI.zastosuj(n, { t: {}, d: {}, r: {}, rd: {} });
     assert.ok(!my.d.konkurencja);
 });
+
+test("prompt zbiorczy krótkiej listy: pytania miękkie dla każdej spółki, braki liczb tylko tam, gdzie są; podział odpowiedzi na analizę i dane", () => {
+    const sp = [{ t: "AAA", n: "A", mc: 10e9, opis: "werdykt: spełnia", braki: "     2024-12-31: przychody 100, EBIT BRAK" }, { t: "BBB", n: "B", mc: 5e9, opis: "", braki: "" }];
+    const p = AI.promptKrotka(sp, "USA", "2026-12-10", "DEFINICJE-X");
+    assert.ok(p.includes("1. AAA — A") && p.includes("BRAKUJE LICZB") && p.includes("EBIT BRAK") && p.includes("DEFINICJE-X") && p.includes("CZĘŚĆ B"));
+    assert.ok(p.includes("moje liczby są kompletne") || p.includes("Moje liczby są kompletne"));
+    assert.ok(p.includes('"typ": "analiza_krotkiej_listy"') && p.includes('"oceny"') && p.includes('"dane_finansowe"') && p.includes('"prognoza_zysku"'));
+    assert.ok(!AI.promptKrotka([{ t: "BBB", n: "B", mc: 1e9 }], "USA", "2026-12-10", "D").includes("CZĘŚĆ B"));
+    const odp = JSON.stringify({ model: "M", data: "2026-12-10", spolki: [
+        { ticker: "aaa", oceny: { rynek: { ocena: "tak", uzasadnienie: "x", pewnosc: "wysoka" } }, prognoza_zysku: { zysk_netto_nastepny_rok_mln: 400 }, dane_finansowe: { lata: [{ koniec: "2024-12-31", ebit: 50 }] } },
+        { ticker: "ZZZ", oceny: {} }, { ticker: "BBB", dane_finansowe: null }] });
+    const w = AI.rozdzielKrotka("```json\n" + odp + "\n```", ["AAA", "BBB", "CCC"]);
+    assert.deepEqual(w.obce, ["ZZZ"]); assert.deepEqual(w.brak, ["BBB", "CCC"]); assert.equal(w.spolki.length, 1);
+    assert.ok(w.spolki[0].miekka && w.spolki[0].dane);
+    const wpis = AI.dodajOdpowiedz(null, w.spolki[0].miekka, "M", "2026-09-30", "2026-12-10");
+    assert.equal(AI.dane(wpis).oceny.rynek.ocena, "tak");
+    assert.ok(JSON.parse(w.spolki[0].dane).dane_finansowe.lata[0].ebit === 50);
+});

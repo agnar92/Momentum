@@ -305,6 +305,8 @@ Clearer „Co widzi rynek” (user, Dec 2026: „nie widzę jasnej analizy … n
 {powod, data, zrodlo, ile_tlumaczy} and `kluczowe_zrodla` [{tytul, data, link, co_wazne}] and DEFINES the phases (wczesna / środkowa / późna) and demands 2–3 facts in `faza.uzasadnienie`
 → `x.glowny`, `x.kluczowe`; the top-10 cell is `rynekKomorka` in przeglad-widok.js (labelled lines: Co pcha cenę, Katalizator, Charakter, Faza (AI) + twarde dane, Wyniki już to pokazują?, Sentyment, Cel, Termin, Ocena; details „Inne powody” / „Kluczowe odniesienia”). Old answers without the new fields still render (first `powody` item). Re-ask the list prompt to get them.
 
+Collective prompt for the krótka lista (user, Dec 2026: „dodaj prompt zbiorczy dla akcji z krótkiej listy do pobrania analizy miękkiej i brakujących danych”): scanner `<details id="zbiorczy">` (`zbiorczyListy`, `PACZKA_ZB` 5 stocks per package — the answer per stock is long; option „pomiń” = skip stocks with a current soft analysis): `AI.promptKrotka(spolki, rynek, dzis, definicje)` = the whole soft part of the card prompt (`czescMiekka`: 14 questions, risks, forecast, management, facts, flags) as ONE per-stock template under `spolki[]`, plus `dane_finansowe` {lata} for stocks with empty hist.y cells (`RAPORT.braki` on the fetched card after the user's earlier fill-ins, our values shown, `RAPORT.definicje` once) or null; `AI.rozdzielKrotka(tekst, tickery)` → per stock `miekka` (→ `AI.dodajOdpowiedz`, decisions stay the user's) and `dane` (→ `fundamenta_uzupelnienia_v1` answer, then `uzupelnijWiersze`). Never the verdict.
+
 ## Reverted AI extras (user, Dec 2026)
 
 User: „cofnij te wszystkie fanaberie … to co mieliśmy wcześniej bez tych zbiorczych analiz, a pojedyncze analizowanie punktu 5 i 6 w raportach i ta analiza

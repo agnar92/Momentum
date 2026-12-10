@@ -1231,6 +1231,74 @@ ${ZASADY_JSON} Format:
 
 ${koniecJSON()}`;
     }
+    /** Zbiorczy prompt dla spółek z krótkiej listy (użytkownik, grudzień 2026: „prompt zbiorczy dla akcji z krótkiej listy do pobrania analizy miękkiej
+        i brakujących danych”): dla każdej spółki pełna analiza miękka z książki (te same pytania, ryzyka i prognoza co na karcie) oraz — gdy w naszych
+        danych są puste komórki — brakujące liczby z raportów rocznych. `spolki` = [{t, n, s, ind, mc, opis, braki}] (`opis` = nasze twarde dane w jednej
+        linii, `braki` = tekst z naszymi liczbami do uzupełnienia albo ""), `definicje` = RAPORT.definicje (tekst), `rynek` = "USA" | "GPW". */
+    function promptKrotka(spolki, rynek, dzis, definicje) {
+        const gpw = rynek === "GPW", wal = gpw ? "PLN" : "USD", cz = czescMiekka(null, false, []);
+        const mln = (v) => v == null ? "brak" : Math.round(v / 1e6).toLocaleString("pl-PL") + " mln " + wal;
+        const lista = (spolki || []).map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.s ? ` (${x.s}${x.ind ? ", " + x.ind : ""})` : ""}; kapitalizacja ${mln(x.mc)}${x.opis ? `\n   Moje twarde dane: ${x.opis}` : ""}${x.braki ? `\n   BRAKUJE LICZB (wypełnij "dane_finansowe"):\n${x.braki}` : "\n   Moje liczby są kompletne — \"dane_finansowe\" wpisz null."}`).join("\n");
+        const maBraki = (spolki || []).some((x) => x.braki);
+        return `Jesteś doświadczonym analitykiem giełdowym. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
+
+Oceniam spółki metodą z książki „Inwestowanie aktywne w praktyce”: twarde liczby z raportów policzyłem sam, a od Ciebie potrzebuję tego, czego w raportach nie ma — analizy miękkiej (pytania o biznes, ryzyka, prognoza zysku, zarząd) oraz ${maBraki ? "brakujących liczb z raportów rocznych dla spółek oznaczonych niżej" : "(tym razem moje liczby są kompletne, więc bez uzupełniania danych)"}. Jestem inwestorem długoterminowym (Buffett, Lynch): liczy się 3–5 lat, nie najbliższy kwartał ani sentyment. To lista kandydatów po moim filtrze — oceniaj każdą spółkę osobno i niezależnie, bez porównywania ich ze sobą.
+
+Spółki (${(spolki || []).length}):
+${lista}
+
+# CZĘŚĆ A — analiza miękka każdej spółki (osobno)
+Zasady są takie same dla każdej spółki z listy; odpowiedź dla każdej ma mieć wszystkie pola z szablonu.
+
+${cz.zasady}
+${maBraki ? `
+# CZĘŚĆ B — brakujące liczby (tylko spółki oznaczone „BRAKUJE LICZB”)
+Uzupełnij TYLKO braki, przepisując je z raportów rocznych ${gpw ? "(raporty roczne, prospekt emisyjny; ewentualnie biznesradar.pl jako zestawienie)" : "(10-K / 20-F / 40-F z SEC EDGAR; dla lat przed debiutem — prospekt S-1 / F-1)"}.
+${definicje || ""}
+
+Zasady uzupełniania:
+- przepisuj liczby z raportów, NIE szacuj i nie wyliczaj z marż ani z innych lat; czego nie ma w dokumencie, wpisz null;
+- kwoty w MILIONACH ${wal}${gpw ? " (raporty GPW są zwykle w tysiącach zł — podziel przez 1000)" : ""};
+- dla lat, które już mam, podaj też swoje wartości wszystkich pól; gdy Twoja liczba różni się od mojej o więcej niż 5 %, masz inną definicję lub jednostkę — znajdź w raporcie linię, która daje moją liczbę, i tej użyj dla brakujących lat (różnicę opisz w "uwagi");
+- przy każdym roku "zrodlo" (dokument, strona lub link).
+` : ""}
+# Format odpowiedzi
+${ZASADY_JSON} Jeden obiekt dla całej listy; każda spółka z listy ma wpis, "ticker" dokładnie jak na liście:
+{
+  "typ": "analiza_krotkiej_listy",
+  "model": "nazwa i wersja modelu AI, który odpowiada",
+  "data": "${dzis}",
+  "spolki": [
+    {
+      "ticker": "TICKER",
+${cz.pola.replace(/^/gm, "    ")},
+      "dane_finansowe": null
+    }
+  ]
+}
+Pole "dane_finansowe": null, gdy moje liczby są kompletne; dla spółki z brakami obiekt {"waluta": "${wal}", "lata": [{"koniec": "RRRR-MM-DD", "przychody": 0, "ebit": 0, "zysk_netto": 0, "skup_akcji": 0, "dywidendy": 0, "akcje_mln": 0, "zrodlo": "", "uwagi": ""}]}.
+
+${koniecJSON("dane_finansowe")}`;
+    }
+    /** Rozdziela odpowiedź na promptKrotka: {model, data, spolki [{t, miekka, dane}], brak, obce} albo null.
+        `miekka` = JSON {model, data, …pola analizy} do AI.dodajOdpowiedz (tylko gdy jest "oceny"), `dane` = JSON {model, dane_finansowe}
+        do fundamenta_uzupelnienia_v1 (tylko gdy są lata z liczbami). */
+    function rozdzielKrotka(tekst, tickery) {
+        const z = znajdzJSON(tekst, false, "spolki");
+        if (!z || !Array.isArray(z.dane.spolki)) return null;
+        const d = z.dane, norm = (t) => String(t || "").trim().toUpperCase().replace(/\.(US|WA|PL)$/, "");
+        const lista = (tickery || []).map(norm), wynik = [], obce = [];
+        d.spolki.forEach((x) => {
+            if (!x || typeof x !== "object") return;
+            const t = norm(x.ticker);
+            if (!lista.includes(t)) { if (t) obce.push(t); return; }
+            const { ticker, dane_finansowe: df, ...reszta } = x; void ticker;
+            const miekka = reszta.oceny && typeof reszta.oceny === "object" ? JSON.stringify(Object.assign({ model: d.model || "", data: d.data || "" }, reszta)) : null;
+            const dane = df && Array.isArray(df.lata) && df.lata.length ? JSON.stringify({ model: d.model || "", dane_finansowe: df }) : null;
+            if (miekka || dane) wynik.push({ t, miekka, dane });
+        });
+        return { model: String(d.model || "").trim(), data: String(d.data || ""), spolki: wynik, brak: lista.filter((t) => !wynik.some((w) => w.t === t)), obce };
+    }
     /** Rozdziela odpowiedź na promptPrognozy: {model, spolki [{t, tekst}] (tekst = JSON {model, data, prognoza_zysku} do ai_prog), brak, obce} albo null. */
     function rozdzielPrognozy(tekst, tickery) {
         const z = znajdzJSON(tekst, false, "spolki");
@@ -1324,7 +1392,7 @@ ${koniecJSON()}`;
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
