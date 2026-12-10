@@ -503,16 +503,16 @@
             const R = d && d.rynki && d.rynki[rynek], daty = (d && d.daty) || [];
             if (!R || !daty.length) { sek.hidden = true; return; }
             sek.hidden = false;
-            const gpwH = rynek === "GPW";
-            $("hist-tyt").textContent = gpwH ? "Historia: spełnia metodę (GPW)" : "Historia krótkiej listy";
+            const gpwH = true, bezSmitha = rynek === "GPW";   // oba rynki: „spełnia metodę”
+            $("hist-tyt").textContent = "Historia: spełnia metodę";
             if (!histRok || !daty.includes(histRok)) histRok = daty[0];
             $("hist-lata").innerHTML = daty.map((x) => `<button type="button" class="${x === histRok ? "glowny" : ""}" data-hist="${x}" aria-pressed="${x === histRok}">${x.slice(0, 4)} <small>(${(R[x] ? R[x].lista.length : 0)})</small></button>`).join("");
             const smK = (R[histRok] ? R[histRok].lista : []).filter((x) => x.sm === 1).length;
-            $("hist-smith").hidden = gpwH;
+            $("hist-smith").hidden = bezSmitha;
             $("hist-smith-t").textContent = `🚀 tylko Smith (${smK})`;
-            $("hist-smith-c").checked = histSmith && !gpwH;
+            $("hist-smith-c").checked = histSmith && !bezSmitha;
             const w0 = R[histRok] || { lista: [], ocenione: 0 };
-            const w = (histSmith && !gpwH) ? { ...w0, lista: w0.lista.filter((x) => x.sm === 1) } : w0, i = daty.indexOf(histRok), poprz = i + 1 < daty.length ? R[daty[i + 1]] : null;
+            const w = (histSmith && !bezSmitha) ? { ...w0, lista: w0.lista.filter((x) => x.sm === 1) } : w0, i = daty.indexOf(histRok), poprz = i + 1 < daty.length ? R[daty[i + 1]] : null;
             const mam = new Map(rows.map((r) => [r.t, r])), wal = rynek === "GPW" ? "PLN" : "USD";
             const pop = poprz ? new Set(poprz.lista.map((x) => x.t)) : null, tera = new Set(w.lista.map((x) => x.t));
             const nowe = pop ? w.lista.filter((x) => !pop.has(x.t)).length : null, wypadly = pop ? poprz.lista.filter((x) => !tera.has(x.t)).length : null;
