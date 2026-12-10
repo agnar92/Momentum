@@ -1091,64 +1091,6 @@ def ostatni_kwartal(karta):
     return max(q) if q else None
 
 
-PUNKTY_MAX = 28
-
-
-def punkty(wiersz):
-    """Ile warunków metody spełnia wiersz listy (= JS `M.punkty`): ✓ / nd = 1, ◐ = ½; skaner 4 + historia 4 + przychody rok po roku 1 + sprawozdania 17 + sygnały sprzedaży 2."""
-    def pkt(st):
-        return 1 if st in ("ok", "nd") else 0.5 if st == "czesc" else 0
-
-    def suma(lista):
-        return sum(pkt(x) for x in (lista or []))
-
-    sz = wiersz.get("sz")
-    return (suma(wiersz.get("sk")) + suma(wiersz.get("h")) + (1 if rok_po_roku(wiersz) else 0) + suma((wiersz.get("fz") or [])[:17])
-            + (suma(sz) if sz else max(0, 2 - (wiersz.get("sp") or 0))))
-
-
-# Dwa skany tylko dla USA (użytkownik, grudzień 2026, badania 127 i 129; książka jest pisana pod GPW). INFORMACYJNIE, poza metodą z książki, nigdy werdykt.
-# `mt` = kapitalizacja ≥ progu (sk[2]) + marża netto ok (fz[9]) + wycena „atrakcyjnie” lub tańsza. `ks` = „stabilny zysk w rozsądnej cenie” (konie z badania 129,
-# KONIE_KROKI): kapitalizacja ok + C/Z ≤ 17,4 + marża netto ok + stabilny EBIT (odchylenie rocznych wzrostów EBIT ≤ 0,236 z 5 lat) + wzrost przychodów ≤ 4,66 % rocznie.
-# = JS `M.skanyUSA` / `M.konieKroki`.
-SKAN_TANIA = ("bardzo_tanio", "atrakcyjnie")
-KONIE_CZ = 17.4
-KONIE_EBIT_ODCH = 0.236
-KONIE_PRZYCHODY = 0.0466
-
-
-def konie_kroki(wiersz, sk=None):
-    """Pięć kroków „stabilnego zysku w rozsądnej cenie” (0 / 1): kapitalizacja, C/Z, marża netto, stabilny EBIT, wolny wzrost przychodów (= JS `M.konieKroki`)."""
-    sk = sk if sk is not None else (wiersz.get("sk") or [])
-    fz = wiersz.get("fz") or []
-    wr = [x for x in (wiersz.get("wr") or [])]
-    we = [x for x in (wiersz.get("we") or [])]
-    cz = wiersz.get("cz")
-    wzr = [we[i] / we[i - 1] - 1 for i in range(1, len(we)) if we[i - 1] is not None and we[i] is not None and we[i - 1] > 0]
-    odch = None
-    if len(wzr) >= 3:
-        sr = sum(wzr) / len(wzr)
-        odch = (sum((x - sr) ** 2 for x in wzr) / len(wzr)) ** 0.5
-    cagr = None
-    if len(wr) >= 2 and wr[0] is not None and wr[-1] is not None and wr[-1] > 0 and wr[0] > 0:
-        cagr = (wr[-1] / wr[0]) ** (1 / (len(wr) - 1)) - 1
-    return [
-        int(len(sk) > 2 and sk[2] == "ok"),
-        int(cz is not None and 0 < cz <= KONIE_CZ),
-        int(len(fz) > 9 and fz[9] == "ok"),
-        int(odch is not None and odch <= KONIE_EBIT_ODCH),
-        int(cagr is not None and cagr <= KONIE_PRZYCHODY),
-    ]
-
-
-def skany_usa(wiersz, sk=None):
-    """(`mt`, `ks`) — patrz komentarz wyżej."""
-    sk = sk if sk is not None else (wiersz.get("sk") or [])
-    fz = wiersz.get("fz") or []
-    mt = int(len(sk) > 2 and sk[2] == "ok" and len(fz) > 9 and fz[9] in ("ok", "nd") and wiersz.get("et") in SKAN_TANIA)
-    return mt, int(all(konie_kroki(wiersz, sk)))
-
-
 def oznacz_krotka(rows):
     """`kl` = 1 dla spółek z krótkiej listy; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa."""
     byly = set()
@@ -1226,8 +1168,6 @@ def main(argv=None):
     dane = argv[0] if argv else os.path.join("docs", "data")
     przelicz(os.path.join(dane, "spolki"), os.path.join(dane, "lista.json"), "USA")
     przelicz(os.path.join(dane, "gpw", "spolki"), os.path.join(dane, "gpw.json"), "GPW")
-    from momentum import historia      # lista z końca ostatnich 5 lat liczona tą samą metodą (docs/data/historia_kl.json)
-    historia.zbuduj(dane)
     return 0
 
 
