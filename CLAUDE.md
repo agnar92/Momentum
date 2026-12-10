@@ -93,6 +93,7 @@ Informational only, not investment advice. Code comments, UI and CLI messages ar
    main table (search still finds them) and are listed in `<details id="archiwum">` (`#lista-arch`: ↩ Przywróć, „Usuń analizę” = `AI.resetuj(w, true)`);
    the analysis itself is kept; the „Niepotwierdzone” heading is `#niepotw-h` outside `#potw`.
 5. **Ryzyka**: foreign competitor, regulation, FX, image scandal — nie dotyczy / przejściowe / trwałe.
+   Prompt (user, Dec 2026: „ryzyko zawsze jest, prompt źle działa” — in the user's data 41 of 41 answers had „konkurent: przejściowe”): default „nie dotyczy”, a general / theoretical risk is not a risk, „przejściowe” / „trwałe” need a concrete dated fact with scale (% of revenue / margin) and source, typical company 0–1 risks. Old answers are not recomputed — re-ask to get the stricter ratings.
 6. **Wycena**: C/Z = market cap ÷ forecast net profit; growth % ÷ C/Z → labels ≥ 1.5 bardzo tanio, ≥ 1.1 atrakcyjnie, ≥ 0.8 odpowiednio, > 0.5 raczej drogo,
    else drogo (our bands). Profit: NI TTM on both markets until an AI forecast / the user's value (Yahoo forward P/E dropped Dec 2026); NI > EBIT → EBIT × (1 − 19 / 21 %). Growth: USA EPS next 5Y, GPW min(revenue, EBIT CAGR),
    clipped 0–30 % (p. 246 top example; user, Dec 2026: „jeżeli ten limit przeszkadza to zdejmij” — no cap gave TGTX 413 %, INTC 92 % „bardzo tanio”). Payback table (p. 248), ±30 % channel around fair value = EPS × growth %. All editable on the card.

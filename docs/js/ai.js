@@ -474,7 +474,11 @@ Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić,
 - "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
 
 ### 2. Ryzyka (pole "ryzyka", klucze jak niżej)
-Ocena: "nie dotyczy", "przejściowe" albo "trwałe" — czy ryzyko realnie dotyczy spółki i czy mogłoby TRWALE obniżyć przychody, zyski lub tempo rozwoju:
+Ocena każdego ryzyka to "nie dotyczy", "przejściowe" albo "trwałe". Domyślnie "nie dotyczy": ogólne, teoretyczne zagrożenie, które istnieje u każdej firmy (każda spółka może kiedyś mieć konkurenta, nową regulację, wahania walut lub wpadkę), NIE jest ryzykiem. Typowa dobra spółka ma 0–1 ryzyka różne od "nie dotyczy"; jeśli wychodzi Ci więcej, zaostrz kryteria.
+- "przejściowe": tylko gdy istnieje KONKRETNE, udokumentowane zdarzenie lub proces trwający teraz albo zapowiedziany w ciągu 12 miesięcy (np. toczące się postępowanie, wprowadzana regulacja z datą, nowy konkurent, który już zabiera klientów, ekspozycja walutowa przy znacznej części przychodów lub kosztów) i jego wpływ na zysk wygaśnie lub da się go wchłonąć.
+- "trwałe": tylko gdy to zdarzenie lub struktura rynku obniża zyski na stałe i można podać skalę (np. udział przychodów objętych ryzykiem w %, szacowany wpływ na marżę), z datą i źródłem.
+- W "uzasadnienie" dla "przejściowe" i "trwałe" podaj fakt: co, kiedy, jaka skala (% przychodów / marży) i źródło. Bez takiego faktu wpisz "nie dotyczy". W "uzasadnienie" dla "nie dotyczy" napisz jednym zdaniem, czemu nie (np. 90% przychodów w USD, brak regulatora z mocą zmiany modelu).
+- Ryzyko "ogólne dla całej branży" lub "możliwe w przyszłości" bez konkretu = "nie dotyczy".
 ${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
 
 ### 3. Prognoza zysku — przede wszystkim DŁUGOTERMINOWA 3–5 lat, potem najbliższy rok (pole "prognoza_zysku", s. 244–246 książki)
