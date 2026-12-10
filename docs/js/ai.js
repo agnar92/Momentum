@@ -1366,7 +1366,7 @@ ${koniecJSON("dane_finansowe")}`;
         `spolki` w kolejności listy potwierdzonych (punkty metody + Twoja ocena miękka): {t, etK (klucz wyceny), sp (sygnały sprzedaży), ryz {trwale, przejsciowe}}.
         Reguły (nasze, tylko podpowiedź): sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio”
         i bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak wyżej postawiona spółka „inwestuj” (korelacja ≥ 0,7) → obserwuj; reszta → obserwuj. */
-    const WYCENA_DOBRA = ["bardzo_tanio", "atrakcyjnie", "odpowiednio"];
+    const WYCENA_DOBRA = ["bardzo_tanio", "atrakcyjnie", "odpowiednio", "raczej_drogo"];   // user, Dec 2026: progi za ostre, „nie mam w co zainwestować” → „raczej drogo” też przechodzi (książka: za jakość trzeba płacić)
     const KOR_PROG = 0.7;
     function rekomendacjaProsta(spolki, kor) {
         const r = {};
@@ -1379,11 +1379,10 @@ ${koniecJSON("dane_finansowe")}`;
             else if (ryz.trwale.length) [decyzja, dlaczego] = ["pomin", `ryzyko trwałe: ${ryz.trwale.join(", ")} — poczekaj na wyjaśnienie`];
             else if (x.etK === "drogo") [decyzja, dlaczego] = ["pomin", "drogo — wzrost zysku najwyżej połowa C/Z"];
             else if (!WYCENA_DOBRA.includes(x.etK)) [decyzja, dlaczego] = ["obserwuj", `${wyc} — poczekaj na lepszą cenę`];
-            else if (ryz.przejsciowe.length) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale ryzyko przejściowe: ${ryz.przejsciowe.join(", ")}`];
             else {
                 const podobna = wybrane.map((t) => [t, r[x.t + "|" + t]]).filter(([, v]) => v != null && v >= KOR_PROG).sort((a, b) => b[1] - a[1])[0];
                 if (podobna) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale kurs chodzi jak ${podobna[0]} (korelacja ${podobna[1].toFixed(2).replace(".", ",")}) — mniejsza dywersyfikacja`];
-                else { [decyzja, dlaczego] = ["inwestuj", `${wyc}, bez sygnałów sprzedaży i ryzyk${i < 3 ? ", wysoko w rankingu" : ""}`]; wybrane.push(x.t); }
+                else { [decyzja, dlaczego] = ["inwestuj", `${wyc}, bez sygnałów sprzedaży i ryzyk trwałych${ryz.przejsciowe.length ? ` (ryzyko przejściowe do śledzenia: ${ryz.przejsciowe.join(", ")})` : ""}${i < 3 ? ", wysoko w rankingu" : ""}`]; wybrane.push(x.t); }
             }
             return { ticker: x.t, miejsce: i + 1, decyzja, dlaczego };
         });

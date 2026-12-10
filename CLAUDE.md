@@ -447,8 +447,8 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   „nd” (STATUS.nd „Nie dotyczy”, counts as 1 point in `M.punkty`, never „nie”).
 - Momentum „co widzi rynek”: ONE prompt = the top-10 list prompt (`AI.promptLista`) in Analiza; the card and the Analiza detail no longer have their
   own kurs prompt (card links to `przeglad.html#prz-mom-usa|gpw`, which scrolls there); stored kurs answers are still shown.
-- Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ odpowiednio
-  without ⏳ → inwestuj unless correlation ≥ 0.7 with a higher „inwestuj” → obserwuj; rest obserwuj; `#porow-reguly`); the AI prompt stays as
+- Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ „raczej drogo”
+  (user, Dec 2026: „progi za ostre, nie mam w co zainwestować”; ⏳ no longer blocks, only noted) → inwestuj unless correlation ≥ 0.7 with a higher „inwestuj” → obserwuj; rest obserwuj; `#porow-reguly`); the AI prompt stays as
   „Alternatywa: zapytaj AI” (user: „daj mi alternatywę w postaci AI … fajnie to porównać”).
 - „Do odświeżenia” only for the krótka lista and the portfolio: `AI.stan(wpis, kw, pilnuj)`; pilnuj = false → stale answer stays „ok” with `dawna`.
 - Verdict from AI numbers (AI report card or AI fill-ins) = `M.werdyktPill` „Spełnia metodę*” + „* liczby od AI”.
