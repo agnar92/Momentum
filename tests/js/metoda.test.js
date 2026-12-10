@@ -97,11 +97,15 @@ test("ocena P/S względem mediany: ±10 %", () => {
     assert.equal(M.psOcena(null), null);
 });
 
-test("skanyUSA: marża netto + tania wycena oraz jakość zysku, oba wymagają kapitalizacji", () => {
+test("skanyUSA / konieKroki: marża netto + tania wycena oraz stabilny zysk w rozsądnej cenie", () => {
     const ok = Array(17).fill("ok"), sk = ["nie", "nie", "ok", "ok"];
-    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok, et: "atrakcyjnie" }), [1, 1]);
-    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok, et: "drogo" }), [0, 1]);
-    assert.deepStrictEqual(M.skanyUSA({ sk: ["ok", "ok", "nie", "ok"], fz: ok, et: "atrakcyjnie" }), [0, 0]);
-    assert.deepStrictEqual(M.skanyUSA({ sk: ["ok", "ok", "ok", "nie"], fz: ok, et: "bardzo_tanio" }), [1, 0]);
-    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok.map((x, i) => i === 12 ? "nie" : x), et: "bardzo_tanio" }), [1, 0]);
+    const stab = { wr: [100, 101, 102, 103, 104, 105], we: [10, 11, 12, 13, 14, 15], cz: 15 };
+    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok, et: "atrakcyjnie", ...stab }), [1, 1]);
+    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok, et: "drogo", ...stab }), [0, 1]);
+    assert.deepStrictEqual(M.skanyUSA({ sk: ["ok", "ok", "nie", "ok"], fz: ok, et: "atrakcyjnie", ...stab }), [0, 0]);
+    assert.deepStrictEqual(M.konieKroki({ sk, fz: ok, ...stab }), [1, 1, 1, 1, 1]);
+    assert.deepStrictEqual(M.konieKroki({ sk, fz: ok, ...stab, cz: 20 }), [1, 0, 1, 1, 1]);                              // za drogo
+    assert.deepStrictEqual(M.konieKroki({ sk, fz: ok, ...stab, wr: [100, 120, 140, 160, 180, 200] }), [1, 1, 1, 1, 0]);   // szybki wzrost przychodów
+    assert.deepStrictEqual(M.konieKroki({ sk, fz: ok, ...stab, we: [10, 20, 8, 25, 5, 30] }), [1, 1, 1, 0, 1]);          // skaczący EBIT
+    assert.deepStrictEqual(M.konieKroki({ sk, fz: ok.map((x, i) => (i === 9 ? "czesc" : x)), ...stab }), [1, 1, 0, 1, 1]);
 });

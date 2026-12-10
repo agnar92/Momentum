@@ -75,12 +75,12 @@ def lista_na_dzien(karty, rynek, dzien, indeksy):
     metoda.oznacz_krotka(rows)
     for r in rows:
         r["pk"] = metoda.punkty(r)
-        r["mt"], r["jz"] = metoda.skany_usa(r) if rynek == "USA" else (0, 0)
-    wybrane = [r for r in rows if r.get("wd") == "spelnia" or r.get("kl") or r["pk"] >= metoda.PUNKTY_MAX or r["mt"] or r["jz"]]
+        r["mt"], r["ks"] = metoda.skany_usa(r) if rynek == "USA" else (0, 0)
+    wybrane = [r for r in rows if r.get("wd") == "spelnia" or r.get("kl") or r["pk"] >= metoda.PUNKTY_MAX or r["mt"] or r["ks"]]
     out = []
     for r in sorted(wybrane, key=lambda r: -(r.get("mc") or 0)):
         dzis = ceny_dzis.get(r["t"])
-        out.append(dict(t=r["t"], n=r["n"], s=r["s"], mc=r["mc"], cena=r["cena"], rev=r["rev"], ebit=r["ebit"], et=r["et"], cz=r["cz"], sm=r.get("sm"), wd=r.get("wd"), kl=int(bool(r.get("kl"))), pk=r["pk"], mt=r["mt"], jz=r["jz"],
+        out.append(dict(t=r["t"], n=r["n"], s=r["s"], mc=r["mc"], cena=r["cena"], rev=r["rev"], ebit=r["ebit"], et=r["et"], cz=r["cz"], sm=r.get("sm"), wd=r.get("wd"), kl=int(bool(r.get("kl"))), pk=r["pk"], mt=r["mt"], ks=r["ks"],
                         zw=(dzis / r["cena"] - 1) if dzis and r["cena"] else None))
     return out, len(rows)
 

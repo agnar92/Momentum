@@ -1107,24 +1107,46 @@ def punkty(wiersz):
             + (suma(sz) if sz else max(0, 2 - (wiersz.get("sp") or 0))))
 
 
-# Dwa skany tylko dla USA (użytkownik, grudzień 2026, badanie 127 „co łączyło spółki na plusie od każdej z 5 dat”; książka jest pisana pod GPW).
-# INFORMACYJNIE, poza metodą z książki, nigdy werdykt. Oba wymagają kapitalizacji ≥ progu (sk[2]); fz: 0 zysk_gotowka, 7 zysk_lata, 8 fcf_lata,
-# 9 marza_netto, 10 marza_fcf, 12 sbc; sk[3] = dywidenda. = JS `M.skanyUSA`.
-SKAN_JAKOSC_FZ = (0, 7, 8, 9, 10, 12)
+# Dwa skany tylko dla USA (użytkownik, grudzień 2026, badania 127 i 129; książka jest pisana pod GPW). INFORMACYJNIE, poza metodą z książki, nigdy werdykt.
+# `mt` = kapitalizacja ≥ progu (sk[2]) + marża netto ok (fz[9]) + wycena „atrakcyjnie” lub tańsza. `ks` = „stabilny zysk w rozsądnej cenie” (konie z badania 129,
+# KONIE_KROKI): kapitalizacja ok + C/Z ≤ 17,4 + marża netto ok + stabilny EBIT (odchylenie rocznych wzrostów EBIT ≤ 0,236 z 5 lat) + wzrost przychodów ≤ 4,66 % rocznie.
+# = JS `M.skanyUSA` / `M.konieKroki`.
 SKAN_TANIA = ("bardzo_tanio", "atrakcyjnie")
+KONIE_CZ = 17.4
+KONIE_EBIT_ODCH = 0.236
+KONIE_PRZYCHODY = 0.0466
 
 
-def skany_usa(wiersz):
-    """(`mt`, `jz`): mt = marża netto ok + wycena „atrakcyjnie” lub tańsza; jz = „jakość zysku”: dywidenda 4 z 5 lat + zysk poparty gotówką, zysk / FCF dodatni w latach, marża netto i FCF, SBC w normie."""
-    sk, fz = wiersz.get("sk") or [], wiersz.get("fz") or []
+def konie_kroki(wiersz, sk=None):
+    """Pięć kroków „stabilnego zysku w rozsądnej cenie” (0 / 1): kapitalizacja, C/Z, marża netto, stabilny EBIT, wolny wzrost przychodów (= JS `M.konieKroki`)."""
+    sk = sk if sk is not None else (wiersz.get("sk") or [])
+    fz = wiersz.get("fz") or []
+    wr = [x for x in (wiersz.get("wr") or [])]
+    we = [x for x in (wiersz.get("we") or [])]
+    cz = wiersz.get("cz")
+    wzr = [we[i] / we[i - 1] - 1 for i in range(1, len(we)) if we[i - 1] is not None and we[i] is not None and we[i - 1] > 0]
+    odch = None
+    if len(wzr) >= 3:
+        sr = sum(wzr) / len(wzr)
+        odch = (sum((x - sr) ** 2 for x in wzr) / len(wzr)) ** 0.5
+    cagr = None
+    if len(wr) >= 2 and wr[0] is not None and wr[-1] is not None and wr[-1] > 0 and wr[0] > 0:
+        cagr = (wr[-1] / wr[0]) ** (1 / (len(wr) - 1)) - 1
+    return [
+        int(len(sk) > 2 and sk[2] == "ok"),
+        int(cz is not None and 0 < cz <= KONIE_CZ),
+        int(len(fz) > 9 and fz[9] == "ok"),
+        int(odch is not None and odch <= KONIE_EBIT_ODCH),
+        int(cagr is not None and cagr <= KONIE_PRZYCHODY),
+    ]
 
-    def dobry(i):
-        return len(fz) > i and fz[i] in ("ok", "nd")
 
-    kap = len(sk) > 3 and sk[2] == "ok"
-    mt = int(kap and dobry(9) and wiersz.get("et") in SKAN_TANIA)
-    jz = int(kap and sk[3] == "ok" and all(dobry(i) for i in SKAN_JAKOSC_FZ))
-    return mt, jz
+def skany_usa(wiersz, sk=None):
+    """(`mt`, `ks`) — patrz komentarz wyżej."""
+    sk = sk if sk is not None else (wiersz.get("sk") or [])
+    fz = wiersz.get("fz") or []
+    mt = int(len(sk) > 2 and sk[2] == "ok" and len(fz) > 9 and fz[9] in ("ok", "nd") and wiersz.get("et") in SKAN_TANIA)
+    return mt, int(all(konie_kroki(wiersz, sk)))
 
 
 def oznacz_krotka(rows):

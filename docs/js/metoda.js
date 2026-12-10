@@ -95,12 +95,23 @@
     // + sprawozdania (6) + ROCE ≥ 25% (1, nasze) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
     const PUNKTY_MAX = 28;
     const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
-    // Dwa skany tylko dla USA (= metoda.py `skany_usa`, badanie 127; informacyjnie, nigdy werdykt): [mt, jz]
-    function skanyUSA(r) {
-        const sk = r.sk || [], fz = r.fz || [], dobry = (i) => fz[i] === "ok" || fz[i] === "nd", kap = sk[2] === "ok";
-        const mt = kap && dobry(9) && (r.et === "bardzo_tanio" || r.et === "atrakcyjnie");
-        const jz = kap && sk[3] === "ok" && [0, 7, 8, 9, 10, 12].every(dobry);
-        return [mt ? 1 : 0, jz ? 1 : 0];
+    // Dwa skany tylko dla USA (= metoda.py `skany_usa` / `konie_kroki`, badania 127 i 129; informacyjnie, nigdy werdykt): [mt, ks]
+    const KONIE = { cz: 17.4, ebitOdch: 0.236, przychody: 0.0466 };
+    function konieKroki(r, sk) {
+        sk = sk || r.sk || [];
+        const fz = r.fz || [], wr = r.wr || [], we = r.we || [], cz = r.cz;
+        const wzr = [];
+        for (let i = 1; i < we.length; i++) if (we[i - 1] != null && we[i] != null && we[i - 1] > 0) wzr.push(we[i] / we[i - 1] - 1);
+        let odch = null;
+        if (wzr.length >= 3) { const sr = wzr.reduce((a, b) => a + b, 0) / wzr.length; odch = Math.sqrt(wzr.reduce((a, b) => a + (b - sr) ** 2, 0) / wzr.length); }
+        const cagr = wr.length >= 2 && wr[0] != null && wr[wr.length - 1] > 0 && wr[0] > 0 ? (wr[wr.length - 1] / wr[0]) ** (1 / (wr.length - 1)) - 1 : null;
+        return [sk[2] === "ok", cz != null && cz > 0 && cz <= KONIE.cz, fz[9] === "ok", odch != null && odch <= KONIE.ebitOdch, cagr != null && cagr <= KONIE.przychody].map((x) => (x ? 1 : 0));
+    }
+    function skanyUSA(r, sk) {
+        sk = sk || r.sk || [];
+        const fz = r.fz || [];
+        const mt = sk[2] === "ok" && (fz[9] === "ok" || fz[9] === "nd") && (r.et === "bardzo_tanio" || r.et === "atrakcyjnie");
+        return [mt ? 1 : 0, konieKroki(r, sk).every(Boolean) ? 1 : 0];
     }
     function punkty(r, sk, kl) {
         const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
@@ -234,7 +245,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, skanyUSA, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, KONIE, konieKroki, skanyUSA, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
