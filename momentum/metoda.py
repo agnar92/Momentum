@@ -1077,7 +1077,7 @@ def wiersz_listy(karta, o, rynek):
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
                 cz=w.get("cz"), wz=w.get("wzrost"), et=w.get("etykieta"), sp=o["sygnaly"], sz=[c["s"] for c in o["sprzedaz"]],
-                r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), m1=(o.get("ruch") or {}).get("r1m"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
+                r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), m3=(o.get("ruch") or {}).get("r3m"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
                 sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
