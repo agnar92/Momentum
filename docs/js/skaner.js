@@ -268,6 +268,7 @@
         $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
         porownanie(potw, analizy);
         prognozyListy();
+        zbiorczyListy();
         v = v.filter((r) => !r.potw && (szukam || !r.arch));
         // archiwum analiz (użytkownik, grudzień 2026: „jak usunąć przeanalizowaną spółkę … Allegro … archiwizowania lepiej, żebym mógł wrócić”)
         const arch = rows.filter((r) => r.arch && (!q || (r.n + " " + r.t).toLowerCase().includes(q))).sort((a, b) => String(analizy[rynek + ":" + b.t].archiwum).localeCompare(String(analizy[rynek + ":" + a.t].archiwum)));
@@ -406,6 +407,87 @@
         rows.forEach(przelicz); oznacz(); render();
         $("prog-odp").value = "";
         $("prog-wynik").innerHTML = `Zapisano prognozy ${w.spolki.length} spółek (${esc(model)}).${brak.length ? ` Bez odpowiedzi: ${esc(brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""}`;
+    });
+
+    // prompt zbiorczy dla krótkiej listy: analiza miękka + brakujące liczby (użytkownik, grudzień 2026). Paczki po PACZKA_ZB spółek; odpowiedź →
+    // analiza miękka w karcie (AI.dodajOdpowiedz, decyzje zostają Twoje) + uzupełnienia liczb (fundamenta_uzupelnienia_v1).
+    const PACZKA_ZB = 5, KEY_UZ = "fundamenta_uzupelnienia_v1";
+    const kartyZb = {};       // "USA:T" → Promise<karta | null>
+    let zbKand = [], zbNr = 0;
+    const kartaZb = (t) => {
+        const k = rynek + ":" + t;
+        if (!kartyZb[k]) kartyZb[k] = fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(t) + ".json").then((x) => x.ok ? x.json() : null).catch(() => null);
+        return kartyZb[k];
+    };
+    function opisZb(r) {
+        const f = (v) => v == null ? null : Math.round(v * 1000) / 10 + "%";
+        return [`werdykt: ${WERDYKT[r.wdU].t}`, r.pk != null ? `warunki ${r.pk}/${M.PUNKTY_MAX}` : null, f(r.rev) ? `przychody na akcję CAGR 5 l ${f(r.rev)}` : null, f(r.ebit) ? `EBIT na akcję CAGR 5 l ${f(r.ebit)}` : null,
+            f(r.r1) ? `kurs 12 m ${f(r.r1)}` : null, r.et && WYCENA[r.et] ? `wycena ${WYCENA[r.et].t}` : null].filter(Boolean).join("; ");
+    }
+    function zbKandydaci() {
+        const pomin = $("zb-pomin").checked;
+        const kl = rows.filter((r) => r.kl).slice().sort((a, b) => b.pk - a.pk || (a.t < b.t ? -1 : 1));
+        // bez filtra „pomiń” wszystkie; z filtrem — tylko spółki bez aktualnej analizy miękkiej (braki danych sprawdzimy dopiero po pobraniu karty)
+        return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s !== "ok") : kl;
+    }
+    function zbiorczyListy() {
+        zbKand = zbKandydaci();
+        const n = Math.ceil(zbKand.length / PACZKA_ZB), sel = $("zb-paczka"), byla = +sel.value || 0;
+        sel.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i}">${i + 1} z ${n}</option>`).join("");
+        sel.value = String(Math.min(byla, Math.max(0, n - 1)));
+        zbNr = +sel.value || 0;
+        const paczka = zbKand.slice(zbNr * PACZKA_ZB, (zbNr + 1) * PACZKA_ZB), dzis = new Date().toISOString().slice(0, 10), nr = ++zbLicznik;
+        $("zb-ile").textContent = `${zbKand.length} spółek z krótkiej listy${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
+        const ok = rows.filter((r) => r.kl && AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s === "ok").length, kl = rows.filter((r) => r.kl).length;
+        $("zb-stan").innerHTML = kl ? `<span class="ai-zn">analiza miękka: ${ok} z ${kl}</span>` : "";
+        if (!paczka.length) { $("zb-prompt").textContent = kl ? "Wszystkie spółki z krótkiej listy mają aktualną analizę miękką — odznacz „pomiń”, aby zapytać ponownie." : "Krótka lista jest pusta."; return; }
+        $("zb-prompt").textContent = "Pobieram dane spółek…";
+        Promise.all(paczka.map((r) => kartaZb(r.t))).then((karty) => {
+            if (nr !== zbLicznik) return;                       // w międzyczasie przebudowano listę
+            const uz = load(KEY_UZ, {});
+            const sp = paczka.map((r, i) => {
+                const k = karty[i], odp = ((uz[rynek + ":" + r.t] || {}).odp || []);
+                let braki = "";
+                if (k && k.hist) {
+                    const f = (v) => v == null ? "BRAK" : String(Math.round(v / 1e5) / 10);
+                    // po wklejeniu uzupełnień luki znikają z karty uzupełnionej, więc pytamy tylko o to, co dalej puste
+                    const k2 = odp.length ? RAPORT.uzupelnij(k, rynek, odp, {}, (k.metoda || {}).rynek_r1) : k, b2 = RAPORT.braki(k2);
+                    if (b2.puste.length || b2.wczesniej) {
+                        braki = b2.lata.map((x) => `     ${x[0]}: ${RAPORT.UZUP.map(([i2, , n]) => `${n} ${f(x[i2])}`).join(", ")}`).join("\n")
+                            + (b2.wczesniej ? `\n     + ${b2.wczesniej} ${b2.wczesniej === 1 ? "rok" : "lat"} obrotowych PRZED ${b2.pierwszy ? b2.pierwszy.slice(0, 10) : "pierwszym rokiem"} (najstarszy pierwszy) — wszystkie pola` : "");
+                    }
+                }
+                return { t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc, opis: opisZb(r), braki };
+            });
+            const pozostale = $("zb-pomin").checked ? sp.filter((x, i) => AI.stan(analizy[rynek + ":" + x.t], paczka[i].kw, true).s !== "ok" || x.braki) : sp;
+            $("zb-prompt").textContent = AI.promptKrotka(pozostale.length ? pozostale : sp, rynek, dzis, RAPORT.definicje(rynek, {}));
+        });
+    }
+    let zbLicznik = 0;
+    $("zb-pomin").addEventListener("change", zbiorczyListy);
+    $("zb-paczka").addEventListener("change", zbiorczyListy);
+    $("zb-kopiuj").addEventListener("click", () => {
+        const b = $("zb-kopiuj"), t = $("zb-prompt").textContent;
+        const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("zb-prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
+        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
+    });
+    $("zb-zapisz").addEventListener("click", () => {
+        const tekst = $("zb-odp").value, wszyscy = rows.map((r) => r.t);
+        const w = AI.rozdzielKrotka(tekst, wszyscy);
+        if (!w || !w.spolki.length) { $("zb-wynik").innerHTML = '<span class="minus">Nie znalazłem JSON-a z polem „spolki”, w którym są analizy spółek z listy. Dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”.</span>'; return; }
+        const model = $("zb-model").value.trim() || w.model || "Model", dzis = new Date().toISOString().slice(0, 10);
+        const all = load("fundamenta_analiza_v1", {}), uz = load(KEY_UZ, {});
+        let ile = 0, ileD = 0;
+        w.spolki.forEach((x) => {
+            const r = rows.find((y) => y.t.toUpperCase() === x.t), id = rynek + ":" + r.t;
+            if (x.miekka) { all[id] = AI.dodajOdpowiedz(all[id], x.miekka, model, r.kw || "", dzis); ile++; }
+            if (x.dane) { const e = uz[id] || { odp: [] }; e.odp = (e.odp || []).filter((o) => o.model !== model).concat([{ model, data: dzis, ai: x.dane }]); uz[id] = e; ileD++; }
+        });
+        save("fundamenta_analiza_v1", all); analizy = all; if (ileD) save(KEY_UZ, uz);
+        rows.forEach(przelicz); oznacz(); render();
+        if (ileD) indeksy.then(uzupelnijWiersze);
+        $("zb-odp").value = "";
+        $("zb-wynik").innerHTML = `Zapisano: analiza miękka ${ile}, uzupełnione liczby ${ileD} (${esc(model)}).${w.brak.length ? ` Bez odpowiedzi: ${esc(w.brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""} Decyzje w kroku 5 zatwierdzasz na karcie.`;
     });
 
     // rekomendacja dla potwierdzonych (użytkownik, grudzień 2026: „proste na podstawie korelacji i danych jakie mamy … tylko rekomendacja, a nie
