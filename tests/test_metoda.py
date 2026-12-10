@@ -374,3 +374,19 @@ def test_szeroki_skaner_usa():
     mala = dict(zdrowa, m=dict(zdrowa["m"], mcap=3e9))
     assert M.szeroki(mala, spr, "USA")["s"] is False
     assert M.szeroki(zdrowa, spr, "GPW") == dict(s=None, kontrole=[])
+
+
+def test_historia_krotkiej_listy_tylko_dane_znane_w_dniu():
+    """Karta „jak była wtedy”: roczne raporty 90 dni po końcu roku, kwartalne 45 dni po końcu kwartału, ceny do dnia; kapitalizacja z ceny z tego dnia."""
+    from momentum import historia as H
+    y = [[f"{r}-12-31", 100 + r - 2015, 10, 5, 0, 20, 0, 0, 50] for r in range(2015, 2026)]
+    q = [[f"{r}-{m}", 30, 3, 1, 0, 0, 5] for r in range(2020, 2026) for m in ("03-31", "06-30", "09-30", "12-31")]
+    k = dict(t="X", n="X", sector="Technology", m=dict(mcap=1e9, price=10, roce=0.9, de=0.1), ceny=dict(d=[f"2024-{m:02d}-15" for m in range(1, 13)] + ["2025-01-15"], c=list(range(1, 14))),
+             hist=dict(y=y, q=q, fin=[], ltm=["2025-12-31", 1, 1, 1, 1, 50]))
+    kk, idx = H.karta_na_dzien(k, "2024-12-31", {})
+    assert kk["hist"]["y"][-1][0] == "2023-12-31"            # raport za 2024 jeszcze nie znany (90 dni)
+    assert kk["hist"]["q"][-1][0] == "2024-09-30"            # Q4 2024 jeszcze nie znany (45 dni)
+    assert kk["ceny"]["d"][-1] == "2024-12-15" and kk["m"]["price"] == 12
+    assert kk["m"]["mcap"] == 12 * 50 and "roce" not in kk["m"] and kk["hist"]["ltm"] is None
+    assert H.karta_na_dzien(k, "2010-12-31", {}) is None
+    assert H.daty_historii(__import__("datetime").date(2026, 12, 10))[0] == "2025-12-31" and len(H.daty_historii()) == 5

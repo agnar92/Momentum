@@ -1168,6 +1168,8 @@ def main(argv=None):
     dane = argv[0] if argv else os.path.join("docs", "data")
     przelicz(os.path.join(dane, "spolki"), os.path.join(dane, "lista.json"), "USA")
     przelicz(os.path.join(dane, "gpw", "spolki"), os.path.join(dane, "gpw.json"), "GPW")
+    from momentum import historia      # lista z końca ostatnich 5 lat liczona tą samą metodą (docs/data/historia_kl.json)
+    historia.zbuduj(dane)
     return 0
 
 
