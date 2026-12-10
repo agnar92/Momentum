@@ -246,7 +246,7 @@
         };
         // „do odświeżenia” po nowym kwartale tylko na krótkiej liście i w portfelu (audyt, grudzień 2026) — reszta zostaje potwierdzona
         const pf = new Set((load("fundamenta_portfel", { pozycje: [] }).pozycje || []).map((p) => (p.market || "USA") + ":" + p.t));
-        const pilnuj = (r) => !!r.kl || pf.has(rynek + ":" + r.t);
+        const pilnuj = (r) => !!r.kl || (rynek === "GPW" && r.wdU === "spelnia") || pf.has(rynek + ":" + r.t);
         // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
         rows.forEach((r) => {
             const st = AI.stan(analizy[rynek + ":" + r.t], r.kw, pilnuj(r));
@@ -415,6 +415,8 @@
     const PACZKA_ZB = 5, KEY_UZ = "fundamenta_uzupelnienia_v1";
     const kartyZb = {};       // "USA:T" → Promise<karta | null>
     let zbKand = [], zbNr = 0;
+    // USA: krótka lista; GPW: spółki spełniające metodę (użytkownik, grudzień 2026: „dla GPW analiza miękka dla spełnia metodę … USA bez zmian”)
+    const wZb = (r) => rynek === "GPW" ? r.wdU === "spelnia" : !!r.kl, nazwaZb = () => rynek === "GPW" ? "spełniających metodę" : "z krótkiej listy";
     const kartaZb = (t) => {
         const k = rynek + ":" + t;
         if (!kartyZb[k]) kartyZb[k] = fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(t) + ".json").then((x) => x.ok ? x.json() : null).catch(() => null);
@@ -427,21 +429,22 @@
     }
     function zbKandydaci() {
         const pomin = $("zb-pomin").checked;
-        const kl = rows.filter((r) => r.kl).slice().sort((a, b) => b.pk - a.pk || (a.t < b.t ? -1 : 1));
+        const kl = rows.filter(wZb).slice().sort((a, b) => b.pk - a.pk || (a.t < b.t ? -1 : 1));
         // bez filtra „pomiń” wszystkie; z filtrem — tylko spółki bez aktualnej analizy miękkiej (braki danych sprawdzimy dopiero po pobraniu karty)
         return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s !== "ok") : kl;
     }
     function zbiorczyListy() {
+        $("zb-tyt").textContent = rynek === "GPW" ? "Analiza miękka i brakujące dane dla spółek spełniających metodę" : "Analiza miękka i brakujące dane dla krótkiej listy";
         zbKand = zbKandydaci();
         const n = Math.ceil(zbKand.length / PACZKA_ZB), sel = $("zb-paczka"), byla = +sel.value || 0;
         sel.innerHTML = Array.from({ length: n }, (_, i) => `<option value="${i}">${i + 1} z ${n}</option>`).join("");
         sel.value = String(Math.min(byla, Math.max(0, n - 1)));
         zbNr = +sel.value || 0;
         const paczka = zbKand.slice(zbNr * PACZKA_ZB, (zbNr + 1) * PACZKA_ZB), dzis = new Date().toISOString().slice(0, 10), nr = ++zbLicznik;
-        $("zb-ile").textContent = `${zbKand.length} spółek z krótkiej listy${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
-        const ok = rows.filter((r) => r.kl && AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s === "ok").length, kl = rows.filter((r) => r.kl).length;
+        $("zb-ile").textContent = `${zbKand.length} spółek ${nazwaZb()}${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
+        const ok = rows.filter((r) => wZb(r) && AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s === "ok").length, kl = rows.filter(wZb).length;
         $("zb-stan").innerHTML = kl ? `<span class="ai-zn">analiza miękka: ${ok} z ${kl}</span>` : "";
-        if (!paczka.length) { $("zb-prompt").textContent = kl ? "Wszystkie spółki z krótkiej listy mają aktualną analizę miękką — odznacz „pomiń”, aby zapytać ponownie." : "Krótka lista jest pusta."; return; }
+        if (!paczka.length) { $("zb-prompt").textContent = kl ? `Wszystkie spółki ${nazwaZb()} mają aktualną analizę miękką — odznacz „pomiń”, aby zapytać ponownie.` : (rynek === "GPW" ? "Brak spółek spełniających metodę." : "Krótka lista jest pusta."); return; }
         $("zb-prompt").textContent = "Pobieram dane spółek…";
         Promise.all(paczka.map((r) => kartaZb(r.t))).then((karty) => {
             if (nr !== zbLicznik) return;                       // w międzyczasie przebudowano listę
@@ -492,7 +495,7 @@
     });
 
     // historia krótkiej listy (użytkownik, grudzień 2026): data/historia_kl.json z momentum/historia.py — lista z końca każdego z ostatnich 5 lat
-    let histRok = null;
+    let histRok = null, histSmith = false;
     const histFetch = fetch("data/historia_kl.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
     function historiaKL() {
         const sek = $("hist-kl");
@@ -500,27 +503,35 @@
             const R = d && d.rynki && d.rynki[rynek], daty = (d && d.daty) || [];
             if (!R || !daty.length) { sek.hidden = true; return; }
             sek.hidden = false;
+            const gpwH = rynek === "GPW";
+            $("hist-tyt").textContent = gpwH ? "Historia: spełnia metodę (GPW)" : "Historia krótkiej listy";
             if (!histRok || !daty.includes(histRok)) histRok = daty[0];
             $("hist-lata").innerHTML = daty.map((x) => `<button type="button" class="${x === histRok ? "glowny" : ""}" data-hist="${x}" aria-pressed="${x === histRok}">${x.slice(0, 4)} <small>(${(R[x] ? R[x].lista.length : 0)})</small></button>`).join("");
-            const w = R[histRok] || { lista: [], ocenione: 0 }, i = daty.indexOf(histRok), poprz = i + 1 < daty.length ? R[daty[i + 1]] : null;
+            const smK = (R[histRok] ? R[histRok].lista : []).filter((x) => x.sm === 1).length;
+            $("hist-smith").hidden = gpwH;
+            $("hist-smith-t").textContent = `🚀 tylko Smith (${smK})`;
+            $("hist-smith-c").checked = histSmith && !gpwH;
+            const w0 = R[histRok] || { lista: [], ocenione: 0 };
+            const w = (histSmith && !gpwH) ? { ...w0, lista: w0.lista.filter((x) => x.sm === 1) } : w0, i = daty.indexOf(histRok), poprz = i + 1 < daty.length ? R[daty[i + 1]] : null;
             const mam = new Map(rows.map((r) => [r.t, r])), wal = rynek === "GPW" ? "PLN" : "USD";
             const pop = poprz ? new Set(poprz.lista.map((x) => x.t)) : null, tera = new Set(w.lista.map((x) => x.t));
             const nowe = pop ? w.lista.filter((x) => !pop.has(x.t)).length : null, wypadly = pop ? poprz.lista.filter((x) => !tera.has(x.t)).length : null;
             const zw = w.lista.map((x) => x.zw).filter((v) => v != null).sort((a, b) => a - b), med = zw.length ? zw[Math.floor(zw.length / 2)] : null;
-            const jeszcze = w.lista.filter((x) => (mam.get(x.t) || {}).kl).length;
-            $("hist-info").innerHTML = `Stan na <b>${esc(histRok)}</b>: <b>${w.lista.length}</b> spółek na krótkiej liście (z ${w.ocenione} ocenionych).`
+            const jeszcze = w.lista.filter((x) => { const r = mam.get(x.t) || {}; return gpwH ? r.wdU === "spelnia" : r.kl; }).length;
+            $("hist-info").innerHTML = `Stan na <b>${esc(histRok)}</b>: <b>${w.lista.length}</b> spółek ${gpwH ? "spełnia metodę" : "na krótkiej liście"} (z ${w.ocenione} ocenionych).`
                 + (pop ? ` Względem poprzedniego roku: ${nowe} nowych, ${wypadly} wypadło.` : "")
                 + (med != null ? ` Mediana zwrotu od tej daty do dziś: <b>${pct(med, 0)}</b> (zawyżona — tylko spółki obecne dziś).` : "")
-                + ` Dziś nadal na krótkiej liście: ${jeszcze} z ${w.lista.length}.`;
+                + ` Dziś nadal ${gpwH ? "spełnia metodę" : "na krótkiej liście"}: ${jeszcze} z ${w.lista.length}.`;
             $("hist-lista").innerHTML = w.lista.length ? w.lista.map((x) => {
-                const r = mam.get(x.t), dzis = !r ? "–" : r.kl ? '<span class="pill dobry">na liście</span>' : esc((WERDYKT[r.wdU] || {}).t || "");
-                return `<tr><td class="c-firma" data-l="Spółka"><a href="spolka.html?t=${encodeURIComponent(x.t)}&r=${rynek.toLowerCase()}"><b>${esc(x.t)}</b></a> <span class="mut male">${esc(x.n || "")}</span></td><td data-l="Sektor">${esc(x.s || "")}</td>
+                const r = mam.get(x.t), dzis = !r ? "–" : (gpwH ? r.wdU === "spelnia" : r.kl) ? '<span class="pill dobry">nadal</span>' : esc((WERDYKT[r.wdU] || {}).t || "");
+                return `<tr><td class="c-firma" data-l="Spółka"><a href="spolka.html?t=${encodeURIComponent(x.t)}&r=${rynek.toLowerCase()}"><b>${esc(x.t)}</b></a>${x.sm === 1 ? ' <span class="pill dobry" title="Wtedy spełniał 3 cechy Smitha: ROCE ≥ 25 % ×5, przychody rosły 5 z 5 lat, OCF ≥ EBIT po podatku">🚀 Smith</span>' : ""} <span class="mut male">${esc(x.n || "")}</span></td><td data-l="Sektor">${esc(x.s || "")}</td>
                   <td class="n" data-l="Kapitalizacja wtedy">${kwota(x.mc, wal)}</td><td class="n" data-l="Przychody CAGR 5 l">${pct(x.rev, 1)}</td><td class="n" data-l="EBIT CAGR 5 l">${pct(x.ebit, 1)}</td>
                   <td data-l="Wycena wtedy">${x.et && WYCENA[x.et] ? esc(WYCENA[x.et].t) : "–"}${x.cz ? ` <span class="mut male">C/Z ${num(x.cz, 1)}</span>` : ""}</td>
                   <td class="n ${x.zw != null && x.zw < 0 ? "minus" : ""}" data-l="Zwrot od tej daty">${pct(x.zw, 0)}</td><td data-l="Dziś">${dzis}</td></tr>`;
             }).join("") : '<tr><td colspan="8" class="mut">Brak spółek spełniających krótką listę w tej dacie.</td></tr>';
         });
     }
+    $("hist-smith-c").addEventListener("change", (e) => { histSmith = e.target.checked; historiaKL(); });
     $("hist-lata").addEventListener("click", (e) => { const b = e.target.closest("[data-hist]"); if (b) { histRok = b.dataset.hist; historiaKL(); } });
 
     // rekomendacja dla potwierdzonych (użytkownik, grudzień 2026: „proste na podstawie korelacji i danych jakie mamy … tylko rekomendacja, a nie
