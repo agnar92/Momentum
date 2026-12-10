@@ -269,6 +269,7 @@
         porownanie(potw, analizy);
         prognozyListy();
         zbiorczyListy();
+        historiaKL();
         v = v.filter((r) => !r.potw && (szukam || !r.arch));
         // archiwum analiz (użytkownik, grudzień 2026: „jak usunąć przeanalizowaną spółkę … Allegro … archiwizowania lepiej, żebym mógł wrócić”)
         const arch = rows.filter((r) => r.arch && (!q || (r.n + " " + r.t).toLowerCase().includes(q))).sort((a, b) => String(analizy[rynek + ":" + b.t].archiwum).localeCompare(String(analizy[rynek + ":" + a.t].archiwum)));
@@ -489,6 +490,38 @@
         $("zb-odp").value = "";
         $("zb-wynik").innerHTML = `Zapisano: analiza miękka ${ile}, uzupełnione liczby ${ileD} (${esc(model)}).${w.brak.length ? ` Bez odpowiedzi: ${esc(w.brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""} Decyzje w kroku 5 zatwierdzasz na karcie.`;
     });
+
+    // historia krótkiej listy (użytkownik, grudzień 2026): data/historia_kl.json z momentum/historia.py — lista z końca każdego z ostatnich 5 lat
+    let histRok = null;
+    const histFetch = fetch("data/historia_kl.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+    function historiaKL() {
+        const sek = $("hist-kl");
+        histFetch.then((d) => {
+            const R = d && d.rynki && d.rynki[rynek], daty = (d && d.daty) || [];
+            if (!R || !daty.length) { sek.hidden = true; return; }
+            sek.hidden = false;
+            if (!histRok || !daty.includes(histRok)) histRok = daty[0];
+            $("hist-lata").innerHTML = daty.map((x) => `<button type="button" class="${x === histRok ? "glowny" : ""}" data-hist="${x}" aria-pressed="${x === histRok}">${x.slice(0, 4)} <small>(${(R[x] ? R[x].lista.length : 0)})</small></button>`).join("");
+            const w = R[histRok] || { lista: [], ocenione: 0 }, i = daty.indexOf(histRok), poprz = i + 1 < daty.length ? R[daty[i + 1]] : null;
+            const mam = new Map(rows.map((r) => [r.t, r])), wal = rynek === "GPW" ? "PLN" : "USD";
+            const pop = poprz ? new Set(poprz.lista.map((x) => x.t)) : null, tera = new Set(w.lista.map((x) => x.t));
+            const nowe = pop ? w.lista.filter((x) => !pop.has(x.t)).length : null, wypadly = pop ? poprz.lista.filter((x) => !tera.has(x.t)).length : null;
+            const zw = w.lista.map((x) => x.zw).filter((v) => v != null).sort((a, b) => a - b), med = zw.length ? zw[Math.floor(zw.length / 2)] : null;
+            const jeszcze = w.lista.filter((x) => (mam.get(x.t) || {}).kl).length;
+            $("hist-info").innerHTML = `Stan na <b>${esc(histRok)}</b>: <b>${w.lista.length}</b> spółek na krótkiej liście (z ${w.ocenione} ocenionych).`
+                + (pop ? ` Względem poprzedniego roku: ${nowe} nowych, ${wypadly} wypadło.` : "")
+                + (med != null ? ` Mediana zwrotu od tej daty do dziś: <b>${pct(med, 0)}</b> (zawyżona — tylko spółki obecne dziś).` : "")
+                + ` Dziś nadal na krótkiej liście: ${jeszcze} z ${w.lista.length}.`;
+            $("hist-lista").innerHTML = w.lista.length ? w.lista.map((x) => {
+                const r = mam.get(x.t), dzis = !r ? "–" : r.kl ? '<span class="pill dobry">na liście</span>' : esc((WERDYKT[r.wdU] || {}).t || "");
+                return `<tr><td class="c-firma" data-l="Spółka"><a href="spolka.html?t=${encodeURIComponent(x.t)}&r=${rynek.toLowerCase()}"><b>${esc(x.t)}</b></a> <span class="mut male">${esc(x.n || "")}</span></td><td data-l="Sektor">${esc(x.s || "")}</td>
+                  <td class="n" data-l="Kapitalizacja wtedy">${kwota(x.mc, wal)}</td><td class="n" data-l="Przychody CAGR 5 l">${pct(x.rev, 1)}</td><td class="n" data-l="EBIT CAGR 5 l">${pct(x.ebit, 1)}</td>
+                  <td data-l="Wycena wtedy">${x.et && WYCENA[x.et] ? esc(WYCENA[x.et].t) : "–"}${x.cz ? ` <span class="mut male">C/Z ${num(x.cz, 1)}</span>` : ""}</td>
+                  <td class="n ${x.zw != null && x.zw < 0 ? "minus" : ""}" data-l="Zwrot od tej daty">${pct(x.zw, 0)}</td><td data-l="Dziś">${dzis}</td></tr>`;
+            }).join("") : '<tr><td colspan="8" class="mut">Brak spółek spełniających krótką listę w tej dacie.</td></tr>';
+        });
+    }
+    $("hist-lata").addEventListener("click", (e) => { const b = e.target.closest("[data-hist]"); if (b) { histRok = b.dataset.hist; historiaKL(); } });
 
     // rekomendacja dla potwierdzonych (użytkownik, grudzień 2026: „proste na podstawie korelacji i danych jakie mamy … tylko rekomendacja, a nie
     // przymus”) — nasze liczby + korelacja tygodniowych zmian kursu (2 lata, z cen w kartach) → jeden prompt; odpowiedź na rynek w
