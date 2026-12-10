@@ -8,7 +8,7 @@
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
     let rynek = (params.get("r") || load("fundamenta_rynek", "GPW")).toUpperCase() === "USA" ? "USA" : "GPW";
-    let rows = [], rowsAI = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: "pk", d: 1 });
+    let rows = [], rowsAI = [], obs = load(KEY_OBS, []), sort = load(KEY_SORT, { k: rynek === "USA" ? "sc" : "pk", d: 1 });
     const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
     // spółki spoza naszej listy z raportem z AI (zakładka Analiza): wiersze z karty zbudowanej z liczb przepisanych przez AI
     function wierszeAI(ix) {
@@ -82,6 +82,38 @@
         r.pk = M.punkty(r, r.skU, r.klW);
         r.st = r.cz > 0 && r.wz != null ? r.wz * 100 / r.cz : null;   // wzrost zysku ÷ C/Z — im wyżej, tym lepsza okazja (s. 246)
     }
+    // Scoring PO skanerze wzrostowym (film: „najpierw skaner, potem model scoringowy”): tylko spółki, które przeszły 7 twardych warunków (`sws` = 1).
+    // Czynniki z filmu, które mamy: momentum 12 m (pełne punkty od +20 %), długoterminowy wzrost EPS (5 l) i wzrost EPS za 2 lata, wzrost przychodów
+    // za 2 lata (pełne punkty od 25 %), C/Z i C/S z prognozy AI (niżej = lepiej). Prognozy pochodzą z zapisanych odpowiedzi AI. NIE mamy rewizji prognoz
+    // ani upside do ceny docelowej konsensusu — bez nich to przybliżenie, nie model autora. Wagi nasze: momentum 2, wzrost 5 l 2, reszta 1.
+    // Brak czynnika (brak prognozy) = czynnik pomijany, nie zero; „n/6” pokazuje, ile czynników policzono. Percentyle liczone wśród spółek z pulą skanera.
+    function scoring() {
+        rows.forEach((r) => { r.sc = null; r.scN = 0; });
+        if (rynek !== "USA") return;
+        const pula = rows.filter((r) => r.sws === 1);
+        const kl = (x) => Math.max(0, Math.min(1, x));
+        const dane = pula.map((r) => {
+            const p = AI.prognozaWpisu(analizy[rynek + ":" + r.t]) || {};
+            const liczba = (x) => typeof x === "number" && isFinite(x) ? x : null;
+            return { r, mom: M.ok(r.r1) ? r.r1 : null, w5: liczba(p.wzrost5), w2: liczba(p.wzrost2), p2: liczba(p.przychody2),
+                pe: r.wAI && r.cz > 0 ? r.cz : null, ps: liczba(p.przychody) > 0 && r.mc ? r.mc / (p.przychody * 1e6) : null };
+        });
+        const percentyl = (k, odwrot) => {
+            const v = dane.map((d) => d[k]).filter((x) => x != null);
+            return (d) => {
+                if (d[k] == null || v.length < 3) return null;
+                const pod = v.filter((x) => x < d[k]).length + v.filter((x) => x === d[k]).length / 2;
+                const p = pod / v.length;
+                return odwrot ? 1 - p : p;
+            };
+        };
+        const czynniki = [[(d) => d.mom == null ? null : kl(d.mom / 0.20), 2], [percentyl("w5"), 2], [percentyl("w2"), 1], [(d) => d.p2 == null ? null : kl(d.p2 / 25), 1], [percentyl("pe", true), 1], [percentyl("ps", true), 1]];
+        dane.forEach((d) => {
+            let suma = 0, waga = 0, n = 0;
+            czynniki.forEach(([f, w]) => { const x = f(d); if (x != null) { suma += x * w; waga += w; n++; } });
+            if (n >= 2) { d.r.sc = 10 * suma / waga; d.r.scN = n; }   // samo momentum to nie scoring — potrzeba co najmniej 2 czynników
+        });
+    }
     // krótka lista: wszystkie warunki; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa
     function oznacz() {
         const byly = new Set();
@@ -89,6 +121,7 @@
             r.kl = Object.values(r.klW).every(Boolean) && !byly.has(r.n);
             if (r.kl) byly.add(r.n);
         });
+        scoring();
     }
 
     function warunkiHTML() {
@@ -142,7 +175,7 @@
         $("blok-szeroki").hidden = rynek !== "USA";
         if (rynek === "USA") {
             const przechodzi = (r, i) => !!r.sw && (r.sw[i] === "ok" || r.sw[i] === "nd");
-            const nazwy = ["dług ÷ aktywa ≤ 50 %", "CFO ÷ dług ≥ 0,1", "pokrycie odsetek > 2", "płynność > 1", "Ohlson < 10 %", "przychody ≥ 8 % (mediana 5 l)", "EPS ≥ 8 % (mediana 5 l)"];
+            const nazwy = ["dług ÷ aktywa ≤ 50 %", "CFO ÷ dług ≥ 0,1 / kw.", "pokrycie odsetek > 2", "płynność > 1", "Ohlson < 10 %", "przychody ≥ 8 % (mediana 5 l)", "EPS ≥ 8 % (mediana 5 l)"];
             const kroki3 = nazwy.map((n, i) => etap("l3-" + (i + 1), (i === nazwy.length - 1 ? "Skaner wzrostowy: + " : "+ ") + n, (r) => nazwy.slice(0, i + 1).every((_, j) => przechodzi(r, j)), rows.length));
             $("lejek3").innerHTML = etap("l3-0", "Wszystkie spółki", () => true, rows.length) + kroki3.slice(0, -1).join("") + etap("l3-7", "Skaner wzrostowy: + " + nazwy[6], (r) => r.sws === 1, rows.length)
                 + etap("l3-p", "+ prognozy AI (EPS 2 l, przychody 2 l, EPS 5 l)", (r) => r.sws === 1 && progiAI(r), rows.filter((r) => r.sws === 1).length || 1);
@@ -167,6 +200,7 @@
             $("wd").value = "kafel";
         }
         if (id === "l2-k") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); }
+        if (id === "l3-7" || id === "l3-p") { sort = { k: "sc", d: 1 }; save(KEY_SORT, sort); }
         render();
     }
 
@@ -176,6 +210,7 @@
         if (k === "et") return [ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
         // od najlepszej: najwięcej spełnionych warunków, przy remisie tańsza wycena, potem wzrost ÷ C/Z
         if (k === "pk") return [-r.pk, ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
+        if (k === "sc") return [r.sc == null ? Infinity : -r.sc, -r.pk];   // bez scoringu (brak prognoz AI): wg warunków metody
         if (k === "st") return [r.st == null ? Infinity : -r.st];
         if (k === "h") return [-r.h.filter((s) => s === "ok").length];
         if (k === "n") return [r.n || r.t];
@@ -228,6 +263,7 @@
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
+              <td class="n" data-l="Scoring" title="Scoring po skanerze wzrostowym (tylko spółki z puli skanera): momentum 12 m, wzrost EPS 5 l i 2 l, wzrost przychodów 2 l, C/Z i C/S z prognoz AI. Bez rewizji prognoz i ceny docelowej — przybliżenie.">${r.sc != null ? `<b>${num(r.sc, 1)}</b><small class="mut"> / 10</small><br><small class="mut">${r.scN}/6 czynn.</small>` : '<span class="mut">–</span>'}</td>
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
               <td class="n" data-l="${rynek === "USA" ? "Lata wypłat" : "Lata dywidendy"}">${kom(r.skU[3], r.wyp == null ? "–" : r.wyp)}</td>
@@ -282,7 +318,7 @@
         // długa lista (np. „Wszystkie spółki” = ~2000 wierszy) mrozi telefon — pokazujemy porcję, resztę na żądanie
         const widoczne = v.slice(0, limitWierszy), wiecej = $("wiecej");
         if (wiecej) { wiecej.hidden = v.length <= widoczne.length; wiecej.textContent = `Pokaż kolejne ${Math.min(LIMIT_WIERSZY, v.length - widoczne.length)} (jeszcze ${v.length - widoczne.length})`; }
-        $("lista").innerHTML = widoczne.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="13" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
+        $("lista").innerHTML = widoczne.map((r) => wiersz(r, false)).join("") || '<tr><td colspan="14" class="mut">Brak spółek dla wybranych filtrów.</td></tr>';
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
         // kolejność spółek widocznych w tabelach (od góry) → strzałki ← → na karcie spółki
@@ -493,12 +529,13 @@
     $("filtry").open = panel == null ? !window.matchMedia("(max-width: 760px)").matches : !!panel;
     $("filtry").addEventListener("toggle", () => save(KEY_PANEL, $("filtry").open));
     ["lejek", "lejek2", "lejek3"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
-    $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka" || $("wd").value === "szeroki") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });
+    $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } if ($("wd").value === "szeroki") { sort = { k: "sc", d: 1 }; save(KEY_SORT, sort); } render(); });
     $("wiecej").addEventListener("click", () => { limitWierszy += LIMIT_WIERSZY; render(); });
     // skaner wzrostowy jest tylko dla USA (domyślny tam); GPW zostaje przy skanerze z książki
     function ustawWd() {
         const usa = rynek === "USA", o = $("opt-szeroki");
         o.hidden = !usa; o.disabled = !usa;
+        if (!usa && sort.k === "sc") sort = { k: "pk", d: 1 };
         const w = load(KEY_WD, usa ? "szeroki" : "krotka");
         $("wd").value = !usa && w === "szeroki" ? "krotka" : w;
         if ($("wd").value !== w && w !== "kafel") $("wd").value = usa ? "szeroki" : "krotka";

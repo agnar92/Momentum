@@ -30,7 +30,7 @@
     <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
     <div id="blok-szeroki" hidden>
       <h3 style="margin:14px 0 0">Skaner wzrostowy USA (rynek szeroki) — warunki skanera wzrostowego autora, krok po kroku</h3>
-      <p class="mut male" style="max-width:100%;margin:4px 0 0">Skaner z książki (MyFund) był zrobiony pod GPW; dla USA bazą jest skaner, którego autor używa na rynku szerokim: dług ÷ aktywa ≤ 50 %, CFO ÷ dług ≥ 0,1, pokrycie odsetek &gt; 2, płynność bieżąca &gt; 1, prawdopodobieństwo bankructwa (Ohlson) &lt; 10 %, mediana wzrostu przychodów i EPS z 5 lat ≥ 8 %. Prognozy analityków (EPS 2 l ≥ 7 %, przychody 2 l ≥ 5 %, EPS 5 l ≥ 7 %) wpisuje AI — filtr „📈 Prognozy AI”. Spółki finansowe mają „nie dotyczy” przy długu, płynności i odsetkach; brak danych nie przechodzi. Informacyjnie, bez gwarancji.</p>
+      <p class="mut male" style="max-width:100%;margin:4px 0 0">Skaner z książki (MyFund) był zrobiony pod GPW; dla USA bazą jest skaner, którego autor używa na rynku szerokim: dług ÷ aktywa ≤ 50 %, CFO ÷ dług ≥ 0,1 na kwartał (u nas ≥ 0,4 z 12 miesięcy), pokrycie odsetek &gt; 2, płynność bieżąca &gt; 1, prawdopodobieństwo bankructwa (Ohlson) &lt; 10 %, mediana wzrostu przychodów i EPS z 5 lat ≥ 8 %. Prognozy analityków (EPS 2 l ≥ 7 %, przychody 2 l ≥ 5 %, EPS 5 l ≥ 7 %) wpisuje AI — filtr „📈 Prognozy AI”. Spółki finansowe mają „nie dotyczy” przy długu, płynności i odsetkach; brak danych nie przechodzi. Po skanerze działa scoring (kolumna „Scoring”, sortowanie domyślne): momentum 12 m, wzrost EPS 5 l i 2 l, wzrost przychodów 2 l oraz C/Z i C/S z prognoz AI, liczone wśród spółek z puli skanera. Brakuje nam rewizji prognoz i upside do ceny docelowej, więc to przybliżenie modelu autora. Informacyjnie, bez gwarancji.</p>
       <div class="lejek" id="lejek3" aria-label="Skaner wzrostowy USA"></div>
     </div>
     <div class="lejek" id="lejek" aria-label="Ile spółek przechodzi kolejne warunki"></div>
@@ -69,7 +69,7 @@
     <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki z aktualną analizą miękką (z tego kwartału), bez względu na filtr werdyktu. „Razem” = spełnione warunki metody (z 28, w tym ROCE ≥ 25% i 10 dalszych kontroli sprawozdań) + ocena miękka z 16 (10 pytań z książki + 4 uzupełniające: konkurencja, katalizator, nastroje, skok kursu + Twoja akceptacja ROIC i ROE) — liczą się Twoje decyzje ✓ / ½ / ✕. Przy równej sumie wyżej lepsza wycena. Po nowym raporcie kwartalnym spółka wraca do niepotwierdzonych, dopóki nie odświeżysz analizy.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
-        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th><th class="n">Scoring</th>
         <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n">Lata wypłat</th><th class="n">Kapitalizacja</th>
         <th>Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
       </tr></thead>
@@ -105,7 +105,7 @@
     <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki, których nie ma w naszych danych, dodane w sekcji <a href="#spoza-analiza">Spółki spoza naszej listy</a> na dole strony: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
-        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th><th class="n">Scoring</th>
         <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n">Lata wypłat</th><th class="n">Kapitalizacja</th>
         <th>Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
       </tr></thead>
@@ -115,7 +115,7 @@
   </div>
   <div class="tabela-wrap"><table class="mob-karty">
     <thead><tr>
-      <th></th><th data-sort="n">Spółka</th><th data-sort="wd">Werdykt</th><th data-sort="pk" class="n" title="Liczba spełnionych warunków metody — od najlepszej do najgorszej">Warunki</th>
+      <th></th><th data-sort="n">Spółka</th><th data-sort="wd">Werdykt</th><th data-sort="pk" class="n" title="Liczba spełnionych warunków metody — od najlepszej do najgorszej">Warunki</th><th data-sort="sc" class="n" title="Scoring po skanerze wzrostowym USA: momentum 12 m, wzrost EPS i przychodów z prognoz AI, C/Z i C/S z prognoz AI — tylko spółki z puli skanera">Scoring</th>
       <th data-sort="rev" class="n">Przychody / akcję 5Y</th><th data-sort="ebit" class="n">EBIT / akcję 5Y</th>
       <th data-sort="wyp" class="n" id="th-wyp">Lata z dywidendą</th><th data-sort="mc" class="n">Kapitalizacja</th>
       <th data-sort="h">Historia</th><th data-sort="cz" class="n">C/Z</th><th data-sort="et">Wycena</th><th data-sort="sp" class="n" title="Sygnały sprzedaży">Sprzedaż</th><th data-sort="r6" class="n" title="Zmiana kursu w ostatnich 26 tygodniach — kliknij, by sortować od największego wzrostu">Kurs 6 m</th>

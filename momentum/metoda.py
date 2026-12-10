@@ -980,12 +980,12 @@ def _stawka_smith(rok, rynek):
     return 0.35 if int(str(rok)[:4]) <= 2017 else 0.21
 
 
-SZEROKI = dict(dlug_aktywa=0.50, ocf_dlug=0.10, pokrycie=2.0, plynnosc=1.0, ohlson=0.10, przychody=0.08, eps=0.08)
+SZEROKI = dict(dlug_aktywa=0.50, ocf_dlug=0.40, pokrycie=2.0, plynnosc=1.0, ohlson=0.10, przychody=0.08, eps=0.08)
 
 
 def szeroki(karta, spr, rynek="USA"):
     """Skaner „rynek szeroki” USA (użytkownik, grudzień 2026: skaner wzrostowy autora z filmu zamiast skanera z książki, który był pod GPW):
-    twarde, policzalne warunki — dług ÷ aktywa ≤ 50 %, OCF ÷ dług ≥ 0,1, pokrycie odsetek > 2, płynność bieżąca > 1, Ohlson < 10 %,
+    twarde, policzalne warunki — dług ÷ aktywa ≤ 50 %, OCF ÷ dług ≥ 0,1 na kwartał (u nas ≥ 0,4 z 12 miesięcy), pokrycie odsetek > 2, płynność bieżąca > 1, Ohlson < 10 %,
     mediana rocznego wzrostu przychodów (5 l) ≥ 8 % i mediana wzrostu EPS (5 l) ≥ 8 %. Prognozy analityków (EPS 2 l ≥ 7 %, przychody 2 l ≥ 5 %,
     EPS 5 l ≥ 7 %) pochodzą z AI i są sprawdzane w przeglądarce. Tylko USA; spółki finansowe: „nd” przy długu, płynności i odsetkach.
     s = False przy jakimkolwiek „nie”, True gdy wszystkie ok / nd, inaczej None (brak danych)."""
@@ -1005,8 +1005,8 @@ def szeroki(karta, spr, rynek="USA"):
     me = m.get("eps_growth_median5") if eps_ok else None
     k = [
         _chk("dlug_aktywa", "Dług ÷ aktywa ≤ 50 %", st(m.get("debt_assets"), lambda v: v <= SZEROKI["dlug_aktywa"], fin_nd), m.get("debt_assets")),
-        _chk("ocf_dlug", "Przepływy operacyjne (CFO) ÷ dług ≥ 0,1", st(m.get("ocf_dlug"), lambda v: v >= SZEROKI["ocf_dlug"], fin_nd), m.get("ocf_dlug"),
-             "OCF z 12 miesięcy ÷ dług; autor liczy ostatni kwartał"),
+        _chk("ocf_dlug", "Przepływy operacyjne (CFO) ÷ dług ≥ 0,1 na kwartał (≥ 0,4 z 12 miesięcy)", st(m.get("ocf_dlug"), lambda v: v >= SZEROKI["ocf_dlug"], fin_nd), m.get("ocf_dlug"),
+             "autor liczy kwartalny CFO ÷ dług ≥ 0,1; my: OCF z 12 miesięcy ÷ dług ≥ 0,4 (średnio 0,1 na kwartał)"),
         _chk("pokrycie", "Pokrycie odsetek (zysk operacyjny ÷ odsetki) > 2", st(m.get("interest_coverage"), lambda v: v > SZEROKI["pokrycie"], fin_nd), m.get("interest_coverage")),
         _chk("plynnosc", "Płynność bieżąca > 1", st(pl, lambda v: v > SZEROKI["plynnosc"], fin_nd), pl),
         _chk("ohlson", "Prawdopodobieństwo bankructwa (Ohlson) < 10 %",
