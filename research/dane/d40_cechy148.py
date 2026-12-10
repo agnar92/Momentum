@@ -135,9 +135,10 @@ if __name__ == '__main__':
     TECH = lambda sic: sic == sic and sic and (3570 <= int(str(sic)[:4]) <= 3579 or 3661 <= int(str(sic)[:4]) <= 3679 or 7370 <= int(str(sic)[:4]) <= 7379)
     G = {c: Co(g) for c, g in S.groupby('cik')}; print('spolki z faktami:', len(G), flush=True)
     rows = []
-    DATES = [pd.Timestamp(f'{y}-{m}') + pd.offsets.MonthEnd(0) for y in range(2015, 2026) for m in ('06', '12')]
+    KW = os.environ.get('KWARTALNIE') == '1'
+    DATES = [pd.Timestamp(f'{y}-{m}') + pd.offsets.MonthEnd(0) for y in range(2015, 2026) for m in (('03', '06', '09', '12') if KW else ('06', '12'))]
     for D0 in DATES:
-        D = D0.toordinal(); m0 = D0.to_period('M') + 1; Y = D0.year; kind = 'VI' if D0.month == 6 else 'XII'
+        D = D0.toordinal(); m0 = D0.to_period('M') + 1; Y = D0.year; kind = f'M{D0.month}' if KW else ('VI' if D0.month == 6 else 'XII')
         cp = CPI.get(D0.to_period('M'), CPI.iloc[-1]); fac = cp / CREF
         un = U[U.rok == Y]
         for r in un.itertuples():
@@ -174,7 +175,7 @@ if __name__ == '__main__':
                 if jl is None: o['a5e'] = sum(EBT[j] > EBT[j + 1] for j in range(5)); o['a5n'] = 5
                 elif jl >= 4: n = jl - 1; o['a5e'] = sum(EBT[j] > EBT[j + 1] for j in range(jl - 1)); o['a5n'] = n
             # A4 wypłaty
-            yrs = [Y - 1 - i for i in range(5)] if kind == 'VI' else [Y - i for i in range(5)]
+            yrs = [Y - 1 - i for i in range(5)] if D0.month < 12 else [Y - i for i in range(5)]
             sh_now = shares(r.cik, r.t, D, D, 200); cnt = 0
             for yy in yrs:
                 div = (r.t, yy) in DVY; bbk = False
@@ -245,4 +246,4 @@ if __name__ == '__main__':
             rows.append(o)
         print(D0.date(), len(rows), flush=True)
     df = pd.DataFrame(rows)
-    df.to_parquet('panel148_test.parquet' if SMALL else 'panel148.parquet', index=False); print('KONIEC', df.shape)
+    df.to_parquet('panel148_test.parquet' if SMALL else ('panel148q.parquet' if KW else 'panel148.parquet'), index=False); print('KONIEC', df.shape)
