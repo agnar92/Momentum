@@ -70,11 +70,13 @@ def lista_na_dzien(karty, rynek, dzien, indeksy):
         rows.append(r)
         c = (karta.get("ceny") or {}).get("c") or []
         ceny_dzis[karta.get("t")] = c[-1] if c else None
+    # USA: krótka lista; GPW: sama „spełnia metodę” (użytkownik, grudzień 2026: „dla GPW tylko spełnia metodę … w USA tylko krótka lista”)
     metoda.oznacz_krotka(rows)
+    wybrane = [r for r in rows if r.get("wd") == "spelnia"] if rynek == "GPW" else [r for r in rows if r.get("kl")]
     out = []
-    for r in sorted((r for r in rows if r.get("kl")), key=lambda r: -(r.get("mc") or 0)):
+    for r in sorted(wybrane, key=lambda r: -(r.get("mc") or 0)):
         dzis = ceny_dzis.get(r["t"])
-        out.append(dict(t=r["t"], n=r["n"], s=r["s"], mc=r["mc"], cena=r["cena"], rev=r["rev"], ebit=r["ebit"], et=r["et"], cz=r["cz"],
+        out.append(dict(t=r["t"], n=r["n"], s=r["s"], mc=r["mc"], cena=r["cena"], rev=r["rev"], ebit=r["ebit"], et=r["et"], cz=r["cz"], sm=r.get("sm"),
                         zw=(dzis / r["cena"] - 1) if dzis and r["cena"] else None))
     return out, len(rows)
 
@@ -98,7 +100,7 @@ def zbuduj(katalog_danych, log=print, dzis=None):
             lista, n = lista_na_dzien(karty, rynek, dzien, idx)
             wynik[rynek][dzien] = dict(lista=lista, ocenione=n)
             log(f"{rynek} {dzien}: {len(lista)} spółek na krótkiej liście (ocenionych {n})")
-    out = dict(generated_at=(dzis or date.today()).isoformat(), daty=daty, rynki=wynik)
+    out = dict(generated_at=(dzis or date.today()).isoformat(), daty=daty, typ=dict(USA="krotka", GPW="spelnia"), rynki=wynik)
     with open(os.path.join(katalog_danych, "historia_kl.json"), "w") as fh:
         json.dump(metoda._czysc(out), fh, ensure_ascii=False, separators=(",", ":"))
     return out
