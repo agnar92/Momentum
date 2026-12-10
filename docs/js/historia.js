@@ -1,5 +1,5 @@
 // Historia (użytkownik, grudzień 2026): jakie spółki spełniały metodę na koniec każdego z ostatnich 5 lat. Dane: data/historia_kl.json
-// (momentum/historia.py), trzy listy do wyboru: spełnia metodę / krótka lista / komplet punktów (pk = PUNKTY_MAX). Informacyjnie.
+// (momentum/historia.py), listy do wyboru: spełnia metodę / krótka lista / komplet punktów (pk = PUNKTY_MAX) + dwa skany tylko USA (marza, jakosc). Informacyjnie.
 "use strict";
 (() => {
     const $ = (id) => document.getElementById(id);
@@ -13,13 +13,18 @@
         spelnia: "Spółki ze statusem „spełnia metodę” (skaner 4/4, regularny wzrost przychodów i EBIT, kurs w długim trendzie).",
         krotka: "Krótka lista: spełnia metodę + dźwignia operacyjna + dług i płynność nie „nie” + dowozi wyniki + bez przewartościowania.",
         komplet: `Komplet punktów: wszystkie ${M.PUNKTY_MAX} z ${M.PUNKTY_MAX} warunków metody (skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży; ✓ = 1, ◐ = ½).`,
+        marza: "Skan USA z badania 127 (nie z książki): kapitalizacja ≥ progu + marża netto w normie + wycena „atrakcyjnie” lub tańsza. Najlepsza kombinacja z historii 2021–2025 (próba mała, te same dane).",
+        jakosc: "Skan USA z badania 127 (nie z książki): kapitalizacja ≥ progu + dywidenda w 4 z 5 lat + zysk poparty gotówką, zysk i FCF dodatnie w latach, marże netto i FCF, SBC w normie. Częściej na plusie, ale mediana zwrotu nie lepsza niż u wszystkich.",
     };
-    const wTejLiscie = (x, l) => l === "krotka" ? x.kl === 1 : l === "komplet" ? (x.pk || 0) >= M.PUNKTY_MAX : x.wd === "spelnia";
+    const NAZWY = { spelnia: "spełnia metodę", krotka: "na krótkiej liście", komplet: `ma komplet ${M.PUNKTY_MAX}/${M.PUNKTY_MAX}`, marza: "ma marżę netto + tanią wycenę", jakosc: "ma jakość zysku" };
+    const wTejLiscie = (x, l) => l === "marza" ? x.mt === 1 : l === "jakosc" ? x.jz === 1 : l === "krotka" ? x.kl === 1 : l === "komplet" ? (x.pk || 0) >= M.PUNKTY_MAX : x.wd === "spelnia";
     const dane = fetch("data/historia_kl.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
     const dzis = () => fetch(st.rynek === "GPW" ? "data/gpw.json" : "data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : { rows: [] }).catch(() => ({ rows: [] }))
         .then((d) => d.rows || []);
 
     function rysuj() {
+        if (st.rynek === "GPW" && (st.lista === "marza" || st.lista === "jakosc")) st.lista = "spelnia";
+        document.querySelectorAll(".tylko-usa").forEach((b) => { b.style.display = st.rynek === "USA" ? "" : "none"; });
         save(KEY, { rynek: st.rynek, lista: st.lista, smith: st.smith });
         document.querySelectorAll("[data-rynek]").forEach((b) => { b.className = b.dataset.rynek === st.rynek ? "glowny" : ""; b.setAttribute("aria-pressed", b.dataset.rynek === st.rynek); });
         document.querySelectorAll("[data-lista]").forEach((b) => { b.className = b.dataset.lista === st.lista ? "glowny" : ""; b.setAttribute("aria-pressed", b.dataset.lista === st.lista); });
@@ -38,11 +43,11 @@
             $("hist-smith-c").checked = smithTeraz;
             const lista = wybierz(rok), i = daty.indexOf(rok), poprz = i + 1 < daty.length ? wybierz(daty[i + 1]) : null;
             const mam = new Map(wiersze.map((r) => [r.t, r])), wal = usa ? "USD" : "PLN";
-            const teraz = (r) => !!r && (st.lista === "krotka" ? r.kl === 1 : st.lista === "komplet" ? M.punkty(r, r.sk) >= M.PUNKTY_MAX : r.wd === "spelnia");
+            const teraz = (r) => !!r && (st.lista === "marza" ? M.skanyUSA(r)[0] === 1 : st.lista === "jakosc" ? M.skanyUSA(r)[1] === 1 : st.lista === "krotka" ? r.kl === 1 : st.lista === "komplet" ? M.punkty(r, r.sk) >= M.PUNKTY_MAX : r.wd === "spelnia");
             const pop = poprz ? new Set(poprz.map((x) => x.t)) : null, tera = new Set(lista.map((x) => x.t));
             const nowe = pop ? lista.filter((x) => !pop.has(x.t)).length : null, wypadly = pop ? poprz.filter((x) => !tera.has(x.t)).length : null;
             const zw = lista.map((x) => x.zw).filter((v) => v != null).sort((a, b) => a - b), med = zw.length ? zw[Math.floor(zw.length / 2)] : null;
-            const jeszcze = lista.filter((x) => teraz(mam.get(x.t))).length, nazwa = { spelnia: "spełnia metodę", krotka: "na krótkiej liście", komplet: `ma komplet ${M.PUNKTY_MAX}/${M.PUNKTY_MAX}` }[st.lista];
+            const jeszcze = lista.filter((x) => teraz(mam.get(x.t))).length, nazwa = NAZWY[st.lista];
             $("hist-info").innerHTML = `Stan na <b>${esc(rok)}</b>: <b>${lista.length}</b> spółek ${nazwa} (z ${(R[rok] || {}).ocenione || 0} ocenionych).`
                 + (pop ? ` Względem poprzedniego roku: ${nowe} nowych, ${wypadly} wypadło.` : "")
                 + (med != null ? ` Mediana zwrotu od tej daty do dziś: <b>${pct(med, 0)}</b> (zawyżona — tylko spółki obecne dziś).` : "")

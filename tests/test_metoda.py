@@ -390,3 +390,11 @@ def test_historia_krotkiej_listy_tylko_dane_znane_w_dniu():
     assert kk["m"]["mcap"] == 12 * 50 and "roce" not in kk["m"] and kk["hist"]["ltm"] is None
     assert H.karta_na_dzien(k, "2010-12-31", {}) is None
     assert H.daty_historii(__import__("datetime").date(2026, 12, 10))[0] == "2025-12-31" and len(H.daty_historii()) == 5
+
+
+def test_skany_usa():
+    ok = ["ok"] * 17
+    assert M.skany_usa({"sk": ["nie", "nie", "ok", "ok"], "fz": ok, "et": "atrakcyjnie"}) == (1, 1)
+    assert M.skany_usa({"sk": ["nie", "nie", "ok", "ok"], "fz": ok, "et": "drogo"}) == (0, 1)
+    assert M.skany_usa({"sk": ["ok", "ok", "nie", "ok"], "fz": ok, "et": "atrakcyjnie"}) == (0, 0)
+    assert M.skany_usa({"sk": ["ok", "ok", "ok", "nie"], "fz": ok, "et": "bardzo_tanio"}) == (1, 0)

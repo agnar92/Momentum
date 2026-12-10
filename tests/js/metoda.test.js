@@ -96,3 +96,12 @@ test("ocena P/S względem mediany: ±10 %", () => {
     assert.equal(M.psOcena(0.3).k, "drogo");
     assert.equal(M.psOcena(null), null);
 });
+
+test("skanyUSA: marża netto + tania wycena oraz jakość zysku, oba wymagają kapitalizacji", () => {
+    const ok = Array(17).fill("ok"), sk = ["nie", "nie", "ok", "ok"];
+    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok, et: "atrakcyjnie" }), [1, 1]);
+    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok, et: "drogo" }), [0, 1]);
+    assert.deepStrictEqual(M.skanyUSA({ sk: ["ok", "ok", "nie", "ok"], fz: ok, et: "atrakcyjnie" }), [0, 0]);
+    assert.deepStrictEqual(M.skanyUSA({ sk: ["ok", "ok", "ok", "nie"], fz: ok, et: "bardzo_tanio" }), [1, 0]);
+    assert.deepStrictEqual(M.skanyUSA({ sk, fz: ok.map((x, i) => i === 12 ? "nie" : x), et: "bardzo_tanio" }), [1, 0]);
+});
