@@ -1091,6 +1091,22 @@ def ostatni_kwartal(karta):
     return max(q) if q else None
 
 
+PUNKTY_MAX = 28
+
+
+def punkty(wiersz):
+    """Ile warunków metody spełnia wiersz listy (= JS `M.punkty`): ✓ / nd = 1, ◐ = ½; skaner 4 + historia 4 + przychody rok po roku 1 + sprawozdania 17 + sygnały sprzedaży 2."""
+    def pkt(st):
+        return 1 if st in ("ok", "nd") else 0.5 if st == "czesc" else 0
+
+    def suma(lista):
+        return sum(pkt(x) for x in (lista or []))
+
+    sz = wiersz.get("sz")
+    return (suma(wiersz.get("sk")) + suma(wiersz.get("h")) + (1 if rok_po_roku(wiersz) else 0) + suma((wiersz.get("fz") or [])[:17])
+            + (suma(sz) if sz else max(0, 2 - (wiersz.get("sp") or 0))))
+
+
 def oznacz_krotka(rows):
     """`kl` = 1 dla spółek z krótkiej listy; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa."""
     byly = set()

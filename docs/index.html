@@ -9,7 +9,7 @@
 <body class="szeroki">
 <header class="gora"><div class="w">
   <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a class="akt" href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a href="momentum.html">Momentum</a><a href="metoda.html">Metoda</a></nav>
+  <nav><a class="akt" href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a href="momentum.html">Momentum</a><a href="historia.html">Historia</a><a href="metoda.html">Metoda</a></nav>
   <div class="szukaj"><input id="q" type="search" placeholder="Szukaj spółki…" autocomplete="off" aria-label="Szukaj spółki"></div>
 </div></header>
 <main class="main">
@@ -56,14 +56,6 @@
     <label class="male" for="zb-odp">Wklej odpowiedź AI (JSON):</label>
     <textarea id="zb-odp" rows="5" style="width:100%"></textarea>
     <p><label class="male">Model <input id="zb-model" type="text" placeholder="np. Claude" style="width:200px"></label> <button id="zb-zapisz">Zapisz analizy i dane</button> <span id="zb-wynik" class="male"></span></p>
-  </details>
-  <details id="hist-kl" class="porow">
-    <summary><b id="hist-tyt">Historia: spełnia metodę</b> <span class="mut male">— jak wyglądała na koniec każdego z ostatnich 5 lat</span></summary>
-    <p class="mut male" style="max-width:100%">Spółki spełniające metodę (USA i GPW). Ta sama metoda, policzona na danych znanych w danym dniu (raporty roczne 90 dni po końcu roku, kwartalne 45 dni po końcu kwartału, ceny do tego dnia). <b>Uwaga:</b> w historii są tylko spółki, które dziś są w naszych danych — te, które wypadły lub zbankrutowały, nie wchodzą do dawnych list, więc „zwrot od tej daty” jest zawyżony i to NIE jest test strategii. Ceny w kartach sięgają 5 lat i są skorygowane o dywidendy (dawna kapitalizacja lekko zaniżona); dla najstarszych dat trend kursu z 3 i 5 lat jest „brak”.</p>
-    <div id="hist-lata" style="display:flex;gap:6px;flex-wrap:wrap" role="tablist" aria-label="Rok krótkiej listy"></div>
-    <label id="hist-smith" class="male" style="display:inline-block;margin:8px 0 0"><input type="checkbox" id="hist-smith-c"> <span id="hist-smith-t">🚀 tylko Smith</span> <span class="mut">— wtedy spełniał 3 cechy Smitha (ROCE ≥ 25 % ×5, przychody 5 z 5, OCF ≥ EBIT po podatku); tylko USA</span></label>
-    <div id="hist-info" class="mut male" style="margin:8px 0"></div>
-    <div class="tabela-wrap"><table class="mob-karty" id="hist-tab"><thead><tr><th>Spółka</th><th>Sektor</th><th>Kapitalizacja wtedy</th><th>Przychody CAGR 5 l</th><th>EBIT CAGR 5 l</th><th>Wycena wtedy</th><th>Zwrot od tej daty</th><th>Dziś</th></tr></thead><tbody id="hist-lista"></tbody></table></div>
   </details>
 </section>
 <section class="karta">
