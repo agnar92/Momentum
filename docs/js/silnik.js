@@ -551,7 +551,7 @@
             ruch: ruch(karta, k, kw) };
     }
 
-    const SZEROKI = { dlug_aktywa: 0.50, ocf_dlug: 0.40, pokrycie: 2.0, plynnosc: 1.0, ohlson: 0.10, przychody: 0.08, eps: 0.08 };
+    const SZEROKI = { kapitalizacja: 5e9, dlug_aktywa: 0.50, ocf_dlug: 0.40, pokrycie: 2.0, plynnosc: 1.0, ohlson: 0.10, przychody: 0.08, eps: 0.08 };
     /** Skaner „rynek szeroki” USA (= metoda.szeroki): 7 twardych warunków skanera wzrostowego autora; prognozy (EPS 2 l, przychody 2 l, EPS 5 l) z AI sprawdza przeglądarka. */
     function szeroki(karta, spr, rynek) {
         if (rynek !== "USA") return { s: null, kontrole: [] };
@@ -564,6 +564,7 @@
         const mr = rl.length >= 4 ? mediana(rl) : null, me = epsOk && jest(m.eps_growth_median5) ? m.eps_growth_median5 : null;
         const nv = (x) => x === undefined ? null : x;
         const k = [
+            chk("kapitalizacja", "Kapitalizacja ≥ 5 mld USD", st(m.mcap, (v) => v >= SZEROKI.kapitalizacja, false), nv(m.mcap)),
             chk("dlug_aktywa", "Dług ÷ aktywa ≤ 50 %", st(m.debt_assets, (v) => v <= SZEROKI.dlug_aktywa, finNd), nv(m.debt_assets)),
             chk("ocf_dlug", "Przepływy operacyjne (CFO) ÷ dług ≥ 0,1 na kwartał (≥ 0,4 z 12 miesięcy)", st(m.ocf_dlug, (v) => v >= SZEROKI.ocf_dlug, finNd), nv(m.ocf_dlug), "autor liczy kwartalny CFO ÷ dług ≥ 0,1; my: OCF z 12 miesięcy ÷ dług ≥ 0,4 (średnio 0,1 na kwartał)"),
             chk("pokrycie", "Pokrycie odsetek (zysk operacyjny ÷ odsetki) > 2", st(m.interest_coverage, (v) => v > SZEROKI.pokrycie, finNd), nv(m.interest_coverage)),

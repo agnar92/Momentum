@@ -114,7 +114,7 @@
 
     // kafelki lejków: kliknięcie filtruje tabelę do spółek z danego etapu (KAFLE[id] = {n, f})
     let KAFLE = {}, kafel = null;
-    const STALE = { "l1-0": "", "l1-6": "spelnia", "l2-k": "krotka", "l3-0": "", "l3-7": "szeroki" };
+    const STALE = { "l1-0": "", "l1-6": "spelnia", "l2-k": "krotka", "l3-0": "", "l3-8": "szeroki" };
     function lejek() {
         const etapy = [
             ["Wszystkie spółki", () => true],
@@ -142,10 +142,15 @@
         $("blok-szeroki").hidden = rynek !== "USA";
         if (rynek === "USA") {
             const przechodzi = (r, i) => !!r.sw && (r.sw[i] === "ok" || r.sw[i] === "nd");
-            const nazwy = ["dług ÷ aktywa ≤ 50 %", "CFO ÷ dług ≥ 0,1 / kw.", "pokrycie odsetek > 2", "płynność > 1", "Ohlson < 10 %", "przychody ≥ 8 % (mediana 5 l)", "EPS ≥ 8 % (mediana 5 l)"];
+            const nazwy = ["kapitalizacja ≥ 5 mld USD", "dług ÷ aktywa ≤ 50 %", "CFO ÷ dług ≥ 0,1 / kw.", "pokrycie odsetek > 2", "płynność > 1", "Ohlson < 10 %", "przychody ≥ 8 % (mediana 5 l)", "EPS ≥ 8 % (mediana 5 l)"];
             const kroki3 = nazwy.map((n, i) => etap("l3-" + (i + 1), (i === nazwy.length - 1 ? "Skaner wzrostowy: + " : "+ ") + n, (r) => nazwy.slice(0, i + 1).every((_, j) => przechodzi(r, j)), rows.length));
-            $("lejek3").innerHTML = etap("l3-0", "Wszystkie spółki", () => true, rows.length) + kroki3.slice(0, -1).join("") + etap("l3-7", "Skaner wzrostowy: + " + nazwy[6], (r) => r.sws === 1, rows.length)
+            $("lejek3").innerHTML = etap("l3-0", "Wszystkie spółki", () => true, rows.length) + kroki3.slice(0, -1).join("") + etap("l3-8", "Skaner wzrostowy: + " + nazwy[nazwy.length - 1], (r) => r.sws === 1, rows.length)
                 + etap("l3-p", "+ prognozy AI (EPS 2 l, przychody 2 l, EPS 5 l)", (r) => r.sws === 1 && progiAI(r), rows.filter((r) => r.sws === 1).length || 1);
+            // jak skaner ma się do „Spełnia metodę” (książka): część wspólna, rozszerzenie, zawężenie
+            const nS = rows.filter((r) => r.sws === 1).length || 1, nM = rows.filter((r) => r.wdU === "spelnia").length || 1;
+            $("lejek3").innerHTML += etap("l3-o1", "Skaner ∧ spełnia metodę (część wspólna)", (r) => r.sws === 1 && r.wdU === "spelnia", nS)
+                + etap("l3-o2", "Tylko skaner — rozszerza (metoda nie ocenia „spełnia”)", (r) => r.sws === 1 && r.wdU !== "spelnia", nS)
+                + etap("l3-o3", "Spełnia metodę, ale poza skanerem — zawęża", (r) => r.wdU === "spelnia" && r.sws !== 1, nM);
         }
         // drugi lejek: od „spełnia” do krótkiej listy (s. 221–251)
         const n0 = rows.filter((r) => r.klW.spelnia).length, klucze = [];
