@@ -44,3 +44,13 @@ for (const [rynek, kat] of [["USA", "spolki"], ["GPW", "gpw/spolki"]]) {
         assert.deepStrictEqual(bledy.slice(0, 15), [], `${bledy.length} z ${n} kart różni się`);
     });
 }
+
+test("szybkiWzrost: 8 kolejnych kwartałów z przychodami r/r ≥ 20 %", () => {
+    const kw = (rr) => rr.map((v, i) => ({ kw: `${2024 + Math.floor((11 + 3 * i) / 12)}-${String((11 + 3 * i) % 12 + 1).padStart(2, "0")}-30`, przychody_rr: v }));
+    assert.equal(S.szybkiWzrost(kw(Array(8).fill(0.25))).s, true);
+    assert.equal(S.szybkiWzrost(kw(Array(8).fill(0.2))).s, true);
+    assert.equal(S.szybkiWzrost(kw([...Array(7).fill(0.3), 0.19])).s, false);
+    assert.equal(S.szybkiWzrost(kw(Array(7).fill(0.3))).s, null);
+    assert.equal(S.szybkiWzrost(kw([...Array(7).fill(0.3), null])).s, null);
+    assert.ok(Math.abs(S.szybkiWzrost(kw([0.5, 0.4, 0.3, 0.25, 0.3, 0.3, 0.3, 0.3])).min - 0.25) < 1e-12);
+});

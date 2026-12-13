@@ -960,7 +960,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         werdykt = "odrzuc"
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=spr, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                sprawozdania=spr, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), szybki=szybki_wzrost(kw), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
                 ruch=ruch(karta, k, kw))
 
 
@@ -1043,6 +1043,24 @@ def smith(lata, rynek):
     return dict(s=sm, roce=c1, przychody=c2, ocf=c3, ocf_suma=sum_ocf, ebit_po_podatku=sum_ebit)
 
 
+SZYBKI_WZROST = 0.20   # próg r/r przychodów w każdym z 8 kwartałów (user, Dec 2026) — nasz, nie z książki
+
+
+def szybki_wzrost(kw):
+    """Szybki, równomierny wzrost (user, Dec 2026: „sprzedaż rośnie każdego kwartału o minimum 20 % przez 8 kwartałów … wycenę sprzedam”):
+    przychody r/r ≥ `SZYBKI_WZROST` w każdym z 8 ostatnich kwartałów (kolejnych, odstęp 60–115 dni). Brak któregokolwiek kwartału = None, nie fałsz.
+    Wynik: s = True / False / None, rr = 8 wartości, min = najsłabszy kwartał. Własne kryterium, NIE z książki; wycena i werdykt bez zmian."""
+    kw = (kw or [])[-8:]
+    if len(kw) < 8 or any(x.get("przychody_rr") is None for x in kw):
+        return dict(s=None, rr=[x.get("przychody_rr") for x in kw], min=None)
+    from datetime import date
+    d = [date.fromisoformat(x["kw"][:10]) for x in kw]
+    if any(not 60 <= (b - a).days <= 115 for a, b in zip(d, d[1:])):
+        return dict(s=None, rr=[x["przychody_rr"] for x in kw], min=None)
+    rr = [x["przychody_rr"] for x in kw]
+    return dict(s=all(v >= SZYBKI_WZROST for v in rr), rr=rr, min=min(rr))
+
+
 def podwojenie(wiersz):
     """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): metoda z książki („spełnia”) + wszystkie trzy cechy z filmu Smitha (`sm` = 1: ROCE ≥ 25 % w 5 z 5 lat,
     przychody rosną 5 lat z rzędu, OCF ≥ EBIT po podatku; podwoiło 81 %, strata 0 %). Zwraca 1 / 0. Nie zmienia werdyktu."""
@@ -1080,6 +1098,7 @@ def wiersz_listy(karta, o, rynek):
                 r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), m3=(o.get("ruch") or {}).get("r3m"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
+                s20=None if o["szybki"]["s"] is None else int(o["szybki"]["s"]),
                 sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
                 sws=None if (o.get("szeroki") or {}).get("s") is None else int(o["szeroki"]["s"]),
                 kw=ostatni_kwartal(karta))

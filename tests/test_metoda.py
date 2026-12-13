@@ -374,3 +374,22 @@ def test_szeroki_skaner_usa():
     mala = dict(zdrowa, m=dict(zdrowa["m"], mcap=3e9))
     assert M.szeroki(mala, spr, "USA")["s"] is False
     assert M.szeroki(zdrowa, spr, "GPW") == dict(s=None, kontrole=[])
+
+
+def _kw8(rr, start=(2024, 12)):
+    out, (y, m) = [], start
+    for i, v in enumerate(rr):
+        out.append(dict(kw=f"{y + (m - 1 + 3 * i) // 12}-{(m - 1 + 3 * i) % 12 + 1:02d}-30", przychody_rr=v))
+    return out
+
+
+def test_szybki_wzrost():
+    assert M.szybki_wzrost(_kw8([0.25] * 8))["s"] is True
+    assert M.szybki_wzrost(_kw8([0.25] * 7 + [0.19]))["s"] is False
+    assert M.szybki_wzrost(_kw8([0.2] * 8))["s"] is True                          # próg włącznie
+    assert M.szybki_wzrost(_kw8([0.3] * 7))["s"] is None                          # za mało kwartałów
+    assert M.szybki_wzrost(_kw8([0.3] * 7 + [None]))["s"] is None                 # brak r/r nie jest fałszem
+    luka = _kw8([0.3] * 8)
+    luka[4]["kw"] = "2026-03-30"                          # dziura w kwartałach
+    assert M.szybki_wzrost(luka)["s"] is None
+    assert abs(M.szybki_wzrost(_kw8([0.5, 0.4, 0.3, 0.25, 0.3, 0.3, 0.3, 0.3]))["min"] - 0.25) < 1e-12
