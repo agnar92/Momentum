@@ -227,7 +227,35 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
+    /** Ichimoku na wykresie miesięcznym (użytkownik, grudzień 2026) — SAMA WIZUALIZACJA, bez progów, punktów i werdyktu. Karta ma tylko tygodniowe zamknięcia,
+     *  więc miesięczne maksimum / minimum = największe / najmniejsze zamknięcie tygodniowe w miesiącu (przybliżenie), zamknięcie = ostatnie w miesiącu.
+     *  Standard 9 / 26 / 52: Tenkan, Kijun, Senkou A (średnia, przesunięta 26 w przód), Senkou B (52, przesunięta 26 w przód), Chikou (zamknięcie 26 wstecz).
+     *  Zwraca {x, n, close, tenkan, kijun, a, b, chikou} (x = miesiące + 26 przyszłych) albo null, gdy za mało miesięcy. */
+    function ichimoku(d, c) {
+        const mp = new Map();
+        (d || []).forEach((x, i) => {
+            if (!ok((c || [])[i]) || c[i] <= 0) return;
+            const k = x.slice(0, 7), w = mp.get(k);
+            if (!w) mp.set(k, { x, h: c[i], l: c[i], c: c[i] });
+            else { w.x = x; w.h = Math.max(w.h, c[i]); w.l = Math.min(w.l, c[i]); w.c = c[i]; }
+        });
+        const m = [...mp.values()], n = m.length, P = 26;
+        if (n < 12) return null;
+        const sr = (i, k) => { if (i < k - 1) return null; let h = -Infinity, l = Infinity; for (let j = i - k + 1; j <= i; j++) { h = Math.max(h, m[j].h); l = Math.min(l, m[j].l); } return (h + l) / 2; };
+        const N = n + P, tenkan = Array(N).fill(null), kijun = Array(N).fill(null), a = Array(N).fill(null), b = Array(N).fill(null), chikou = Array(N).fill(null), close = Array(N).fill(null);
+        const x = m.map((r) => r.x);
+        let [y, mo] = x[n - 1].slice(0, 7).split("-").map(Number);
+        for (let j = 0; j < P; j++) { mo++; if (mo > 12) { mo = 1; y++; } x.push(`${y}-${String(mo).padStart(2, "0")}-15`); }
+        for (let i = 0; i < n; i++) {
+            close[i] = m[i].c; tenkan[i] = sr(i, 9); kijun[i] = sr(i, 26);
+            if (i + P < N && ok(tenkan[i]) && ok(kijun[i])) a[i + P] = (tenkan[i] + kijun[i]) / 2;
+            const sb = sr(i, 52); if (i + P < N && ok(sb)) b[i + P] = sb;
+            if (i + P < n) chikou[i] = m[i + P].c;
+        }
+        return { x, n, close, tenkan, kijun, a, b, chikou };
+    }
+
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG, ichimoku };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

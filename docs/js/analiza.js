@@ -317,6 +317,20 @@
             wykK = (logS ? '<p class="mut male">Skala logarytmiczna — kurs urósł wielokrotnie; równe odstępy w pionie = równe zmiany procentowe.</p>' : "")
                 + WY.linia({ log: logS, szer: 1100, wys: 300, x: klucze.map((x) => ms.get(x)[0]), xfmt: mies, serie, fmt: (x) => cena(x, WAL), tytul: "Kurs akcji i indeks — miesięcznie, 5 lat" });
         }
+        // 3) ichimoku, wykres miesięczny (użytkownik, grudzień 2026) — wizualizacja, bez progów i punktów
+        let wykI = "";
+        const ik = c.length > 10 ? M.ichimoku(d, c) : null;
+        if (ik) {
+            const wsz2 = ik.close.concat(ik.tenkan, ik.kijun, ik.a, ik.b).filter((x) => ok(x) && x > 0), logI = wsz2.length && Math.max(...wsz2) / Math.min(...wsz2) > 8;
+            wykI = `<h3 style="margin-top:14px">Ichimoku — wykres miesięczny</h3>
+                <div class="legenda"><span style="--k:var(--s1)">kurs (koniec miesiąca)</span><span style="--k:#d6453d">Tenkan 9</span><span style="--k:#7b4bd6">Kijun 26</span><span class="przer" style="--k:var(--s2)">Chikou (kurs 26 mies. wstecz)</span><span style="--k:#2a9d5c">chmura Senkou A / B</span></div>`
+                + WY.linia({ log: logI, szer: 1100, wys: 320, x: ik.x, xfmt: mies, chmura: { a: ik.a, b: ik.b }, xTicks: [0, Math.round((ik.n - 1) / 2), ik.n - 1, ik.x.length - 1],
+                    serie: [{ v: ik.close, kolor: "var(--s1)", nazwa: "kurs" }, { v: ik.tenkan, kolor: "#d6453d", nazwa: "Tenkan", szer: 1.4, koniec: false },
+                        { v: ik.kijun, kolor: "#7b4bd6", nazwa: "Kijun", szer: 1.4, koniec: false }, { v: ik.chikou, kolor: "var(--s2)", nazwa: "Chikou", szer: 1.2, przer: true, koniec: false },
+                        { v: ik.a, kolor: "#2a9d5c", nazwa: "Senkou A", szer: 1, koniec: false }, { v: ik.b, kolor: "#d6453d", nazwa: "Senkou B", szer: 1, koniec: false }],
+                    fmt: (x) => cena(x, WAL), tytul: "Ichimoku — kurs miesięczny" })
+                + przyp("Jak czytać ichimoku i skąd dane", "Kurs nad chmurą = trend wzrostowy, pod chmurą = spadkowy, w chmurze = brak wyraźnego trendu; zielona chmura (Senkou A nad B) sprzyja wzrostom, czerwona spadkom. Tenkan (średnia z 9 miesięcy) przecinający Kijun (26 mies.) od dołu to klasyczny sygnał kupna. Chmura jest przesunięta o 26 miesięcy w przód, więc przy 5 latach notowań (60 miesięcy) pełna chmura (Senkou B z 52 miesięcy) pojawia się dopiero w ostatnich miesiącach prognozy. Karta ma tylko zamknięcia tygodniowe: miesięczne maksimum i minimum to najwyższe i najniższe zamknięcie tygodniowe w miesiącu (przybliżenie). Sama wizualizacja — bez punktów i bez wpływu na werdykt.");
+        }
         // 2) zmienność teraz vs mediana z ostatnich lat
         const zs = zmiennoscSeria(c), poziomy = [];
         if (ok(k.zm_med)) poziomy.push({ v: k.zm_med, nazwa: "mediana" }, { v: k.zm_med * 1.5, nazwa: "1,5× med." });
@@ -336,6 +350,7 @@
         return krok(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
             `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
+             ${wykI}
              ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
