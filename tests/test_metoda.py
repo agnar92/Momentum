@@ -376,20 +376,24 @@ def test_szeroki_skaner_usa():
     assert M.szeroki(zdrowa, spr, "GPW") == dict(s=None, kontrole=[])
 
 
-def _kw8(rr, start=(2024, 12)):
-    out, (y, m) = [], start
-    for i, v in enumerate(rr):
-        out.append(dict(kw=f"{y + (m - 1 + 3 * i) // 12}-{(m - 1 + 3 * i) % 12 + 1:02d}-30", przychody_rr=v))
-    return out
+def _hq(rr, p0=100.0):
+    """Kwartały z przychodami rosnącymi o kolejne `rr` (9 kwartałów = p0 + 8 wzrostów), kolejne końce kwartałów."""
+    wart, q = [p0], []
+    for v in rr:
+        wart.append(wart[-1] * (1 + v))
+    for i, w in enumerate(wart):
+        ym = 2024 * 12 + 11 + 3 * i
+        q.append([f"{ym // 12}-{ym % 12 + 1:02d}-28", w, None, None, None, None])
+    return dict(q=q)
 
 
-def test_szybki_wzrost():
-    assert M.szybki_wzrost(_kw8([0.25] * 8))["s"] is True
-    assert M.szybki_wzrost(_kw8([0.25] * 7 + [0.19]))["s"] is False
-    assert M.szybki_wzrost(_kw8([0.2] * 8))["s"] is True                          # próg włącznie
-    assert M.szybki_wzrost(_kw8([0.3] * 7))["s"] is None                          # za mało kwartałów
-    assert M.szybki_wzrost(_kw8([0.3] * 7 + [None]))["s"] is None                 # brak r/r nie jest fałszem
-    luka = _kw8([0.3] * 8)
-    luka[4]["kw"] = "2026-03-30"                          # dziura w kwartałach
+def test_szybki_wzrost_kwartal_do_kwartalu():
+    assert M.szybki_wzrost(_hq([0.25] * 8))["s"] is True
+    assert M.szybki_wzrost(_hq([0.25] * 7 + [0.19]))["s"] is False
+    assert abs(M.szybki_wzrost(_hq([0.5, 0.4, 0.3, 0.25, 0.3, 0.3, 0.3, 0.3]))["min"] - 0.25) < 1e-12
+    assert M.szybki_wzrost(_hq([0.3] * 7))["s"] is None                           # 8 kwartałów to za mało: potrzeba 9, żeby mieć 8 wzrostów
+    assert M.szybki_wzrost(_hq([0.3] * 8)["q"] and dict(q=_hq([0.3] * 8)["q"][:5]))["s"] is None
+    luka = _hq([0.3] * 8)
+    luka["q"][4][0] = "2026-03-30"                                                # dziura w kwartałach
     assert M.szybki_wzrost(luka)["s"] is None
-    assert abs(M.szybki_wzrost(_kw8([0.5, 0.4, 0.3, 0.25, 0.3, 0.3, 0.3, 0.3]))["min"] - 0.25) < 1e-12
+    assert M.szybki_wzrost(_hq([-0.1] + [0.3] * 7))["min"] < 0                    # spadek kolejnego kwartału = najsłabszy
