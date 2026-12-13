@@ -96,3 +96,14 @@ test("ocena P/S względem mediany: ±10 %", () => {
     assert.equal(M.psOcena(0.3).k, "drogo");
     assert.equal(M.psOcena(null), null);
 });
+
+test("ichimoku: Tenkan 9, Kijun 26, Chikou 26 wstecz", () => {
+    const d = [], c = [];
+    for (let i = 0; i < 260; i++) { const t = new Date(Date.UTC(2021, 11, 1) + i * 7 * 864e5); d.push(t.toISOString().slice(0, 10)); c.push(100 + i * 0.5); }
+    const ik = M.ichimoku(d, c);
+    assert.equal(ik.x.length, ik.n);
+    assert.ok(ik.tenkan[8] != null && ik.tenkan[7] == null && ik.kijun[25] != null && ik.kijun[24] == null);
+    assert.equal(ik.chikou[0], ik.close[26]);
+    assert.equal(ik.chikou[ik.n - 26], null);
+    assert.equal(M.ichimoku(d.slice(0, 20), c.slice(0, 20)), null);
+});

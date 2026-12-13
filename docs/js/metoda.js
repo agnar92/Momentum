@@ -227,7 +227,24 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG };
+    /** Ichimoku na wykresie miesięcznym (użytkownik, grudzień 2026) — SAMA WIZUALIZACJA, bez progów, punktów i werdyktu. Karta ma tylko tygodniowe zamknięcia,
+     *  więc miesięczne maksimum / minimum = największe / najmniejsze zamknięcie tygodniowe w miesiącu (przybliżenie), zamknięcie = ostatnie w miesiącu.
+     *  Bez chmury (użytkownik: „usuń chmurę”): Tenkan 9, Kijun 26 i Chikou (zamknięcie 26 miesięcy wstecz). Zwraca {x, n, close, tenkan, kijun, chikou} albo null. */
+    function ichimoku(d, c) {
+        const mp = new Map();
+        (d || []).forEach((x, i) => {
+            if (!ok((c || [])[i]) || c[i] <= 0) return;
+            const k = x.slice(0, 7), w = mp.get(k);
+            if (!w) mp.set(k, { x, h: c[i], l: c[i], c: c[i] });
+            else { w.x = x; w.h = Math.max(w.h, c[i]); w.l = Math.min(w.l, c[i]); w.c = c[i]; }
+        });
+        const m = [...mp.values()], n = m.length, P = 26;
+        if (n < 12) return null;
+        const sr = (i, k) => { if (i < k - 1) return null; let h = -Infinity, l = Infinity; for (let j = i - k + 1; j <= i; j++) { h = Math.max(h, m[j].h); l = Math.min(l, m[j].l); } return (h + l) / 2; };
+        return { x: m.map((r) => r.x), n, close: m.map((r) => r.c), tenkan: m.map((_, i) => sr(i, 9)), kijun: m.map((_, i) => sr(i, 26)), chikou: m.map((_, i) => (i + P < n ? m[i + P].c : null)) };
+    }
+
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG, ichimoku };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
