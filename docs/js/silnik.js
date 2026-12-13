@@ -547,7 +547,7 @@
         const werdykt = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
-            sprawozdania: spr, smith: smith(spr.lata, rynek), szeroki: szeroki(karta, spr, rynek), szybki: szybkiWzrost(karta.hist), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
+            sprawozdania: spr, smith: smith(spr.lata, rynek), szeroki: szeroki(karta, spr, rynek), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
             ruch: ruch(karta, k, kw) };
     }
 
@@ -594,15 +594,6 @@
         const c = [c1, c2, c3];
         return { s: c.some((v) => v === false) ? false : c.every((v) => v === true) ? true : null, roce: c1, przychody: c2, ocf: c3, ocf_suma: sOcf, ebit_po_podatku: sEbit };
     }
-    /** Szybki, równomierny wzrost (= metoda.szybki_wzrost): przychody każdego z 8 ostatnich kwartałów wyższe niż poprzedniego (9 kolejnych kwartałów); min = najsłabszy wzrost. */
-    const SZYBKI_WZROST = 0.20;
-    function szybkiWzrost(hist, n = 8) {
-        const q = ((hist || {}).q || []).filter((r) => r && r[0] && jest(r[1])).slice(-(n + 1));
-        if (q.length < n + 1 || q.some((r) => r[1] <= 0)) return { s: null, qq: null, min: null };
-        for (let i = 1; i < q.length; i++) { const g = dni(q[i][0], q[i - 1][0]); if (g < 60 || g > 115) return { s: null, qq: null, min: null }; }
-        const qq = q.slice(1).map((r, i) => r[1] / q[i][1] - 1), mn = Math.min(...qq);
-        return { s: mn >= SZYBKI_WZROST, qq, min: mn };
-    }
     /** Wiersz listy skanera (= metoda.wiersz_listy, bez `kw`) — do punktów (M.punkty) i krótkiej listy (M.krotka). */
     function wierszListy(karta, o) {
         const m = karta.m || {}, sk = Object.fromEntries(o.skaner.map((c) => [c.k, c.v])), w = o.wycena, lata = o.lata.slice(-6);
@@ -611,12 +602,11 @@
             cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), m3: nz((o.ruch || {}).r3m), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit),
             sm: o.smith.s === null ? null : +o.smith.s, rc: o.smith.roce === null ? null : +o.smith.roce,
-            qm: o.szybki ? o.szybki.min : null,
             sw: ((o.szeroki || {}).kontrole || []).length ? o.szeroki.kontrole.map((c) => c.s) : null, sws: !o.szeroki || o.szeroki.s === null ? null : +o.szeroki.s };
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
-        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, szybkiWzrost, indeksSpolki, _dni: dni, _mediana: mediana };
+        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;
 })(typeof window !== "undefined" ? window : this);

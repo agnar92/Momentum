@@ -960,7 +960,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
         werdykt = "odrzuc"
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=spr, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), szybki=szybki_wzrost(karta.get("hist")), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                sprawozdania=spr, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
                 ruch=ruch(karta, k, kw))
 
 
@@ -1043,25 +1043,6 @@ def smith(lata, rynek):
     return dict(s=sm, roce=c1, przychody=c2, ocf=c3, ocf_suma=sum_ocf, ebit_po_podatku=sum_ebit)
 
 
-SZYBKI_WZROST = 0.20   # domyślny próg wzrostu przychodów kwartał do kwartału (user, Dec 2026) — nasz, nie z książki; w skanerze do zmiany
-
-
-def szybki_wzrost(hist, n=8):
-    """Szybki, równomierny wzrost (user, Dec 2026: „nie r/r … każdy następny słupek sprzedaży wyprzedza poprzedni o minimum 20 %”): przychody
-    (hist.q[1], wartości 3-miesięczne) każdego z `n` (8) ostatnich kwartałów wyższe niż poprzedniego kwartału — `n + 1` kolejnych kwartałów
-    (odstęp 60–115 dni, przychody > 0). Zwraca min = najsłabszy wzrost kolejnego kwartału (próg ustawia się w skanerze, domyślnie `SZYBKI_WZROST`),
-    s = min ≥ próg, qq = n wzrostów; brak danych / dziura w kwartałach = None. Własne kryterium, NIE z książki; wycena i werdykt bez zmian."""
-    from datetime import date
-    q = [r for r in (hist or {}).get("q") or [] if r and r[0] and r[1] is not None][-(n + 1):]
-    if len(q) < n + 1 or any(r[1] <= 0 for r in q):
-        return dict(s=None, qq=None, min=None)
-    d = [date.fromisoformat(r[0][:10]) for r in q]
-    if any(not 60 <= (y - x).days <= 115 for x, y in zip(d, d[1:])):
-        return dict(s=None, qq=None, min=None)
-    qq = [q[i][1] / q[i - 1][1] - 1 for i in range(1, n + 1)]
-    return dict(s=min(qq) >= SZYBKI_WZROST, qq=qq, min=min(qq))
-
-
 def podwojenie(wiersz):
     """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): metoda z książki („spełnia”) + wszystkie trzy cechy z filmu Smitha (`sm` = 1: ROCE ≥ 25 % w 5 z 5 lat,
     przychody rosną 5 lat z rzędu, OCF ≥ EBIT po podatku; podwoiło 81 %, strata 0 %). Zwraca 1 / 0. Nie zmienia werdyktu."""
@@ -1099,7 +1080,6 @@ def wiersz_listy(karta, o, rynek):
                 r1=(o["kurs"] or {}).get("r1"), r6=(o["kurs"] or {}).get("r6"), m3=(o.get("ruch") or {}).get("r3m"), fr=(o.get("ruch") or {}).get("faza"), fd=(o.get("ruch") or {}).get("fundamenty"), fz=[c["s"] for c in (o.get("sprawozdania") or {}).get("kontrole", [])],
                 wr=[r["przychody"] for r in lata], we=[r["ebit"] for r in lata],
                 sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
-                qm=o["szybki"]["min"],
                 sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
                 sws=None if (o.get("szeroki") or {}).get("s") is None else int(o["szeroki"]["s"]),
                 kw=ostatni_kwartal(karta))

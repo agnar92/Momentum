@@ -189,9 +189,7 @@
     }
 
     // dodatkowe filtry (zawężają listę z kafelka / listy rozwijanej, razem = AND)
-    // próg wzrostu przychodów kwartał do kwartału dla chipu „Sprzedaż ↑ ×8 kw.” (user: 20 %; przy 20 % nie przechodzi żadna spółka, więc do zmiany)
-    const KEY_PROGQ = "fundamenta_prog_q8", progQ = () => { const v = parseFloat(load(KEY_PROGQ, "20")); return (Number.isFinite(v) ? v : 20) / 100; };
-    const KEY_DOD = "fundamenta_filtr_dod", DODATKI = { smith: (r) => r.sm === 1, roce: (r) => r.rc === 1, szybki: (r) => Number.isFinite(r.qm) && r.qm >= progQ(), prog: (r) => progiAI(r) };
+    const KEY_DOD = "fundamenta_filtr_dod", DODATKI = { smith: (r) => r.sm === 1, roce: (r) => r.rc === 1, prog: (r) => progiAI(r) };
     // prognozy AI do skanera wzrostowego USA: EPS 2 l ≥ 7 %, przychody 2 l ≥ 5 %, EPS 5 l ≥ 7 % (średniorocznie; brak prognozy = nie przechodzi)
     function progiAI(r) {
         const p = AI.prognozaWpisu(analizy[rynek + ":" + r.t]);
@@ -230,7 +228,7 @@
             const w = WERDYKT[r.wdU], et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
-              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Metoda z książki + cechy z filmu o Terrym Smithie: ROCE ≥ 25 % w każdym z 5 lat, przychody rosną 5 lat z rzędu, OCF ≥ zysk operacyjny po podatku. Własne badanie na danych (etap 145): podwoiło cenę w 5 lat 81 % takich spółek wobec 41 % wszystkich, strata po 5 latach 0 %; mała próba, nie gwarancja, nie zmienia werdyktu.">🚀 Smith</span>` : ""}${Number.isFinite(r.qm) && r.qm >= progQ() ? ` <span class="znacznik-kl" title="Przychody każdego z 8 ostatnich kwartałów wyższe o co najmniej ${Math.round(progQ() * 100)} % od poprzedniego (najsłabszy: ${(r.qm * 100).toFixed(1)} %). Nasze kryterium, wycena osobno — nie zmienia werdyktu.">📈 sprzedaż ↑ ×8 kw.</span>` : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Metoda z książki + cechy z filmu o Terrym Smithie: ROCE ≥ 25 % w każdym z 5 lat, przychody rosną 5 lat z rzędu, OCF ≥ zysk operacyjny po podatku. Własne badanie na danych (etap 145): podwoiło cenę w 5 lat 81 % takich spółek wobec 41 % wszystkich, strata po 5 latach 0 %; mała próba, nie gwarancja, nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
@@ -286,7 +284,7 @@
               <td class="c-szer"><button data-przywroc="${esc(id)}">↩ Przywróć</button> <button class="link" data-usun-an="${esc(id)}">Usuń analizę</button></td></tr>`; }).join("");
         $("ile").textContent = (szukam ? `Szukam „${$("q").value.trim()}” we wszystkich spółkach (filtry pominięte): ` : "") + (potw.length ? potw.length + " potwierdzonych · " : "") + v.length + " niepotwierdzonych z " + rows.length + " spółek";
         const wOpt = $("wd").selectedOptions[0];
-        $("filtr-akt").textContent = "— teraz: " + (wOpt ? wOpt.textContent : "wszystkie") + (dod.length && !szukam ? " + " + dod.map((k) => ({ smith: "Smith", roce: "ROCE ≥ 25 % ×5", szybki: "Sprzedaż ↑ ≥ " + Math.round(progQ() * 100) + " % ×8 kw." })[k]).join(" + ") : "") + (szukam ? " (wyszukiwanie pomija filtry)" : "");
+        $("filtr-akt").textContent = "— teraz: " + (wOpt ? wOpt.textContent : "wszystkie") + (dod.length && !szukam ? " + " + dod.map((k) => ({ smith: "Smith", roce: "ROCE ≥ 25 % ×5" })[k]).join(" + ") : "") + (szukam ? " (wyszukiwanie pomija filtry)" : "");
         // długa lista (np. „Wszystkie spółki” = ~2000 wierszy) mrozi telefon — pokazujemy porcję, resztę na żądanie
         const widoczne = v.slice(0, limitWierszy), wiecej = $("wiecej");
         if (wiecej) { wiecej.hidden = v.length <= widoczne.length; wiecej.textContent = `Pokaż kolejne ${Math.min(LIMIT_WIERSZY, v.length - widoczne.length)} (jeszcze ${v.length - widoczne.length})`; }
@@ -598,7 +596,5 @@
     ustawWd();
     if (load(KEY_WD, "") === "podw") { $("wd").value = "krotka"; dod = ["smith"]; save(KEY_DOD, dod); }
     document.querySelectorAll("[data-dod]").forEach((c) => { c.checked = dod.includes(c.dataset.dod); c.addEventListener("input", () => { dod = [...document.querySelectorAll("[data-dod]")].filter((x) => x.checked).map((x) => x.dataset.dod); save(KEY_DOD, dod); render(); }); });
-    const pq = $("progq");
-    if (pq) { pq.value = Math.round(progQ() * 100); pq.addEventListener("input", () => { const v = parseFloat(pq.value); save(KEY_PROGQ, Number.isFinite(v) ? v : 20); render(); }); pq.addEventListener("click", (e) => e.stopPropagation()); }
     start();
 })();
