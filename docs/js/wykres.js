@@ -71,7 +71,6 @@
         const W = szerokosc(o), H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
         const wszystkie = [];
         o.serie.forEach((s) => s.v.forEach((x) => ok(x) && wszystkie.push(x)));
-        if (o.chmura) [o.chmura.a, o.chmura.b].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         (o.poziomy || []).forEach((p) => ok(p.v) && wszystkie.push(p.v));
         if (wszystkie.length < 2) return '<p class="mut">Brak danych do wykresu.</p>';
@@ -100,15 +99,6 @@
             for (let i = d.length - 1; i >= 0; i--) p += "L" + sx(i).toFixed(1) + "," + sy(d[i]).toFixed(1);
             s += `<path d="${p}Z" class="pasmo"/>`;
             s += `<path d="${sciezka(g)}" class="pasmo-kr"/><path d="${sciezka(d)}" class="pasmo-kr"/>`;
-        }
-        // o.chmura {a, b}: wypełnienie między dwiema liniami (ichimoku — kumo), kolor zależy od tego, która jest wyżej
-        if (o.chmura) {
-            const A = o.chmura.a, Bk = o.chmura.b;
-            for (let i = 0; i < n - 1; i++) {
-                if (![A[i], Bk[i], A[i + 1], Bk[i + 1]].every(ok)) continue;
-                const g = A[i] + A[i + 1] >= Bk[i] + Bk[i + 1];
-                s += `<path d="M${sx(i).toFixed(1)},${sy(A[i]).toFixed(1)}L${sx(i + 1).toFixed(1)},${sy(A[i + 1]).toFixed(1)}L${sx(i + 1).toFixed(1)},${sy(Bk[i + 1]).toFixed(1)}L${sx(i).toFixed(1)},${sy(Bk[i]).toFixed(1)}Z" class="${g ? "kumo-g" : "kumo-d"}"/>`;
-            }
         }
         (o.poziomy || []).forEach((p) => { if (!ok(p.v)) return; s += `<line x1="${L}" x2="${W - R}" y1="${sy(p.v)}" y2="${sy(p.v)}" class="poziom"/><text x="${W - R + 6}" y="${sy(p.v) + 4}" class="os-t">${esc(p.nazwa)}</text>`; });
         o.serie.forEach((se) => {
