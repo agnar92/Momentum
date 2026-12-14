@@ -541,6 +541,9 @@ def test_wyglada_na_bank_i_ostatnie_wspolne_lata():
         return [["2025-01-01", "2025-12-31", v, "x"]]
     assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.09e9)}, {"Revenues": r(11.8e9)})
     assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(83.7e9)}, {"RevenueFromContractWithCustomerExcludingAssessedTax": r(30e9)})
+    # RITM / ECPG / NHI: seria bankowa tylko z dawnych lat, zwykłe przychody bieżące -> nie bank
+    stara = [["2019-01-01", "2019-12-31", 0.83e9, "x"]]
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": stara}, {"Revenues": r(4.59e9)}, True)
     # IHG: stary tag „Revenue” 2015–2017 = same opłaty; w ostatnich wspólnych latach tagi zgodne -> pełny tag zostaje
     def roczny(e, v):
         return [e[:4] + "-01-01", e, v, e[:4] + "-02-15"]

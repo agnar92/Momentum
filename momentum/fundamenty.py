@@ -219,6 +219,10 @@ def wyglada_na_bank(bank, rev, nieodsetkowe=False):
     if not b:
         return False
     e = max(b)
+    # Seria banku z dawnych lat (ECPG 2015, RITM 2019, NHI 2023) przy bieżących zwykłych przychodach = nie bank (regresja z audytu).
+    najnowsze = [max(r) for r in (roczne(v) for v in rev.values()) if r]
+    if najnowsze and (D(max(najnowsze)) - D(e)).days > 100:
+        return False
     def wartosci(tagi):
         return [v for v in (roczne(rev[t]).get(e) for t in tagi) if v]
     zwykle = wartosci([t for t in rev if t not in ("Revenues", "RevenuesNetOfInterestExpense")])
