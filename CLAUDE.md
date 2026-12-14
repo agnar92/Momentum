@@ -538,7 +538,7 @@ User: „nie widzę MA / Visa w naszych rankingach” and „za dużo kafelków 
 
 ## Audyt danych (user, Dec 2026: „sprawdź … czy nie mamy więcej takich błędów … nie możemy mieć takich błędów”)
 
-Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 13):
+Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 14):
 - Banks USA (`fundamenty.przychody_banku`): bank = InterestIncomeExpenseNet + NoninterestIncome / interest income tag, or RevenuesNetOfInterestExpense →
   revenue = RevenuesNetOfInterestExpense, else NII + noninterest income (`_wynik_odsetkowy_i_nieodsetkowy`), never RevenueFromContract… alone (fees only:
   WFC, MS, GS, TFC, FITB, RF, SYF had no / fee-only revenue); IFRS banks (ING, HSBC) `przychody_banku_ifrs` = InterestRevenueExpense + FeeAndCommission…
@@ -555,7 +555,11 @@ Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs
 - New holding CIK (XOM 2025 → old CIK 34088): `spolki.z_poprzednikiem` / `fundamenty.poprzednik` + `scal_fakty` merge the predecessor's facts when the
   own history has < 3 annual revenue years and the revenue overlaps; filing agents (Workiva 1628280 etc., `AGENCI_SEC`) are never a predecessor.
 - Cache: empty extracts store `v` too (refetched after a version bump); the Yahoo profile cache counts as full only with `marketCap`.
-- dei share counts in thousands / × 1000 (PKG): `akcje_bez_bledow` rescales readings > 20× off the diluted count (else drops them).
+- dei share counts in thousands / × 1000 (PKG): `akcje_bez_bledow` rescales readings > 20× off the diluted count (else drops them); only a PLAUSIBLE
+  count (`AKCJE_ZAKRES` 1 mln – 1 bln) is a reference — MCD, CAMT, NVMI, CYTK, NTNX, LOAR tag weighted diluted shares in thousands / millions, NMR × 10⁶
+  (the first v13 run „fixed” their correct dei counts to 714 / 45 828 / 2.9·10¹⁵); then the median of plausible dei, else of plausible diluted (WMG dei
+  ~1055); `rozwodnione_bez_bledow` rescales implausible diluted rows to the nearest plausible dei (≤ 400 days, k = 1 first — Seaboard really has ~1 M
+  shares), without a reference they stay as they are. Cache `v` 14.
 - `kwartalne`: a „3-month” value equal to the full year (AZZ) is skipped, the quarter = FY − 9M.
 - Nasdaq market cap wrong (WMB 174 instead of 86 bn): `spolki.popraw_kapitalizacje` — Nasdaq vs Yahoo (`mc_yf` from the profile) > 1.5× and SEC shares ×
   price agree with Yahoo ± 25 % → Yahoo.
