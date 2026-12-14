@@ -114,52 +114,29 @@
 
     // kafelki lejków: kliknięcie filtruje tabelę do spółek z danego etapu (KAFLE[id] = {n, f})
     let KAFLE = {}, kafel = null;
-    const STALE = { "l1-0": "", "l1-6": "spelnia", "l2-k": "krotka", "l3-0": "", "l3-8": "szeroki" };
+    // użytkownik, grudzień 2026: „za dużo kafelków … zostaw tylko istotne z punktu fundamentalnego” — jeden rząd: kolejne etapy metody z książki
+    // (skaner → regularny wzrost → spełnia metodę → krótka lista) + spełnia metodę ∧ Smith (jakość: ROCE ≥ 25 % ×5, przychody 5/5, OCF ≥ EBIT po podatku; tylko USA)
+    // i skaner wzrostowy autora (domyślna lista USA). Szczegółowe kroki krótkiej listy są w ramce „Krótka lista” na karcie spółki.
+    const STALE = { "k-0": "", "k-3": "spelnia", "k-4": "krotka", "k-sz": "szeroki" };
     function lejek() {
-        const etapy = [
-            ["Wszystkie spółki", () => true],
-            ["Przychody", (r) => r.skU[0] === "ok"],
-            ["+ EBIT", (r) => r.skU[1] === "ok"],
-            ["+ kapitalizacja", (r) => r.skU[2] === "ok"],
-            ["+ " + (rynek === "USA" ? "wypłaty" : "dywidenda"), (r) => r.skU[3] === "ok"],
-            ["+ regularny wzrost", (r) => r.h[0] === "ok" && r.h[1] === "ok"],
-            ["Spełnia metodę", (r) => r.wdU === "spelnia"],
-        ];
         const wyb = kafel || Object.keys(STALE).find((k) => STALE[k] === $("wd").value);
-        const etap = (id, n, f, z) => {
+        const etap = (id, n, opis, f, z) => {
             KAFLE[id] = { n, f };
             const ile = rows.filter(f).length;
-            return `<button type="button" class="etap${id === wyb ? " wyb" : ""}" data-kafel="${id}" aria-pressed="${id === wyb}" title="Pokaż w tabeli: ${esc(n)}"><b>${ile}</b><span>${esc(n)}</span><div class="pasek"><i style="width:${z ? ile / z * 100 : 0}%"></i></div></button>`;
+            return `<button type="button" class="etap${id === wyb ? " wyb" : ""}" data-kafel="${id}" aria-pressed="${id === wyb}" title="${esc(opis)} — kliknij, aby pokazać w tabeli"><b>${ile}</b><span>${esc(n)}</span><div class="pasek"><i style="width:${z ? ile / z * 100 : 0}%"></i></div></button>`;
         };
         KAFLE = {};
-        const war = [];
-        $("lejek").innerHTML = etapy.map(([n, f], i) => {
-            if (i < etapy.length - 1) war.push(f);
-            const fs = war.slice();
-            return etap("l1-" + i, n, i === etapy.length - 1 ? f : (r) => fs.every((g) => g(r)), rows.length);
-        }).join("");
-        // lejek skanera wzrostowego USA: 7 twardych warunków (r.sw = statusy), potem prognozy AI
-        $("blok-szeroki").hidden = rynek !== "USA";
+        const n = rows.length, skaner = (r) => r.skU.every((x) => x === "ok");
+        let h = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
+            + etap("k-1", "Skaner 4 z 4", "przychody i EBIT na akcję rosną, kapitalizacja, " + (rynek === "USA" ? "wypłaty (dywidenda lub skup)" : "dywidenda") + " przez lata (krok 1)", skaner, n)
+            + etap("k-2", "+ regularny wzrost", "przychody i EBIT rosną w ≥ 4 z 5 lat (krok 2)", (r) => skaner(r) && r.h[0] === "ok" && r.h[1] === "ok", n)
+            + etap("k-3", "Spełnia metodę", "skaner 4/4 + regularny wzrost + kurs bez długiego spadku", (r) => r.wdU === "spelnia", n)
+            + etap("k-4", "Krótka lista", "spełnia metodę + rosnąca marża, zobowiązania < 2× kapitał, płynność > 1, dowozi wyniki, wycena nie wyprzedza wartości o lata", (r) => r.kl, n);
         if (rynek === "USA") {
-            const przechodzi = (r, i) => !!r.sw && (r.sw[i] === "ok" || r.sw[i] === "nd");
-            const nazwy = ["kapitalizacja ≥ 5 mld USD", "dług ÷ aktywa ≤ 50 %", "CFO ÷ dług ≥ 0,1 / kw.", "pokrycie odsetek > 2", "płynność > 1", "Ohlson < 10 %", "przychody ≥ 8 % (mediana 5 l)", "EPS ≥ 8 % (mediana 5 l)"];
-            const kroki3 = nazwy.map((n, i) => etap("l3-" + (i + 1), (i === nazwy.length - 1 ? "Skaner wzrostowy: + " : "+ ") + n, (r) => nazwy.slice(0, i + 1).every((_, j) => przechodzi(r, j)), rows.length));
-            $("lejek3").innerHTML = etap("l3-0", "Wszystkie spółki", () => true, rows.length) + kroki3.slice(0, -1).join("") + etap("l3-8", "Skaner wzrostowy: + " + nazwy[nazwy.length - 1], (r) => r.sws === 1, rows.length)
-                + etap("l3-p", "+ prognozy AI (EPS 2 l, przychody 2 l, EPS 5 l)", (r) => r.sws === 1 && progiAI(r), rows.filter((r) => r.sws === 1).length || 1);
-            // jak skaner ma się do „Spełnia metodę” (książka): część wspólna, rozszerzenie, zawężenie
-            const nS = rows.filter((r) => r.sws === 1).length || 1, nM = rows.filter((r) => r.wdU === "spelnia").length || 1;
-            $("lejek3").innerHTML += etap("l3-o1", "Skaner ∧ spełnia metodę (część wspólna)", (r) => r.sws === 1 && r.wdU === "spelnia", nS)
-                + etap("l3-o2", "Tylko skaner — rozszerza (metoda nie ocenia „spełnia”)", (r) => r.sws === 1 && r.wdU !== "spelnia", nS)
-                + etap("l3-o3", "Spełnia metodę, ale poza skanerem — zawęża", (r) => r.wdU === "spelnia" && r.sws !== 1, nM);
+            h += etap("k-5", "Spełnia metodę + Smith", "spełnia metodę i cechy Terry'ego Smitha: ROCE ≥ 25 % w każdym z 5 lat, przychody 5/5, OCF ≥ EBIT po podatku (w badaniach 81 % podwoiło wartość w 5 lat)", (r) => r.wdU === "spelnia" && r.sm === 1, n)
+                + etap("k-sz", "Skaner wzrostowy (autor)", "warunki skanera, którego autor używa na rynku USA: kapitalizacja ≥ 5 mld, dług, CFO, odsetki, płynność, Ohlson, wzrost przychodów i EPS", (r) => r.sws === 1, n);
         }
-        // drugi lejek: od „spełnia” do krótkiej listy (s. 221–251)
-        const n0 = rows.filter((r) => r.klW.spelnia).length, klucze = [];
-        const kroki = M.KROTKA.slice(1).map((w, i) => {
-            klucze.push(w.k);
-            const ks = klucze.slice();
-            return etap("l2-" + i, "+ " + w.n.charAt(0).toLowerCase() + w.n.slice(1), (r) => r.klW.spelnia && ks.every((k) => r.klW[k]), n0);
-        });
-        $("lejek2").innerHTML = etap("l2-s", "Spełnia metodę", (r) => r.klW.spelnia, n0) + kroki.join("") + etap("l2-k", "Krótka lista", (r) => r.kl, n0);
+        $("lejek").innerHTML = h;
     }
 
     function wybierzKafel(id) {
@@ -171,7 +148,7 @@
             o.value = "kafel"; o.textContent = "Kafelek: " + KAFLE[id].n;
             $("wd").value = "kafel";
         }
-        if (id === "l2-k") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); }
+        if (id === "k-4") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); }
         render();
     }
 
@@ -582,7 +559,7 @@
     const KEY_PANEL = "fundamenta_filtry_panel", panel = load(KEY_PANEL, null);
     $("filtry").open = panel == null ? !window.matchMedia("(max-width: 760px)").matches : !!panel;
     $("filtry").addEventListener("toggle", () => save(KEY_PANEL, $("filtry").open));
-    ["lejek", "lejek2", "lejek3"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
+    ["lejek"].forEach((id) => $(id).addEventListener("click", (e) => { const b = e.target.closest("[data-kafel]"); if (b) wybierzKafel(b.dataset.kafel); }));
     $("wd").addEventListener("input", () => { if ($("wd").value !== "kafel") { kafel = null; const o = $("wd").querySelector("option[data-kafel]"); if (o) o.remove(); } save(KEY_WD, $("wd").value); if ($("wd").value === "krotka" || $("wd").value === "szeroki") { sort = { k: "pk", d: 1 }; save(KEY_SORT, sort); } render(); });
     $("wiecej").addEventListener("click", () => { limitWierszy += LIMIT_WIERSZY; render(); });
     // skaner wzrostowy jest tylko dla USA (domyślny tam); GPW zostaje przy skanerze z książki

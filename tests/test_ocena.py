@@ -489,3 +489,144 @@ def test_ebit_zastepczy():
     del przed2["2023-12-31"]
     s, z = O.ebit_zastepczy(op2, przed2, ods, rev, False)
     assert z is None and s == op2
+
+
+def test_polacz_przychody_bez_innej_definicji():
+    # MA: Revenues = przychód netto (do dziś), RevenueFromContract… 2019–2021 = brutto przed rabatami — nie może wejść do szeregu
+    def roczny(e, v):
+        return (e[:4] + "-01-01", e, v, e[:4] + "-02-15")
+    d = {"Revenues": [roczny("2019-12-31", 16.9), roczny("2020-12-31", 15.3), roczny("2021-12-31", 18.9), roczny("2022-12-31", 22.2)],
+         "RevenueFromContractWithCustomerExcludingAssessedTax": [roczny("2019-12-31", 25.0), roczny("2020-12-31", 23.6), roczny("2021-12-31", 29.8)]}
+    assert F.polacz(d, F.roczne, True) == {"2019-12-31": 16.9, "2020-12-31": 15.3, "2021-12-31": 18.9, "2022-12-31": 22.2}
+    # tag będący częścią przychodów (mniejszy) nadal nie wygrywa, a większy tag tej samej definicji (różnica < 15 %) wciąż wypełnia daty
+    d2 = {"Revenues": [roczny("2021-12-31", 10.0), roczny("2022-12-31", 11.0)], "SalesRevenueNet": [roczny("2020-12-31", 9.0), roczny("2021-12-31", 10.5)]}
+    assert F.polacz(d2, F.roczne, True) == {"2020-12-31": 9.0, "2021-12-31": 10.5, "2022-12-31": 11.0}
+
+
+def test_przychody_banku():
+    # bank bez RevenuesNetOfInterestExpense: wynik odsetkowy netto + przychody nieodsetkowe, nie same prowizje (RevenueFromContract…)
+    def fakt(s, e, v):
+        return {"start": s, "end": e, "val": v, "filed": e[:4] + "-12-31", "form": "10-K"}
+    g = {"InterestIncomeExpenseNet": {"units": {"USD": [fakt("2024-01-01", "2024-12-31", 5.0), fakt("2025-01-01", "2025-12-31", 6.0)]}},
+         "NoninterestIncome": {"units": {"USD": [fakt("2024-01-01", "2024-12-31", 2.0), fakt("2025-01-01", "2025-12-31", 2.5)]}},
+         "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [fakt("2025-01-01", "2025-12-31", 1.5)]}}}
+    ex = F.wyciag({"us-gaap": g})
+    assert ex["rev_bank"] is True
+    assert F.polacz(ex["rev"], F.roczne, False) == {"2024-12-31": 7.0, "2025-12-31": 8.5}
+    # zwykła spółka z InterestIncomeExpenseNet (koszt odsetek) nie jest bankiem
+    assert F.przychody_banku({"InterestIncomeExpenseNet": {}, "Revenues": {}}) is None
+
+
+def test_kwartal_rowny_rokowi_i_akcje_w_tysiacach():
+    # AZZ: „kwartał” 3-mies. otagowany wartością całego roku -> kwartał z różnicy rok − 9 mies.
+    rows = [["2023-03-01", "2023-11-30", 1.17, "2024-01-09"], ["2023-03-01", "2024-02-29", 1.54, "2024-04-22"],
+            ["2023-12-01", "2024-02-29", 1.54, "2024-04-22"]]
+    assert abs(F.kwartalne(rows)["2024-02-29"] - 0.37) < 1e-9
+    # PKG: odczyty dei w tysiącach i × 1000 -> skalowane do średniej rozwodnionej
+    sh = [["2024-02-20", 89_801], ["2025-02-20", 89_213_394_000], ["2026-02-20", 89_100_000]]
+    dil = [["2023-01-01", "2023-12-31", 89_600_000, "x"], ["2024-01-01", "2024-12-31", 89_500_000, "x"], ["2025-01-01", "2025-12-31", 89_300_000, "x"]]
+    assert [round(r[1]) for r in F.akcje_bez_bledow(sh, dil)] == [89_801_000, 89_213_394, 89_100_000]
+    # MCD: średnia rozwodniona w milionach (714), dei poprawne -> dei zostaje, średnia przeskalowana; NMR: średnia × 1 000 000
+    sh_mcd = [["2024-12-31", 714_461_139, "x"], ["2025-12-31", 710_398_642, "x"]]
+    dil_mcd = [["2024-01-01", "2024-12-31", 720.0, "x"], ["2025-01-01", "2025-12-31", 715.0, "x"]]
+    assert [r[1] for r in F.akcje_bez_bledow(sh_mcd, dil_mcd)] == [714_461_139, 710_398_642]
+    assert [r[2] for r in F.rozwodnione_bez_bledow(dil_mcd, sh_mcd)] == [720e6, 715e6]
+    dil_nmr = [["2025-04-01", "2026-03-31", 2.95e15, "x"]]
+    assert F.akcje_bez_bledow([["2026-03-31", 2_901_337_224, "x"]], dil_nmr)[0][1] == 2_901_337_224
+    # Seaboard: ~1 mln akcji naprawdę — zostaje bez skalowania
+    assert F.rozwodnione_bez_bledow([["2025-01-01", "2025-12-31", 971_055, "x"]], [["2025-12-31", 1_167_771, "x"]])[0][2] == 971_055
+
+
+def test_polacz_przychody_reit_najem():
+    # CPT (REIT): RevenueFromContract… to drobne usługi, przychód = najem; obie serie do tej samej daty -> główny większy
+    d = {"RevenueFromContractWithCustomerExcludingAssessedTax": [["2024-01-01", "2024-12-31", 7e6, "x"], ["2025-01-01", "2025-12-31", 13e6, "x"]],
+         "OperatingLeaseLeaseIncome": [["2024-01-01", "2024-12-31", 1.54e9, "x"], ["2025-01-01", "2025-12-31", 1.57e9, "x"]]}
+    assert F.polacz(d, F.roczne, True) == {"2024-12-31": 1.54e9, "2025-12-31": 1.57e9}
+
+
+def test_wyglada_na_bank_i_ostatnie_wspolne_lata():
+    # YUMC: wynik odsetkowy od gotówki (0,09 mld) przy przychodach 11,8 mld — to nie bank
+    def r(v):
+        return [["2025-01-01", "2025-12-31", v, "x"]]
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.09e9)}, {"Revenues": r(11.8e9)})
+    assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(83.7e9)}, {"RevenueFromContractWithCustomerExcludingAssessedTax": r(30e9)})
+    # RITM / ECPG / NHI: seria bankowa tylko z dawnych lat, zwykłe przychody bieżące -> nie bank
+    stara = [["2019-01-01", "2019-12-31", 0.83e9, "x"]]
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": stara}, {"Revenues": r(4.59e9)})
+    # IHG: stary tag „Revenue” 2015–2017 = same opłaty; w ostatnich wspólnych latach tagi zgodne -> pełny tag zostaje
+    def roczny(e, v):
+        return [e[:4] + "-01-01", e, v, e[:4] + "-02-15"]
+    d = {"Revenue": [roczny("2016-12-31", 1.72e9), roczny("2017-12-31", 1.78e9), roczny("2023-12-31", 4.62e9), roczny("2024-12-31", 4.92e9),
+                     roczny("2025-12-31", 5.19e9)],
+         "RevenueFromContractsWithCustomers": [roczny("2016-12-31", 3.91e9), roczny("2017-12-31", 4.08e9), roczny("2020-12-31", 2.39e9),
+                                               roczny("2023-12-31", 4.62e9), roczny("2024-12-31", 4.92e9)]}
+    assert F.polacz(d, F.roczne, True)["2020-12-31"] == 2.39e9
+
+
+def test_poprzednik_bez_agentow():
+    # XOM: nowy CIK (1), wartości z lat dawnych złożył poprzednik 34088; agent Workiva (1628280) składa też najnowsze dane — nie jest poprzednikiem
+    def w(e, v, accn, form="10-Q"):
+        return {"start": e[:4] + "-01-01", "end": e, "val": v, "accn": accn, "form": form, "filed": e}
+    rows = [w("2023-12-31", 3e11, "0000034088-24-000010"), w("2024-12-31", 3.4e11, "0000034088-25-000010", "10-K"),
+            w("2025-12-31", 3.3e11, "0001628280-26-000001", "10-K"), w("2026-09-30", 2.5e11, "0001628280-26-000002")]
+    facts = {"us-gaap": {"Revenues": {"units": {"USD": rows}}}}
+    assert F.poprzednik(facts, 1) == 34088
+    # sam agent (świeże IPO, wszystko składa Workiva) -> brak poprzednika
+    facts_ipo = {"us-gaap": {"Revenues": {"units": {"USD": [w("2025-12-31", 1e9, "0001628280-26-000001", "10-K"),
+                                                             w("2026-09-30", 8e8, "0001628280-26-000002")]}}}}
+    assert F.poprzednik(facts_ipo, 2) is None
+    # scal_fakty łączy jednostki obu CIK
+    s = F.scal_fakty({"us-gaap": {"Revenues": {"units": {"USD": rows[:2]}}}}, {"us-gaap": {"Revenues": {"units": {"USD": rows[2:]}}}})
+    assert len(s["us-gaap"]["Revenues"]["units"]["USD"]) == 4
+
+
+def test_kasa_oszczednosciowa_to_bank():
+    # kasa oszczędnościowa: wynik odsetkowy + nieodsetkowy 0,12 mld przy przychodach odsetkowych brutto 0,30 mld („Revenues”) — bank (TFSL ~ 40 %);
+    # poniżej 30 % — nie bank (kontrola zawsze, także przy przychodach nieodsetkowych)
+    def r(v):
+        return [["2025-01-01", "2025-12-31", v, "x"]]
+    assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.12e9)}, {"Revenues": r(0.30e9)})
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.08e9)}, {"Revenues": r(0.30e9)})
+
+
+def test_akcje_ltm_mediana_lat():
+    # Up-C bez dei: kwartał 59 mln (sama klasa A), lata 103 / 104 / 59 (rok ze stratą) -> mediana 103 mln, nie 59
+    def fy(r, v):
+        return [f"{r}-01-01", f"{r}-12-31", v, f"{r + 1}-02-15"]
+    lata = range(2019, 2026)
+    ex = {"rev": {"Revenues": [fy(r, 1e9 + r) for r in lata]}, "ni": {"NetIncomeLoss": [fy(r, 1e8) for r in lata]},
+          "sh_dil": [fy(r, 103e6) for r in lata if r < 2025] + [fy(2025, 59e6), ["2026-07-01", "2026-09-30", 59e6, "2026-11-01"]]}
+    _, h = O.metryki(ex, {}, dzis=dt.date(2026, 12, 1))
+    assert abs(h["ltm"][5] - 103e6) < 1e3
+
+
+def test_biznesradar_bez_dat_z_przyszlosci():
+    # PKO: nagłówki kwartałów 2026 dały 2028-03-31…; rok z opisu „2026/Q1”, kolumna O4K -> koniec ostatniego kwartału
+    import datetime as dt
+    import gpw
+    d = dt.date(2026, 12, 14)
+    assert gpw._bez_przyszlosci("2028-03-31", "2026/Q1 (mar 28)", d) == "2026-03-31"
+    assert gpw._bez_przyszlosci("2026-09-30", "2026/Q3 (wrz 26)", d) == "2026-09-30"
+    assert gpw._bez_przyszlosci("2028-01-31", "2025 (sty 28)", d) is None
+
+
+def test_kwartal_srodkowy_z_9_miesiecy():
+    # URI: raport za II kw. bez wartości w companyfacts; II kw. = 9 mies. − I kw. − III kw.
+    rows = [["2026-01-01", "2026-03-31", 3.7e9, "a"], ["2026-01-01", "2026-09-30", 13.288e9, "c"], ["2026-07-01", "2026-09-30", 5.178e9, "c"]]
+    q = F.kwartalne(rows)
+    assert round(q["2026-06-30"]) == round(13.288e9 - 3.7e9 - 5.178e9)
+
+
+def test_polacz_pelny_tag_spozniony_o_kwartal():
+    # CPT: przychody z najmu bez ostatniego kwartału nie mogą przegrać z wąskim RevenueFromContract… (review drugiego modelu)
+    najem = [["2026-01-01", "2026-03-31", 380e6, "a"], ["2026-04-01", "2026-06-30", 390e6, "b"]]
+    waski = [["2026-01-01", "2026-03-31", 3e6, "a"], ["2026-04-01", "2026-06-30", 4e6, "b"], ["2026-07-01", "2026-09-30", 5e6, "c"]]
+    out = F.polacz({"RevenueFromContractWithCustomerExcludingAssessedTax": waski, "OperatingLeaseLeaseIncome": najem}, F.kwartalne, True)
+    assert out["2026-06-30"] == 390e6
+
+
+def test_akcje_wzorzec_mediana_rozwodnionych():
+    # FITB: obok prawidłowej średniej rozwodnionej błędny wiersz 6 mln na tę samą datę — odczyt dei 796 mln zostaje
+    sh = [["2010-09-30", 796e6, "x"]]
+    dil = [["2010-07-01", "2010-09-30", 6e6, "b"], ["2010-07-01", "2010-09-30", 800e6, "a"]]
+    assert F.akcje_bez_bledow(sh, dil)[0][1] == 796e6

@@ -57,21 +57,25 @@ def metryki(ex, fv, dzis=None, splity=()):
              de=_f(fv.get("debtEq")), eps=p / pe if p and pe and pe > 0 else None, fpe_data=fv.get("fpe_data"))
     m["peg"] = pe / (100 * m["eps_next5"]) if pe and pe > 0 and m["eps_next5"] and m["eps_next5"] > 0 else None
     hist = dict(q=[], y=[])
-    q = {k: F.polacz(ex[k], F.kwartalne, k == "rev") for k in ("rev", "ni", "op", "da", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
+    q = {k: F.polacz(ex[k], F.kwartalne, k == "rev" and not ex.get("rev_bank")) for k in ("rev", "ni", "op", "da", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
          if ex.get(k)}
     finans = fv.get("sector") == "Financial"
+    if ex.get("rev_bank"):
+        m["przych_zr"] = "bank" if ex["rev_bank"] == "ifrs" else "bank_usa"
     # EBIT do historii (hist.y[5] / hist.q[6]): bez linii „zysk operacyjny” — z zysku przed opodatkowaniem (ebit_zastepczy); op_ttm i reszta wskaźników bez zmian
     q_ebit, q_zr = ebit_zastepczy(q.get("op"), q.get("przed_pod"), q.get("odsetki"), q.get("rev", {}), finans, ile=24)
     rt = F.ttm(q["rev"]) if "rev" in q else []
     nt = F.ttm(q["ni"]) if "ni" in q else []
     # emitenci zagraniczni (20-F) raportują tylko rocznie: punkty roczne zamiast TTM, jeśli są świeże (<= 15 mies.)
-    ra = list(F.polacz(ex["rev"], F.roczne, True).items()) if ex.get("rev") else []
+    ra = list(F.polacz(ex["rev"], F.roczne, not ex.get("rev_bank")).items()) if ex.get("rev") else []
     if (not rt or (ra and F.D(ra[-1][0]) > F.D(rt[-1][0]) + dt.timedelta(days=200))) and len(ra) >= 2:
         rt = ra
         na = list(F.polacz(ex["ni"], F.roczne).items()) if ex.get("ni") else []
         nt = na if len(na) >= 2 else nt
     ot = F.ttm(q["op"]) if "op" in q else []
-    fq = {e: q["ocf"][e] - q.get("capex", {}).get(e, 0.0) for e in q.get("ocf", {})}
+    # capex brakujący w okresie, w którym spółka go raportuje (RL, URI: brak tagu rocznego / IV kw. — audyt, grudzień 2026) -> FCF nieznany, nie FCF = OCF
+    cq = q.get("capex") or {}
+    fq = {e: q["ocf"][e] - cq.get(e, 0.0) for e in q.get("ocf", {}) if e in cq or not cq or e < min(cq)}
     ft = F.ttm(fq) if fq else []
     if rt and ra and rt[-1][0] == ra[-1][0] and rt is ra:     # tryb roczny (MSSF / 20-F): zysk operacyjny i FCF też z lat obrotowych
         e = ra[-1][0]
@@ -80,7 +84,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             ot = list(oa.items())
         ca, xa = (F.polacz(ex[k], F.roczne) if ex.get(k) else {} for k in ("ocf", "capex"))
         if ca.get(e) is not None and (not ft or ft[-1][0] < e):
-            ft = [(d, v - xa.get(d, 0.0)) for d, v in ca.items()]
+            ft = [(d, v - xa.get(d, 0.0)) for d, v in ca.items() if d in xa or not xa or d < min(xa)]
     if rt:
         e, r0 = rt[-1]
         m["rev_ttm"] = r0
@@ -294,7 +298,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             elif ni_n <= 0:
                 m["peg_gaap"], m["peg"], m["peg_norm_uzyte"] = m["peg"], None, True
     # „Duży zwycięzca (10+ lat)” (użytkownik: duże spółki o dobrych fundamentach rosnące od 10+ lat, np. MSFT, META — PEG 1–2 to cena godziwa)
-    yrev = F.polacz(ex["rev"], F.roczne, True) if ex.get("rev") else {}
+    yrev = F.polacz(ex["rev"], F.roczne, not ex.get("rev_bank")) if ex.get("rev") else {}
     yv = list(yrev.values())[-11:]
     if len(yv) == 11 and all(v and v > 0 for v in yv):
         m["przych_lata_wzrostu_10"] = sum(yv[k + 1] > yv[k] for k in range(10))
@@ -345,19 +349,30 @@ def metryki(ex, fv, dzis=None, splity=()):
             else:
                 break
         m["dlug_rosnie_kw"] = n_
-    yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
+    yr = {k: F.polacz(ex[k], F.roczne, k == "rev" and not ex.get("rev_bank")) for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
+    # zapas także wtedy, gdy dei ma tylko stare odczyty (V, MA: kilka klas akcji, jedna wartość dei z 2010 r.) — bez tego brak historii liczby akcji
+    shd_zapas = shd or (F.roczne(ex["sh_dil"]) if ex.get("sh_dil") else {})
     # lata i kwartały decydują osobno: każda seria ma jedno źródło (wzrost z 4 kwartałów i regularność z lat są porównywalne wewnątrz siebie)
     y_ebit, y_zr = ebit_zastepczy(yr.get("op"), yr.get("przed_pod"), yr.get("odsetki"), yr.get("rev", {}), finans)
     if y_zr or q_zr:
         m["ebit_zr"] = y_zr or q_zr
 
+    # kilka klas akcji (RRR: dei = sama klasa A 59–70 mln, rozwodniona z rachunku = klasy A + B 103–117 mln; audyt, grudzień 2026): gdy dei
+    # systematycznie różni się od średniej rozwodnionej > 1,5×, wszystkie lata i ostatnie 12 mies. biorą średnią rozwodnioną — jedno źródło,
+    # inaczej wzrost na akcję porównywałby klasę A dziś z klasami A + B sprzed 5 lat
+    ilorazy_kl = sorted(v / shd_zapas[min(shd_zapas, key=lambda x: abs((F.D(x) - F.D(d)).days))] for d, v in (sh or {}).items()
+                        if shd_zapas and min(abs((F.D(x) - F.D(d)).days) for x in shd_zapas) <= 120)
+    sh_y = {} if ilorazy_kl and not 1 / 1.5 <= ilorazy_kl[len(ilorazy_kl) // 2] <= 1.5 else sh
+    if not sh_y and sh:
+        m["akcje_zr"] = "rozwodnione"
+
     def akcje_na(e):
         """Liczba akcji na koniec roku obrotowego, w dzisiejszych akcjach (po splitach)."""
-        z = [(d, v) for d, v in sh.items() if abs((F.D(d) - F.D(e)).days) <= 120] if sh else []
-        if not z and shd:
-            z = [(d, v) for d, v in shd.items() if abs((F.D(d) - F.D(e)).days) <= 45]
+        z = [(d, v) for d, v in sh_y.items() if abs((F.D(d) - F.D(e)).days) <= 120] if sh_y else []
+        if not z and shd_zapas:
+            z = [(d, v) for d, v in shd_zapas.items() if abs((F.D(d) - F.D(e)).days) <= 45]
         if not z:
             return None
         d0, v0 = min(z, key=lambda x: abs((F.D(x[0]) - F.D(e)).days))
@@ -378,17 +393,32 @@ def metryki(ex, fv, dzis=None, splity=()):
         return v0
     # Lata obrotowe: przychody, zysk, FCF, SBC, zysk operacyjny, skup, dywidendy,
     # akcje, rozwodnione akcje, wydatki na przejęcia i marża brutto (indeksy 0–11).
+    cx_q = F.polacz(ex["capex"], F.kwartalne) if ex.get("capex") else {}
+
+    def capex_roku(e):
+        """Capex roku obrotowego; brak tagu rocznego -> suma 4 kwartałów kończących się w jego końcu; spółka bez capex w ogóle -> 0; inaczej None."""
+        ya = yr.get("capex") or {}
+        if e in ya:
+            return ya[e]
+        if not ya and not cx_q:
+            return 0.0
+        z = [d for d in cx_q if -20 <= (F.D(e) - F.D(d)).days <= 300]
+        if len(z) == 4 and 330 <= (F.D(max(z)) - F.D(min(z))).days + 91 <= 400:
+            return sum(cx_q[d] for d in z)
+        return 0.0 if ya and F.D(e) < F.D(min(ya)) else None
     for e in list(yr.get("rev", {}))[-12:]:
-        ocf, cx = yr.get("ocf", {}).get(e), yr.get("capex", {}).get(e, 0.0)
+        ocf, cx = yr.get("ocf", {}).get(e), capex_roku(e)
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
-        hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
+        hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None and cx is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
                           _r(y_ebit.get(e), 0), _r(abs(sk) if sk is not None else (0 if yr.get("skup") else None), 0),
                           _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0), _r(akcje_rozwodnione(e), 0),
                           _r(abs(yr.get("przejecia", {}).get(e)) if yr.get("przejecia", {}).get(e) is not None else (0 if yr.get("przejecia") else None), 0),
                           _r(yr.get("gp", {}).get(e) / yr["rev"][e] if yr.get("gp", {}).get(e) is not None and yr.get("rev", {}).get(e) else None, 6)])
     # sprawozdania roczne (krok „Sprawozdania finansowe” — rozdział „Jak czytać raporty finansowe”)
     from . import metoda as MT
-    hist["fin"] = MT.wiersze_fin([r[0] for r in hist["y"]], {**{k: yr.get(k) or {} for k in ("ocf", "capex")},
+    cx_lata = {**(yr.get("capex") or {}), **{r[0]: c for r in hist["y"] if (yr.get("capex") or cx_q) and r[0] not in (yr.get("capex") or {})
+                                             and (c := capex_roku(r[0])) is not None}}
+    hist["fin"] = MT.wiersze_fin([r[0] for r in hist["y"]], {"ocf": yr.get("ocf") or {}, "capex": cx_lata,
                                                             **{k: ch.get(k) or {} for k in ("assets", "eq", "aobr", "lc", "nal", "cash", "zob")}})
     # splity spoza 5 lat notowań (np. NVDA 4:1 w 2021): skok liczby akcji ≈ całkowita wielokrotność rok do roku → przelicz wcześniejsze lata
     ak = [r[8] for r in hist["y"]]
@@ -567,8 +597,29 @@ def metryki(ex, fv, dzis=None, splity=()):
     sk12, dv12 = ost12("skup"), ost12("dyw") if "dyw" in q else None
     if dv12 is None and yr.get("dyw") and rt and abs((F.D(list(yr["dyw"])[-1]) - F.D(rt[-1][0])).days) <= 200:
         dv12 = list(yr["dyw"].values())[-1]
+    def akcje_ltm():
+        """Liczba akcji na koniec ostatnich 12 mies.: dei, gdy świeży; inaczej (V, MA: jeden odczyt dei z 2010 r.) ostatnia średnia rozwodniona z rachunku."""
+        e = rt[-1][0] if rt else None
+        if sh_y and (not e or abs((F.D(list(sh_y)[-1]) - F.D(e)).days) <= 200):
+            return akcje_na(list(sh_y)[-1])
+        z = [r for r in ex.get("sh_dil") or [] if e and abs((F.D(r[1]) - F.D(e)).days) <= 120]
+        if not z:
+            return None     # dei sprzed lat (V: 2010, akcje tylko w podziale na klasy) — lepiej brak niż liczba sprzed lat
+        r0 = max(z, key=lambda r: (r[1], -(F.D(r[1]) - F.D(r[0])).days, r[3]))     # najnowszy koniec, potem najkrótszy okres (kwartał, nie 9 / 12 mies.)
+        v0 = r0[2]
+        for d, ratio in splity or ():
+            if F.D(d) > F.D(r0[1]) and ratio > 0:
+                v0 *= ratio
+        # RRR: średnia rozwodniona kwartału raz z klasą B, raz bez (59 vs 103 mln) — różnica > 1,5× wobec ostatniego roku obrotowego = wartość z roku
+        # odniesienie = mediana 3 ostatnich lat (sam ostatni rok bywa tym „złym”: w latach strat rozwodniona średnia pomija klasę B)
+        ost = [r[8] for r in hist.get("y") or [] if len(r) > 8 and r[8] and e and 0 <= (F.D(e) - F.D(r[0])).days <= 1200][-3:]
+        if ost:
+            ref = sorted(ost)[len(ost) // 2]
+            if not 1 / 1.5 <= v0 / ref <= 1.5:
+                return ref
+        return v0
     hist["ltm"] = [rt[-1][0] if rt else None, _r(m.get("rev_ttm"), 0), _r(m.get("op_ttm"), 0), _r(abs(sk12) if sk12 is not None else None, 0),
-                   _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_na(list(sh)[-1]) if sh else None, 0)]
+                   _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_ltm(), 0)]
     m["wiarygodnosc"] = W.ocena(m)
     m["business_quality"] = BQ.ocena(m, hist)
     return m, hist

@@ -72,6 +72,21 @@ def _koniec(rok, mies):
     nast = dt.date(rok + (m == 12), m % 12 + 1, 1)
     return (nast - dt.timedelta(days=1)).isoformat()
 
+def _bez_przyszlosci(e, tx, dzis=None):
+    """Koniec okresu z nagłówka biznesradar „(mmm rr)” bywa błędny: PKO 2026/Q1–Q3 dało 2028-03-31… (audyt, grudzień 2026). Data z przyszłości ->
+    kolumna kwartalna „2026/Q1” bierze rok z opisu; roczna i inne -> None (kolumna pominięta; „O4K” dostaje potem koniec ostatniego kwartału)."""
+    dzis = dzis or dt.date.today()
+    if not e or dt.date.fromisoformat(e) <= dzis + dt.timedelta(days=31):
+        return e
+    mr = re.search(r"(\d{4})\s*/\s*Q", tx)
+    if mr:
+        k = dt.date(int(mr.group(1)), int(e[5:7]), 1)
+        k = _koniec(k.year, next(m for m, n in MIES.items() if n == k.month))
+        if dt.date.fromisoformat(k) <= dzis + dt.timedelta(days=31):
+            return k
+    return None
+
+
 BR_KWARTALY = ("IncomeRevenues", "IncomeEBIT", "IncomeShareholderNetProfit", "IncomeNetProfit",
                "IncomeNetIntrestIncome", "IncomeNetFeeExpense", "IncomeBeforTaxProfit")
 # bank (biznesradar nie ma linii „przychody”): przychody = wynik z tytułu odsetek + wynik z tytułu prowizji (użytkownik, grudzień 2026:
@@ -105,7 +120,10 @@ def br_tabela(h, pola):
         tx = re.sub(r"<[^>]+>|\s+", " ", th).strip()
         mm = re.search(r"\((\w{3}) (\d{2})\)", tx)
         e = _koniec(2000 + int(mm.group(2)), mm.group(1)) if mm else None
-        kol.append(("ttm:" + e if tx.startswith("O4K") else e) if e else None)
+        e = _bez_przyszlosci(e, tx)
+        kol.append(("ttm:" + e if tx.startswith("O4K") else e) if e else ("ttm:?" if tx.startswith("O4K") else None))
+    daty = [k for k in kol if k and not k.startswith("ttm:")]
+    kol = [("ttm:" + max(daty) if daty else None) if k == "ttm:?" else k for k in kol]
     out = {}
     for pole in pola:
         w = re.search(r'<tr[^>]*data-field="' + pole + r'".*?</tr>', tab, re.S)

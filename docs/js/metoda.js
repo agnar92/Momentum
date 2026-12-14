@@ -183,12 +183,23 @@
      *  Przychody z 4 kolejnych kwartałów dostępne po 45 dniach od końca kwartału (bez znajomości przyszłości), liczba akcji interpolowana między końcami lat
      *  obrotowych (w dzisiejszych akcjach po splitach) i ostatnim kwartałem. Ceny skorygowane (dywidendy obniżają dawne P/S o ułamek procenta).
      *  Zwraca {d, ps, mediana3, teraz, odMediany} albo null, gdy brakuje danych. */
+    /** Mnożnik liczby akcji z raportów do akcji, w których jest notowana cena (audyt, grudzień 2026: ADR = kilka akcji zwykłych — AMX 20×, BSAC 400×;
+     *  kilka klas akcji — CME, CMCSA). Kapitalizacja ÷ cena vs ostatnia liczba akcji z raportu; w granicach 0,8–1,25 = 1 (zwykła różnica dat). */
+    function skalaAkcji(karta) {
+        const m = (karta && karta.m) || {}, h = (karta && karta.hist) || {};
+        const zRap = h.ltm && ok(h.ltm[5]) && h.ltm[5] > 0 ? h.ltm[5] : ((h.y || []).filter((r) => r && ok(r[8]) && r[8] > 0).pop() || [])[8];
+        if (!ok(m.mcap) || !ok(m.price) || m.price <= 0 || !ok(zRap)) return 1;
+        const k = m.mcap / m.price / zRap;
+        return k > 0.8 && k < 1.25 ? 1 : k;
+    }
+
     function psSeria(karta) {
         const ce = (karta && karta.ceny) || {}, h = (karta && karta.hist) || {}, d = ce.d || [], c = ce.c || [];
         const t = (x) => Date.parse(x), dni = (a, b) => (t(b) - t(a)) / 864e5;
         const q = (h.q || []).filter((r) => r && r[0] && ok(r[1])).sort((a, b) => t(a[0]) - t(b[0]));
-        const ak = (h.y || []).filter((r) => r && r[0] && ok(r[8]) && r[8] > 0).map((r) => [t(r[0]), r[8]]);
-        if (h.ltm && h.ltm[0] && ok(h.ltm[5]) && h.ltm[5] > 0) ak.push([t(h.ltm[0]), h.ltm[5]]);
+        const sk = skalaAkcji(karta);
+        const ak = (h.y || []).filter((r) => r && r[0] && ok(r[8]) && r[8] > 0).map((r) => [t(r[0]), r[8] * sk]);
+        if (h.ltm && h.ltm[0] && ok(h.ltm[5]) && h.ltm[5] > 0) ak.push([t(h.ltm[0]), h.ltm[5] * sk]);
         ak.sort((a, b) => a[0] - b[0]);
         if (d.length < 30 || q.length < 4 || !ak.length) return null;
         const ttm = [];
@@ -227,24 +238,56 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    /** Ichimoku na wykresie miesięcznym (użytkownik, grudzień 2026) — SAMA WIZUALIZACJA, bez progów, punktów i werdyktu. Karta ma tylko tygodniowe zamknięcia,
-     *  więc miesięczne maksimum / minimum = największe / najmniejsze zamknięcie tygodniowe w miesiącu (przybliżenie), zamknięcie = ostatnie w miesiącu.
-     *  Bez chmury (użytkownik: „usuń chmurę”): Tenkan 9, Kijun 26 i Chikou (zamknięcie 26 miesięcy wstecz). Zwraca {x, n, close, tenkan, kijun, chikou} albo null. */
-    function ichimoku(d, c) {
+    /** Ichimoku (użytkownik, grudzień 2026) — SAMA WIZUALIZACJA, bez progów, punktów i werdyktu. Najpierw miesięczny (60 miesięcy z 5 lat to za mało:
+     *  Kijun startuje po 26, chmura po 78 okresach), więc domyślnie TYGODNIOWY z tych samych 5 lat notowań (okres "t"); "m" = miesięczny jak wcześniej.
+     *  Karta ma tylko zamknięcia: maksimum / minimum okresu = najwyższe / najniższe zamknięcie tygodniowe w okresie (przybliżenie).
+     *  Standard 9 / 26 / 52: Tenkan, Kijun, Chikou (zamknięcie narysowane 26 okresów wstecz), Senkou A / B przesunięte 26 okresów w przód (x ma 26 przyszłych okresów).
+     *  odczyt: kurs vs Kijun, Tenkan vs Kijun (+ ostatnie przecięcie), Chikou vs kurs sprzed 26 okresów, kurs vs chmura. Zwraca null przy < 60 okresach. */
+    function ichimoku(d, c, okres = "t") {
         const mp = new Map();
         (d || []).forEach((x, i) => {
             if (!ok((c || [])[i]) || c[i] <= 0) return;
-            const k = x.slice(0, 7), w = mp.get(k);
+            const k = okres === "m" ? x.slice(0, 7) : x, w = mp.get(k);
             if (!w) mp.set(k, { x, h: c[i], l: c[i], c: c[i] });
             else { w.x = x; w.h = Math.max(w.h, c[i]); w.l = Math.min(w.l, c[i]); w.c = c[i]; }
         });
         const m = [...mp.values()], n = m.length, P = 26;
-        if (n < 12) return null;
+        if (n < 60) return null;
         const sr = (i, k) => { if (i < k - 1) return null; let h = -Infinity, l = Infinity; for (let j = i - k + 1; j <= i; j++) { h = Math.max(h, m[j].h); l = Math.min(l, m[j].l); } return (h + l) / 2; };
-        return { x: m.map((r) => r.x), n, close: m.map((r) => r.c), tenkan: m.map((_, i) => sr(i, 9)), kijun: m.map((_, i) => sr(i, 26)), chikou: m.map((_, i) => (i + P < n ? m[i + P].c : null)) };
+        const N = n + P, nul = () => Array(N).fill(null);
+        const close = nul(), tenkan = nul(), kijun = nul(), chikou = nul(), a = nul(), b = nul(), x = m.map((r) => r.x);
+        const t0 = Date.parse(x[n - 1] + "T00:00:00Z");
+        for (let j = 1; j <= P; j++) {
+            if (okres === "m") { const dt = new Date(t0); dt.setUTCDate(15); dt.setUTCMonth(dt.getUTCMonth() + j); x.push(dt.toISOString().slice(0, 10)); }
+            else x.push(new Date(t0 + j * 7 * 864e5).toISOString().slice(0, 10));
+        }
+        for (let i = 0; i < n; i++) {
+            close[i] = m[i].c; tenkan[i] = sr(i, 9); kijun[i] = sr(i, 26);
+            if (i + P < n) chikou[i] = m[i + P].c;
+            if (ok(tenkan[i]) && ok(kijun[i])) a[i + P] = (tenkan[i] + kijun[i]) / 2;
+            const sb = sr(i, 52); if (ok(sb)) b[i + P] = sb;
+        }
+        const L = n - 1, cl = close[L], gora = Math.max(a[L] ?? -Infinity, b[L] ?? -Infinity), dol = Math.min(a[L] ?? Infinity, b[L] ?? Infinity);
+        let przeciecie = null;
+        // ostatnie przecięcie Tenkan / Kijun (równość = brak zmiany znaku, liczy się ostatni niezerowy znak)
+        let teraz = 0, od = L;
+        for (let i = L; i >= 0 && ok(tenkan[i]) && ok(kijun[i]); i--) {
+            const z = Math.sign(tenkan[i] - kijun[i]);
+            if (!z) continue;
+            if (!teraz) { teraz = z; od = i; continue; }
+            if (z !== teraz) { przeciecie = { i: od, x: x[od], wGore: teraz > 0, okresow: L - od }; break; }
+            od = i;
+        }
+        const odczyt = {
+            kijun: ok(kijun[L]) ? cl / kijun[L] - 1 : null,
+            tenkanNad: ok(tenkan[L]) && ok(kijun[L]) ? tenkan[L] >= kijun[L] : null, przeciecie,
+            chikou: L - P >= 0 ? cl / close[L - P] - 1 : null,
+            chmura: ok(a[L]) && ok(b[L]) ? (cl > gora ? "nad" : cl < dol ? "pod" : "w") : null,
+        };
+        return { x, n, okres, close, tenkan, kijun, chikou, a, b, odczyt };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG, ichimoku };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG, ichimoku };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

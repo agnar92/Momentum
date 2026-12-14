@@ -71,6 +71,7 @@
         const W = szerokosc(o), H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
         const wszystkie = [];
         o.serie.forEach((s) => s.v.forEach((x) => ok(x) && wszystkie.push(x)));
+        if (o.chmura) [o.chmura.a, o.chmura.b].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         (o.poziomy || []).forEach((p) => ok(p.v) && wszystkie.push(p.v));
         if (wszystkie.length < 2) return '<p class="mut">Brak danych do wykresu.</p>';
@@ -100,6 +101,15 @@
             s += `<path d="${p}Z" class="pasmo"/>`;
             s += `<path d="${sciezka(g)}" class="pasmo-kr"/><path d="${sciezka(d)}" class="pasmo-kr"/>`;
         }
+        // o.chmura {a, b}: wypełnienie między dwiema liniami (ichimoku — chmura), zielone gdy a ≥ b, czerwone gdy a < b; o.dzis: pionowa linia „dziś”
+        if (o.chmura) {
+            const A = o.chmura.a, Bk = o.chmura.b;
+            for (let i = 0; i < n - 1; i++) {
+                if (![A[i], Bk[i], A[i + 1], Bk[i + 1]].every(ok)) continue;
+                s += `<path d="M${sx(i).toFixed(1)},${sy(A[i]).toFixed(1)}L${sx(i + 1).toFixed(1)},${sy(A[i + 1]).toFixed(1)}L${sx(i + 1).toFixed(1)},${sy(Bk[i + 1]).toFixed(1)}L${sx(i).toFixed(1)},${sy(Bk[i]).toFixed(1)}Z" class="${A[i] + A[i + 1] >= Bk[i] + Bk[i + 1] ? "chm-g" : "chm-d"}"/>`;
+            }
+        }
+        if (ok(o.dzis) && o.dzis >= 0 && o.dzis < n) s += `<line x1="${sx(o.dzis)}" x2="${sx(o.dzis)}" y1="${T}" y2="${H - B}" class="poziom"/><text x="${sx(o.dzis) + 4}" y="${T + 10}" class="os-t">dziś</text>`;
         (o.poziomy || []).forEach((p) => { if (!ok(p.v)) return; s += `<line x1="${L}" x2="${W - R}" y1="${sy(p.v)}" y2="${sy(p.v)}" class="poziom"/><text x="${W - R + 6}" y="${sy(p.v) + 4}" class="os-t">${esc(p.nazwa)}</text>`; });
         o.serie.forEach((se) => {
             s += `<path d="${sciezka(se.v)}" fill="none" stroke="${se.kolor}" stroke-width="${se.szer || 2}" stroke-linejoin="round" stroke-linecap="round"${se.przer ? ' stroke-dasharray="5 4"' : ""}/>`;
