@@ -253,7 +253,7 @@
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
              ${marzeHTML(L, et)}
              ${dalszeKontrole(C)}
-             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0, „nie dotyczy” = 1.")}
+             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0; „nie dotyczy” (np. zadłużenie banku) nie daje punktu i nie liczy się do maksimum — wynik jest przeskalowany do 28, żeby spółki finansowe nie dostawały punktów za darmo.")}
              ${tab}`);
     }
 

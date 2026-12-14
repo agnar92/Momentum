@@ -94,11 +94,16 @@
     // jak inwestor, który je odhacza — spełniony (✓) = 1, częściowo (◐) = ½, niespełniony / brak danych = 0. Skaner (4) + historia: przychody, EBIT, dźwignia, kurs (4) + przychody rok po roku (1)
     // + sprawozdania (6) + ROCE ≥ 25% (1, nasze) + brak sygnałów sprzedaży (2: brak sygnału = 1, sygnał lub brak danych = 0). Wyceny tu nie ma — przy równej liczbie punktów decyduje ona.
     const PUNKTY_MAX = 28;
-    const pkt = (s) => s === "ok" || s === "nd" ? 1 : s === "czesc" ? 0.5 : 0;
+    // „Nie dotyczy” (np. zadłużenie i płynność banku) nie daje punktu i nie liczy się do maksimum: wynik = zdobyte ÷ możliwe do sprawdzenia × 28
+    // (użytkownik, grudzień 2026: „nd” = 1 punkt faworyzował finanse — średnio 9 z 17 kontroli sprawozdań za darmo).
+    const pkt = (s) => s === "ok" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
-        const suma = (l) => (l || []).reduce((a, s) => a + pkt(s), 0);
-        return suma(sk || r.sk) + suma(r.h) + (rokPoRoku(r) ? 1 : 0) + suma((r.fz || []).slice(0, 17))
-            + (r.sz ? suma(r.sz) : Math.max(0, 2 - (r.sp || 0)));   // sygnały sprzedaży: „nie dotyczy” (ok) = 1, sygnał lub brak danych = 0
+        const l = [...(sk || r.sk || []), ...(r.h || []), ...(r.fz || []).slice(0, 17)];
+        const nd = l.filter((s) => s === "nd").length;
+        const suma = l.reduce((a, s) => a + pkt(s), 0) + (rokPoRoku(r) ? 1 : 0)
+            + (r.sz ? r.sz.reduce((a, s) => a + pkt(s), 0) : Math.max(0, 2 - (r.sp || 0)));   // sygnały sprzedaży: brak sygnału (ok) = 1, sygnał lub brak danych = 0
+        const max = PUNKTY_MAX - nd;
+        return max > 0 ? Math.round(suma / max * PUNKTY_MAX * 10) / 10 : 0;
     }
 
     // --- słowniki etykiet ---

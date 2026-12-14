@@ -56,8 +56,12 @@ test("punkty: ✓ = 1, ◐ = ½, ✕ = 0, sygnał sprzedaży odejmuje punkt", ()
     assert.strictEqual(M.punkty({ ...r, sk: ["ok", "ok", "ok", "ok"], h: ["ok", "ok", "ok", "ok"], fz: Array(17).fill("ok"), sp: 0 }), M.PUNKTY_MAX);
     assert.strictEqual(M.punkty({ ...r, fz: [...r.fz.slice(0, 6), "ok"] }), 4 + 3.5 + 1 + 5.5 + 1);   // ROCE ≥ 25% = punkt
     assert.strictEqual(M.PUNKTY_MAX, 28);
-    // dalsze kontrole sprawozdań (indeksy 7–16) też są po punkcie; „brak” = 0, „nd” = 1
-    assert.strictEqual(M.punkty({ ...r, fz: [...r.fz, "ok", "czesc", "nie", "brak", "nd"] }), 4 + 3.5 + 1 + 4.5 + 1 + 1 + 0.5 + 0 + 0 + 1);
+    // dalsze kontrole sprawozdań (indeksy 7–16) też są po punkcie; „brak” = 0, „nd” poza maksimum (wynik przeskalowany do 28)
+    assert.strictEqual(M.punkty({ ...r, fz: [...r.fz, "ok", "czesc", "nie", "brak", "nd"] }), Math.round((4 + 3.5 + 1 + 4.5 + 1 + 1 + 0.5) / 27 * 28 * 10) / 10);
+    // bank: zadłużenie i płynność „nd” nie dają darmowych punktów — wszystkie sprawdzalne warunki spełnione = 28, połowa = 14
+    const bank = { sk: Array(4).fill("ok"), h: Array(4).fill("ok"), wr: [1, 2, 3, 4, 5, 6], fz: Array(17).fill("ok").map((s, i) => [3, 4, 6, 8].includes(i) ? "nd" : s), sp: 0 };
+    assert.strictEqual(M.punkty(bank), 28);
+    assert.strictEqual(M.punkty({ ...bank, fz: bank.fz.map((s) => s === "ok" ? "czesc" : s), sk: Array(4).fill("czesc"), h: Array(4).fill("czesc"), wr: [1, 1, 1, 1, 1, 1], sp: 2 }), Math.round((2 + 2 + 6.5) / 24 * 28 * 10) / 10);
 });
 
 test("ruch kursu: znaczniki fazy i fundamentów, blok z sygnałami późnej fazy", () => {

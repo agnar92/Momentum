@@ -374,7 +374,7 @@ User: „wszystko jakie są istotne do oceny firmy … która będzie zarabiać 
 naleznosci (receivables minus revenue growth, ≤ 5 / 10 pp), sbc (≤ 5 / 10 % of revenue, hist.y[4]), pokrycie_odsetek (m.interest_coverage, 50 = no interest, ≥ 8 / 3),
 dlug_netto_ebit (hist.q cash / debt ÷ EBIT TTM, ≤ 3 / 5 years, net cash = ok), dlug_krotki (m.dlug_krotki ≤ 25 / 50 %), przejecia (m.przejecia_3l ≤ 10 / 25 %).
 All thresholds OURS (constants at the top of metoda.py); financial sector „nd” for margin FCF / receivables / interest / net debt / short debt; missing data „brak” (0),
-„nd” 1 point; `M.punkty` counts `fz.slice(0, 17)`, `PUNKTY_MAX` 28 (list rows have 17 `fz`). UI `dalszeKontrole(C)` in step 3; new non-ok checks go to the AI flags
+„nd” = no point and out of the maximum (user, Dec 2026: „nd” = 1 point favoured financials, 16 of 40 on the krótka lista; `M.punkty` = earned ÷ (28 − nd count) × 28, rounded to 0.1); `M.punkty` counts `fz.slice(0, 17)`, `PUNKTY_MAX` 28 (list rows have 17 `fz`). UI `dalszeKontrole(C)` in step 3; new non-ok checks go to the AI flags
 (`flagiTwarde`). Not yet available (needs new SEC / biznesradar fields and a „Dane spółek” run): gross margin, SG&A and R&D ÷ revenue, inventory vs sales check
 (only `m.zapasy_*` exist), goodwill share of assets. Never the verdict.
 Margin chart (user, Dec 2026: „wykres marż, czy rosną, czy nie spadają … dodaj tylko wizualizację”; Apple / Microsoft profile = revenue up almost every year +
@@ -445,7 +445,7 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   min(revenue, EBIT per-share CAGR) on both markets (`domyslna_prognoza` = SILNIK), profit = NI TTM (forward P/E dropped, see below); the user's value or the
   AI forecast (`prognoza_zysku`) wins. Other Finviz ratios in `ocena.metryki` are simply None now.
 - Financial sector (`metoda.finansowa`: „Financial” USA / „Financial Services” GPW): sprawozdania checks `dlug_kapital` and `plynnosc` = status
-  „nd” (STATUS.nd „Nie dotyczy”, counts as 1 point in `M.punkty`, never „nie”).
+  „nd” (STATUS.nd „Nie dotyczy”, no point and out of the maximum in `M.punkty`, never „nie”).
 - Momentum „co widzi rynek”: ONE prompt = the top-10 list prompt (`AI.promptLista`) in Analiza; the card and the Analiza detail no longer have their
   own kurs prompt (card links to `przeglad.html#prz-mom-usa|gpw`, which scrolls there); stored kurs answers are still shown.
 - Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ „raczej drogo”
