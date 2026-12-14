@@ -605,7 +605,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         z = [r for r in ex.get("sh_dil") or [] if e and abs((F.D(r[1]) - F.D(e)).days) <= 120]
         if not z:
             return None     # dei sprzed lat (V: 2010, akcje tylko w podziale na klasy) — lepiej brak niż liczba sprzed lat
-        r0 = max(z, key=lambda r: (r[1], r[3]))
+        r0 = max(z, key=lambda r: (r[1], -(F.D(r[1]) - F.D(r[0])).days, r[3]))     # najnowszy koniec, potem najkrótszy okres (kwartał, nie 9 / 12 mies.)
         v0 = r0[2]
         for d, ratio in splity or ():
             if F.D(d) > F.D(r0[1]) and ratio > 0:

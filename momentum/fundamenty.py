@@ -222,11 +222,12 @@ def przychody_banku(g, cur="USD"):
     return out or None
 
 
-def wyglada_na_bank(bank, rev, nieodsetkowe=False):
+def wyglada_na_bank(bank, rev):
     """Kontrola rozpoznania banku: spółki niefinansowe też raportują wynik odsetkowy (YUMC, CLH, KNTK, SSD — odsetki od gotówki i długu, audyt
     grudzień 2026). Bank, gdy jego przychód (wynik odsetkowy + nieodsetkowy / przychody netto po odsetkach) w ostatnim roku jest ≥ 30 % największego
-    zwykłego tagu przychodów z tego samego roku (u YUMC 0,09 wobec 11,8 mld). Porównujemy z tagami sprzedaży, nie z „Revenues” — u kas oszczędnościowych
-    to przychody odsetkowe brutto (wynik netto < 30 % brutto); „Revenues” tylko, gdy nie ma innych tagów, a spółka nie raportuje przychodów nieodsetkowych."""
+    zwykłego tagu przychodów z tego samego roku (u YUMC 0,09 wobec 11,8 mld). Porównujemy z tagami sprzedaży, a bez nich z „Revenues” (u kas oszczędnościowych
+    to przychody odsetkowe brutto; TFSL i tak > 30 %), daty ±10 dni (lata 52/53-tygodniowe). Wcześniejszy wyjątek dla spółek z przychodami
+    nieodsetkowymi zostawiał je bez żadnej kontroli (review drugiego modelu, grudzień 2026) — usunięty, w próbce bez zmian."""
     b = polacz({t: r for t, r in bank.items() if t != "Revenues"}, roczne)
     if not b:
         return False
@@ -236,9 +237,10 @@ def wyglada_na_bank(bank, rev, nieodsetkowe=False):
     if najnowsze and (D(max(najnowsze)) - D(e)).days > 100:
         return False
     def wartosci(tagi):
-        return [v for v in (roczne(rev[t]).get(e) for t in tagi) if v]
+        # ±10 dni: rok 52/53-tygodniowy kończy się w różne dni w różnych tagach
+        return [v for t in tagi for d, v in roczne(rev[t]).items() if v and abs((D(d) - D(e)).days) <= 10]
     zwykle = wartosci([t for t in rev if t not in ("Revenues", "RevenuesNetOfInterestExpense")])
-    if not zwykle and not nieodsetkowe:
+    if not zwykle:
         zwykle = wartosci([t for t in rev if t == "Revenues"])
     return b[e] > 0 and (not zwykle or b[e] >= 0.3 * max(zwykle))
 
@@ -271,13 +273,12 @@ def akcje_bez_bledow(sh, dil=None):
     med = sorted(wsz)[len(wsz) // 2]
     out = []
     for r in sh:
-        ref = med
-        if ref_dil:
-            bl = min(ref_dil, key=lambda x: abs((D(x[0]) - D(r[0])).days))
-            if abs((D(bl[0]) - D(r[0])).days) <= 200:
-                ref = bl[1]
         v = r[1]
-        if 1 / 20 <= v / ref <= 20:
+        # kilka odczytów rozwodnionych na tę samą datę (pierwotny, przekształcony po scaleniu akcji, błędny — FITB 6 mln, MAAS 1 mln): odczyt dei
+        # przyjmujemy, jeśli pasuje do któregokolwiek z nich, a odniesieniem jest ich mediana, nie najmniejszy (review drugiego modelu)
+        bliskie = sorted(x[1] for x in ref_dil if abs((D(x[0]) - D(r[0])).days) <= 200)
+        ref = bliskie[len(bliskie) // 2] if bliskie else med
+        if any(1 / 20 <= v / x <= 20 for x in bliskie) or 1 / 20 <= v / ref <= 20:
             out.append(r)
             continue
         w = _skaluj_do(v, ref)
@@ -379,7 +380,7 @@ def wyciag(facts):
         if d:
             out[k] = d
     bank = przychody_banku(g, cur) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)
-    if bank and not wyglada_na_bank(bank, out.get("rev") or {}, "NoninterestIncome" in g):
+    if bank and not wyglada_na_bank(bank, out.get("rev") or {}):
         bank = None
     if bank:
         out["rev"], out["rev_bank"] = bank, ("ifrs" if g is not facts.get("us-gaap") else True)
@@ -430,11 +431,18 @@ def polacz(d, fn, najwieksza=False):
     if najwieksza and len(serie) > 1:
         # inna definicja (np. MA 2018–2021: przychód brutto przed rabatami w RevenueFromContract… obok przychodu netto w Revenues) dawałaby
         # mieszany szereg i fałszywe spadki / wzrosty: tag, który na wspólnych datach jest systematycznie > 1,15× tagu z najnowszymi danymi, pomijamy
-        # tag z najnowszą datą; przy remisie większy na tę datę (CPT: przychody z najmu 1,57 mld obok RevenueFromContract… 0,01 mld)
-        glowny = max((t for t in serie if serie[t]), key=lambda t: (max(serie[t]), serie[t][max(serie[t])] or 0), default=None)
+        # (CPT: przychody z najmu 1,57 mld obok RevenueFromContract… 0,01 mld)
+        # kandydaci = tagi z danymi do 120 dni od najnowszej daty (pełny tag spóźniony o kwartał nie przegrywa z wąskim — review drugiego modelu),
+        # z nich największy na swoją ostatnią datę; usuwamy tylko tagi, które skończyły się wcześniej (MA, AHR: stara inna definicja)
+        konce = {t: max(ser) for t, ser in serie.items() if ser}
+        najn = max(konce.values(), default=None)
+        kand = [t for t in konce if (D(najn) - D(konce[t])).days <= 120]
+        glowny = max(kand, key=lambda t: (serie[t][konce[t]] or 0, konce[t]), default=None)
         if glowny:
             g = serie[glowny]
             for t in list(serie):
+                if t in kand:
+                    continue
                 # 3 ostatnie wspólne daty: stary tag głównej serii bywa częścią przychodów (IHG 2015–2017: same opłaty 1,8 mld obok 3,9 mld)
                 wsp = sorted(e for e in serie[t] if e in g and g[e] and serie[t][e] is not None and g[e] > 0)[-3:]
                 ilorazy = sorted(serie[t][e] / g[e] for e in wsp)

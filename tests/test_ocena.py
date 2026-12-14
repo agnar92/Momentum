@@ -552,7 +552,7 @@ def test_wyglada_na_bank_i_ostatnie_wspolne_lata():
     assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(83.7e9)}, {"RevenueFromContractWithCustomerExcludingAssessedTax": r(30e9)})
     # RITM / ECPG / NHI: seria bankowa tylko z dawnych lat, zwykłe przychody bieżące -> nie bank
     stara = [["2019-01-01", "2019-12-31", 0.83e9, "x"]]
-    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": stara}, {"Revenues": r(4.59e9)}, True)
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": stara}, {"Revenues": r(4.59e9)})
     # IHG: stary tag „Revenue” 2015–2017 = same opłaty; w ostatnich wspólnych latach tagi zgodne -> pełny tag zostaje
     def roczny(e, v):
         return [e[:4] + "-01-01", e, v, e[:4] + "-02-15"]
@@ -581,11 +581,12 @@ def test_poprzednik_bez_agentow():
 
 
 def test_kasa_oszczednosciowa_to_bank():
-    # wynik odsetkowy 0,07 + nieodsetkowe 0,01 mld przy przychodach odsetkowych brutto 0,30 mld („Revenues”) — nadal bank, przychód netto
+    # kasa oszczędnościowa: wynik odsetkowy + nieodsetkowy 0,12 mld przy przychodach odsetkowych brutto 0,30 mld („Revenues”) — bank (TFSL ~ 40 %);
+    # poniżej 30 % — nie bank (kontrola zawsze, także przy przychodach nieodsetkowych)
     def r(v):
         return [["2025-01-01", "2025-12-31", v, "x"]]
-    assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.08e9)}, {"Revenues": r(0.30e9)}, nieodsetkowe=True)
-    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.08e9)}, {"Revenues": r(0.30e9)}, nieodsetkowe=False)
+    assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.12e9)}, {"Revenues": r(0.30e9)})
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.08e9)}, {"Revenues": r(0.30e9)})
 
 
 def test_akcje_ltm_mediana_lat():
@@ -614,3 +615,18 @@ def test_kwartal_srodkowy_z_9_miesiecy():
     rows = [["2026-01-01", "2026-03-31", 3.7e9, "a"], ["2026-01-01", "2026-09-30", 13.288e9, "c"], ["2026-07-01", "2026-09-30", 5.178e9, "c"]]
     q = F.kwartalne(rows)
     assert round(q["2026-06-30"]) == round(13.288e9 - 3.7e9 - 5.178e9)
+
+
+def test_polacz_pelny_tag_spozniony_o_kwartal():
+    # CPT: przychody z najmu bez ostatniego kwartału nie mogą przegrać z wąskim RevenueFromContract… (review drugiego modelu)
+    najem = [["2026-01-01", "2026-03-31", 380e6, "a"], ["2026-04-01", "2026-06-30", 390e6, "b"]]
+    waski = [["2026-01-01", "2026-03-31", 3e6, "a"], ["2026-04-01", "2026-06-30", 4e6, "b"], ["2026-07-01", "2026-09-30", 5e6, "c"]]
+    out = F.polacz({"RevenueFromContractWithCustomerExcludingAssessedTax": waski, "OperatingLeaseLeaseIncome": najem}, F.kwartalne, True)
+    assert out["2026-06-30"] == 390e6
+
+
+def test_akcje_wzorzec_mediana_rozwodnionych():
+    # FITB: obok prawidłowej średniej rozwodnionej błędny wiersz 6 mln na tę samą datę — odczyt dei 796 mln zostaje
+    sh = [["2010-09-30", 796e6, "x"]]
+    dil = [["2010-07-01", "2010-09-30", 6e6, "b"], ["2010-07-01", "2010-09-30", 800e6, "a"]]
+    assert F.akcje_bez_bledow(sh, dil)[0][1] == 796e6
