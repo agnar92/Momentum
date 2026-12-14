@@ -544,13 +544,17 @@ Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs
   WFC, MS, GS, TFC, FITB, RF, SYF had no / fee-only revenue); IFRS banks (ING, HSBC) `przychody_banku_ifrs` = InterestRevenueExpense + FeeAndCommission…
   like GPW; `ex.rev_bank` → `m.przych_zr` „bank_usa” / „bank” (texts `PRZYCH_ZR` in metoda.py = silnik.js, `RAPORT.definicje`); polacz WITHOUT `najwieksza`.
 - Bank detection guard `fundamenty.wyglada_na_bank`: bank revenue of the last FY must be ≥ 30 % of the largest ordinary revenue tag (YUMC, CLH, KNTK,
-  SSD report interest income too — they got 0.09 bn instead of 11.8 bn in the first pass); bank tags read in the reporting currency (NMR JPY).
+  SSD report interest income too — they got 0.09 bn instead of 11.8 bn in the first pass); compared with sales tags, „Revenues” only when there are none
+  and no NoninterestIncome (savings banks: Revenues = gross interest income, TFSL); the bank series must reach within 100 days of the newest ordinary
+  revenue year (stale NII of ECPG 2015, RITM 2019, NHI 2023, TROW, AGNC wiped their revenue); bank revenue never includes gross „Revenues”; bank tags
+  read in the reporting currency (NMR JPY).
 - `polacz(najwieksza)` compares tags only on the LAST 3 common dates (IHG's old „Revenue” tag 2015–2017 = fees only dropped the full tag).
 - Shares: dei vs diluted median > 1.5× apart → all years from diluted (`m.akcje_zr` „rozwodnione”); `akcje_ltm` from diluted > 1.5× off the last FY
-  → the FY value (RRR: quarterly diluted swings between class A only 59 M and A + B 103 M).
+  → the median of the last 3 FY (≤ 1200 days) values (RRR: quarterly diluted swings between class A only 59 M and A + B 103 M).
 - Utilities: tag RegulatedAndUnregulatedOperatingRevenue (XEL, DTE had no revenue); REITs: OperatingLeaseLeaseIncome (CPT); `polacz(najwieksza)` main tag = newest date, tie → larger value (else CPT's tiny RevenueFromContract… dropped the rent as „another definition”).
 - New holding CIK (XOM 2025 → old CIK 34088): `spolki.z_poprzednikiem` / `fundamenty.poprzednik` + `scal_fakty` merge the predecessor's facts when the
-  own history has < 3 annual revenue years and the revenue overlaps.
+  own history has < 3 annual revenue years and the revenue overlaps; filing agents (Workiva 1628280 etc., `AGENCI_SEC`) are never a predecessor.
+- Cache: empty extracts store `v` too (refetched after a version bump); the Yahoo profile cache counts as full only with `marketCap`.
 - dei share counts in thousands / × 1000 (PKG): `akcje_bez_bledow` rescales readings > 20× off the diluted count (else drops them).
 - `kwartalne`: a „3-month” value equal to the full year (AZZ) is skipped, the quarter = FY − 9M.
 - Nasdaq market cap wrong (WMB 174 instead of 86 bn): `spolki.popraw_kapitalizacje` — Nasdaq vs Yahoo (`mc_yf` from the profile) > 1.5× and SEC shares ×
