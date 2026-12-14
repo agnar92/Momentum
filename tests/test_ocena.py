@@ -549,3 +549,39 @@ def test_wyglada_na_bank_i_ostatnie_wspolne_lata():
          "RevenueFromContractsWithCustomers": [roczny("2016-12-31", 3.91e9), roczny("2017-12-31", 4.08e9), roczny("2020-12-31", 2.39e9),
                                                roczny("2023-12-31", 4.62e9), roczny("2024-12-31", 4.92e9)]}
     assert F.polacz(d, F.roczne, True)["2020-12-31"] == 2.39e9
+
+
+def test_poprzednik_bez_agentow():
+    # XOM: nowy CIK (1), wartości z lat dawnych złożył poprzednik 34088; agent Workiva (1628280) składa też najnowsze dane — nie jest poprzednikiem
+    def w(e, v, accn, form="10-Q"):
+        return {"start": e[:4] + "-01-01", "end": e, "val": v, "accn": accn, "form": form, "filed": e}
+    rows = [w("2023-12-31", 3e11, "0000034088-24-000010"), w("2024-12-31", 3.4e11, "0000034088-25-000010", "10-K"),
+            w("2025-12-31", 3.3e11, "0001628280-26-000001", "10-K"), w("2026-09-30", 2.5e11, "0001628280-26-000002")]
+    facts = {"us-gaap": {"Revenues": {"units": {"USD": rows}}}}
+    assert F.poprzednik(facts, 1) == 34088
+    # sam agent (świeże IPO, wszystko składa Workiva) -> brak poprzednika
+    facts_ipo = {"us-gaap": {"Revenues": {"units": {"USD": [w("2025-12-31", 1e9, "0001628280-26-000001", "10-K"),
+                                                             w("2026-09-30", 8e8, "0001628280-26-000002")]}}}}
+    assert F.poprzednik(facts_ipo, 2) is None
+    # scal_fakty łączy jednostki obu CIK
+    s = F.scal_fakty({"us-gaap": {"Revenues": {"units": {"USD": rows[:2]}}}}, {"us-gaap": {"Revenues": {"units": {"USD": rows[2:]}}}})
+    assert len(s["us-gaap"]["Revenues"]["units"]["USD"]) == 4
+
+
+def test_kasa_oszczednosciowa_to_bank():
+    # wynik odsetkowy 0,07 + nieodsetkowe 0,01 mld przy przychodach odsetkowych brutto 0,30 mld („Revenues”) — nadal bank, przychód netto
+    def r(v):
+        return [["2025-01-01", "2025-12-31", v, "x"]]
+    assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.08e9)}, {"Revenues": r(0.30e9)}, nieodsetkowe=True)
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.08e9)}, {"Revenues": r(0.30e9)}, nieodsetkowe=False)
+
+
+def test_akcje_ltm_mediana_lat():
+    # Up-C bez dei: kwartał 59 mln (sama klasa A), lata 103 / 104 / 59 (rok ze stratą) -> mediana 103 mln, nie 59
+    def fy(r, v):
+        return [f"{r}-01-01", f"{r}-12-31", v, f"{r + 1}-02-15"]
+    lata = range(2019, 2026)
+    ex = {"rev": {"Revenues": [fy(r, 1e9 + r) for r in lata]}, "ni": {"NetIncomeLoss": [fy(r, 1e8) for r in lata]},
+          "sh_dil": [fy(r, 103e6) for r in lata if r < 2025] + [fy(2025, 59e6), ["2026-07-01", "2026-09-30", 59e6, "2026-11-01"]]}
+    _, h = O.metryki(ex, {}, dzis=dt.date(2026, 12, 1))
+    assert abs(h["ltm"][5] - 103e6) < 1e3

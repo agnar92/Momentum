@@ -206,21 +206,24 @@ def przychody_banku(g, cur="USD"):
                                                   for (s_, e), (v, f) in a.items() if not b or (s_, e) in b]
     if "InterestIncomeExpenseNet" not in g or not any(t in g for t in BANK_ZNAKI):
         out.pop("_wynik_odsetkowy_i_nieodsetkowy", None)       # sam RevenuesNetOfInterestExpense (np. AXP, IBKR) — bez sztucznej sumy
-    if wiersze("Revenues"):
-        out["Revenues"] = wiersze("Revenues")
+    # bez tagu „Revenues”: u banków to przychody brutto (z odsetkami brutto) — inna definicja w tym samym szeregu dawałaby fałszywe skoki
     return out or None
 
 
-def wyglada_na_bank(bank, rev):
+def wyglada_na_bank(bank, rev, nieodsetkowe=False):
     """Kontrola rozpoznania banku: spółki niefinansowe też raportują wynik odsetkowy (YUMC, CLH, KNTK, SSD — odsetki od gotówki i długu, audyt
     grudzień 2026). Bank, gdy jego przychód (wynik odsetkowy + nieodsetkowy / przychody netto po odsetkach) w ostatnim roku jest ≥ 30 % największego
-    zwykłego tagu przychodów z tego samego roku (u banków zwykłe tagi to prowizje albo przychody brutto, u YUMC 0,09 wobec 11,8 mld)."""
+    zwykłego tagu przychodów z tego samego roku (u YUMC 0,09 wobec 11,8 mld). Porównujemy z tagami sprzedaży, nie z „Revenues” — u kas oszczędnościowych
+    to przychody odsetkowe brutto (wynik netto < 30 % brutto); „Revenues” tylko, gdy nie ma innych tagów, a spółka nie raportuje przychodów nieodsetkowych."""
     b = polacz({t: r for t, r in bank.items() if t != "Revenues"}, roczne)
     if not b:
         return False
     e = max(b)
-    zwykle = [roczne(r).get(e) for r in rev.values()]
-    zwykle = [v for v in zwykle if v]
+    def wartosci(tagi):
+        return [v for v in (roczne(rev[t]).get(e) for t in tagi) if v]
+    zwykle = wartosci([t for t in rev if t not in ("Revenues", "RevenuesNetOfInterestExpense")])
+    if not zwykle and not nieodsetkowe:
+        zwykle = wartosci([t for t in rev if t == "Revenues"])
     return b[e] > 0 and (not zwykle or b[e] >= 0.3 * max(zwykle))
 
 
@@ -278,16 +281,29 @@ def scal_fakty(stare, nowe):
     return out
 
 
+# CIK agentów składających raporty za spółki (pierwsze 10 cyfr accn to składający, nie spółka): Workiva, DFIN, Toppan Merrill, Broadridge, EdgarAgents…
+AGENCI_SEC = {1628280, 1564590, 1410578, 950170, 1193125, 950103, 950123, 950134, 950124, 950162, 1104659, 1047469, 1558370, 1140361, 1213900,
+              1437749, 1493152, 1477932, 1654954, 1829126, 897069, 1062993, 930413, 1011034, 1144204, 1185185, 1096906, 1079973, 1019687, 1003297,
+              1017386, 1171843, 1214659, 1387131, 1615774, 1683168, 1731122, 1999371}
+
+
 def poprzednik(facts, cik):
-    """CIK poprzednika z numerów złożeń (accn = CIK składającego): nowy CIK z krótką historią przychodów, a jego wartości złożył inny CIK."""
+    """CIK poprzednika z numerów złożeń (accn = CIK składającego): nowy CIK z krótką historią przychodów, a jego wartości złożył inny CIK.
+    Pomijamy agentów składających (AGENCI_SEC) i kandydatów, którzy złożyli też najnowsze dane (agent składa wszystkie lata, poprzednik — tylko dawne)."""
     g = facts.get("us-gaap", {})
-    lata = {r["end"][:4] for t in TAGI["rev"][1] for r in (g.get(t) or {}).get("units", {}).get("USD", []) if r.get("form") == "10-K"}
-    if len(lata) >= 3:
+    rows = [r for t in TAGI["rev"][1] for r in (g.get(t) or {}).get("units", {}).get("USD", []) if r.get("accn")]
+    lata = {r["end"][:4] for r in rows if r.get("form") in ("10-K", "20-F", "40-F")}
+    if len(lata) >= 3 or not rows:
         return None
+    najnowsza = max(r["end"] for r in rows)
     from collections import Counter
-    c = Counter(r["accn"][:10] for t in TAGI["rev"][1] for r in (g.get(t) or {}).get("units", {}).get("USD", []) if r.get("accn"))
-    inne = [int(a) for a, _ in c.most_common() if a.isdigit() and int(a) != int(cik)]
-    return inne[0] if inne else None
+    c = Counter(r["accn"][:10] for r in rows)
+    for a, _ in c.most_common():
+        if not a.isdigit() or int(a) == int(cik) or int(a) in AGENCI_SEC:
+            continue
+        if max(r["end"] for r in rows if r["accn"][:10] == a) < najnowsza:
+            return int(a)
+    return None
 
 
 def wyciag(facts):
@@ -311,7 +327,7 @@ def wyciag(facts):
         if d:
             out[k] = d
     bank = przychody_banku(g, cur) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)
-    if bank and not wyglada_na_bank(bank, out.get("rev") or {}):
+    if bank and not wyglada_na_bank(bank, out.get("rev") or {}, "NoninterestIncome" in g):
         bank = None
     if bank:
         out["rev"], out["rev_bank"] = bank, ("ifrs" if g is not facts.get("us-gaap") else True)
@@ -334,7 +350,7 @@ def wyciag(facts):
     out["sh_dil"] = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get("WeightedAverageNumberOfDilutedSharesOutstanding") or {}).get("units", {}).get("shares", [])
                      if "start" in x and x["val"]]
     out["shares"] = akcje_bez_bledow([r for r in sh if r[1] and r[1] > 0], out["sh_dil"])
-    out["v"] = 12
+    out["v"] = 13
     return out
 
 

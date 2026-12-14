@@ -538,7 +538,7 @@ User: „nie widzę MA / Visa w naszych rankingach” and „za dużo kafelków 
 
 ## Audyt danych (user, Dec 2026: „sprawdź … czy nie mamy więcej takich błędów … nie możemy mieć takich błędów”)
 
-Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 12):
+Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 13):
 - Banks USA (`fundamenty.przychody_banku`): bank = InterestIncomeExpenseNet + NoninterestIncome / interest income tag, or RevenuesNetOfInterestExpense →
   revenue = RevenuesNetOfInterestExpense, else NII + noninterest income (`_wynik_odsetkowy_i_nieodsetkowy`), never RevenueFromContract… alone (fees only:
   WFC, MS, GS, TFC, FITB, RF, SYF had no / fee-only revenue); IFRS banks (ING, HSBC) `przychody_banku_ifrs` = InterestRevenueExpense + FeeAndCommission…

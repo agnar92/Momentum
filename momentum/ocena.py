@@ -594,9 +594,12 @@ def metryki(ex, fv, dzis=None, splity=()):
             if F.D(d) > F.D(r0[1]) and ratio > 0:
                 v0 *= ratio
         # RRR: średnia rozwodniona kwartału raz z klasą B, raz bez (59 vs 103 mln) — różnica > 1,5× wobec ostatniego roku obrotowego = wartość z roku
-        ost = [r[8] for r in hist.get("y") or [] if len(r) > 8 and r[8] and e and 0 <= (F.D(e) - F.D(r[0])).days <= 400]
-        if ost and not 1 / 1.5 <= v0 / ost[-1] <= 1.5:
-            return ost[-1]
+        # odniesienie = mediana 3 ostatnich lat (sam ostatni rok bywa tym „złym”: w latach strat rozwodniona średnia pomija klasę B)
+        ost = [r[8] for r in hist.get("y") or [] if len(r) > 8 and r[8] and e and 0 <= (F.D(e) - F.D(r[0])).days <= 1200][-3:]
+        if ost:
+            ref = sorted(ost)[len(ost) // 2]
+            if not 1 / 1.5 <= v0 / ref <= 1.5:
+                return ref
         return v0
     hist["ltm"] = [rt[-1][0] if rt else None, _r(m.get("rev_ttm"), 0), _r(m.get("op_ttm"), 0), _r(abs(sk12) if sk12 is not None else None, 0),
                    _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_ltm(), 0)]

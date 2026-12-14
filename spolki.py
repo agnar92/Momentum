@@ -209,11 +209,11 @@ def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.json") if cache else None
             ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
-            if ex is None or ex.get("v", 1) < 12:    # v12: przychody banków i spółek energetycznych, poprzednik po reorganizacji (audyt 12.2026)
+            if ex is None or ex.get("v", 1) < 13:    # v13: przychody banków (bez „Revenues” brutto), kasy oszczędnościowe, poprzednik bez agentów (audyt 12.2026)
                 d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{mapa[t]:010d}.json")
                 if d and "facts" in d:
                     d["facts"] = z_poprzednikiem(d["facts"], mapa[t], t, log)
-                ex = fundamenty.wyciag(d["facts"]) if d and "facts" in d else {"waluta": None}
+                ex = fundamenty.wyciag(d["facts"]) if d and "facts" in d else {"waluta": None, "v": 13}   # v: bez ponownego pobierania co przebieg
                 if p:
                     json.dump(ex, open(p, "w"))
                 time.sleep(0.25)
@@ -362,7 +362,8 @@ def profil_yf(tickers, cache=None, log=print, watki=8, proby=3, pauza=60, pobier
     if pobierz is None:
         import yfinance as yf
         pobierz = lambda t: yf.Ticker(t).info or {}  # noqa: E731
-    pelny = lambda d: bool(d) and any(d.get(k) for k in ("sector", "forwardPE", "longName"))  # noqa: E731
+    # bez klucza marketCap = profil sprzed kontroli kapitalizacji (popraw_kapitalizacje) — pobieramy ponownie
+    pelny = lambda d: bool(d) and "marketCap" in d and any(d.get(k) for k in ("sector", "forwardPE", "longName"))  # noqa: E731
     out, lock = {}, threading.Lock()
 
     def runda(zad, n, odstep):
