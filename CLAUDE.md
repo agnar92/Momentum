@@ -538,7 +538,7 @@ User: „nie widzę MA / Visa w naszych rankingach” and „za dużo kafelków 
 
 ## Audyt danych (user, Dec 2026: „sprawdź … czy nie mamy więcej takich błędów … nie możemy mieć takich błędów”)
 
-Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 14):
+Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 15):
 - Banks USA (`fundamenty.przychody_banku`): bank = InterestIncomeExpenseNet + NoninterestIncome / interest income tag, or RevenuesNetOfInterestExpense →
   revenue = RevenuesNetOfInterestExpense, else NII + noninterest income (`_wynik_odsetkowy_i_nieodsetkowy`), never RevenueFromContract… alone (fees only:
   WFC, MS, GS, TFC, FITB, RF, SYF had no / fee-only revenue); IFRS banks (ING, HSBC) `przychody_banku_ifrs` = InterestRevenueExpense + FeeAndCommission…
@@ -559,12 +559,20 @@ Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs
   count (`AKCJE_ZAKRES` 1 mln – 1 bln) is a reference — MCD, CAMT, NVMI, CYTK, NTNX, LOAR tag weighted diluted shares in thousands / millions, NMR × 10⁶
   (the first v13 run „fixed” their correct dei counts to 714 / 45 828 / 2.9·10¹⁵); then the median of plausible dei, else of plausible diluted (WMG dei
   ~1055); `rozwodnione_bez_bledow` rescales implausible diluted rows to the nearest plausible dei (≤ 400 days, k = 1 first — Seaboard really has ~1 M
-  shares), without a reference they stay as they are. Cache `v` 14.
+  shares), without a reference they stay as they are.
 - `kwartalne`: a „3-month” value equal to the full year (AZZ) is skipped, the quarter = FY − 9M.
 - Nasdaq market cap wrong (WMB 174 instead of 86 bn): `spolki.popraw_kapitalizacje` — Nasdaq vs Yahoo (`mc_yf` from the profile) > 1.5× and SEC shares ×
   price agree with Yahoo ± 25 % → Yahoo.
 - ADRs and multi-class shares (SEC count ≠ mcap ÷ price, ~100 stocks): JS `M.skalaAkcji(karta)` rescales historical share counts in the P/S chart and the
   step-7 channel (per-share CAGR uses ratios, unaffected).
+- Consensus audit (user, Dec 2026: „zapytaj też inny model … konsensus”): our own pass + an independent data audit + a code review by a second model;
+  fixes: capex missing for a FY where the company reports capex → sum of 4 quarters, else FCF None (never FCF = OCF; URI, RL), last capex fallback tag
+  SegmentExpenditureAdditionToLongLivedAssets (URI 2025); missing middle quarter = 9M − Q1 − Q3 (URI, EIX, DOW); `polacz(najwieksza)` main tag = the
+  largest among tags with data ≤ 120 days from the newest date, only older tags can be dropped as „another definition”; share reference = median of the
+  diluted rows ≤ 200 days (FITB / MAAS had a bogus 6 M / 1 M row); `wyglada_na_bank` always checks the ratio (also vs „Revenues”, dates ±10 days);
+  `akcje_ltm` prefers the shortest period; GPW `gpw._bez_przyszlosci`: a biznesradar column dated in the future (PKO 2026 quarters read as 2028) takes
+  the year from „2026/Q1”, otherwise dropped. Cache `v` 15. Left as known limits: Up-C / multi-class share counts (KNTK class A only → per-share
+  CAGR overstated, still passes), CSW debt tag 2025-03, IFRS bank revenue = NII + fees (US = NII + all non-interest income).
 Known limits (not auto-fixable): restated years (first-filing policy → FY ≠ Σ 4Q after discontinued ops, e.g. RTX 2020), reverse mergers (AHR), foreign
 filers that stopped XBRL (TSM, TM, HMC: > 550 days → no SEC data), old unadjusted splits beyond yfinance's 5 years (WRB 2018), multi-class stocks where
 Nasdaq / Yahoo / SEC count classes differently (FOX, HEI, CWEN). Audit script idea: compare every card's annual revenue with Σ 4 quarters and mcap ÷ price
