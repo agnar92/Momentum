@@ -607,3 +607,10 @@ def test_biznesradar_bez_dat_z_przyszlosci():
     assert gpw._bez_przyszlosci("2028-03-31", "2026/Q1 (mar 28)", d) == "2026-03-31"
     assert gpw._bez_przyszlosci("2026-09-30", "2026/Q3 (wrz 26)", d) == "2026-09-30"
     assert gpw._bez_przyszlosci("2028-01-31", "2025 (sty 28)", d) is None
+
+
+def test_kwartal_srodkowy_z_9_miesiecy():
+    # URI: raport za II kw. bez wartości w companyfacts; II kw. = 9 mies. − I kw. − III kw.
+    rows = [["2026-01-01", "2026-03-31", 3.7e9, "a"], ["2026-01-01", "2026-09-30", 13.288e9, "c"], ["2026-07-01", "2026-09-30", 5.178e9, "c"]]
+    q = F.kwartalne(rows)
+    assert round(q["2026-06-30"]) == round(13.288e9 - 3.7e9 - 5.178e9)

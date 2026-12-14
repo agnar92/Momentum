@@ -73,7 +73,9 @@ def metryki(ex, fv, dzis=None, splity=()):
         na = list(F.polacz(ex["ni"], F.roczne).items()) if ex.get("ni") else []
         nt = na if len(na) >= 2 else nt
     ot = F.ttm(q["op"]) if "op" in q else []
-    fq = {e: q["ocf"][e] - q.get("capex", {}).get(e, 0.0) for e in q.get("ocf", {})}
+    # capex brakujący w okresie, w którym spółka go raportuje (RL, URI: brak tagu rocznego / IV kw. — audyt, grudzień 2026) -> FCF nieznany, nie FCF = OCF
+    cq = q.get("capex") or {}
+    fq = {e: q["ocf"][e] - cq.get(e, 0.0) for e in q.get("ocf", {}) if e in cq or not cq or e < min(cq)}
     ft = F.ttm(fq) if fq else []
     if rt and ra and rt[-1][0] == ra[-1][0] and rt is ra:     # tryb roczny (MSSF / 20-F): zysk operacyjny i FCF też z lat obrotowych
         e = ra[-1][0]
@@ -82,7 +84,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             ot = list(oa.items())
         ca, xa = (F.polacz(ex[k], F.roczne) if ex.get(k) else {} for k in ("ocf", "capex"))
         if ca.get(e) is not None and (not ft or ft[-1][0] < e):
-            ft = [(d, v - xa.get(d, 0.0)) for d, v in ca.items()]
+            ft = [(d, v - xa.get(d, 0.0)) for d, v in ca.items() if d in xa or not xa or d < min(xa)]
     if rt:
         e, r0 = rt[-1]
         m["rev_ttm"] = r0
@@ -391,17 +393,32 @@ def metryki(ex, fv, dzis=None, splity=()):
         return v0
     # Lata obrotowe: przychody, zysk, FCF, SBC, zysk operacyjny, skup, dywidendy,
     # akcje, rozwodnione akcje, wydatki na przejęcia i marża brutto (indeksy 0–11).
+    cx_q = F.polacz(ex["capex"], F.kwartalne) if ex.get("capex") else {}
+
+    def capex_roku(e):
+        """Capex roku obrotowego; brak tagu rocznego -> suma 4 kwartałów kończących się w jego końcu; spółka bez capex w ogóle -> 0; inaczej None."""
+        ya = yr.get("capex") or {}
+        if e in ya:
+            return ya[e]
+        if not ya and not cx_q:
+            return 0.0
+        z = [d for d in cx_q if -20 <= (F.D(e) - F.D(d)).days <= 300]
+        if len(z) == 4 and 330 <= (F.D(max(z)) - F.D(min(z))).days + 91 <= 400:
+            return sum(cx_q[d] for d in z)
+        return 0.0 if ya and F.D(e) < F.D(min(ya)) else None
     for e in list(yr.get("rev", {}))[-12:]:
-        ocf, cx = yr.get("ocf", {}).get(e), yr.get("capex", {}).get(e, 0.0)
+        ocf, cx = yr.get("ocf", {}).get(e), capex_roku(e)
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
-        hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
+        hist["y"].append([e, _r(yr["rev"][e], 0), _r(yr.get("ni", {}).get(e), 0), _r(ocf - cx if ocf is not None and cx is not None else None, 0), _r(yr.get("sbc", {}).get(e), 0),
                           _r(y_ebit.get(e), 0), _r(abs(sk) if sk is not None else (0 if yr.get("skup") else None), 0),
                           _r(abs(dv) if dv is not None else (0 if yr.get("dyw") else None), 0), _r(akcje_na(e), 0), _r(akcje_rozwodnione(e), 0),
                           _r(abs(yr.get("przejecia", {}).get(e)) if yr.get("przejecia", {}).get(e) is not None else (0 if yr.get("przejecia") else None), 0),
                           _r(yr.get("gp", {}).get(e) / yr["rev"][e] if yr.get("gp", {}).get(e) is not None and yr.get("rev", {}).get(e) else None, 6)])
     # sprawozdania roczne (krok „Sprawozdania finansowe” — rozdział „Jak czytać raporty finansowe”)
     from . import metoda as MT
-    hist["fin"] = MT.wiersze_fin([r[0] for r in hist["y"]], {**{k: yr.get(k) or {} for k in ("ocf", "capex")},
+    cx_lata = {**(yr.get("capex") or {}), **{r[0]: c for r in hist["y"] if (yr.get("capex") or cx_q) and r[0] not in (yr.get("capex") or {})
+                                             and (c := capex_roku(r[0])) is not None}}
+    hist["fin"] = MT.wiersze_fin([r[0] for r in hist["y"]], {"ocf": yr.get("ocf") or {}, "capex": cx_lata,
                                                             **{k: ch.get(k) or {} for k in ("assets", "eq", "aobr", "lc", "nal", "cash", "zob")}})
     # splity spoza 5 lat notowań (np. NVDA 4:1 w 2021): skok liczby akcji ≈ całkowita wielokrotność rok do roku → przelicz wcześniejsze lata
     ak = [r[8] for r in hist["y"]]

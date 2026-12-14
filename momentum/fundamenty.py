@@ -18,7 +18,8 @@ TAGI = {
     "da": ("USD", ["DepreciationDepletionAndAmortization", "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "DepreciationAmortizationAndAccretionNet"]),
     "gp": ("USD", ["GrossProfit"]),
     "ocf": ("USD", ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"]),
-    "capex": ("USD", ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"]),
+    "capex": ("USD", ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
+                       "SegmentExpenditureAdditionToLongLivedAssets"]),   # ostatni zapas: URI od 2025 tylko w nocie o segmentach
     "sbc": ("USD", ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"]),
     "skup": ("USD", ["PaymentsForRepurchaseOfCommonStock"]),
     "emisja": ("USD", ["ProceedsFromIssuanceOfCommonStock"]),
@@ -138,6 +139,17 @@ def kwartalne(rows):
                 e_ = (D(s2) - dt.timedelta(days=1)).isoformat()
                 if 80 <= (D(e_) - D(s)).days <= 120 and e_ not in q:
                     q[e_] = v - v2
+    # brakujący ŚRODKOWY kwartał: narastająco za 9 mies. minus I kw. (ten sam początek) minus III kw. (kończy się z 9 mies.) — URI, EIX, DOW 2026
+    # (w raporcie za III kw. są tylko 9 mies. i 3 mies., raportu za II kw. brak w companyfacts; audyt drugiego modelu, grudzień 2026)
+    for (s, e), (v, _) in pierwsze.items():
+        if not 250 <= (D(e) - D(s)).days <= 290:
+            continue
+        q1 = [(e1, v1) for (s1, e1), v1 in kw.items() if s1 == s]
+        q3 = [(s3, v3) for (s3, e3), v3 in kw.items() if e3 == e and s3 > s]
+        if len(q1) == 1 and len(q3) == 1:
+            e2 = (D(q3[0][0]) - dt.timedelta(days=1)).isoformat()
+            if 80 <= (D(e2) - D(q1[0][0])).days <= 120 and e2 not in q:
+                q[e2] = v - q1[0][1] - q3[0][1]
     return dict(sorted(q.items()))
 
 
@@ -391,7 +403,7 @@ def wyciag(facts):
                      if "start" in x and x["val"]]
     out["shares"] = akcje_bez_bledow([r for r in sh if r[1] and r[1] > 0], out["sh_dil"])
     out["sh_dil"] = rozwodnione_bez_bledow(out["sh_dil"], out["shares"])
-    out["v"] = 14
+    out["v"] = 15
     return out
 
 
