@@ -115,3 +115,11 @@ test("ichimoku: tygodniowy 9 / 26 / 52, przesunięcia 26, odczyt", () => {
     assert.equal(M.ichimoku(d.slice(0, 50), c.slice(0, 50)), null);
     assert.equal(M.ichimoku(d, c, "m").okres, "m");
 });
+
+test("skalaAkcji: ADR i klasy akcji — mnożnik do akcji notowanych, zwykła różnica dat = 1", () => {
+    const k = (mcap, price, ltm) => ({ m: { mcap, price }, hist: { ltm: ["2026-09-30", 1, 1, 0, 0, ltm], y: [] } });
+    assert.equal(M.skalaAkcji(k(1e9, 10, 1e8)), 1);
+    assert.equal(M.skalaAkcji(k(1e9, 10, 1.1e8)), 1);
+    assert.equal(M.skalaAkcji(k(1e9, 200, 1e8)), 0.05);      // ADR = 20 akcji zwykłych
+    assert.equal(M.skalaAkcji({ m: {}, hist: {} }), 1);
+});

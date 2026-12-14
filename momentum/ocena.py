@@ -57,15 +57,17 @@ def metryki(ex, fv, dzis=None, splity=()):
              de=_f(fv.get("debtEq")), eps=p / pe if p and pe and pe > 0 else None, fpe_data=fv.get("fpe_data"))
     m["peg"] = pe / (100 * m["eps_next5"]) if pe and pe > 0 and m["eps_next5"] and m["eps_next5"] > 0 else None
     hist = dict(q=[], y=[])
-    q = {k: F.polacz(ex[k], F.kwartalne, k == "rev") for k in ("rev", "ni", "op", "da", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
+    q = {k: F.polacz(ex[k], F.kwartalne, k == "rev" and not ex.get("rev_bank")) for k in ("rev", "ni", "op", "da", "ocf", "capex", "sbc", "skup", "emisja", "dyw", "nonop", "odsetki", "przed_pod", "podatek")
          if ex.get(k)}
     finans = fv.get("sector") == "Financial"
+    if ex.get("rev_bank"):
+        m["przych_zr"] = "bank" if ex["rev_bank"] == "ifrs" else "bank_usa"
     # EBIT do historii (hist.y[5] / hist.q[6]): bez linii „zysk operacyjny” — z zysku przed opodatkowaniem (ebit_zastepczy); op_ttm i reszta wskaźników bez zmian
     q_ebit, q_zr = ebit_zastepczy(q.get("op"), q.get("przed_pod"), q.get("odsetki"), q.get("rev", {}), finans, ile=24)
     rt = F.ttm(q["rev"]) if "rev" in q else []
     nt = F.ttm(q["ni"]) if "ni" in q else []
     # emitenci zagraniczni (20-F) raportują tylko rocznie: punkty roczne zamiast TTM, jeśli są świeże (<= 15 mies.)
-    ra = list(F.polacz(ex["rev"], F.roczne, True).items()) if ex.get("rev") else []
+    ra = list(F.polacz(ex["rev"], F.roczne, not ex.get("rev_bank")).items()) if ex.get("rev") else []
     if (not rt or (ra and F.D(ra[-1][0]) > F.D(rt[-1][0]) + dt.timedelta(days=200))) and len(ra) >= 2:
         rt = ra
         na = list(F.polacz(ex["ni"], F.roczne).items()) if ex.get("ni") else []
@@ -294,7 +296,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             elif ni_n <= 0:
                 m["peg_gaap"], m["peg"], m["peg_norm_uzyte"] = m["peg"], None, True
     # „Duży zwycięzca (10+ lat)” (użytkownik: duże spółki o dobrych fundamentach rosnące od 10+ lat, np. MSFT, META — PEG 1–2 to cena godziwa)
-    yrev = F.polacz(ex["rev"], F.roczne, True) if ex.get("rev") else {}
+    yrev = F.polacz(ex["rev"], F.roczne, not ex.get("rev_bank")) if ex.get("rev") else {}
     yv = list(yrev.values())[-11:]
     if len(yv) == 11 and all(v and v > 0 for v in yv):
         m["przych_lata_wzrostu_10"] = sum(yv[k + 1] > yv[k] for k in range(10))
@@ -345,7 +347,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             else:
                 break
         m["dlug_rosnie_kw"] = n_
-    yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
+    yr = {k: F.polacz(ex[k], F.roczne, k == "rev" and not ex.get("rev_bank")) for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
     # zapas także wtedy, gdy dei ma tylko stare odczyty (V, MA: kilka klas akcji, jedna wartość dei z 2010 r.) — bez tego brak historii liczby akcji

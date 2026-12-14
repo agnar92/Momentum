@@ -181,6 +181,22 @@ def recesja_2020(tickers, log=print):
     return out
 
 
+def z_poprzednikiem(facts, cik, t, log=print):
+    """Nowy CIK po reorganizacji w holding (XOM 2026) ma 1–2 lata danych: dołącz fakty poprzednika, jeśli jego przychody pokrywają się z nowymi."""
+    pc = fundamenty.poprzednik(facts, cik)
+    if not pc:
+        return facts
+    d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{pc:010d}.json")
+    if not d or "facts" not in d:
+        return facts
+    def klucz(f):
+        return {(r["end"], r["val"]) for tg in fundamenty.TAGI["rev"][1] for r in (f.get("us-gaap", {}).get(tg) or {}).get("units", {}).get("USD", [])}
+    if not klucz(facts) & klucz(d["facts"]):
+        return facts
+    log(f"SEC: {t} — dołączam dane poprzednika CIK {pc} ({d.get('entityName')})")
+    return fundamenty.scal_fakty(d["facts"], facts)
+
+
 def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
     mapa = mapa or cik_mapa()
     zad = [t for t in tickers if t in mapa]
@@ -193,8 +209,10 @@ def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.json") if cache else None
             ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
-            if ex is None or ex.get("v", 1) < 11 and ex.get("rev"):    # v11: aktywa obrotowe i należności (krok „Sprawozdania”)
+            if ex is None or ex.get("v", 1) < 12:    # v12: przychody banków i spółek energetycznych, poprzednik po reorganizacji (audyt 12.2026)
                 d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{mapa[t]:010d}.json")
+                if d and "facts" in d:
+                    d["facts"] = z_poprzednikiem(d["facts"], mapa[t], t, log)
                 ex = fundamenty.wyciag(d["facts"]) if d and "facts" in d else {"waluta": None}
                 if p:
                     json.dump(ex, open(p, "w"))
@@ -334,7 +352,7 @@ def nasdaq_lista():
 YF_SEKTORY = {"Financial Services": "Financial"}   # nazwy sektorów jak na dotychczasowych kartach, poza tym jednym
 
 
-PROFIL_POLA = ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice")
+PROFIL_POLA = ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice", "marketCap")
 
 
 def profil_yf(tickers, cache=None, log=print, watki=8, proby=3, pauza=60, pobierz=None):
@@ -428,6 +446,25 @@ def dolacz_profil(fv, info, nowe=()):
         if i.get("forwardPE") and i["forwardPE"] > 0 and i.get("currentPrice"):
             r["forwardPE"] = i["forwardPE"] * r["price"] / i["currentPrice"]   # C/Z przeliczone na cenę z listy (potem aktualizuj_ceny)
             r["fpe_data"] = dt.date.today().isoformat()
+        if i.get("marketCap") and i.get("currentPrice") and r.get("price"):
+            r["mc_yf"] = i["marketCap"] / 1e6 * r["price"] / i["currentPrice"]   # do kontroli kapitalizacji z Nasdaq (popraw_kapitalizacje)
+
+
+def popraw_kapitalizacje(fv, ex, log=print):
+    """Kapitalizacja z listy Nasdaq bywa błędna (WMB: 174 mld USD przy 1,22 mld akcji po 68,6 USD = 84 mld; audyt, grudzień 2026).
+    Gdy Nasdaq i Yahoo różnią się > 1,5×, a liczba akcji z SEC × cena zgadza się z Yahoo (± 25 %), bierzemy Yahoo.
+    Przy kilku klasach akcji (FOX, HEI, CWEN) oba źródła liczą klasy różnie, a SEC podaje jedną klasę — tam nic nie zmieniamy."""
+    n = []
+    for t, r in fv.items():
+        yf_, mc, c = r.get("mc_yf"), r.get("marketCap"), r.get("price")
+        if not (yf_ and mc and c) or 1 / 1.5 <= mc / yf_ <= 1.5:
+            continue
+        sh = [x for x in (ex.get(t) or {}).get("shares") or [] if x[1]]
+        if sh and 0.8 <= max(sh)[1] * c / 1e6 / yf_ <= 1.25:
+            n.append(f"{t} {mc / 1000:.0f} → {yf_ / 1000:.0f} mld")
+            r["marketCap"] = yf_
+    if n:
+        log(f"Kapitalizacja z Yahoo zamiast Nasdaq (zgodna z liczbą akcji z SEC): {', '.join(n)}")
 
 
 def aktualizuj_ceny(fv, px):
@@ -554,6 +591,7 @@ def main(argv=None):
     if a.cache:
         os.makedirs(a.cache, exist_ok=True)
     ex = sec_wyciagi(tickers, a.cache, mapa=mapa)
+    popraw_kapitalizacje(fv, ex)
     if sum(1 for v in ex.values() if v.get("rev")) < 0.7 * len(tickers):
         print("Za mało danych SEC — nic nie zapisuję.")
         return 1

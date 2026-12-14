@@ -183,12 +183,23 @@
      *  Przychody z 4 kolejnych kwartałów dostępne po 45 dniach od końca kwartału (bez znajomości przyszłości), liczba akcji interpolowana między końcami lat
      *  obrotowych (w dzisiejszych akcjach po splitach) i ostatnim kwartałem. Ceny skorygowane (dywidendy obniżają dawne P/S o ułamek procenta).
      *  Zwraca {d, ps, mediana3, teraz, odMediany} albo null, gdy brakuje danych. */
+    /** Mnożnik liczby akcji z raportów do akcji, w których jest notowana cena (audyt, grudzień 2026: ADR = kilka akcji zwykłych — AMX 20×, BSAC 400×;
+     *  kilka klas akcji — CME, CMCSA). Kapitalizacja ÷ cena vs ostatnia liczba akcji z raportu; w granicach 0,8–1,25 = 1 (zwykła różnica dat). */
+    function skalaAkcji(karta) {
+        const m = (karta && karta.m) || {}, h = (karta && karta.hist) || {};
+        const zRap = h.ltm && ok(h.ltm[5]) && h.ltm[5] > 0 ? h.ltm[5] : ((h.y || []).filter((r) => r && ok(r[8]) && r[8] > 0).pop() || [])[8];
+        if (!ok(m.mcap) || !ok(m.price) || m.price <= 0 || !ok(zRap)) return 1;
+        const k = m.mcap / m.price / zRap;
+        return k > 0.8 && k < 1.25 ? 1 : k;
+    }
+
     function psSeria(karta) {
         const ce = (karta && karta.ceny) || {}, h = (karta && karta.hist) || {}, d = ce.d || [], c = ce.c || [];
         const t = (x) => Date.parse(x), dni = (a, b) => (t(b) - t(a)) / 864e5;
         const q = (h.q || []).filter((r) => r && r[0] && ok(r[1])).sort((a, b) => t(a[0]) - t(b[0]));
-        const ak = (h.y || []).filter((r) => r && r[0] && ok(r[8]) && r[8] > 0).map((r) => [t(r[0]), r[8]]);
-        if (h.ltm && h.ltm[0] && ok(h.ltm[5]) && h.ltm[5] > 0) ak.push([t(h.ltm[0]), h.ltm[5]]);
+        const sk = skalaAkcji(karta);
+        const ak = (h.y || []).filter((r) => r && r[0] && ok(r[8]) && r[8] > 0).map((r) => [t(r[0]), r[8] * sk]);
+        if (h.ltm && h.ltm[0] && ok(h.ltm[5]) && h.ltm[5] > 0) ak.push([t(h.ltm[0]), h.ltm[5] * sk]);
         ak.sort((a, b) => a[0] - b[0]);
         if (d.length < 30 || q.length < 4 || !ak.length) return null;
         const ttm = [];
@@ -276,7 +287,7 @@
         return { x, n, okres, close, tenkan, kijun, chikou, a, b, odczyt };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, psOcena, PS_PROG, ichimoku };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG, ichimoku };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

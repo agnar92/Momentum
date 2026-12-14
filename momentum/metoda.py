@@ -67,6 +67,7 @@ EBIT_ZR = {   # skąd EBIT, gdy spółka nie raportuje linii „zysk operacyjny�
 }
 PRZYCH_ZR = {  # skąd przychody, gdy spółka nie raportuje linii „przychody ze sprzedaży” (użytkownik, grudzień 2026: banki „wynik odsetkowy plus prowizyjny”)
     "bank": "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji",
+    "bank_usa": "przychody banku w USA = przychody netto po kosztach odsetek (RevenuesNetOfInterestExpense) albo wynik odsetkowy netto + przychody nieodsetkowe — bez samych prowizji",
 }
 FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
 

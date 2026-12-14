@@ -674,7 +674,7 @@
     }
     function kanalHistoria(g) {
         const c = K.ceny || {}, h = K.hist || {}, q = (h.q || []).filter((x) => x && ok(x[2])), y = (h.y || []).filter((x) => x && ok(x[8]));
-        const akcjeDzis = ok(K.m.mcap) && ok(K.m.price) && K.m.price > 0 ? K.m.mcap / K.m.price : null;
+        const akcjeDzis = ok(K.m.mcap) && ok(K.m.price) && K.m.price > 0 ? K.m.mcap / K.m.price : null, skA = M.skalaAkcji(K);   // ADR / klasy akcji
         const mies = new Map();
         (c.d || []).forEach((d, i) => { if (ok(c.c[i])) mies.set(d.slice(0, 7), [d, c.c[i]]); });
         const out = [];
@@ -683,7 +683,7 @@
             if (kw.length < 4 || (Date.parse(d) - Date.parse(kw[3][0])) / 864e5 > 200) return;
             // jak domyślna prognoza: zysk netto wyższy niż EBIT (jednorazowe zyski) → EBIT po podatku
             const ni0 = kw.reduce((a, x) => a + x[2], 0), eb = kw.every((x) => ok(x[6])) ? kw.reduce((a, x) => a + x[6], 0) : null;
-            const ni = ok(eb) && ni0 > eb ? eb * (1 - (RYNEK === "GPW" ? 0.19 : 0.21)) : ni0, fy = y.filter((x) => x[0] <= d).pop(), akcje = fy ? fy[8] : akcjeDzis;
+            const ni = ok(eb) && ni0 > eb ? eb * (1 - (RYNEK === "GPW" ? 0.19 : 0.21)) : ni0, fy = y.filter((x) => x[0] <= d).pop(), akcje = fy ? fy[8] * skA : akcjeDzis;
             if (!akcje || ni <= 0) return;
             out.push({ m: d.slice(5, 7) + "." + d.slice(0, 4), c: cn, w: ni / akcje * g * 100 });
         });

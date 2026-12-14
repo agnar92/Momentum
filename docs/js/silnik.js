@@ -407,7 +407,8 @@
     }
     const EBIT_ZR = { przed_pod: "zysk przed opodatkowaniem (bank / ubezpieczyciel)",
         przed_pod_odsetki: "zysk przed opodatkowaniem + koszty odsetek (brak linii „zysk operacyjny” w raportach)" };
-    const PRZYCH_ZR = { bank: "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji" };
+    const PRZYCH_ZR = { bank: "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji",
+        bank_usa: "przychody banku w USA = przychody netto po kosztach odsetek (RevenuesNetOfInterestExpense) albo wynik odsetkowy netto + przychody nieodsetkowe — bez samych prowizji" };
     const opisCagr = (naAk, zr) => {
         const z = zr.startsWith("od_zysku:") ? `krótszy okres: ${zr.split(":")[1]} lat od pierwszego roku z zyskiem — wcześniej strata` : zr === "ttm" ? "ostatnie 4 kwartały vs 4 kwartały sprzed 5 lat" : "lata obrotowe (brak kwartałów sprzed 5 lat)";
         return naAk === null || naAk === true ? z : z + "; brak historii liczby akcji — wzrost łączny";

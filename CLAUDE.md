@@ -535,3 +535,24 @@ User: „nie widzę MA / Visa w naszych rankingach” and „za dużo kafelków 
 - `fundamenty.polacz(…, najwieksza=True)` (revenue): a tag that is systematically > 1.15× (median on common dates) the tag with the newest data is dropped — MA tagged gross revenue before rebates in RevenueFromContract… for 2018–2021 next to net revenue in Revenues, so the series mixed definitions (revenue CAGR 5 % instead of ~15 %, MA „obserwuj” instead of „spełnia”).
 - Shares for multi-class filers (V, MA: one stale dei value from 2010): `akcje_na` falls back to weighted diluted shares (`shd_zapas`) also when dei exists; `hist.ltm[5]` = `akcje_ltm()` (fresh dei, else the latest diluted share count, else None — never a years-old number). V has no share counts at all in companyfacts (only per class) → totals, as before.
 - MA and V cards were re-read from SEC locally (hist + m from `metryki`), the rest gets the fix at the next „Dane spółek” run. After the recompute MA = „spełnia” (out of the krótka lista only on liabilities ÷ equity ≥ 2, buybacks shrink equity), V = „spełnia” (falling operating margin, current ratio 0.97, overvaluation).
+
+## Audyt danych (user, Dec 2026: „sprawdź … czy nie mamy więcej takich błędów … nie możemy mieć takich błędów”)
+
+Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs SEC shares, EBIT > revenue, P/S) → fixes, all in the SEC pipeline (cache `v` 12):
+- Banks USA (`fundamenty.przychody_banku`): bank = InterestIncomeExpenseNet + NoninterestIncome / interest income tag, or RevenuesNetOfInterestExpense →
+  revenue = RevenuesNetOfInterestExpense, else NII + noninterest income (`_wynik_odsetkowy_i_nieodsetkowy`), never RevenueFromContract… alone (fees only:
+  WFC, MS, GS, TFC, FITB, RF, SYF had no / fee-only revenue); IFRS banks (ING, HSBC) `przychody_banku_ifrs` = InterestRevenueExpense + FeeAndCommission…
+  like GPW; `ex.rev_bank` → `m.przych_zr` „bank_usa” / „bank” (texts `PRZYCH_ZR` in metoda.py = silnik.js, `RAPORT.definicje`); polacz WITHOUT `najwieksza`.
+- Utilities: tag RegulatedAndUnregulatedOperatingRevenue (XEL, DTE had no revenue); REITs: OperatingLeaseLeaseIncome (CPT); `polacz(najwieksza)` main tag = newest date, tie → larger value (else CPT's tiny RevenueFromContract… dropped the rent as „another definition”).
+- New holding CIK (XOM 2025 → old CIK 34088): `spolki.z_poprzednikiem` / `fundamenty.poprzednik` + `scal_fakty` merge the predecessor's facts when the
+  own history has < 3 annual revenue years and the revenue overlaps.
+- dei share counts in thousands / × 1000 (PKG): `akcje_bez_bledow` rescales readings > 20× off the diluted count (else drops them).
+- `kwartalne`: a „3-month” value equal to the full year (AZZ) is skipped, the quarter = FY − 9M.
+- Nasdaq market cap wrong (WMB 174 instead of 86 bn): `spolki.popraw_kapitalizacje` — Nasdaq vs Yahoo (`mc_yf` from the profile) > 1.5× and SEC shares ×
+  price agree with Yahoo ± 25 % → Yahoo.
+- ADRs and multi-class shares (SEC count ≠ mcap ÷ price, ~100 stocks): JS `M.skalaAkcji(karta)` rescales historical share counts in the P/S chart and the
+  step-7 channel (per-share CAGR uses ratios, unaffected).
+Known limits (not auto-fixable): restated years (first-filing policy → FY ≠ Σ 4Q after discontinued ops, e.g. RTX 2020), reverse mergers (AHR), foreign
+filers that stopped XBRL (TSM, TM, HMC: > 550 days → no SEC data), old unadjusted splits beyond yfinance's 5 years (WRB 2018), multi-class stocks where
+Nasdaq / Yahoo / SEC count classes differently (FOX, HEI, CWEN). Audit script idea: compare every card's annual revenue with Σ 4 quarters and mcap ÷ price
+with the SEC share count after each „Dane spółek” run.

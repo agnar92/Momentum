@@ -501,3 +501,35 @@ def test_polacz_przychody_bez_innej_definicji():
     # tag będący częścią przychodów (mniejszy) nadal nie wygrywa, a większy tag tej samej definicji (różnica < 15 %) wciąż wypełnia daty
     d2 = {"Revenues": [roczny("2021-12-31", 10.0), roczny("2022-12-31", 11.0)], "SalesRevenueNet": [roczny("2020-12-31", 9.0), roczny("2021-12-31", 10.5)]}
     assert F.polacz(d2, F.roczne, True) == {"2020-12-31": 9.0, "2021-12-31": 10.5, "2022-12-31": 11.0}
+
+
+def test_przychody_banku():
+    # bank bez RevenuesNetOfInterestExpense: wynik odsetkowy netto + przychody nieodsetkowe, nie same prowizje (RevenueFromContract…)
+    def fakt(s, e, v):
+        return {"start": s, "end": e, "val": v, "filed": e[:4] + "-12-31", "form": "10-K"}
+    g = {"InterestIncomeExpenseNet": {"units": {"USD": [fakt("2024-01-01", "2024-12-31", 5.0), fakt("2025-01-01", "2025-12-31", 6.0)]}},
+         "NoninterestIncome": {"units": {"USD": [fakt("2024-01-01", "2024-12-31", 2.0), fakt("2025-01-01", "2025-12-31", 2.5)]}},
+         "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [fakt("2025-01-01", "2025-12-31", 1.5)]}}}
+    ex = F.wyciag({"us-gaap": g})
+    assert ex["rev_bank"] is True
+    assert F.polacz(ex["rev"], F.roczne, False) == {"2024-12-31": 7.0, "2025-12-31": 8.5}
+    # zwykła spółka z InterestIncomeExpenseNet (koszt odsetek) nie jest bankiem
+    assert F.przychody_banku({"InterestIncomeExpenseNet": {}, "Revenues": {}}) is None
+
+
+def test_kwartal_rowny_rokowi_i_akcje_w_tysiacach():
+    # AZZ: „kwartał” 3-mies. otagowany wartością całego roku -> kwartał z różnicy rok − 9 mies.
+    rows = [["2023-03-01", "2023-11-30", 1.17, "2024-01-09"], ["2023-03-01", "2024-02-29", 1.54, "2024-04-22"],
+            ["2023-12-01", "2024-02-29", 1.54, "2024-04-22"]]
+    assert abs(F.kwartalne(rows)["2024-02-29"] - 0.37) < 1e-9
+    # PKG: odczyty dei w tysiącach i × 1000 -> skalowane do średniej rozwodnionej
+    sh = [["2024-02-20", 89_801], ["2025-02-20", 89_213_394_000], ["2026-02-20", 89_100_000]]
+    dil = [["2023-01-01", "2023-12-31", 89_600_000, "x"], ["2024-01-01", "2024-12-31", 89_500_000, "x"], ["2025-01-01", "2025-12-31", 89_300_000, "x"]]
+    assert [round(r[1]) for r in F.akcje_bez_bledow(sh, dil)] == [89_801_000, 89_213_394, 89_100_000]
+
+
+def test_polacz_przychody_reit_najem():
+    # CPT (REIT): RevenueFromContract… to drobne usługi, przychód = najem; obie serie do tej samej daty -> główny większy
+    d = {"RevenueFromContractWithCustomerExcludingAssessedTax": [["2024-01-01", "2024-12-31", 7e6, "x"], ["2025-01-01", "2025-12-31", 13e6, "x"]],
+         "OperatingLeaseLeaseIncome": [["2024-01-01", "2024-12-31", 1.54e9, "x"], ["2025-01-01", "2025-12-31", 1.57e9, "x"]]}
+    assert F.polacz(d, F.roczne, True) == {"2024-12-31": 1.54e9, "2025-12-31": 1.57e9}

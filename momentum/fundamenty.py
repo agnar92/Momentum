@@ -11,7 +11,8 @@ def D(s):
 
 TAGI = {
     "rev": ("USD", ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "SalesRevenueNet",
-                    "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet", "SalesRevenueServicesNet"]),
+                    "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet", "SalesRevenueServicesNet",
+                    "RevenuesNetOfInterestExpense", "RegulatedAndUnregulatedOperatingRevenue", "OperatingLeaseLeaseIncome"]),
     "ni": ("USD", ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]),
     "op": ("USD", ["OperatingIncomeLoss"]),
     "da": ("USD", ["DepreciationDepletionAndAmortization", "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "DepreciationAmortizationAndAccretionNet"]),
@@ -111,8 +112,10 @@ def kwartalne(rows):
         if k not in pierwsze or f < pierwsze[k][1]:
             pierwsze[k] = (v, f)
     q = {}
+    # błąd w XBRL spółki (AZZ, 2024-02-29: wartość 3-mies. = cały rok obrotowy) — taki „kwartał” pomijamy, policzy się z różnicy rok − 9 mies.
+    rok = {e: v for (s, e), (v, _) in pierwsze.items() if 350 <= (D(e) - D(s)).days <= 380}
     for (s, e), (v, _) in pierwsze.items():
-        if 80 <= (D(e) - D(s)).days <= 120:
+        if 80 <= (D(e) - D(s)).days <= 120 and not (e in rok and v and abs(v - rok[e]) <= 1e-3 * abs(v)):
             q.setdefault(e, v)
     grupy = {}
     for (s, e), (v, _) in pierwsze.items():
@@ -176,6 +179,104 @@ def _waluta(g, tags):
     return max(licz, key=licz.get) if licz else None
 
 
+BANK_ZNAKI = ("NoninterestIncome", "InterestAndDividendIncomeOperating", "InterestIncomeOperating")
+
+
+def przychody_banku(g):
+    """Banki i pośrednicy (audyt, grudzień 2026: dla ~25 banków jako przychód szły same prowizje — RevenueFromContract…, który z definicji
+    pomija odsetki; WFC / GS / MS / TFC / FITB / RF / SYF nie miały przychodów wcale). Przychód = przychody netto po kosztach odsetek
+    (RevenuesNetOfInterestExpense), a bez tego tagu — wynik odsetkowy netto + przychody nieodsetkowe (jak dla banków GPW). Kolejność, nie maksimum:
+    przychody odsetkowe brutto i same prowizje nie są przychodem banku. None = nie bank."""
+    if not ("InterestIncomeExpenseNet" in g and any(t in g for t in BANK_ZNAKI)) and "RevenuesNetOfInterestExpense" not in g:
+        return None
+    def wiersze(t):
+        return [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get("USD", []) if "start" in x]
+    out = {}
+    if wiersze("RevenuesNetOfInterestExpense"):
+        out["RevenuesNetOfInterestExpense"] = wiersze("RevenuesNetOfInterestExpense")
+    nii, non = wiersze("InterestIncomeExpenseNet"), wiersze("NoninterestIncome")
+    if nii:
+        def pierwsze(rows):
+            d = {}
+            for s_, e, v, f in sorted(rows, key=lambda r: r[3]):
+                d.setdefault((s_, e), (v, f))
+            return d
+        a, b = pierwsze(nii), pierwsze(non)
+        out["_wynik_odsetkowy_i_nieodsetkowy"] = [[s_, e, v + (b[(s_, e)][0] if b else 0), max(f, b[(s_, e)][1]) if b else f]
+                                                  for (s_, e), (v, f) in a.items() if not b or (s_, e) in b]
+    if "InterestIncomeExpenseNet" not in g or not any(t in g for t in BANK_ZNAKI):
+        out.pop("_wynik_odsetkowy_i_nieodsetkowy", None)       # sam RevenuesNetOfInterestExpense (np. AXP, IBKR) — bez sztucznej sumy
+    if wiersze("Revenues"):
+        out["Revenues"] = wiersze("Revenues")
+    return out or None
+
+
+def akcje_bez_bledow(sh, dil=None):
+    """Liczba akcji ze strony tytułowej raportów (dei) bywa wpisana w tysiącach albo × 1000 (PKG: 93 834 w jednych latach, 89 213 394 000 w innych —
+    audyt, grudzień 2026). Odczyt różniący się > 20× od odniesienia (średnia rozwodniona z rachunku najbliższa w czasie, bez niej mediana odczytów)
+    skalujemy o 1000 / 1 000 000, jeśli to go zgadza (0,5–2×); inaczej odrzucamy."""
+    if not sh:
+        return sh
+    ref_dil = sorted((r[1], r[2]) for r in dil or [] if r[2] and r[2] > 0)
+    med = sorted(r[1] for r in sh)[len(sh) // 2]
+    out = []
+    for r in sh:
+        ref = med
+        if ref_dil:
+            bl = min(ref_dil, key=lambda x: abs((D(x[0]) - D(r[0])).days))
+            if abs((D(bl[0]) - D(r[0])).days) <= 200:
+                ref = bl[1]
+        v = r[1]
+        if 1 / 20 <= v / ref <= 20:
+            out.append(r)
+            continue
+        for k in (1e3, 1e-3, 1e6, 1e-6):
+            if 0.5 <= v * k / ref <= 2:
+                out.append([r[0], v * k] + r[2:])
+                break
+    return out
+
+
+def przychody_banku_ifrs(g, cur):
+    """Banki MSSF (ING: tag „Revenue” raz z przychodami odsetkowymi brutto, raz bez — 30,4 → 18,1 mld EUR): jak banki GPW, przychód = wynik
+    z tytułu odsetek (InterestRevenueExpense) + wynik z tytułu prowizji (FeeAndCommissionIncomeExpense). None = nie bank."""
+    if "InterestRevenueExpense" not in g or "FeeAndCommissionIncomeExpense" not in g:
+        return None
+    def pierwsze(t):
+        d = {}
+        for x in sorted((g.get(t) or {}).get("units", {}).get(cur, []), key=lambda x: x["filed"]):
+            if "start" in x:
+                d.setdefault((x["start"], x["end"]), (x["val"], x["filed"]))
+        return d
+    a, b = pierwsze("InterestRevenueExpense"), pierwsze("FeeAndCommissionIncomeExpense")
+    rows = [[s_, e, v + b[(s_, e)][0], max(f, b[(s_, e)][1])] for (s_, e), (v, f) in a.items() if (s_, e) in b]
+    return {"_wynik_odsetkowy_i_prowizyjny": rows} if rows else None
+
+
+def scal_fakty(stare, nowe):
+    """Reorganizacja w holding z nowym CIK (XOM 2026: nowy CIK ma tylko 2026 r.): fakty poprzednika + nowe, nowe złożenia na końcu."""
+    out = {}
+    for ns in set(stare) | set(nowe):
+        a, b = stare.get(ns, {}), nowe.get(ns, {})
+        out[ns] = {}
+        for t in set(a) | set(b):
+            u_a, u_b = (a.get(t) or {}).get("units", {}), (b.get(t) or {}).get("units", {})
+            out[ns][t] = {"units": {u: (u_a.get(u) or []) + (u_b.get(u) or []) for u in set(u_a) | set(u_b)}}
+    return out
+
+
+def poprzednik(facts, cik):
+    """CIK poprzednika z numerów złożeń (accn = CIK składającego): nowy CIK z krótką historią przychodów, a jego wartości złożył inny CIK."""
+    g = facts.get("us-gaap", {})
+    lata = {r["end"][:4] for t in TAGI["rev"][1] for r in (g.get(t) or {}).get("units", {}).get("USD", []) if r.get("form") == "10-K"}
+    if len(lata) >= 3:
+        return None
+    from collections import Counter
+    c = Counter(r["accn"][:10] for t in TAGI["rev"][1] for r in (g.get(t) or {}).get("units", {}).get("USD", []) if r.get("accn"))
+    inne = [int(a) for a, _ in c.most_common() if a.isdigit() and int(a) != int(cik)]
+    return inne[0] if inne else None
+
+
 def wyciag(facts):
     """companyfacts['facts'] -> {klucz: {tag: wiersze}} dla przepływów (start, end, val, filed) i stanów (end, val, filed), dług osobno, liczba akcji.
     Spółki zmieniają tagi w czasie (np. Revenues -> RevenueFromContract...), więc zapisujemy wszystkie tagi z listy i wybieramy wartość dla
@@ -196,6 +297,9 @@ def wyciag(facts):
                 d[t] = rows
         if d:
             out[k] = d
+    bank = przychody_banku(g) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)
+    if bank:
+        out["rev"], out["rev_bank"] = bank, ("ifrs" if g is not facts.get("us-gaap") else True)
     for k, tags in chwile.items():
         d = {}
         for t in tags:
@@ -211,11 +315,11 @@ def wyciag(facts):
             dl[t] = rows
     out["debt"] = dl
     sh = [[x["end"], x["val"], x["filed"]] for x in facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])]
-    out["shares"] = [r for r in sh if r[1] and r[1] > 0]
     # zapas dla spółek z kilkoma klasami akcji (META, PLTR: brak dei): średnia rozwodniona liczba akcji z rachunku zysków
     out["sh_dil"] = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get("WeightedAverageNumberOfDilutedSharesOutstanding") or {}).get("units", {}).get("shares", [])
                      if "start" in x and x["val"]]
-    out["v"] = 11
+    out["shares"] = akcje_bez_bledow([r for r in sh if r[1] and r[1] > 0], out["sh_dil"])
+    out["v"] = 12
     return out
 
 
@@ -223,7 +327,7 @@ def przelicz(ex, kurs):
     """Kwoty wyciągu × kurs (waluta -> USD, jeden bieżący kurs dla całej historii: dynamika wzrostu jak w walucie spółki)."""
     if not kurs or kurs == 1:
         return ex
-    bez = ("waluta", "waluta_zrodlo", "kurs", "shares", "sh_dil", "v")      # bez przeliczania (liczby akcji, metadane)
+    bez = ("waluta", "waluta_zrodlo", "kurs", "shares", "sh_dil", "v", "rev_bank")      # bez przeliczania (liczby akcji, metadane)
     out = {k: ex[k] for k in bez if k in ex}
     out.update(waluta="USD", waluta_zrodlo=ex.get("waluta"), kurs=kurs)
     for k, d in ex.items():
@@ -242,7 +346,8 @@ def polacz(d, fn, najwieksza=False):
     if najwieksza and len(serie) > 1:
         # inna definicja (np. MA 2018–2021: przychód brutto przed rabatami w RevenueFromContract… obok przychodu netto w Revenues) dawałaby
         # mieszany szereg i fałszywe spadki / wzrosty: tag, który na wspólnych datach jest systematycznie > 1,15× tagu z najnowszymi danymi, pomijamy
-        glowny = max((t for t in serie if serie[t]), key=lambda t: max(serie[t]), default=None)
+        # tag z najnowszą datą; przy remisie większy na tę datę (CPT: przychody z najmu 1,57 mld obok RevenueFromContract… 0,01 mld)
+        glowny = max((t for t in serie if serie[t]), key=lambda t: (max(serie[t]), serie[t][max(serie[t])] or 0), default=None)
         if glowny:
             g = serie[glowny]
             for t in list(serie):

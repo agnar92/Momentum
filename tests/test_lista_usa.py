@@ -30,3 +30,13 @@ def test_nie_akcja_wyrzuca_obligacje_zostawia_adr_i_jednostki():
     nq = {f"X{i}": dict(ticker=f"X{i}", marketCap=1_000, price=10.0) for i in range(3000)}
     nq["BIPJ"] = dict(ticker="BIPJ", nie_akcja=True, marketCap=0)
     assert set(spolki.dolacz_nasdaq(fv, nq, {}, log=lambda *_: None)) == {"A"}
+
+
+def test_popraw_kapitalizacje():
+    # WMB: Nasdaq 174 mld przy 1,22 mld akcji × 68,6 USD — Yahoo (86 mld) zgadza się z SEC, więc wygrywa; FOX (klasy) bez zmian
+    fv = {"WMB": {"marketCap": 174_000, "mc_yf": 85_800, "price": 68.6},
+          "FOX": {"marketCap": 38_300, "mc_yf": 26_700, "price": 60.0},
+          "AAPL": {"marketCap": 3_000_000, "mc_yf": 3_010_000, "price": 200.0}}
+    ex = {"WMB": {"shares": [["2025-02-01", 1.21e9], ["2026-10-30", 1.22e9]]}, "FOX": {"shares": [["2026-10-30", 2.1e8]]}}
+    spolki.popraw_kapitalizacje(fv, ex, log=lambda *_: None)
+    assert fv["WMB"]["marketCap"] == 85_800 and fv["FOX"]["marketCap"] == 38_300 and fv["AAPL"]["marketCap"] == 3_000_000
