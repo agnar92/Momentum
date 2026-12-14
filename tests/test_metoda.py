@@ -374,3 +374,22 @@ def test_szeroki_skaner_usa():
     mala = dict(zdrowa, m=dict(zdrowa["m"], mcap=3e9))
     assert M.szeroki(mala, spr, "USA")["s"] is False
     assert M.szeroki(zdrowa, spr, "GPW") == dict(s=None, kontrole=[])
+
+
+def test_spolka_finansowa_bufor_i_stabilny_zysk_zamiast_nd():
+    """Spółki finansowe nie przechodzą krótkiej listy „za darmo”: kapitał ÷ aktywa i stabilność zysku zamiast zadłużenia i płynności."""
+    lata = [dict(rok=f"{r}-12-31", kapital=k, aktywa=100.0, zysk=z) for r, k, z in
+            [(2020, 9, 10), (2021, 9, 11), (2022, 9, 12), (2023, 9, 8), (2024, 9, 9), (2025, 4, 10)]]
+    assert M._bufor_kapitalu(lata)[:2] == ("nie", 0.04)
+    assert M._bufor_kapitalu(lata[:-1])[0] == "ok"
+    lata[-1]["kapital"] = 6
+    assert M._bufor_kapitalu(lata)[0] == "czesc"
+    assert M._bufor_kapitalu([dict(rok="2025-12-31", kapital=None, aktywa=1.0)])[0] == "brak"
+    ost = lata[-5:]                                       # zysk 11, 12, 8, 9, 10 → jeden spadek o 33 %
+    st, v, _ = M._stabilny_zysk(ost)
+    assert st == "czesc" and abs(v - (8 / 12 - 1)) < 1e-12
+    ost[3]["zysk"] = 5                                    # drugi spadek > 25 %
+    assert M._stabilny_zysk(ost)[0] == "nie"
+    ost[3]["zysk"] = -1                                   # strata
+    assert M._stabilny_zysk(ost)[0] == "nie"
+    assert M._stabilny_zysk([dict(zysk=1.0), dict(zysk=1.1), dict(zysk=1.2)])[0] == "ok"

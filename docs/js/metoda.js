@@ -67,8 +67,8 @@
     const KROTKA = [
         { k: "spelnia", n: "Spełnia metodę", z: "skaner 4/4, regularny wzrost przychodów i EBIT, kurs w długim trendzie (s. 221–228)" },
         { k: "dzwignia", n: "Dźwignia operacyjna — marża operacyjna rośnie", z: "s. 222 i 242" },
-        { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265)" },
-        { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266)" },
+        { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265); spółki finansowe: kapitał własny ÷ aktywa co najmniej 5 % (nasz próg)" },
+        { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266); spółki finansowe: zysk netto bez straty i bez dwóch spadków o ponad 25 % r/r w 5 latach (nasz próg)" },
         { k: "dowozi", n: "Wyniki dowożone (nie 3–4 słabsze kwartały)", z: "„od trzech czy czterech kwartałów nasza spółka zdecydowanie nie dowozi” (s. 236, 249–250)" },
         { k: "bez_przewart", n: "Wycena nie wyprzedza wartości o lata", z: "„kosmicznie wysoka cena” — wycena o kilka lat przed wartością nawet w optymistycznym scenariuszu (s. 248, 250)" },
     ];

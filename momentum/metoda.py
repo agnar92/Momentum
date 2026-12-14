@@ -47,6 +47,9 @@ PODATEK = {"GPW": 0.19, "USA": 0.21}  # CIT do normalizacji zysku
 # Rozdział „Jak czytać raporty finansowe” (s. 255–266). Liczby tylko potwierdzają lub obalają scenariusz — nie zmieniają werdyktu.
 DLUG_KAPITAL = (1.0, 2.0)  # zobowiązania ÷ kapitał własny: < 1 bezpiecznie; ≥ 2 („dwa–trzy razy większy”) = rozwój mocno na długu
 PLYNNOSC_MIN = 1.0       # aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 = firma ma czym spłacić bieżące zobowiązania
+# spółki finansowe zamiast zadłużenia i płynności (nasze progi, nie z książki; użytkownik, grudzień 2026: wariant a — bez darmowego przejścia krótkiej listy)
+BUFOR_KAPITALU = (0.08, 0.05)  # kapitał własny ÷ aktywa: ≥ 8 % ok, ≥ 5 % częściowo, niżej „nie”
+SPADEK_ZYSKU = 0.25       # stabilny zysk: spadek zysku netto o ponad 25 % r/r; 0 spadków ok, 1 częściowo, ≥ 2 albo strata „nie”
 ROCE_MIN = 0.25          # nasz próg (użytkownik, grudzień 2026: „dodaj ROCE >= 25 do naszych kryteriów”) — punkt w „Warunki”, nie filtr
 # kolejne kontrole kroku „Sprawozdania” (użytkownik, grudzień 2026: „wszystko jakie są istotne do oceny firmy … która będzie zarabiać jeszcze przez lata
 # i rosnąć … jako punkty”); progi NASZE (książka ich nie podaje): (ok, częściowo) — „≥” dla marż i pokrycia odsetek, „≤” dla reszty
@@ -285,9 +288,11 @@ def sprawozdania(karta, rynek="USA"):
     st5 = "brak" if pl is None else ("ok" if pl > PLYNNOSC_MIN else "nie")
     # banki, ubezpieczyciele, firmy płatnicze: zobowiązania (depozyty, rezerwy) to surowiec działalności, a bilans nie dzieli się na obrotowy
     # i trwały — oba wskaźniki dla nich nic nie mówią, więc „nie dotyczy” zamiast kary (audyt, grudzień 2026)
+    n4, n5, op5 = "Zadłużenie: zobowiązania ÷ kapitał własny", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", None
     if finansowa(karta):
-        st4, op4 = "nd", "nie dotyczy spółek finansowych — zobowiązania (depozyty, rezerwy ubezpieczeniowe) to ich surowiec działalności"
-        st5 = "nd"
+        n4, n5 = "Bufor kapitałowy: kapitał własny ÷ aktywa (zamiast zadłużenia)", "Stabilny zysk netto w 5 latach (zamiast płynności)"
+        st4, dk, op4 = _bufor_kapitalu(lata)
+        st5, pl, op5 = _stabilny_zysk(ost)
 
     # 7. ROCE = zysk operacyjny ÷ (aktywa − zobowiązania krótkoterminowe); m.roce (12 m) albo ostatni rok obrotowy. Nasz próg, nie z książki
     roce, op7 = m.get("roce"), "zysk operacyjny z 12 miesięcy ÷ (aktywa − zobowiązania krótkoterminowe)"
@@ -396,9 +401,8 @@ def sprawozdania(karta, rynek="USA"):
         _chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
         _chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], f"ujemne CFO w {ujemne} z {len(ost)} lat" if ujemne else None),
         _chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf[-1] if fcf else None, op3),
-        _chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, "ujemny kapitał własny" if ujemny_kap and st4 != "nd" else op4),
-        _chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl,
-             "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" if st5 == "nd" else None),
+        _chk("dlug_kapital", n4, st4, dk, "ujemny kapitał własny" if ujemny_kap else op4),
+        _chk("plynnosc", n5, st5, pl, op5),
         _chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
         _chk("roce", "ROCE co najmniej 25% (zwrot z zaangażowanego kapitału)", st7, roce, op7),
         _chk("zysk_lata", "Zysk netto dodatni w każdym z ostatnich 5 lat", st8, v8, None),
@@ -415,6 +419,32 @@ def sprawozdania(karta, rynek="USA"):
              "tylko spółki USA spoza sektora finansowego (wskaźnik skalibrowany na ich danych)" if st18 == "nd" else op18),
     ]
     return dict(lata=lata, rzis=rzis, kontrole=kontrole, uwagi=sum(c["s"] == "nie" for c in kontrole))
+
+
+def _bufor_kapitalu(lata):
+    """Spółka finansowa: kapitał własny ÷ aktywa ostatniego roku z bilansem (zobowiązania banku i ubezpieczyciela to depozyty i rezerwy,
+    więc zamiast zobowiązań ÷ kapitał liczymy, jaką część aktywów pokrywa własny kapitał). → (status, wartość, opis)."""
+    x = next((r for r in reversed(lata) if r["kapital"] is not None and r["aktywa"]), None)
+    if x is None:
+        return "brak", None, None
+    v = x["kapital"] / x["aktywa"]
+    st = "ok" if v >= BUFOR_KAPITALU[0] else "czesc" if v >= BUFOR_KAPITALU[1] else "nie"
+    return st, v, (f"spółka finansowa — kapitał własny ÷ aktywa {x['rok'][:4]}; ≥ 8 % ok, 5–8 % częściowo (nasze progi); "
+                   "niski wskaźnik bywa strukturalny (środki klientów, aktywa rachunków wydzielonych w bilansie) — sprawdź w raporcie")
+
+
+def _stabilny_zysk(ost):
+    """Spółka finansowa: zysk netto bez strat i bez spadków > 25 % r/r w oknie 5 lat (odporność zamiast płynności bieżącej). → (status, najgorsza zmiana r/r, opis)."""
+    z = [r["zysk"] for r in ost if r["zysk"] is not None]
+    if len(z) < 3:
+        return "brak", None, None
+    zm = [b / a - 1 for a, b in zip(z, z[1:]) if a > 0]
+    najg = min(zm) if zm else None
+    spadki = sum(1 for v in zm if v < -SPADEK_ZYSKU)
+    st = "nie" if min(z) <= 0 or spadki >= 2 else "czesc" if spadki == 1 else "ok"
+    op = ("strata netto w oknie 5 lat" if min(z) <= 0 else f"spadki zysku netto o ponad 25 % r/r: {spadki} z {len(zm)}") + \
+        " · spółka finansowa — zamiast płynności bieżącej (bilans bez podziału na obrotowy i trwały); nasz próg"
+    return st, najg, op
 
 
 def _dlug_na(hist, data, fin_lata):

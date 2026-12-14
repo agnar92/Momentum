@@ -444,8 +444,13 @@ User agreed to points 1–4 of the audit („AI odpowiada na pytania, nie dostar
   stocks (forward P/E → `fpe`; sector / name only for new stocks or missing sector). No `eps_next5` / `fv_data` any more: default growth = historical
   min(revenue, EBIT per-share CAGR) on both markets (`domyslna_prognoza` = SILNIK), profit = NI TTM (forward P/E dropped, see below); the user's value or the
   AI forecast (`prognoza_zysku`) wins. Other Finviz ratios in `ocena.metryki` are simply None now.
-- Financial sector (`metoda.finansowa`: „Financial” USA / „Financial Services” GPW): sprawozdania checks `dlug_kapital` and `plynnosc` = status
-  „nd” (STATUS.nd „Nie dotyczy”, no point and out of the maximum in `M.punkty`, never „nie”).
+- Financial sector (`metoda.finansowa`: „Financial” USA / „Financial Services” GPW): sprawozdania checks `dlug_kapital` and `plynnosc` keep their keys
+  (fz[3] / fz[4], so the krótka lista filters `dlug` / `plynnosc` apply) but are SUBSTITUTES (user, Dec 2026, variant a — „nd” let 76 % of financial
+  „spełnia” stocks onto the krótka lista vs 24 % of the rest): `_bufor_kapitalu` = equity ÷ assets of the last FY (`BUFOR_KAPITALU` ≥ 8 % ok, ≥ 5 %
+  czesc, else nie) and `_stabilny_zysk` = net income over the 5-year window (loss or ≥ 2 drops > `SPADEK_ZYSKU` 25 % y/y = nie, 1 drop czesc) — our
+  thresholds, = SILNIK `buforKapitalu` / `stabilnyZysk`; card shows % / worst year (analiza.js matches the names „Bufor…” / „Stabilny…”). Recompute
+  2026-12: krótka lista 40 → 38 (AMP, IBKR out on equity ÷ assets 3.4 / 2.6 % — structural: separate-account / customer assets), 14 financials left.
+  Other financial „nd” checks (ROCE, FCF, receivables, interest, net debt, short debt) stay „nd” = no point and out of the maximum in `M.punkty`.
 - Momentum „co widzi rynek”: ONE prompt = the top-10 list prompt (`AI.promptLista`) in Analiza; the card and the Analiza detail no longer have their
   own kurs prompt (card links to `przeglad.html#prz-mom-usa|gpw`, which scrolls there); stored kurs answers are still shown.
 - Rekomendacja dla potwierdzonych: rules without AI first (`AI.rekomendacjaProsta`: sell signal / ⚠ trwałe / drogo → pomiń; valuation ≥ „raczej drogo”

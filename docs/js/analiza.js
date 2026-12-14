@@ -248,8 +248,10 @@
              <details class="zasada" style="margin-top:12px"><summary><b>📖 Przy FCF zadaj sobie dwa pytania</b></summary><div><b>„Czy firma generuje coraz więcej gotówki dzięki swojej działalności?”</b> oraz <b>„Czy poziom inwestycji wystarcza, aby utrzymać konkurencyjność i rozwijać się w przyszłości?”</b> Liczy się nie samo tempo wzrostu FCF, ale skąd się bierze.</div></details>
              ${c6 ? check(c6, wypl(c6), (c6.o ? esc(c6.o) + " · " : "") + "suma skupu akcji i dywidend z 5 lat porównana z sumą FCF z tych lat; gdy wypłaty przewyższają FCF, a dług w tym czasie urósł, skup jest częściowo na kredyt — działa tylko przy tanim długu") : ""}
              <h3 style="margin-top:16px">Bilans — czy firma jest stabilna finansowo?</h3>${bilans}
-             ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
-             ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
+             ${/^Bufor/.test(c4.n) ? check(c4, ok(c4.v) ? pct(c4.v, 1, false) : "–", esc(c4.o || "") + " · im więcej własnego kapitału na każdą złotówkę aktywów, tym większe straty firma przetrwa")
+                : check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
+             ${/^Stabilny/.test(c5.n) ? check(c5, ok(c5.v) ? `najgorszy rok ${pct(c5.v, 0)}` : "–", esc(c5.o || ""))
+                : check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
              ${marzeHTML(L, et)}
              ${dalszeKontrole(C)}
