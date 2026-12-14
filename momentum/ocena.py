@@ -348,6 +348,8 @@ def metryki(ex, fv, dzis=None, splity=()):
     yr = {k: F.polacz(ex[k], F.roczne, k == "rev") for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
+    # zapas także wtedy, gdy dei ma tylko stare odczyty (V, MA: kilka klas akcji, jedna wartość dei z 2010 r.) — bez tego brak historii liczby akcji
+    shd_zapas = shd or (F.roczne(ex["sh_dil"]) if ex.get("sh_dil") else {})
     # lata i kwartały decydują osobno: każda seria ma jedno źródło (wzrost z 4 kwartałów i regularność z lat są porównywalne wewnątrz siebie)
     y_ebit, y_zr = ebit_zastepczy(yr.get("op"), yr.get("przed_pod"), yr.get("odsetki"), yr.get("rev", {}), finans)
     if y_zr or q_zr:
@@ -356,8 +358,8 @@ def metryki(ex, fv, dzis=None, splity=()):
     def akcje_na(e):
         """Liczba akcji na koniec roku obrotowego, w dzisiejszych akcjach (po splitach)."""
         z = [(d, v) for d, v in sh.items() if abs((F.D(d) - F.D(e)).days) <= 120] if sh else []
-        if not z and shd:
-            z = [(d, v) for d, v in shd.items() if abs((F.D(d) - F.D(e)).days) <= 45]
+        if not z and shd_zapas:
+            z = [(d, v) for d, v in shd_zapas.items() if abs((F.D(d) - F.D(e)).days) <= 45]
         if not z:
             return None
         d0, v0 = min(z, key=lambda x: abs((F.D(x[0]) - F.D(e)).days))
@@ -567,8 +569,22 @@ def metryki(ex, fv, dzis=None, splity=()):
     sk12, dv12 = ost12("skup"), ost12("dyw") if "dyw" in q else None
     if dv12 is None and yr.get("dyw") and rt and abs((F.D(list(yr["dyw"])[-1]) - F.D(rt[-1][0])).days) <= 200:
         dv12 = list(yr["dyw"].values())[-1]
+    def akcje_ltm():
+        """Liczba akcji na koniec ostatnich 12 mies.: dei, gdy świeży; inaczej (V, MA: jeden odczyt dei z 2010 r.) ostatnia średnia rozwodniona z rachunku."""
+        e = rt[-1][0] if rt else None
+        if sh and (not e or abs((F.D(list(sh)[-1]) - F.D(e)).days) <= 200):
+            return akcje_na(list(sh)[-1])
+        z = [r for r in ex.get("sh_dil") or [] if e and abs((F.D(r[1]) - F.D(e)).days) <= 120]
+        if not z:
+            return None     # dei sprzed lat (V: 2010, akcje tylko w podziale na klasy) — lepiej brak niż liczba sprzed lat
+        r0 = max(z, key=lambda r: (r[1], r[3]))
+        v0 = r0[2]
+        for d, ratio in splity or ():
+            if F.D(d) > F.D(r0[1]) and ratio > 0:
+                v0 *= ratio
+        return v0
     hist["ltm"] = [rt[-1][0] if rt else None, _r(m.get("rev_ttm"), 0), _r(m.get("op_ttm"), 0), _r(abs(sk12) if sk12 is not None else None, 0),
-                   _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_na(list(sh)[-1]) if sh else None, 0)]
+                   _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_ltm(), 0)]
     m["wiarygodnosc"] = W.ocena(m)
     m["business_quality"] = BQ.ocena(m, hist)
     return m, hist

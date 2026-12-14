@@ -489,3 +489,15 @@ def test_ebit_zastepczy():
     del przed2["2023-12-31"]
     s, z = O.ebit_zastepczy(op2, przed2, ods, rev, False)
     assert z is None and s == op2
+
+
+def test_polacz_przychody_bez_innej_definicji():
+    # MA: Revenues = przychód netto (do dziś), RevenueFromContract… 2019–2021 = brutto przed rabatami — nie może wejść do szeregu
+    def roczny(e, v):
+        return (e[:4] + "-01-01", e, v, e[:4] + "-02-15")
+    d = {"Revenues": [roczny("2019-12-31", 16.9), roczny("2020-12-31", 15.3), roczny("2021-12-31", 18.9), roczny("2022-12-31", 22.2)],
+         "RevenueFromContractWithCustomerExcludingAssessedTax": [roczny("2019-12-31", 25.0), roczny("2020-12-31", 23.6), roczny("2021-12-31", 29.8)]}
+    assert F.polacz(d, F.roczne, True) == {"2019-12-31": 16.9, "2020-12-31": 15.3, "2021-12-31": 18.9, "2022-12-31": 22.2}
+    # tag będący częścią przychodów (mniejszy) nadal nie wygrywa, a większy tag tej samej definicji (różnica < 15 %) wciąż wypełnia daty
+    d2 = {"Revenues": [roczny("2021-12-31", 10.0), roczny("2022-12-31", 11.0)], "SalesRevenueNet": [roczny("2020-12-31", 9.0), roczny("2021-12-31", 10.5)]}
+    assert F.polacz(d2, F.roczne, True) == {"2020-12-31": 9.0, "2021-12-31": 10.5, "2022-12-31": 11.0}

@@ -25,18 +25,15 @@
     </div>
   </div>
   <details class="filtry" id="filtry" open>
-    <summary><b>Filtry: warunki skanera i kafelki etapów</b> <span class="mut male" id="filtr-akt"></span></summary>
+    <summary><b>Filtry: progi skanera i etapy metody</b> <span class="mut male" id="filtr-akt"></span></summary>
     <div class="warunki" id="warunki"></div>
     <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
-    <div id="blok-szeroki" hidden>
-      <h3 style="margin:14px 0 0">Skaner wzrostowy USA (rynek szeroki) — warunki skanera wzrostowego autora, krok po kroku</h3>
-      <p class="mut male" style="max-width:100%;margin:4px 0 0">Skaner z książki (MyFund) był zrobiony pod GPW; dla USA bazą jest skaner, którego autor używa na rynku szerokim: kapitalizacja ≥ 5 mld USD, dług ÷ aktywa ≤ 50 %, CFO ÷ dług ≥ 0,1 na kwartał (u nas ≥ 0,4 z 12 miesięcy), pokrycie odsetek &gt; 2, płynność bieżąca &gt; 1, prawdopodobieństwo bankructwa (Ohlson) &lt; 10 %, mediana wzrostu przychodów i EPS z 5 lat ≥ 8 %. Prognozy analityków (EPS 2 l ≥ 7 %, przychody 2 l ≥ 5 %, EPS 5 l ≥ 7 %) wpisuje AI — filtr „📈 Prognozy AI”. Spółki finansowe mają „nie dotyczy” przy długu, płynności i odsetkach; brak danych nie przechodzi. Trzy ostatnie kafelki pokazują relację do „Spełnia metodę”: skaner częściowo się pokrywa, częściowo rozszerza (spółki, których metoda z książki nie uznaje) i częściowo zawęża (spółki spełniające metodę, które odpadają np. na CFO ÷ dług, płynności, kapitalizacji). Informacyjnie, bez gwarancji.</p>
-      <div class="lejek" id="lejek3" aria-label="Skaner wzrostowy USA"></div>
-    </div>
-    <div class="lejek" id="lejek" aria-label="Ile spółek przechodzi kolejne warunki"></div>
-    <h3 style="margin:18px 0 0">Krótka lista — wszystkie mierzalne wytyczne z książki, krok po kroku</h3>
-    <p class="mut male" style="max-width:100%;margin:4px 0 0">Od „spełnia metodę” (skaner, regularny wzrost przychodów i EBIT, trend kursu, s. 221–228) każdy kafelek odsiewa kolejną wytyczną, którą da się policzyć z raportów: rosnąca marża operacyjna (dźwignia, s. 222), zobowiązania poniżej 2× kapitału własnego (s. 265), płynność bieżąca powyżej 1 (s. 266), wyniki dowożone — nie 3–4 słabsze kwartały (s. 236, 250) — i wycena, która nie wyprzedza wartości o lata nawet w optymistycznym scenariuszu (s. 248, 250). Wycena „raczej drogo” nie odsiewa — „za jakość trzeba płacić” (s. 223); decyduje o kolejności. CFO poniżej zysku i ujemny FCF też nie odsiewają („nie musi to od razu oznaczać problemów, ale warto sprawdzić”, s. 262) — to flagi, które AI wyjaśnia w analizie. Przychody rok po roku 5 z 5 („najlepiej”, s. 221) dają punkt w rankingu. Pytań o biznes (rynek, fosa, zarząd, ekspansja, ryzyka) nie da się policzyć — to analiza miękka z AI na karcie (kroki 5–6), do Twojego zatwierdzenia. Za dużo spółek? Podnieś progi skanera wyżej.</p>
-    <div class="lejek" id="lejek2" aria-label="Od spełniających metodę do krótkiej listy"></div>
+    <div class="lejek" id="lejek" aria-label="Etapy metody"></div>
+    <details class="przyp"><summary>ⓘ Co oznaczają kafelki</summary><div>
+      <p><b>Skaner 4 z 4 → regularny wzrost → spełnia metodę</b> — kroki 1–3 z książki (s. 221–228). <b>Krótka lista</b> dokłada wszystkie mierzalne wytyczne: rosnąca marża operacyjna (s. 222), zobowiązania poniżej 2× kapitału (s. 265), płynność powyżej 1 (s. 266), wyniki dowożone (s. 236, 250), wycena, która nie wyprzedza wartości o lata (s. 248). Wycena „raczej drogo” nie odsiewa — „za jakość trzeba płacić”; CFO poniżej zysku i ujemny FCF to flagi dla AI. Co dokładnie odpada przy danej spółce, pokazuje ramka „Krótka lista” na karcie.</p>
+      <p><b>Spełnia metodę + Smith</b> (USA) — spełnia metodę i dodatkowo ROCE ≥ 25 % w każdym z 5 lat, przychody rosną 5 lat z rzędu, gotówka z działalności ≥ zysk operacyjny po podatku; w naszych badaniach to połączenie najczęściej podwajało wartość w 5 lat (81 %; bez przewagi portfela nad S&amp;P 500). <b>Skaner wzrostowy (autor)</b> — warunki, których autor używa dziś na rynku USA (kapitalizacja ≥ 5 mld USD, dług ÷ aktywa ≤ 50 %, CFO ÷ dług ≥ 0,4 z 12 mies., pokrycie odsetek &gt; 2, płynność &gt; 1, Ohlson &lt; 10 %, mediana wzrostu przychodów i EPS z 5 lat ≥ 8 %).</p>
+      <p>Pytań o biznes (rynek, fosa, zarząd, ryzyka) nie da się policzyć — to analiza miękka z AI na karcie, do Twojego zatwierdzenia. Za dużo spółek? Podnieś progi skanera wyżej.</p>
+    </div></details>
     <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
   </details>
   <details id="prog" class="porow">

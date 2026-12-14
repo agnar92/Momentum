@@ -238,9 +238,20 @@ def polacz(d, fn, najwieksza=False):
     `najwieksza` = największa wartość spośród tagów (przychody: inne tagi bywają częścią przychodów, np. segment). Przyjmuje też samą listę wierszy."""
     if isinstance(d, list):
         return fn(d)
+    serie = {t: fn(rows) for t, rows in d.items()}
+    if najwieksza and len(serie) > 1:
+        # inna definicja (np. MA 2018–2021: przychód brutto przed rabatami w RevenueFromContract… obok przychodu netto w Revenues) dawałaby
+        # mieszany szereg i fałszywe spadki / wzrosty: tag, który na wspólnych datach jest systematycznie > 1,15× tagu z najnowszymi danymi, pomijamy
+        glowny = max((t for t in serie if serie[t]), key=lambda t: max(serie[t]), default=None)
+        if glowny:
+            g = serie[glowny]
+            for t in list(serie):
+                ilorazy = sorted(serie[t][e] / g[e] for e in serie[t] if e in g and g[e] and serie[t][e] is not None and g[e] > 0)
+                if t != glowny and ilorazy and ilorazy[len(ilorazy) // 2] > 1.15:
+                    del serie[t]
     out = {}
-    for rows in d.values():
-        for e, v in fn(rows).items():
+    for ser in serie.values():
+        for e, v in ser.items():
             if e not in out or (najwieksza and v is not None and v > out[e]):
                 out[e] = v
     return dict(sorted(out.items()))
