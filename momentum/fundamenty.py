@@ -182,7 +182,7 @@ def _waluta(g, tags):
 BANK_ZNAKI = ("NoninterestIncome", "InterestAndDividendIncomeOperating", "InterestIncomeOperating")
 
 
-def przychody_banku(g):
+def przychody_banku(g, cur="USD"):
     """Banki i pośrednicy (audyt, grudzień 2026: dla ~25 banków jako przychód szły same prowizje — RevenueFromContract…, który z definicji
     pomija odsetki; WFC / GS / MS / TFC / FITB / RF / SYF nie miały przychodów wcale). Przychód = przychody netto po kosztach odsetek
     (RevenuesNetOfInterestExpense), a bez tego tagu — wynik odsetkowy netto + przychody nieodsetkowe (jak dla banków GPW). Kolejność, nie maksimum:
@@ -190,7 +190,7 @@ def przychody_banku(g):
     if not ("InterestIncomeExpenseNet" in g and any(t in g for t in BANK_ZNAKI)) and "RevenuesNetOfInterestExpense" not in g:
         return None
     def wiersze(t):
-        return [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get("USD", []) if "start" in x]
+        return [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get(cur, []) if "start" in x]
     out = {}
     if wiersze("RevenuesNetOfInterestExpense"):
         out["RevenuesNetOfInterestExpense"] = wiersze("RevenuesNetOfInterestExpense")
@@ -209,6 +209,19 @@ def przychody_banku(g):
     if wiersze("Revenues"):
         out["Revenues"] = wiersze("Revenues")
     return out or None
+
+
+def wyglada_na_bank(bank, rev):
+    """Kontrola rozpoznania banku: spółki niefinansowe też raportują wynik odsetkowy (YUMC, CLH, KNTK, SSD — odsetki od gotówki i długu, audyt
+    grudzień 2026). Bank, gdy jego przychód (wynik odsetkowy + nieodsetkowy / przychody netto po odsetkach) w ostatnim roku jest ≥ 30 % największego
+    zwykłego tagu przychodów z tego samego roku (u banków zwykłe tagi to prowizje albo przychody brutto, u YUMC 0,09 wobec 11,8 mld)."""
+    b = polacz({t: r for t, r in bank.items() if t != "Revenues"}, roczne)
+    if not b:
+        return False
+    e = max(b)
+    zwykle = [roczne(r).get(e) for r in rev.values()]
+    zwykle = [v for v in zwykle if v]
+    return b[e] > 0 and (not zwykle or b[e] >= 0.3 * max(zwykle))
 
 
 def akcje_bez_bledow(sh, dil=None):
@@ -297,7 +310,9 @@ def wyciag(facts):
                 d[t] = rows
         if d:
             out[k] = d
-    bank = przychody_banku(g) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)
+    bank = przychody_banku(g, cur) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)
+    if bank and not wyglada_na_bank(bank, out.get("rev") or {}):
+        bank = None
     if bank:
         out["rev"], out["rev_bank"] = bank, ("ifrs" if g is not facts.get("us-gaap") else True)
     for k, tags in chwile.items():
@@ -351,7 +366,9 @@ def polacz(d, fn, najwieksza=False):
         if glowny:
             g = serie[glowny]
             for t in list(serie):
-                ilorazy = sorted(serie[t][e] / g[e] for e in serie[t] if e in g and g[e] and serie[t][e] is not None and g[e] > 0)
+                # 3 ostatnie wspólne daty: stary tag głównej serii bywa częścią przychodów (IHG 2015–2017: same opłaty 1,8 mld obok 3,9 mld)
+                wsp = sorted(e for e in serie[t] if e in g and g[e] and serie[t][e] is not None and g[e] > 0)[-3:]
+                ilorazy = sorted(serie[t][e] / g[e] for e in wsp)
                 if t != glowny and ilorazy and ilorazy[len(ilorazy) // 2] > 1.15:
                     del serie[t]
     out = {}

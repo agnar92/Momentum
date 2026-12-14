@@ -543,6 +543,11 @@ Systematic check of all cards (FY vs 4 quarters, jumps, shares, mcap ÷ price vs
   revenue = RevenuesNetOfInterestExpense, else NII + noninterest income (`_wynik_odsetkowy_i_nieodsetkowy`), never RevenueFromContract… alone (fees only:
   WFC, MS, GS, TFC, FITB, RF, SYF had no / fee-only revenue); IFRS banks (ING, HSBC) `przychody_banku_ifrs` = InterestRevenueExpense + FeeAndCommission…
   like GPW; `ex.rev_bank` → `m.przych_zr` „bank_usa” / „bank” (texts `PRZYCH_ZR` in metoda.py = silnik.js, `RAPORT.definicje`); polacz WITHOUT `najwieksza`.
+- Bank detection guard `fundamenty.wyglada_na_bank`: bank revenue of the last FY must be ≥ 30 % of the largest ordinary revenue tag (YUMC, CLH, KNTK,
+  SSD report interest income too — they got 0.09 bn instead of 11.8 bn in the first pass); bank tags read in the reporting currency (NMR JPY).
+- `polacz(najwieksza)` compares tags only on the LAST 3 common dates (IHG's old „Revenue” tag 2015–2017 = fees only dropped the full tag).
+- Shares: dei vs diluted median > 1.5× apart → all years from diluted (`m.akcje_zr` „rozwodnione”); `akcje_ltm` from diluted > 1.5× off the last FY
+  → the FY value (RRR: quarterly diluted swings between class A only 59 M and A + B 103 M).
 - Utilities: tag RegulatedAndUnregulatedOperatingRevenue (XEL, DTE had no revenue); REITs: OperatingLeaseLeaseIncome (CPT); `polacz(najwieksza)` main tag = newest date, tie → larger value (else CPT's tiny RevenueFromContract… dropped the rent as „another definition”).
 - New holding CIK (XOM 2025 → old CIK 34088): `spolki.z_poprzednikiem` / `fundamenty.poprzednik` + `scal_fakty` merge the predecessor's facts when the
   own history has < 3 annual revenue years and the revenue overlaps.

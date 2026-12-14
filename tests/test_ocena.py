@@ -533,3 +533,19 @@ def test_polacz_przychody_reit_najem():
     d = {"RevenueFromContractWithCustomerExcludingAssessedTax": [["2024-01-01", "2024-12-31", 7e6, "x"], ["2025-01-01", "2025-12-31", 13e6, "x"]],
          "OperatingLeaseLeaseIncome": [["2024-01-01", "2024-12-31", 1.54e9, "x"], ["2025-01-01", "2025-12-31", 1.57e9, "x"]]}
     assert F.polacz(d, F.roczne, True) == {"2024-12-31": 1.54e9, "2025-12-31": 1.57e9}
+
+
+def test_wyglada_na_bank_i_ostatnie_wspolne_lata():
+    # YUMC: wynik odsetkowy od gotówki (0,09 mld) przy przychodach 11,8 mld — to nie bank
+    def r(v):
+        return [["2025-01-01", "2025-12-31", v, "x"]]
+    assert not F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(0.09e9)}, {"Revenues": r(11.8e9)})
+    assert F.wyglada_na_bank({"_wynik_odsetkowy_i_nieodsetkowy": r(83.7e9)}, {"RevenueFromContractWithCustomerExcludingAssessedTax": r(30e9)})
+    # IHG: stary tag „Revenue” 2015–2017 = same opłaty; w ostatnich wspólnych latach tagi zgodne -> pełny tag zostaje
+    def roczny(e, v):
+        return [e[:4] + "-01-01", e, v, e[:4] + "-02-15"]
+    d = {"Revenue": [roczny("2016-12-31", 1.72e9), roczny("2017-12-31", 1.78e9), roczny("2023-12-31", 4.62e9), roczny("2024-12-31", 4.92e9),
+                     roczny("2025-12-31", 5.19e9)],
+         "RevenueFromContractsWithCustomers": [roczny("2016-12-31", 3.91e9), roczny("2017-12-31", 4.08e9), roczny("2020-12-31", 2.39e9),
+                                               roczny("2023-12-31", 4.62e9), roczny("2024-12-31", 4.92e9)]}
+    assert F.polacz(d, F.roczne, True)["2020-12-31"] == 2.39e9

@@ -357,9 +357,18 @@ def metryki(ex, fv, dzis=None, splity=()):
     if y_zr or q_zr:
         m["ebit_zr"] = y_zr or q_zr
 
+    # kilka klas akcji (RRR: dei = sama klasa A 59–70 mln, rozwodniona z rachunku = klasy A + B 103–117 mln; audyt, grudzień 2026): gdy dei
+    # systematycznie różni się od średniej rozwodnionej > 1,5×, wszystkie lata i ostatnie 12 mies. biorą średnią rozwodnioną — jedno źródło,
+    # inaczej wzrost na akcję porównywałby klasę A dziś z klasami A + B sprzed 5 lat
+    ilorazy_kl = sorted(v / shd_zapas[min(shd_zapas, key=lambda x: abs((F.D(x) - F.D(d)).days))] for d, v in (sh or {}).items()
+                        if shd_zapas and min(abs((F.D(x) - F.D(d)).days) for x in shd_zapas) <= 120)
+    sh_y = {} if ilorazy_kl and not 1 / 1.5 <= ilorazy_kl[len(ilorazy_kl) // 2] <= 1.5 else sh
+    if not sh_y and sh:
+        m["akcje_zr"] = "rozwodnione"
+
     def akcje_na(e):
         """Liczba akcji na koniec roku obrotowego, w dzisiejszych akcjach (po splitach)."""
-        z = [(d, v) for d, v in sh.items() if abs((F.D(d) - F.D(e)).days) <= 120] if sh else []
+        z = [(d, v) for d, v in sh_y.items() if abs((F.D(d) - F.D(e)).days) <= 120] if sh_y else []
         if not z and shd_zapas:
             z = [(d, v) for d, v in shd_zapas.items() if abs((F.D(d) - F.D(e)).days) <= 45]
         if not z:
@@ -574,8 +583,8 @@ def metryki(ex, fv, dzis=None, splity=()):
     def akcje_ltm():
         """Liczba akcji na koniec ostatnich 12 mies.: dei, gdy świeży; inaczej (V, MA: jeden odczyt dei z 2010 r.) ostatnia średnia rozwodniona z rachunku."""
         e = rt[-1][0] if rt else None
-        if sh and (not e or abs((F.D(list(sh)[-1]) - F.D(e)).days) <= 200):
-            return akcje_na(list(sh)[-1])
+        if sh_y and (not e or abs((F.D(list(sh_y)[-1]) - F.D(e)).days) <= 200):
+            return akcje_na(list(sh_y)[-1])
         z = [r for r in ex.get("sh_dil") or [] if e and abs((F.D(r[1]) - F.D(e)).days) <= 120]
         if not z:
             return None     # dei sprzed lat (V: 2010, akcje tylko w podziale na klasy) — lepiej brak niż liczba sprzed lat
@@ -584,6 +593,10 @@ def metryki(ex, fv, dzis=None, splity=()):
         for d, ratio in splity or ():
             if F.D(d) > F.D(r0[1]) and ratio > 0:
                 v0 *= ratio
+        # RRR: średnia rozwodniona kwartału raz z klasą B, raz bez (59 vs 103 mln) — różnica > 1,5× wobec ostatniego roku obrotowego = wartość z roku
+        ost = [r[8] for r in hist.get("y") or [] if len(r) > 8 and r[8] and e and 0 <= (F.D(e) - F.D(r[0])).days <= 400]
+        if ost and not 1 / 1.5 <= v0 / ost[-1] <= 1.5:
+            return ost[-1]
         return v0
     hist["ltm"] = [rt[-1][0] if rt else None, _r(m.get("rev_ttm"), 0), _r(m.get("op_ttm"), 0), _r(abs(sk12) if sk12 is not None else None, 0),
                    _r(abs(dv12) if dv12 is not None else None, 0), _r(akcje_ltm(), 0)]
