@@ -597,3 +597,13 @@ def test_akcje_ltm_mediana_lat():
           "sh_dil": [fy(r, 103e6) for r in lata if r < 2025] + [fy(2025, 59e6), ["2026-07-01", "2026-09-30", 59e6, "2026-11-01"]]}
     _, h = O.metryki(ex, {}, dzis=dt.date(2026, 12, 1))
     assert abs(h["ltm"][5] - 103e6) < 1e3
+
+
+def test_biznesradar_bez_dat_z_przyszlosci():
+    # PKO: nagłówki kwartałów 2026 dały 2028-03-31…; rok z opisu „2026/Q1”, kolumna O4K -> koniec ostatniego kwartału
+    import datetime as dt
+    import gpw
+    d = dt.date(2026, 12, 14)
+    assert gpw._bez_przyszlosci("2028-03-31", "2026/Q1 (mar 28)", d) == "2026-03-31"
+    assert gpw._bez_przyszlosci("2026-09-30", "2026/Q3 (wrz 26)", d) == "2026-09-30"
+    assert gpw._bez_przyszlosci("2028-01-31", "2025 (sty 28)", d) is None
