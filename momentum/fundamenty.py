@@ -231,14 +231,32 @@ def wyglada_na_bank(bank, rev, nieodsetkowe=False):
     return b[e] > 0 and (not zwykle or b[e] >= 0.3 * max(zwykle))
 
 
+AKCJE_ZAKRES = (1e6, 1e12)     # wiarygodna liczba akcji (LTM ~6·10¹¹ akcji zwykłych; Seaboard ~1 mln pasuje przy skalowaniu z k = 1)
+
+
+def _wiarygodna(v):
+    return v and AKCJE_ZAKRES[0] <= v <= AKCJE_ZAKRES[1]
+
+
+def _skaluj_do(v, ref):
+    """v przeskalowane o 1000 / 1 000 000, żeby zgadzało się z ref (0,5–2×); None, gdy się nie da."""
+    for k in (1, 1e3, 1e-3, 1e6, 1e-6):
+        if 0.5 <= v * k / ref <= 2:
+            return v * k
+    return None
+
+
 def akcje_bez_bledow(sh, dil=None):
     """Liczba akcji ze strony tytułowej raportów (dei) bywa wpisana w tysiącach albo × 1000 (PKG: 93 834 w jednych latach, 89 213 394 000 w innych —
-    audyt, grudzień 2026). Odczyt różniący się > 20× od odniesienia (średnia rozwodniona z rachunku najbliższa w czasie, bez niej mediana odczytów)
-    skalujemy o 1000 / 1 000 000, jeśli to go zgadza (0,5–2×); inaczej odrzucamy."""
+    audyt, grudzień 2026). Odczyt różniący się > 20× od odniesienia skalujemy o 1000 / 1 000 000, jeśli to go zgadza (0,5–2×); inaczej odrzucamy.
+    Odniesienie = średnia rozwodniona z rachunku najbliższa w czasie, ale tylko wiarygodna (1 mln – 1 bln): MCD, CAMT, NVMI, CYTK, NTNX, LOAR podają ją
+    w tysiącach / milionach, NMR × 1 000 000 — wtedy mediana wiarygodnych odczytów dei (bez nich: wiarygodnej średniej rozwodnionej, na końcu wszystkich)."""
     if not sh:
         return sh
-    ref_dil = sorted((r[1], r[2]) for r in dil or [] if r[2] and r[2] > 0)
-    med = sorted(r[1] for r in sh)[len(sh) // 2]
+    ref_dil = sorted((r[1], r[2]) for r in dil or [] if _wiarygodna(r[2]))
+    wiar = sorted(r[1] for r in sh if _wiarygodna(r[1]))
+    wsz = wiar or [x[1] for x in ref_dil] or sorted(r[1] for r in sh)     # WMG: dei ~1055 we wszystkich latach -> odniesienie z rozwodnionej
+    med = sorted(wsz)[len(wsz) // 2]
     out = []
     for r in sh:
         ref = med
@@ -250,10 +268,28 @@ def akcje_bez_bledow(sh, dil=None):
         if 1 / 20 <= v / ref <= 20:
             out.append(r)
             continue
-        for k in (1e3, 1e-3, 1e6, 1e-6):
-            if 0.5 <= v * k / ref <= 2:
-                out.append([r[0], v * k] + r[2:])
-                break
+        w = _skaluj_do(v, ref)
+        if w is not None:
+            out.append([r[0], w] + r[2:])
+    return out
+
+
+def rozwodnione_bez_bledow(dil, sh):
+    """Średnia rozwodniona poza zakresem 1 mln – 1 bln (MCD 714 zamiast 714 mln, NMR × 1 000 000) -> przeskalowana do najbliższego wiarygodnego
+    odczytu dei (≤ 400 dni); bez odniesienia albo gdy skala nie pasuje — bez zmian (proporcje między latami zostają poprawne)."""
+    if not dil:
+        return dil
+    ref = sorted((r[0], r[1]) for r in sh or [] if _wiarygodna(r[1]))
+    out = []
+    for r in dil:
+        if not r[2] or r[2] <= 0 or _wiarygodna(r[2]):
+            out.append(r)
+            continue
+        w = None
+        if ref:
+            bl = min(ref, key=lambda x: abs((D(x[0]) - D(r[1])).days))
+            w = _skaluj_do(r[2], bl[1]) if abs((D(bl[0]) - D(r[1])).days) <= 400 else None
+        out.append(r[:2] + [w if w is not None else r[2]] + r[3:])
     return out
 
 
@@ -354,7 +390,8 @@ def wyciag(facts):
     out["sh_dil"] = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get("WeightedAverageNumberOfDilutedSharesOutstanding") or {}).get("units", {}).get("shares", [])
                      if "start" in x and x["val"]]
     out["shares"] = akcje_bez_bledow([r for r in sh if r[1] and r[1] > 0], out["sh_dil"])
-    out["v"] = 13
+    out["sh_dil"] = rozwodnione_bez_bledow(out["sh_dil"], out["shares"])
+    out["v"] = 14
     return out
 
 

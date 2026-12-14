@@ -526,6 +526,15 @@ def test_kwartal_rowny_rokowi_i_akcje_w_tysiacach():
     sh = [["2024-02-20", 89_801], ["2025-02-20", 89_213_394_000], ["2026-02-20", 89_100_000]]
     dil = [["2023-01-01", "2023-12-31", 89_600_000, "x"], ["2024-01-01", "2024-12-31", 89_500_000, "x"], ["2025-01-01", "2025-12-31", 89_300_000, "x"]]
     assert [round(r[1]) for r in F.akcje_bez_bledow(sh, dil)] == [89_801_000, 89_213_394, 89_100_000]
+    # MCD: średnia rozwodniona w milionach (714), dei poprawne -> dei zostaje, średnia przeskalowana; NMR: średnia × 1 000 000
+    sh_mcd = [["2024-12-31", 714_461_139, "x"], ["2025-12-31", 710_398_642, "x"]]
+    dil_mcd = [["2024-01-01", "2024-12-31", 720.0, "x"], ["2025-01-01", "2025-12-31", 715.0, "x"]]
+    assert [r[1] for r in F.akcje_bez_bledow(sh_mcd, dil_mcd)] == [714_461_139, 710_398_642]
+    assert [r[2] for r in F.rozwodnione_bez_bledow(dil_mcd, sh_mcd)] == [720e6, 715e6]
+    dil_nmr = [["2025-04-01", "2026-03-31", 2.95e15, "x"]]
+    assert F.akcje_bez_bledow([["2026-03-31", 2_901_337_224, "x"]], dil_nmr)[0][1] == 2_901_337_224
+    # Seaboard: ~1 mln akcji naprawdę — zostaje bez skalowania
+    assert F.rozwodnione_bez_bledow([["2025-01-01", "2025-12-31", 971_055, "x"]], [["2025-12-31", 1_167_771, "x"]])[0][2] == 971_055
 
 
 def test_polacz_przychody_reit_najem():
