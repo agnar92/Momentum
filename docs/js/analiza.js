@@ -61,9 +61,16 @@
         if (lead.length > 170) lead = lead.slice(0, 160).replace(/\s+\S*$/, "");
         return `<details class="zasada"><summary><b>📖 Zasada z książki:</b> <span class="lead">${lead}${lead.length < txt.length ? " …" : ""}</span></summary><div>${z.replace(/^\s*<b>Zasada:<\/b>\s*/, "")}</div></details>`;
     }
-    const krok = (nr, id, tytul, status, zasada, tresc, slownik) => `<section class="karta krok" id="${id}">
-        <div class="krok-nag"><span class="nr">${nr}</span><h2>${esc(tytul)}</h2>${status ? pill(slownik || STATUS, status) : ""}</div>
-        ${zasada ? zasadaHTML(zasada) : ""}${tresc}</section>`;
+    // krok = zwijany blok (użytkownik, grudzień 2026: „uprościć kartę bez pozbywania się danych … tylko istotne rzeczy do decyzji”):
+    // nagłówek zawsze widoczny z jedną linią wyniku (op.wynik), treść otwarta tylko, gdy krok wymaga uwagi (nie / częściowo / brak) albo op.otwarty;
+    // reszta pod kliknięciem — nic nie znika. „Pokaż wszystko” w panelu rozwija wszystkie kroki.
+    const krok = (nr, id, tytul, status, zasada, tresc, slownik, op = {}) => {
+        const otw = op.otwarty !== undefined ? op.otwarty : ["nie", "czesc", "brak"].includes(status);
+        return `<section class="karta krok" id="${id}"><details class="krok-d"${otw ? " open" : ""} data-dom="${otw ? 1 : 0}">
+        <summary class="krok-nag"><span class="nr">${nr}</span><span class="krok-t"><h2>${esc(tytul)}</h2>${op.wynik ? `<span class="krok-wynik"${op.idWyniku ? ` id="${op.idWyniku}"` : ""}>${op.wynik}</span>` : ""}</span>${status ? pill(slownik || STATUS, status) : ""}<span class="krok-strz" aria-hidden="true"></span></summary>
+        <div class="krok-tresc">${zasada ? zasadaHTML(zasada) : ""}${tresc}</div></details></section>`;
+    };
+    const krokZ = (op) => (nr, id, tytul, status, zasada, tresc, slownik) => krok(nr, id, tytul, status, zasada, tresc, slownik, op);
     const zbiorczy = (lista) => lista.includes("nie") ? "nie" : lista.includes("czesc") ? "czesc" : lista.every((s) => s === "brak") ? "brak" : lista.includes("brak") ? "czesc" : "ok";
 
     // ---------- 1. Skaner ----------
@@ -80,7 +87,8 @@
             return check(c, fmt(v), `próg ≥ ${esc(fmt(prog))}${c.o ? " · " + esc(c.o) : ""}`, null, miernik) + mikroHTML(c);
         }).join("");
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
-        return krok(1, "k1", "Skaner — cztery warunki wstępne", st,
+        const sk0 = (O.skaner[0] || {}).v, sk1 = (O.skaner[1] || {}).v;
+        return krokZ({ wynik: `${O.skaner_ok} z 4 · przychody na akcję ${pct(sk0)} · EBIT na akcję ${pct(sk1)} rocznie (5 lat)` })(1, "k1", "Skaner — cztery warunki wstępne", st,
             `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje (skup liczy się, gdy liczba akcji naprawdę maleje, a nie tylko równoważy emisje)" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
             rows + uzupHTML() + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>.</p>` + przyp("Skaner to tylko punkt zaczepienia", "Lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach)."));
     }
@@ -103,7 +111,7 @@
             return `<tr><td>${esc(r.rok)}</td><td class="n">${kwota(r.przychody, WAL)}</td><td class="n ${k(dr)}">${pct(dr)}</td><td class="n">${kwota(r.ebit, WAL)}</td><td class="n ${k(de)}">${pct(de)}</td><td class="n">${pct(r.marza, 1, false)}</td><td class="n">${kwota(r.zysk, WAL)}</td></tr>`;
         }).join("")}</tbody></table></div></details>`;
         const m0 = dz.v && dz.v[0], m1 = dz.v && dz.v[1];
-        return krok(2, "k2", "Historia wyników — przychody i zysk operacyjny", zbiorczy([rr.s, re.s, dz.s]),
+        return krokZ({ wynik: `przychody w górę ${wz(rr)} · EBIT ${wz(re)}${ok(m0) && ok(m1) ? ` · marża operacyjna ${pct(m0, 1, false)} → ${pct(m1, 1, false)}` : ""}` })(2, "k2", "Historia wyników — przychody i zysk operacyjny", zbiorczy([rr.s, re.s, dz.s]),
             `<b>Zasada:</b> przychody rosną rok po roku, a zysk z podstawowej działalności (EBIT) razem z nimi — jeśli koszty rosną szybciej niż sprzedaż, to słabo. Najlepiej, gdy EBIT rośnie szybciej niż przychody i marża operacyjna się zwiększa (dźwignia operacyjna). Na tym etapie patrzymy na <b>trend</b>, nie na cenę.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody ze sprzedaży</h3><p class="mut">lata obrotowe${nieGrudzien ? " (rok obrotowy kończy się " + esc(L[L.length - 1].rok.slice(8, 10) + "." + L[L.length - 1].rok.slice(5, 7)) + ")" : ""}</p>${wykR}</div>
              <div class="wyk-box"><h3>Zysk operacyjny (EBIT)</h3><p class="mut">strata operacyjna na czerwono</p>${wykE}</div></div>
@@ -228,7 +236,8 @@
         const wz = (c) => Array.isArray(c.v) && c.v[1] ? `${c.v[0]} z ${c.v[1]} lat` : "–";
         const tab = `<details class="tabela"><summary>Tabela danych rocznych</summary><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Rok</th><th class="n">Zysk netto</th><th class="n">CFO</th><th class="n">CapEx</th><th class="n">FCF</th><th class="n">Kapitał własny</th><th class="n">Zobowiązania</th><th class="n">Zob. ÷ kapitał</th><th class="n">Płynność</th></tr></thead><tbody>${L.map((r) =>
             `<tr><td>${esc(r.rok)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n">${kwota(r.cfo, WAL)}</td><td class="n">${kwota(r.capex, WAL)}</td><td class="n ${ok(r.fcf) && r.fcf < 0 ? "minus" : ""}">${kwota(r.fcf, WAL)}</td><td class="n">${kwota(r.kapital, WAL)}</td><td class="n">${kwota(r.zobowiazania, WAL)}</td><td class="n">${x(r.dlug_kapital)}</td><td class="n">${x(r.plynnosc)}</td></tr>`).join("")}</tbody></table></div></details>`;
-        return krok(3, "kfin", "Sprawozdania finansowe — czy liczby potwierdzają historię?", zbiorczy(S.kontrole.map((c) => c.s)),
+        const kk = S.kontrole.filter((c) => c.k !== "ohlson"), zle = kk.filter((c) => c.s === "nie");
+        return krokZ({ wynik: `${kk.filter((c) => c.s === "ok" || c.s === "nd").length} z ${kk.length} kontroli w normie${zle.length ? ` · na „nie”: ${zle.slice(0, 3).map((c) => esc(c.n.toLowerCase())).join(", ")}${zle.length > 3 ? " …" : ""}` : ""}` })(3, "kfin", "Sprawozdania finansowe — czy liczby potwierdzają historię?", zbiorczy(S.kontrole.map((c) => c.s)),
             `<b>Zasada:</b> raporty to odbicie przeszłości — mają potwierdzić albo obalić Twój scenariusz, a nie myśleć za Ciebie. Zysk netto mówi, ile <i>teoretycznie</i> zarobiono według reguł księgowych; przepływy operacyjne (CFO) — ile <b>realnych</b> pieniędzy wpłynęło na konto. Z czasem zysk powinien znajdować potwierdzenie w gotówce.`,
             `<h3>Rachunek zysków i strat — z czego zostaje zysk</h3>${rzis}
              <div class="dwa" style="margin-top:14px"><div class="wyk-box"><h3>Gotówka vs zysk</h3><p class="mut">CFO rosnące razem z zyskiem = twarde potwierdzenie rozwoju</p>${wykCF}</div>
@@ -285,12 +294,12 @@
         const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut ai-zr">Źródła: ${o.zrodla.map(linkuj).join(" · ")}</small>` : "";
         const ruch = M.ruchHTML(O.ruch), odp = AI.sentymentHTML(sl, esc) + (kl.length ? kursAIHTML({ kurs: kl }, zrodla) : "");
         if (!ruch && !rz && !odp) return '<div id="kmom"></div>';
-        return `<section class="karta krok krok-poza" id="kmom">
-          <div class="krok-nag"><span class="nr">M</span><h2>Ruch kursu, katalizator i nastroje</h2></div>
+        return `<section class="karta krok krok-poza" id="kmom"><details class="krok-d" data-dom="0">
+          <summary class="krok-nag"><span class="nr">M</span><span class="krok-t"><h2>Ruch kursu, katalizator i nastroje</h2><span class="krok-wynik">poza metodą z książki — szczegóły do pytań z kroku 5</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
           <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. Szczegóły do pytań „katalizator”, „nastroje” i „skok” z kroku 5 (Twoje ✓ przy nich liczy się do oceny miękkiej). Nie zmienia werdyktu metody ani wyceny.</div>
           ${ruch}${kursRozjazdHTML()}${odp}
           ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
-        </section>`;
+        </div></details></section>`;
     }
     function opisSpolki() {
         const n = K.n || T, W = O.skaner || [], wart = (i) => W[i] && W[i].v != null ? W[i].v : null, wyc = O.wycena || {};
@@ -300,6 +309,47 @@
             ok(wyc.cz) ? `C/Z do prognozowanego zysku ${num(wyc.cz, 1)}` : null,
         ].filter(Boolean).join(", ");
         return `${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`;
+    }
+
+    // ---------- ichimoku (karta, krok Kurs) ----------
+    const KEY_ICHI = "fundamenta_ichimoku";   // {chmura: bool} — ustawienie urządzenia
+    const ICHI_KOL = { kurs: "var(--s1)", kijun: "var(--s2)", tenkan: "#8b6fd6", chikou: "#8a8f99" };
+    function ichimokuHTML() {
+        const ce = K.ceny || {}, ik = M.ichimoku(ce.d || [], ce.c || [], "t");
+        if (!ik) return "";
+        const chm = !!(load(KEY_ICHI, {}) || {}).chmura, POK = window.innerWidth <= 760 ? 104 : 156, od = Math.max(0, ik.n - POK), do_ = chm ? ik.x.length : ik.n;
+        const tnij = (v) => v.slice(od, do_);
+        const serie = [
+            { v: tnij(ik.close), kolor: ICHI_KOL.kurs, nazwa: "kurs", szer: 2.2 },
+            { v: tnij(ik.kijun), kolor: ICHI_KOL.kijun, nazwa: "Kijun 26", szer: 1.8, koniec: false },
+            { v: tnij(ik.tenkan), kolor: ICHI_KOL.tenkan, nazwa: "Tenkan 9", szer: 1.2, koniec: false },
+            { v: tnij(ik.chikou), kolor: ICHI_KOL.chikou, nazwa: "Chikou", szer: 1.2, przer: true, koniec: false }];
+        const wsz = serie.flatMap((x) => x.v).concat(chm ? tnij(ik.a).concat(tnij(ik.b)) : []).filter((x) => ok(x) && x > 0), log = wsz.length && Math.max(...wsz) / Math.min(...wsz) > 4;
+        const n = do_ - od, xt = [0, Math.round((ik.n - 1 - od) / 2), ik.n - 1 - od].concat(chm ? [n - 1] : []);
+        const wyk = WY.linia({ log, szer: 1100, wys: 340, x: tnij(ik.x), xfmt: mies, xTicks: xt, serie, chmura: chm ? { a: tnij(ik.a), b: tnij(ik.b) } : null, dzis: chm ? ik.n - 1 - od : null,
+            fmt: (x) => cena(x, WAL), tytul: "Ichimoku — kurs tygodniowy" });
+        const o = ik.odczyt, wiersz = (ikn, kl, t, opis) => `<div><span class="ik ${kl}" aria-hidden="true">${ikn}</span><span><b>${t}</b><small class="mut">${opis}</small></span></div>`;
+        const tak = (w) => w == null ? ["–", "brak"] : w ? ["↑", "dobry"] : ["↓", "zly"];
+        const pr = o.przeciecie ? ` · ostatnie przecięcie ${o.przeciecie.wGore ? "w górę" : "w dół"} ${mies(o.przeciecie.x)} (${o.przeciecie.okresow} tyg. temu)` : "";
+        const odczyt = [
+            [tak(ok(o.kijun) ? o.kijun >= 0 : null), ok(o.kijun) ? `Kurs ${o.kijun >= 0 ? "nad" : "pod"} Kijun (${pct(o.kijun, 0)})` : "Kurs vs Kijun: brak", "Kijun = środek zakresu z 26 tygodni; nad nią średni trend jest wzrostowy"],
+            [tak(o.tenkanNad), o.tenkanNad == null ? "Tenkan vs Kijun: brak" : `Tenkan ${o.tenkanNad ? "nad" : "pod"} Kijun`, `krótki trend (9 tyg.) ${o.tenkanNad ? "szybszy" : "słabszy"} niż średni${pr}`],
+            [tak(ok(o.chikou) ? o.chikou >= 0 : null), ok(o.chikou) ? `Chikou: kurs ${pct(o.chikou, 0)} wobec 26 tyg. temu` : "Chikou: brak", "dzisiejszy kurs nad kursem sprzed pół roku potwierdza wzrost"],
+            [o.chmura === "nad" ? ["↑", "dobry"] : o.chmura === "pod" ? ["↓", "zly"] : o.chmura === "w" ? ["~", "uwaga"] : ["–", "brak"], o.chmura ? `Kurs ${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : "w chmurze"}` : "Chmura: brak", "chmura = Senkou A / B z 26 i 52 tygodni; w chmurze = brak wyraźnego trendu"],
+        ].map(([[i, k], t, op]) => wiersz(i, k, t, op)).join("");
+        return `<h3 style="margin-top:18px">Ichimoku — wykres tygodniowy</h3>
+            <div class="ichi-opcje"><div class="legenda" style="margin:0"><span style="--k:${ICHI_KOL.kurs}">kurs</span><span style="--k:${ICHI_KOL.kijun}">Kijun 26</span><span style="--k:${ICHI_KOL.tenkan}">Tenkan 9</span><span class="przer" style="--k:${ICHI_KOL.chikou}">Chikou (kurs przesunięty 26 tyg. wstecz)</span></div>
+              <label class="mut"><input type="checkbox" id="ichi-chm"${chm ? " checked" : ""}> pokaż chmurę (Senkou A / B, 26 tyg. w przód)</label></div>
+            ${log ? '<p class="mut male">Skala logarytmiczna — równe odstępy w pionie = równe zmiany procentowe.</p>' : ""}${wyk}
+            <div class="ichi-odczyt">${odczyt}</div>
+            ${przyp("Jak czytać ichimoku i skąd dane", "Liczone z tygodniowych zamknięć z 5 lat (karta nie ma dziennych maksimów i minimów — maksimum i minimum okresu to najwyższe i najniższe zamknięcie, przybliżenie). Standard 9 / 26 / 52 tygodnie; pokazane ostatnie 3 lata (na telefonie 2), żeby wszystkie linie były pełne. Tenkan przecinający Kijun od dołu to klasyczny sygnał kupna, od góry — sprzedaży. Ichimoku to analiza techniczna — w naszych badaniach sygnały z samego kursu nie dawały przewagi; sama wizualizacja, bez punktów i bez wpływu na werdykt.")}`;
+    }
+    function podlaczIchimoku() {
+        document.addEventListener("change", (e) => {
+            if (e.target.id !== "ichi-chm") return;
+            save(KEY_ICHI, { chmura: e.target.checked });
+            const b = $("ichi"); if (b) b.innerHTML = ichimokuHTML();
+        });
     }
 
     function krok3() {
@@ -317,19 +367,8 @@
             wykK = (logS ? '<p class="mut male">Skala logarytmiczna — kurs urósł wielokrotnie; równe odstępy w pionie = równe zmiany procentowe.</p>' : "")
                 + WY.linia({ log: logS, szer: 1100, wys: 300, x: klucze.map((x) => ms.get(x)[0]), xfmt: mies, serie, fmt: (x) => cena(x, WAL), tytul: "Kurs akcji i indeks — miesięcznie, 5 lat" });
         }
-        // 3) ichimoku, wykres miesięczny (użytkownik, grudzień 2026) — wizualizacja, bez progów i punktów
-        let wykI = "";
-        const ik = c.length > 10 ? M.ichimoku(d, c) : null;
-        if (ik) {
-            const wsz2 = ik.close.concat(ik.tenkan, ik.kijun, ik.chikou).filter((x) => ok(x) && x > 0), logI = wsz2.length && Math.max(...wsz2) / Math.min(...wsz2) > 8;
-            wykI = `<h3 style="margin-top:14px">Ichimoku — wykres miesięczny</h3>
-                <div class="legenda"><span style="--k:var(--s1)">kurs (koniec miesiąca)</span><span style="--k:#d6453d">Tenkan 9</span><span style="--k:#7b4bd6">Kijun 26</span><span class="przer" style="--k:var(--s2)">Chikou (kurs 26 mies. wstecz)</span></div>`
-                + WY.linia({ log: logI, szer: 1100, wys: 320, x: ik.x, xfmt: mies,
-                    serie: [{ v: ik.close, kolor: "var(--s1)", nazwa: "kurs" }, { v: ik.tenkan, kolor: "#d6453d", nazwa: "Tenkan", szer: 1.4, koniec: false },
-                        { v: ik.kijun, kolor: "#7b4bd6", nazwa: "Kijun", szer: 1.4, koniec: false }, { v: ik.chikou, kolor: "var(--s2)", nazwa: "Chikou", szer: 1.2, przer: true, koniec: false }],
-                    fmt: (x) => cena(x, WAL), tytul: "Ichimoku — kurs miesięczny" })
-                + przyp("Jak czytać ichimoku i skąd dane", "Tenkan (środek zakresu z 9 miesięcy) przecinający Kijun (26 miesięcy) od dołu to klasyczny sygnał kupna, od góry — sprzedaży; kurs nad obiema liniami = trend wzrostowy. Chikou to dzisiejszy kurs narysowany 26 miesięcy wstecz — nad dawnym kursem potwierdza wzrost, więc kończy się 26 miesięcy przed dziś. Karta ma tylko zamknięcia tygodniowe: miesięczne maksimum i minimum to najwyższe i najniższe zamknięcie tygodniowe w miesiącu (przybliżenie). Sama wizualizacja — bez punktów i bez wpływu na werdykt.");
-        }
+        // 3) ichimoku tygodniowe (użytkownik, grudzień 2026: miesięczne było „nieczytelne … za mało danych”) — wizualizacja, bez progów i punktów
+        const wykI = c.length > 60 ? '<div id="ichi">' + ichimokuHTML() + "</div>" : "";
         // 2) zmienność teraz vs mediana z ostatnich lat
         const zs = zmiennoscSeria(c), poziomy = [];
         if (ok(k.zm_med)) poziomy.push({ v: k.zm_med, nazwa: "mediana" }, { v: k.zm_med * 1.5, nazwa: "1,5× med." });
@@ -346,15 +385,15 @@
         const checki = check(czesc(k.dlugi, "Kurs wyżej niż 3 i 5 lat temu"), `${pct(k.r3, 0)} / ${pct(k.r5, 0)}`, "spółka rośnie przez ostatnie trzy czy pięć lat (s. 222)")
             + check(czesc(k.spadek, "Brak nienormalnego spadku na tle rynku"), `${pct(k.od_szczytu, 0)} <small class="mut">próg ${prog}</small>`, opisSpadku)
             + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", k.z_ai ? "ADR / ATR z ostatnich 20 sesji wyższy niż 1,5× typowy z 5 lat = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)" : "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
-        return krok(4, "k3", "Długoterminowy trend kursu", tr.s,
+        return krokZ({ wynik: `kurs ${pct(k.r3, 0)} w 3 lata · ${pct(k.r5, 0)} w 5 lat · ${pct(k.od_szczytu, 0)} od szczytu 52 tyg.` })(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
             `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
-             ${wykI}
              ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
              ${checki}
-             ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}`);
+             ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}
+             ${wykI}`);
     }
 
     // ---------- 4. Biznes i przyszłość (ocena własna) ----------
@@ -539,7 +578,7 @@
             : [["SEC — raporty", `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company=&CIK=${q(T)}&type=10-K`], ["Investor relations", `https://www.google.com/search?q=${q(n + " investor relations presentation")}`], ["Konferencja wynikowa", `https://www.youtube.com/results?search_query=${q(n + " earnings call")}`], ["Rekomendacje analityków", `https://finviz.com/quote.ashx?t=${q(T)}`]];
         const auto = `<div class="pytania" style="margin-top:12px"><div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych (krok 2): ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>
             ${K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`;
-        return krok(5, "k4", "Biznes i przyszłość — analiza miękka", null,
+        return krokZ({ wynik: stanAI.s === "ok" ? (stanAI.czeka ? `${stanAI.czeka} pytań czeka na Twoją decyzję` : "pytania rozstrzygnięte") : stanAI.s === "stara" ? "analiza do odświeżenia (nowy kwartał)" : "brak analizy — zbierz dane z AI na górze karty", otwarty: stanAI.s !== "ok" || !!stanAI.czeka })(5, "k4", "Biznes i przyszłość — analiza miękka", null,
             `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie ma w sprawozdaniach — sprawdzamy w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span><span id="ai-reset-box">${resetHTML()}</span></p>
              ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
@@ -562,7 +601,8 @@
         const my = moje();
         const stany = Object.values(my.r || {});
         const st = stany.includes("trwale") ? "nie" : stany.includes("przejsciowe") ? "czesc" : stany.length ? "ok" : null;
-        return krok(6, "k5", "Ryzyka — przejściowe czy trwałe?", st,
+        const nT = stany.filter((x) => x === "trwale").length, nP = stany.filter((x) => x === "przejsciowe").length, nO = RYZYKA.length - stany.filter(Boolean).length;
+        return krokZ({ wynik: [nT ? `⚠ trwałe: ${nT}` : "", nP ? `⏳ przejściowe: ${nP}` : "", nO ? `nie ocenione: ${nO}` : "", !nT && !nP && !nO ? "żadne ryzyko nie dotyczy" : ""].filter(Boolean).join(" · ") })(6, "k5", "Ryzyka — przejściowe czy trwałe?", st,
             `<b>Zasada:</b> niepokój powinny budzić tylko informacje, które mają <b>realny</b> potencjał do <b>trwałego</b> obniżenia przychodów, zysków lub tempa rozwoju. Wszystko inne to typowe przeszkody, które napotyka każdy biznes. Zrozumienie spółki pozwala odróżnić spadek kursu z gorszego sentymentu od trwałego problemu.`,
             RYZYKA.map(([k, t, o]) => `<div class="check"><span class="ik ${my.r[k] === "trwale" ? "zly" : my.r[k] === "przejsciowe" ? "uwaga" : my.r[k] ? "dobry" : "brak"}" aria-hidden="true">${my.r[k] === "trwale" ? "!" : my.r[k] === "przejsciowe" ? "◐" : my.r[k] ? "✓" : "?"}</span>
               <div class="opis">${esc(t)}${o ? `<small>${esc(o)}</small>` : ""}${(my.rd || {})[k] === "auto" ? '<small class="mut">przyjęte automatycznie z analizy AI (pewność wysoka)</small>' : ""}</div>
@@ -600,7 +640,7 @@
     }
     function krok6() {
         const w = O.wycena || {};
-        return krok(7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
+        return krokZ({ wynik: wynikWyceny(), idWyniku: "k6-wynik", otwarty: O.sprzedaz.some((c) => c.k === "przewartosciowanie" && c.s === "nie") })(7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
             `<b>Zasada:</b> wskaźniki same w sobie niewiele mówią — dopiero odniesienie do dynamiki przyszłego rozwoju nadaje im sens. Dzielimy kapitalizację przez <b>prognozowany</b> zysk netto (najlepiej rok do przodu). Jeżeli spółka ma szansę utrzymywać wzrost zysku wyższy niż C/Z — wycena jest atrakcyjna. Przy C/Z 20: wzrost 10% = drogo, 20% = odpowiednio, 30% = bardzo tanio.`,
             `<div class="wyc-wej">
                <label>Prognozowany zysk netto (rok do przodu), mln ${WAL === "USD" ? "USD" : "zł"}<input id="w-zysk" type="number" step="0.1"><span class="zr mut" id="w-zysk-zr">${esc(w.zysk_zrodlo || "brak danych — wpisz prognozę")}</span></label>
@@ -650,8 +690,10 @@
         // tylko ciągły odcinek kończący się w ostatnim miesiącu (luki w danych przerwałyby pasmo)
         return out;
     }
+    const wynikWyceny = () => { const w = stanWyceny().wynik; return w ? `C/Z ${num(w.cz, 1)} · wzrost ${pct(w.wzrost, 0, false)} rocznie · ${esc(WYCENA[w.etykieta].t.toLowerCase())}` : "brak wyceny — wpisz prognozę zysku"; };
     function rysujWycene() {
         zpOdswiez();
+        if ($("k6-wynik")) $("k6-wynik").innerHTML = wynikWyceny();
         const s = stanWyceny(), w = s.wynik;
         const zInp = $("w-zysk"), gInp = $("w-wzrost");
         if (document.activeElement !== zInp) zInp.value = ok(s.zysk) ? +(s.zysk / 1e6).toFixed(1) : "";
@@ -719,7 +761,7 @@
         const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const wykE = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => maE ? (ok(r.ebit_rr) ? r.ebit_rr : null) : (ok(r.zysk_rr) ? r.zysk_rr : null)), kolor: "var(--s2)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: maE ? "Dynamika EBIT r/r" : "Dynamika zysku netto r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const nde = Array.isArray(nd.v) ? `${nd.v[0]} z ${nd.v[1]}` : "–";
-        return krok(8, "k7", "Kiedy sprzedawać", null,
+        return krokZ({ wynik: O.sygnaly ? `⚠ sygnały sprzedaży: ${O.sygnaly}` : "brak sygnałów sprzedaży", otwarty: !!O.sygnaly })(8, "k7", "Kiedy sprzedawać", null,
             `<b>Zasada:</b> nie sprzedajemy <b>tylko</b> dlatego, że kurs urósł albo spadł — wahania są naturalne. Sprzedaż rozważamy, gdy od 3–4 kwartałów spółka zdecydowanie nie dowozi tego, co obiecywała, albo stało się coś, co trwale przekreśla dotychczasowy wzrost. Drugi przypadek: wycena, której nie uzasadnia nawet optymistyczny scenariusz — wtedy stopniowo zmniejszamy pozycję.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymała trend wzrostu wyników? spadek na czerwono</p>${wykQ}</div>
                <div class="wyk-box"><h3>${maE ? "Zysk operacyjny (EBIT)" : "Zysk netto"} — kwartał do kwartału sprzed roku</h3><p class="mut">${maE ? "EBIT, nie zysk netto: odsetki, podatki i jednorazowe pozycje nie mówią o rozwoju biznesu" : "brak kwartalnego EBIT w danych"}</p>${wykE}</div></div>
@@ -887,10 +929,18 @@
           <div class="liczby" id="bok-liczby">${liczbyBoku(w)}</div>
           <div id="bok-krotka">${krotkaHTML(w)}</div>
           <nav class="mapa" id="bok-mapa" aria-label="Kroki analizy">${mapaBoku(w, stM)}</nav>
-          <button class="link male" id="objasn" aria-pressed="false">ⓘ Rozwiń wszystkie objaśnienia</button>
+          <button class="link male" id="objasn" aria-pressed="false">ⓘ Pokaż wszystko (kroki i objaśnienia)</button>
         </section></aside>`;
     }
     // podświetlenie kroku, który właśnie czytasz (lewy panel)
+    // link do kroku (mapa w panelu, „krok 3” w tekście, #hash w adresie) otwiera zwinięty krok
+    function otworzKrok(h) {
+        const el = h && document.getElementById(h.replace(/^#/, ""));
+        const d = el && (el.matches("details.krok-d") ? el : el.querySelector("details.krok-d") || el.closest("details.krok-d"));
+        if (d) d.open = true;
+    }
+    document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) otworzKrok(a.getAttribute("href")); });
+    window.addEventListener("hashchange", () => otworzKrok(location.hash));
     function sledzKroki() {
         const linki = [...document.querySelectorAll(".bok .mapa a")];
         if (!("IntersectionObserver" in window) || !linki.length) return;
@@ -907,7 +957,9 @@
     function objasnienia(wl) {
         document.body.classList.toggle("objasnienia", wl);
         document.querySelectorAll(".tresc details.zasada, .tresc details.przyp, .tresc details.uwagi").forEach((d) => { d.open = wl; });
-        const b = $("objasn"); if (b) { b.textContent = wl ? "ⓘ Zwiń objaśnienia" : "ⓘ Rozwiń wszystkie objaśnienia"; b.setAttribute("aria-pressed", String(wl)); }
+        // kroki: przy „pokaż wszystko” otwarte, po wyłączeniu wracają do stanu domyślnego (otwarte tylko wymagające uwagi)
+        document.querySelectorAll(".tresc details.krok-d").forEach((d) => { d.open = wl || d.dataset.dom === "1"; });
+        const b = $("objasn"); if (b) { b.textContent = wl ? "ⓘ Zwiń — tylko to, co wymaga uwagi" : "ⓘ Pokaż wszystko (kroki i objaśnienia)"; b.setAttribute("aria-pressed", String(wl)); }
     }
     function podlaczObjasnienia() {
         let wl = false; try { wl = localStorage.getItem(KEY_OBJ) === "1"; } catch (e) { /* bez localStorage */ }
@@ -1209,6 +1261,6 @@
         document.title = (K.n || T) + " · Fundamenta";
         $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
-        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki();
+        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczIchimoku();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();

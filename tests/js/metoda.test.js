@@ -97,13 +97,21 @@ test("ocena P/S względem mediany: ±10 %", () => {
     assert.equal(M.psOcena(null), null);
 });
 
-test("ichimoku: Tenkan 9, Kijun 26, Chikou 26 wstecz", () => {
+test("ichimoku: tygodniowy 9 / 26 / 52, przesunięcia 26, odczyt", () => {
     const d = [], c = [];
-    for (let i = 0; i < 260; i++) { const t = new Date(Date.UTC(2021, 11, 1) + i * 7 * 864e5); d.push(t.toISOString().slice(0, 10)); c.push(100 + i * 0.5); }
+    for (let i = 0; i < 260; i++) { d.push(new Date(Date.UTC(2021, 11, 3) + i * 7 * 864e5).toISOString().slice(0, 10)); c.push(100 + i * 0.5); }
     const ik = M.ichimoku(d, c);
-    assert.equal(ik.x.length, ik.n);
+    assert.equal(ik.n, 260); assert.equal(ik.x.length, 286);
     assert.ok(ik.tenkan[8] != null && ik.tenkan[7] == null && ik.kijun[25] != null && ik.kijun[24] == null);
-    assert.equal(ik.chikou[0], ik.close[26]);
-    assert.equal(ik.chikou[ik.n - 26], null);
-    assert.equal(M.ichimoku(d.slice(0, 20), c.slice(0, 20)), null);
+    assert.equal(ik.chikou[0], ik.close[26]); assert.equal(ik.chikou[259 - 25], null);
+    assert.equal(ik.a[25 + 26], (ik.tenkan[25] + ik.kijun[25]) / 2);
+    assert.ok(ik.b[51 + 26] != null && ik.b[76] == null);
+    assert.equal(ik.odczyt.chmura, "nad"); assert.equal(ik.odczyt.tenkanNad, true); assert.ok(ik.odczyt.kijun > 0 && ik.odczyt.chikou > 0);
+    assert.equal(ik.x[260], new Date(Date.parse(ik.x[259] + "T00:00:00Z") + 7 * 864e5).toISOString().slice(0, 10));
+    // spadek po wzroście: kurs pod Kijun, przecięcie Tenkan / Kijun w dół
+    const c2 = c.map((x, i) => i < 200 ? x : c[199] - (i - 199) * 2);
+    const o2 = M.ichimoku(d, c2).odczyt;
+    assert.ok(o2.kijun < 0); assert.equal(o2.tenkanNad, false); assert.equal(o2.przeciecie.wGore, false);
+    assert.equal(M.ichimoku(d.slice(0, 50), c.slice(0, 50)), null);
+    assert.equal(M.ichimoku(d, c, "m").okres, "m");
 });

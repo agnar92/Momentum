@@ -148,6 +148,15 @@ textarea.teza { min-width: 220px; }
 .krok-nag .nr { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; border: 2px solid var(--akcent); color: var(--akcent-t); background: var(--akcent-tlo); }
 .krok-nag h2 { margin: 0; }
 .krok-nag .pill { margin-left: auto; }
+/* zwijane kroki karty: nagłówek z jedną linią wyniku, treść pod kliknięciem (otwarte domyślnie tylko kroki wymagające uwagi) */
+details.krok-d > summary.krok-nag { list-style: none; cursor: pointer; margin-bottom: 0; min-height: 44px; }
+details.krok-d > summary.krok-nag::-webkit-details-marker { display: none; }
+details.krok-d[open] > summary.krok-nag { margin-bottom: 12px; }
+.krok-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.krok-wynik { font-size: 14px; color: var(--tekst2); line-height: 1.35; }
+.krok-strz { flex: none; width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); opacity: .5; margin: 0 4px 4px auto; transition: transform .15s; }
+details.krok-d[open] > summary .krok-strz { transform: rotate(-135deg); margin-bottom: -4px; }
+details.krok-d > summary:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .zasada { border-left: 3px solid var(--akcent); background: var(--akcent-tlo); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 4px 0 16px; font-size: 14px; }
 .zasada b { color: var(--akcent-t); }
 .check { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linia); }
@@ -170,6 +179,7 @@ svg.wyk .os-t { fill: var(--tekst2); font-size: 11px; }
 svg.wyk .wart { fill: var(--tekst); font-size: 12px; font-weight: 600; }
 svg.wyk .poziom { stroke: var(--tekst2); stroke-width: 1; stroke-dasharray: 4 4; }
 svg.wyk .pasmo { fill: var(--s1-tlo); }
+svg.wyk .chm-g { fill: #2a9d5c; opacity: .18; } svg.wyk .chm-d { fill: #d6453d; opacity: .18; }
 svg.wyk .pasmo-kr { fill: none; stroke: var(--s1); stroke-width: 1; opacity: .45; }
 svg.wyk .krzyz { stroke: var(--os); stroke-width: 1; }
 svg.wyk .kropka { stroke: var(--karta); stroke-width: 2; }
@@ -645,3 +655,14 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .dodatki { display: inline-flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 #wiecej { margin: 10px auto; }
 #wiecej:not([hidden]) { display: block; }
+
+/* ichimoku: odczyt słowami pod wykresem */
+.ichi-odczyt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin: 10px 0 4px; }
+.ichi-odczyt > div { display: flex; gap: 10px; align-items: flex-start; background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.ichi-odczyt b { display: block; }
+.ichi-opcje { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 6px 0; font-size: 14px; }
+.ichi-odczyt .ik { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.ichi-odczyt .ik.dobry { background: var(--dobry-tlo); color: var(--dobry); } .ichi-odczyt .ik.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
+.ichi-odczyt .ik.zly { background: var(--zly-tlo); color: var(--zly); } .ichi-odczyt .ik.brak { background: var(--brak-tlo); color: var(--brak); }
+.ichi-odczyt small { display: block; margin-top: 2px; }
+.krok-nag .pill + .krok-strz { margin-left: 10px; }
