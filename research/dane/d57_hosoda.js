@@ -182,4 +182,4 @@ function main() {
     console.log("spółek:", out.uzyte.length, "odrzucone:", out.odrzucone, "t1:", out.t1.length, "t2:", out.t2.length);
 }
 if (require.main === module) main();
-module.exports = { tygodnie, sygnaly, stan, sygnalyTyg, test1 };
+module.exports = { tygodnie, sygnaly, stan, sygnalyTyg, test1, atr14, stopB, med, clamp };
