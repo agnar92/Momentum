@@ -20,6 +20,8 @@ OD_TYG = "2018-01-01"     # świece tygodniowe: ~9 lat (pokazane do 6, reszta na
 OD_MIES = "2005-01-01"    # świece miesięczne: ~22 lata
 PACZKA = 80
 MIN_UDANYCH = 0.7         # mniej spółek z notowaniami = nic nie zapisujemy (zostają stare pliki)
+BLAD_SWIECY = 2.5         # świeca / knot tyle razy dalej od sąsiadów = błąd danych Yahoo (nasz próg)
+ZGODNI_SASIEDZI = 1.35    # sąsiednie zamknięcia zgodne w tej granicy = wyskok jednej świecy to błąd, nie ruch
 
 
 def zaokr(v):
@@ -47,6 +49,39 @@ def koduj(wiersze):
         out["l"].append(min(lo, o, c))
         out["c"].append(c)
     return out
+
+
+def bez_bledow(wiersze):
+    """Usuwa oczywiste błędy Yahoo, które psują linie Ichimoku na 26–52 okresy i fale (audyt, grudzień 2026):
+    - pojedyncza świeca z zamknięciem ≥ 2,5× od obu sąsiadów, gdy sąsiedzi są zgodni (±35 %) — np. DFTX 0,72 → 0,015 → 0,72; świeca usunięta;
+    - knot ≥ 2,5× poza korpusem świecy i ≥ 2,5× poza knotami obu sąsiadów — np. EW 2018 maksimum 163 przy kursie 52; knot przycięty do korpusu.
+    Prawdziwe krachy (marzec 2020) zostają: wtedy sąsiednie świece też mają niskie minima albo zamknięcia się nie zgadzają."""
+    w = [list(r) for r in wiersze]
+    usun = set()
+    for i in range(1, len(w) - 1):
+        a, c, b = w[i - 1][4], w[i][4], w[i + 1][4]
+        if not (a and b and c) or max(a, b) / min(a, b) > ZGODNI_SASIEDZI:
+            continue
+        sr, lo, h = math.sqrt(a * b), w[i][3] or c, w[i][2] or c
+        # prawdziwy wyskok (GME, styczeń 2021) handlowano od poprzedniego poziomu: zakres świecy sięga poprzedniego zamknięcia
+        if (c / sr >= BLAD_SWIECY and lo > a * ZGODNI_SASIEDZI) or (sr / c >= BLAD_SWIECY and h < a / ZGODNI_SASIEDZI):
+            usun.add(i)
+    w = [r for i, r in enumerate(w) if i not in usun]
+    for i, r in enumerate(w):
+        # błędne otwarcie (≥ 2,5× od poprzedniego i własnego zamknięcia) → poprzednie zamknięcie
+        if i and r[1] and w[i - 1][4] and r[4]:
+            o, pc = r[1], w[i - 1][4]
+            if min(o / pc, o / r[4]) >= BLAD_SWIECY or min(pc / o, r[4] / o) >= BLAD_SWIECY:
+                r[1] = pc
+                r[2], r[3] = max(x for x in (pc, r[4], r[2] if r[2] != o else None) if x), min(x for x in (pc, r[4], r[3] if r[3] != o else None) if x)
+        d, o, h, lo, c = r
+        korpus_g, korpus_d = max(o or c, c), min(o or c, c)
+        sas = [w[j] for j in (i - 1, i + 1) if 0 <= j < len(w)]
+        if h and h >= BLAD_SWIECY * korpus_g and all((x[2] or x[4]) * BLAD_SWIECY <= h for x in sas) and sas:
+            r[2] = korpus_g
+        if lo and lo * BLAD_SWIECY <= korpus_d and all(lo * BLAD_SWIECY <= (x[3] or x[4]) for x in sas) and sas:
+            r[3] = korpus_d
+    return [tuple(r) for r in w]
 
 
 def dekoduj(s):
@@ -108,7 +143,7 @@ def zapisz_rynek(tickery, katalog, symbol, log=print, dzis=None):
     os.makedirs(katalog, exist_ok=True)
     dzis = dzis or dt.date.today().isoformat()
     for t in ok:
-        doc = dict(t=t, zrodlo="yfinance", pobrano=dzis, w=koduj(tyg.get(t, [])), m=koduj(mies.get(t, [])))
+        doc = dict(t=t, zrodlo="yfinance", pobrano=dzis, w=koduj(bez_bledow(tyg.get(t, []))), m=koduj(bez_bledow(mies.get(t, []))))
         with open(os.path.join(katalog, f"{t}.json"), "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     zostaw = {f"{t}.json" for t in tickery}

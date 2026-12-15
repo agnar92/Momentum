@@ -20,9 +20,11 @@
         const j = JEDN[okres], a = Math.abs(n), r = a % 10, s = a % 100;
         return n + " " + (a === 1 ? j[0] : r >= 2 && r <= 4 && (s < 12 || s > 14) ? j[1] : j[2]);
     };
-    let ST = { okres: "t", chmura: true, zakres: { t: 104, m: 120 }, ...load() };
-    if (typeof ST.zakres !== "object" || !ST.zakres) ST.zakres = { t: 104, m: 120 };
+    const ZAKRES0 = window.innerWidth <= 760 ? { t: 52, m: 60 } : { t: 104, m: 120 };   // telefon: rok / 5 lat, żeby świece były czytelne
+    let ST = { okres: "t", chmura: true, zakres: ZAKRES0, ...load() };
+    if (typeof ST.zakres !== "object" || !ST.zakres) ST.zakres = ZAKRES0;
     let K = null, A = { t: null, m: null }, ZRODLO = "";
+    const DZIS = new Date().toISOString().slice(0, 10);
 
     // ---------- wykres ----------
     function wykres(an) {
@@ -69,10 +71,11 @@
         // dziś
         out.push(`<line x1="${X(n - 1) + krok / 2}" x2="${X(n - 1) + krok / 2}" y1="${mt}" y2="${mt + ph}" stroke="var(--os)" stroke-dasharray="2 3"/><text x="${X(n - 1) + krok / 2 + 3}" y="${mt - 8}" class="ichi-os">dziś</text>`);
         // okna czasu: pionowe linie, im więcej źródeł, tym mocniejsze
+        let ostEt = -Infinity;
         (an.czas.okna || []).forEach((w) => {
             const s = Math.min(3, w.sila), x = X(w.i);
             out.push(`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}" stroke="${KOL.czas}" stroke-width="${s >= 3 ? 2 : 1.2}" stroke-opacity="${[0, 0.3, 0.55, 0.9][s]}" stroke-dasharray="${s >= 2 ? "" : "3 3"}"><title>${esc(data(w.x, okres))} · ${w.sila} ${w.sila === 1 ? "źródło" : "źródła"}</title></line>`);
-            if (s >= 2) out.push(`<text x="${x}" y="${mt + ph + 28}" text-anchor="middle" class="ichi-czas">${w.sila}</text>`);
+            if (s >= 2 && x - ostEt >= 12) { out.push(`<text x="${x}" y="${mt + ph + 28}" text-anchor="middle" class="ichi-czas">${w.sila}</text>`); ostEt = x; }
         });
         // świece
         const bw = Math.max(1, Math.min(9, krok * 0.62));
@@ -201,36 +204,51 @@
             o.sanyaku === "kouten" ? "trzy potwierdzenia naraz: kurs nad chmurą, Tenkan nad Kijun, Chikou nad kursem i chmurą" : "trzy potwierdzenia spadku naraz: kurs pod chmurą, Tenkan pod Kijun, Chikou pod kursem i chmurą"));
         return `<div class="ichi-row">${r.join("")}</div><p>${trendPill(o)} <span class="mut">${o.plus} z 5 sygnałów za wzrostem, ${o.minus} za spadkiem (kurs vs chmura, Tenkan vs Kijun, Chikou, przyszła chmura, kurs vs Kijun; trend = co najmniej 4 zgodne — nasza reguła)</span></p>`;
     }
+    /** Tabela, która na telefonie (≤ 760 px) zamienia się w karty: każda komórka ma etykietę kolumny (data-l).
+        kol = [{t, kl}] (kl: num / gl = nagłówek karty / szer = cała szerokość / ukryj-tel), wiersze = [{kl, k: [html…]}]. */
+    function tabela(kol, wiersze, pusty) {
+        if (!wiersze.length) return `<p class="mut">${pusty || "brak"}</p>`;
+        const th = kol.map((c) => `<th class="${c.kl || ""}">${c.t}</th>`).join("");
+        const tr = wiersze.map((w) => `<tr class="${w.kl || ""}">${w.k.map((h, j) => `<td class="${kol[j].kl || ""}" data-l="${esc(kol[j].t)}">${h}</td>`).join("")}</tr>`).join("");
+        return `<div class="tabela-wrap"><table class="ichi-t"><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table></div>`;
+    }
+    const rodzaj = (p) => p.typ === "H" ? "szczyt" : "dołek";
     function falaHTML(an) {
-        const f = an.fala, opis = ICHI.FALE[f.typ];
-        const pkt = (k, p) => p ? `<tr><td><b>${k}</b></td><td>${p.typ === "H" ? "szczyt" : "dołek"}</td><td>${data(p.x, an.okres)}</td><td class="num">${cena(p.cena)}</td><td class="num">${M.pct(an.odczyt.c / p.cena - 1, 0)}</td></tr>` : "";
+        const f = an.fala, opis = ICHI.FALE[f.typ], c = an.odczyt.c;
         const D = f.D && f.C && f.D.i > f.C.i ? f.D : null;
+        const w = [["A", f.A], ["B", f.B], ["C", f.C], ["D", D]].filter(([, p]) => p).map(([k, p]) => ({
+            kl: k === "D" ? "biez" : "",
+            k: [`<b>${k}</b> ${rodzaj(p)}${k === "D" ? ' <small class="mut">(bieżący, niepotwierdzony)</small>' : ""}`, data(p.x, an.okres), cena(p.cena), M.pct(c / p.cena - 1, 0)] }));
         return `<p><b>${opis.t}${f.typ === "N" || f.typ === "V" ? (f.gora ? " w górę" : " w dół") : ""}</b> — ${opis.o}.</p>
-            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Punkt</th><th>Rodzaj</th><th>Data</th><th class="num">Cena</th><th class="num">Kurs dziś vs punkt</th></tr></thead>
-            <tbody>${pkt("A", f.A)}${pkt("B", f.B)}${pkt("C", f.C)}${D ? pkt("D (bieżący, niepotwierdzony)", D) : ""}</tbody></table></div>
-            <p class="mut male">Punkty zwrotne = zygzak na maksimach i minimach: punkt potwierdza ruch powrotny o co najmniej ${M.num(an.prog * 100, 0)}% (2 × typowy zakres świecy, w granicach 5–30% — nasz próg). Ostatni skrajny punkt bez takiego ruchu powrotnego to D (może się jeszcze przesunąć).</p>`;
+            ${tabela([{ t: "Punkt", kl: "gl" }, { t: "Data" }, { t: "Cena", kl: "num" }, { t: "Kurs dziś vs punkt", kl: "num" }], w)}
+            <p class="mut male">Punkty zwrotne = zygzak na maksimach i minimach: punkt potwierdza ruch powrotny o co najmniej ${M.num(an.prog * 100, 0)}% (3 × typowy zakres świecy, w granicach 8–30% tygodniowo / 8–50% miesięcznie — nasz próg). Ostatni skrajny punkt bez takiego ruchu powrotnego to D (może się jeszcze przesunąć).</p>`;
     }
     function zasiegiHTML(an) {
         const z = an.zasiegi;
         if (!z) return `<p class="mut">Za mało punktów zwrotnych (potrzeba A, B i C).</p>`;
         const c = an.odczyt.c;
-        const w = z.lista.map((x) => `<tr class="${x.osiag ? "osiag" : ""}"><td><b>${x.k}</b></td><td class="mut c-wzor">${ICHI.ZASIEGI[x.k]}</td><td class="num">${ok(x.v) ? cena(x.v) : "–"}</td><td class="num">${ok(x.v) ? M.pct(x.v / c - 1, 0) : "–"}</td>
-            <td>${x.nd ? "nie dotyczy — po złej stronie C (korekta głębsza niż ruch)" : !ok(x.v) ? "poniżej zera" : x.osiag ? `osiągnięty ${data(x.osiag.x, an.okres)}` : "jeszcze nie"}</td></tr>`).join("");
+        const w = z.lista.map((x) => ({
+            kl: x.osiag || x.nd ? "osiag" : "",
+            k: [`<b>${x.k}</b> <small class="mut tel-tylko">${ICHI.ZASIEGI[x.k].split(":")[0]}</small>`, `<span class="mut">${ICHI.ZASIEGI[x.k]}</span>`, ok(x.v) ? cena(x.v) : "–", ok(x.v) ? M.pct(x.v / c - 1, 0) : "–",
+                x.nd ? "nie dotyczy — po złej stronie C (korekta głębsza niż ruch)" : !ok(x.v) ? "poniżej zera" : x.osiag ? `osiągnięty ${data(x.osiag.x, an.okres)}` : "jeszcze nie"] }));
         return `<p>Ruch ${z.gora ? "w górę" : "w dół"} z punktu C (${data(an.fala.C.x, an.okres)}, ${cena(an.fala.C.cena)}). Kurs dziś ${cena(c)}.</p>
-            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Zasięg</th><th class="c-wzor">Wzór</th><th class="num">Cena</th><th class="num">Od kursu</th><th>Stan</th></tr></thead><tbody>${w}</tbody></table></div>
+            ${tabela([{ t: "Zasięg", kl: "gl" }, { t: "Wzór", kl: "ukryj-tel" }, { t: "Cena", kl: "num" }, { t: "Od kursu", kl: "num" }, { t: "Stan" }], w)}
             <p class="mut male">Zasięgi Hosody to poziomy, przy których ruch często się zatrzymuje — nie prognoza. Osiągnięty zasięg przestaje być celem; wtedy kolejny staje się następnym poziomem. Typowo: NT &lt; N ≈ V &lt; E.</p>`;
     }
     function czasHTML(an) {
-        const cz = an.czas, okr = an.okres;
-        const od = cz.odcinki.slice(-8).map((o) => `<tr><td>${o.od.typ === "H" ? "szczyt" : "dołek"} ${data(o.od.x, okr)} → ${o.do.typ === "H" ? "szczyt" : "dołek"} ${data(o.do.x, okr)}</td><td class="num">${o.dl}</td><td>${o.kihon ? `<b class="kihon">${o.kihon}</b>` : "–"}</td><td class="num">${M.pct(o.do.cena / o.od.cena - 1, 0)}</td></tr>`).join("");
-        const dz = cz.odDzis.map((o) => `<tr><td>${o.p.typ === "H" ? "szczyt" : "dołek"} ${data(o.p.x, okr)}</td><td class="num">${o.okresow}</td><td>${o.kihon ? `<b class="kihon">${o.kihon}</b> — teraz okno zmiany` : "–"}</td></tr>`).join("");
-        const ok_ = cz.okna.map((w) => `<tr class="${w.sila >= 3 ? "silne" : ""}"><td>${data(w.x, okr)}</td><td class="num">${w.za}</td><td><span class="sila s${Math.min(3, w.sila)}">${"●".repeat(Math.min(3, w.sila))}</span> ${w.sila}</td><td class="mut">${w.zrodla.map((z) => (z.rodzaj === "kihon" ? "Kihon " : "Taito: ") + esc(z.zr)).join("; ")}</td></tr>`).join("");
-        return `<h3>Długości ruchów między punktami zwrotnymi</h3>
-            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Ruch</th><th class="num">${JEDN[okr][2]}</th><th>Liczba Kihon</th><th class="num">Zmiana</th></tr></thead><tbody>${od || '<tr><td colspan="4" class="mut">brak</td></tr>'}</tbody></table></div>
+        const cz = an.czas, okr = an.okres, J = JEDN[okr];
+        const kh = (k) => k ? `<b class="kihon">${k}</b>` : "–";
+        const od = cz.odcinki.slice(-8).reverse().map((o) => ({ k: [`${rodzaj(o.od)} ${data(o.od.x, okr)} → ${rodzaj(o.do)} ${data(o.do.x, okr)}`, String(o.dl), kh(o.kihon), M.pct(o.do.cena / o.od.cena - 1, 0)] }));
+        const dz = cz.odDzis.slice().reverse().map((o) => ({ kl: o.kihon ? "silne" : "", k: [`${rodzaj(o.p)} ${data(o.p.x, okr)}`, String(o.okresow), o.kihon ? `${kh(o.kihon)} — teraz okno zmiany` : "–"] }));
+        const ok_ = cz.okna.map((w) => ({ kl: w.sila >= 3 ? "silne" : "",
+            k: [data(w.x, okr), ile(w.za, okr), `<span class="sila">${"●".repeat(Math.min(3, w.sila))}</span> ${w.sila}`,
+                `<span class="mut">${w.zrodla.map((z) => (z.rodzaj === "kihon" ? "Kihon " : "Taito: ") + esc(z.zr)).join("; ")}</span>`] }));
+        return `<h3>Długości ruchów między punktami zwrotnymi <small class="mut">(od najnowszego)</small></h3>
+            ${tabela([{ t: "Ruch", kl: "gl" }, { t: `Długość (${J[3]})`, kl: "num" }, { t: "Liczba Kihon" }, { t: "Zmiana", kl: "num" }], od)}
             <h3>Od ostatnich punktów do dziś</h3>
-            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Punkt</th><th class="num">${JEDN[okr][2]} temu</th><th>Liczba Kihon</th></tr></thead><tbody>${dz}</tbody></table></div>
-            <h3>Okna czasu w ciągu 26 ${JEDN[okr][2]}</h3>
-            ${ok_ ? `<div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Data</th><th class="num">Za</th><th>Siła</th><th>Źródła</th></tr></thead><tbody>${ok_}</tbody></table></div>` : '<p class="mut">Brak okien w horyzoncie.</p>'}
+            ${tabela([{ t: "Punkt", kl: "gl" }, { t: `${J[3]} temu`, kl: "num" }, { t: "Liczba Kihon" }], dz)}
+            <h3>Okna czasu w ciągu 26 ${J[2]}</h3>
+            ${tabela([{ t: "Data", kl: "gl" }, { t: "Za", kl: "num" }, { t: "Siła" }, { t: "Źródła", kl: "szer" }], ok_, "Brak okien w horyzoncie.")}
             <p class="mut male">Liczby Kihon (9, 17, 26, 33, 42, 51, 65, 76 …) — Hosoda zauważył, że zmiany kierunku często wypadają po tylu okresach od punktu zwrotnego (±1). Taito = równe czasy: kolejny ruch trwa tyle co poprzedni. Okna z kilku źródeł w odstępie do 2 okresów łączymy — więcej źródeł = silniejsze okno. Okno to czas, w którym warto patrzeć na wykres, nie kierunek zmiany.</p>`;
     }
 
@@ -247,6 +265,9 @@
         $("ichi-log").hidden = !g.log;
         dymek(an, g);
         const J = ST.okres === "m" ? "miesięczny" : "tygodniowy";
+        const ost = an.sw[an.sw.length - 1].x, niepelna = ST.okres === "m" ? ost.slice(0, 7) === DZIS.slice(0, 7) : (Date.parse(DZIS) - Date.parse(ost)) / 864e5 < 7;
+        $("ichi-uwagi").innerHTML = (an.skoki.length ? `<p class="blad">Uwaga: kurs zmienił się ${an.skoki.map((k) => `${k.r > 1 ? "×" + M.num(k.r, 0) : "÷" + M.num(1 / k.r, 0)} (${data(k.x, an.okres)})`).join(", ")} z jednej świecy na drugą — zwykle to split, którego Yahoo nie uwzględnił. Linie, fale i zasięgi z tego okresu są błędne.</p>` : "")
+            + (niepelna ? `<p class="mut male">Ostatnia świeca (${data(ost, an.okres)}) jest niepełna — ${ST.okres === "m" ? "miesiąc" : "tydzień"} jeszcze trwa; bieżący punkt D i dzisiejsze linie mogą się zmienić.</p>` : "");
         sekcje.innerHTML = `<section class="karta"><h2>Stan równowagi — ${J}</h2>${rownowaga(an)}</section>
             <div class="ichi-2"><section class="karta"><h2>Fala</h2>${falaHTML(an)}</section>
             <section class="karta"><h2>Zasięgi cenowe</h2>${zasiegiHTML(an)}</section></div>

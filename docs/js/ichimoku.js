@@ -71,11 +71,12 @@
     }
 
     // ---------- punkty zwrotne (zygzak) ----------
-    /** Próg zygzaka: 2 × mediana zakresu świecy (maksimum − minimum) ÷ zamknięcie, w granicach 5–30 % (nasze). */
-    function prog(sw) {
+    /** Próg zygzaka: 3 × mediana zakresu świecy (maksimum − minimum) ÷ zamknięcie, w granicach 8–30 % (tydzień) / 8–50 % (miesiąc) — nasze.
+        Audyt, grudzień 2026: przy 2 × i limicie 30 % ~40 % ruchów trwało ≤ 3 świece (szum zamiast fal); przy 3 × mediana ruchu = 8 tygodni / 9 miesięcy. */
+    function prog(sw, okres) {
         const r = sw.map((b) => (b.h - b.l) / b.c).filter((v) => ok(v) && v > 0).sort((p, q) => p - q);
         const med = r.length ? r[Math.floor(r.length / 2)] : 0.05;
-        return Math.min(0.30, Math.max(0.05, 2 * med));
+        return Math.min(okres === "m" ? 0.50 : 0.30, Math.max(0.08, 3 * med));
     }
     /** Zygzak na maksimach / minimach: punkt zwrotny potwierdza ruch powrotny o co najmniej `p`. → {lista: potwierdzone, biezacy: ostatnie skrajne (niepotwierdzone)}. */
     function piwoty(sw, p) {
@@ -209,17 +210,25 @@
         const syg = [chmura === "nad" ? 1 : chmura === "pod" ? -1 : 0, tk ? (tk.nad ? 1 : -1) : 0, chik ? (chik.zmiana >= 0 ? 1 : -1) : 0,
             przysz === "wzrostowa" ? 1 : przysz === "spadkowa" ? -1 : 0, kijun ? (kijun.odl >= 0 ? 1 : -1) : 0];
         const plus = syg.filter((s) => s > 0).length, minus = syg.filter((s) => s < 0).length;
-        const sanyaku = chmura === "nad" && tk?.nad && chik?.wzgl === "nad" ? "kouten" : chmura === "pod" && tk && !tk.nad && chik?.wzgl === "pod" ? "gyakuten" : null;
+        // Sanyaku: kurs vs chmura, Tenkan vs Kijun i Chikou wobec kursu sprzed 26 okresów (wolna droga) ORAZ wobec ówczesnej chmury
+        const sanyaku = chmura === "nad" && tk?.nad && chik?.wolne === "nad" && chik.wzgl === "nad" ? "kouten" : chmura === "pod" && tk && !tk.nad && chik?.wolne === "pod" && chik.wzgl === "pod" ? "gyakuten" : null;
         const trend = plus >= 4 ? "wzrostowy" : minus >= 4 ? "spadkowy" : "bez wyraźnego trendu";
         return { c, chmura, chmuraGora: ok(a) && ok(b) ? gora : null, chmuraDol: ok(a) && ok(b) ? dol : null, tk, chikou: chik, przyszla: przysz, skrety, kijun, tenkan: L.tenkan[i], plus, minus, sanyaku, trend };
     }
 
+    /** Skoki zamknięcia ≥ 5× lub ≤ 1/5 między kolejnymi świecami — zwykle split, którego Yahoo nie uwzględnił (np. RYDE, grudzień 2026); linie z takich danych są błędne. */
+    function skoki(sw, prog = 5) {
+        const out = [];
+        for (let i = 1; i < sw.length; i++) { const r = sw[i].c / sw[i - 1].c; if (r >= prog || r <= 1 / prog) out.push({ i, x: sw[i].x, r }); }
+        return out;
+    }
     /** Pełna analiza jednego interwału; null, gdy za mało świec (Senkou B potrzebuje 52 + 26). */
     function analiza(sw, okres) {
         if (!sw || sw.length < SENKOU_B + PRZESUN) return null;
-        const L = linie(sw, okres), p = prog(sw), pv = piwoty(sw, p), f = fala(pv);
+        const L = linie(sw, okres), p = prog(sw, okres), pv = piwoty(sw, p), f = fala(pv);
         const zs = f.A && f.B && f.C ? zasiegi(f.A, f.B, f.C, sw) : null;
-        return { okres, sw, L, prog: p, pv, fala: f, zasiegi: zs, czas: czas(pv, sw.length, L.x, okres), odczyt: odczyt(sw, L), przybl: !!sw[0].przybl };
+        const sk = skoki(sw).filter((k) => k.i >= sw.length - (SENKOU_B + PRZESUN));     // skok w oknie, z którego liczone są dzisiejsze linie
+        return { okres, sw, L, prog: p, pv, fala: f, zasiegi: zs, czas: czas(pv, sw.length, L.x, okres), odczyt: odczyt(sw, L), przybl: !!sw[0].przybl, skoki: sk };
     }
 
     const FALE = {
@@ -236,7 +245,7 @@
         E: "B + (B − A): przedłużenie — ruch od B równy ruchowi A → B (silny trend)",
     };
 
-    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon };
+    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki };
     if (typeof module !== "undefined" && module.exports) module.exports = ICHI;
     else root.ICHI = ICHI;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -118,3 +118,13 @@ test("zasięgi: przy fali V poziom po złej stronie C nie dotyczy", () => {
     assert.strictEqual(m.N.v, 100);                  // C + (B − A) = 100 < C
     assert.strictEqual(m.V.v, 40);                   // B + (B − C)
 });
+
+test("skoki (niezaktualizowany split) i próg zygzaka w granicach", () => {
+    const sw = [1, 1.1, 1.05, 23.5, 24].map((c, i) => ({ x: ICHI.dataPo("2026-01-05", i, "t"), o: c, h: c, l: c, c }));
+    assert.deepStrictEqual(ICHI.skoki(sw).map((k) => k.i), [3]);
+    const spokojne = Array.from({ length: 30 }, () => ({ x: "", o: 100, h: 101, l: 99, c: 100 }));
+    assert.strictEqual(ICHI.prog(spokojne, "t"), 0.08);                 // 3 × 2% = 6% → dolna granica 8%
+    const zmienne = spokojne.map((b) => ({ ...b, h: 130, l: 80 }));
+    assert.strictEqual(ICHI.prog(zmienne, "t"), 0.30);
+    assert.strictEqual(ICHI.prog(zmienne, "m"), 0.50);
+});

@@ -700,8 +700,18 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .ichi-t .sila { color: var(--akcent); letter-spacing: 1px; }
 #ichi-tresc h3 { margin-top: 16px; }
 .ichi-link { display: inline-block; margin-top: 8px; font-weight: 600; }
+.ichi-t tr.biez td { font-style: italic; } .tel-tylko { display: none; }
 @media (max-width: 760px) {
-  .ichi-t .c-wzor { display: none; } .ichi-t { font-size: 13px; } .ichi-t th, .ichi-t td { padding: 5px 4px; }
+  /* tabele Ichimoku jako karty: etykieta kolumny nad wartością, pierwsza kolumna = nagłówek karty */
+  .ichi-t, .ichi-t tbody { display: block; } .ichi-t thead { display: none; }
+  .ichi-t tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 2px; border-bottom: 1px solid var(--linia); }
+  .ichi-t td, .ichi-t td.num { display: block; border: 0; padding: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .ichi-t td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--tekst2); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 1px; }
+  .ichi-t td.gl { grid-column: 1 / -1; font-size: 15px; } .ichi-t td.gl::before { display: none; }
+  .ichi-t td.szer { grid-column: 1 / -1; } .ichi-t td.ukryj-tel { display: none; } .ichi-t .tel-tylko { display: inline; }
+  .ichi-t tr.silne { background: var(--akcent-tlo); border-radius: 10px; padding: 10px 8px; } .ichi-t tr.silne td { background: none; }
+  .ichi-t { font-size: 14px; }
+  #ichimoku .legenda { gap: 4px 12px; font-size: 12px; }
   .ichi-dl { grid-template-columns: 1fr; gap: 0; } .ichi-dl dd { margin-bottom: 6px; font-weight: 600; }
   .ichi-pasek .seg button { padding: 6px 9px; min-height: 44px; }
 }
