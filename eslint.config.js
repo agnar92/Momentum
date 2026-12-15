@@ -17,7 +17,7 @@ module.exports = [
         rules: { "no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }], "no-undef": "error", eqeqeq: ["error", "smart"] },
     },
     {
-        files: ["tests/js/**/*.js"],
+        files: ["tests/js/**/*.js", "skrypty/**/*.js"],
         languageOptions: { ecmaVersion: 2021, sourceType: "commonjs", globals: nodeGlobals },
         rules: { "no-unused-vars": "warn", "no-undef": "error" },
     },

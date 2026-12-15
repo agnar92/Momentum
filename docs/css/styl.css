@@ -662,6 +662,9 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .ichi-odczyt b { display: block; }
 .ichi-pelna { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border-radius: 12px; background: var(--akcent); color: #fff; font-weight: 600; text-decoration: none; text-align: center; margin: 4px 0 8px; }
 .ichi-pelna:hover { filter: brightness(1.06); }
+.ichi-sk-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--akcent); color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; }
+#ichi-skan .ichi-pasek { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0 10px; }
+tr.ichi-sk-tak td { background: color-mix(in srgb, var(--dobry) 7%, transparent); }
 .ichi-opcje { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 6px 0; font-size: 14px; }
 .ichi-odczyt .ik { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
 .ichi-odczyt .ik.dobry { background: var(--dobry-tlo); color: var(--dobry); } .ichi-odczyt .ik.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }

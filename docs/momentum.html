@@ -12,6 +12,14 @@
   <h1>Momentum: co widzi rynek?</h1>
   <p class="mut" style="max-width:100%">Twoja strategia momentum — poza metodą z książki. Spółki, których kurs wzrósł najbardziej w ostatnich 6 miesiącach, osobno dla USA i GPW: twarde dane ruchu (faza, czy fundamenty dołączają) i jeden prompt AI dla całej listy (katalizatory, sentyment, ryzyka końca ruchu). Nic tutaj nie zmienia werdyktu metody.</p>
 </section>
+<section class="karta" id="ichi-skan">
+  <h2>Początek ruchu wg Ichimoku — pole do wzrostu</h2>
+  <p class="mut" style="max-width:100%">Spółki z <b>5 / 5 sygnałami</b> na wykresie tygodniowym (kurs nad chmurą, Tenkan nad Kijun, Chikou nad kursem sprzed 26 tygodni, przyszła chmura wzrostowa, kurs nad Kijun), które są <b>na początku ruchu</b> (ostatni dołek nie dawniej niż 26 tygodni temu, fala w górę) i <b>nie osiągnęły jeszcze żadnego zasięgu cenowego</b> Hosody (NT, N, V, E) — kolumna pokazuje, ile zostało do najbliższego, i kiedy wypada najbliższe okno czasu. Kliknij spółkę, by otworzyć pełną analizę Ichimoku. Progi „początku ruchu” są nasze; to analiza techniczna — informacyjnie, nie zmienia werdyktu metody.</p>
+  <div class="ichi-pasek"><div class="seg" role="group" aria-label="Rynek"><button type="button" data-ichi-rynek="usa">USA</button><button type="button" data-ichi-rynek="gpw">GPW</button></div>
+    <label class="male"><input type="checkbox" id="ichi-sk-wsz"> pokaż wszystkie z 5/5 (też dalej w ruchu albo po osiągnięciu zasięgu)</label>
+    <span class="mut male" id="ichi-sk-info"></span></div>
+  <div id="ichi-sk"><p class="mut">Wczytywanie…</p></div>
+</section>
 <section class="karta">
   <h2>USA: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
   <p class="mut male" style="max-width:100%">Spółki, których kurs wzrósł najbardziej w ostatnich 26 tygodniach (USA: składniki S&P 500 / Nasdaq-100 z dodatnim zwrotem 3 m i 12 m > +20 %; GPW: wszystkie z naszej listy; także te, które metoda odrzuca). Rynek może widzieć coś, czego jeszcze nie ma w sprawozdaniach — nowy produkt, kontrakt, przejęcie, zwrot w wynikach — albo to sam sentyment. Prompt pyta AI, co stoi za wzrostem, czy cena jest uzasadniona i czy to okazja, zanim fundamenty nadążą. To nie zmienia werdyktu metody.</p>
@@ -31,5 +39,5 @@
 <section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Momentum to Twoja strategia, nie metoda z książki — nie zmienia werdyktu i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/ichimoku-skan.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>
