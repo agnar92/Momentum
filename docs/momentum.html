@@ -13,10 +13,11 @@
   <p class="mut" style="max-width:100%">Twoja strategia momentum — poza metodą z książki. Spółki, których kurs wzrósł najbardziej w ostatnich 6 miesiącach, osobno dla USA i GPW: twarde dane ruchu (faza, czy fundamenty dołączają) i jeden prompt AI dla całej listy (katalizatory, sentyment, ryzyka końca ruchu). Nic tutaj nie zmienia werdyktu metody.</p>
 </section>
 <section class="karta" id="ichi-skan">
-  <h2>Początek ruchu wg Ichimoku — pole do wzrostu</h2>
-  <p class="mut" style="max-width:100%">Spółki z <b>5 / 5 sygnałami</b> na wykresie tygodniowym (kurs nad chmurą, Tenkan nad Kijun, Chikou nad kursem sprzed 26 tygodni, przyszła chmura wzrostowa, kurs nad Kijun), które są <b>na początku ruchu</b> (ostatni dołek nie dawniej niż 26 tygodni temu, fala w górę) i <b>nie osiągnęły jeszcze żadnego zasięgu cenowego</b> Hosody (NT, N, V, E) — kolumna pokazuje, ile zostało do najbliższego, i kiedy wypada najbliższe okno czasu. Kliknij spółkę, by otworzyć pełną analizę Ichimoku. Progi „początku ruchu” są nasze; to analiza techniczna — informacyjnie, nie zmienia werdyktu metody.</p>
+  <h2>Potwierdzony ruch wg Ichimoku — przebicie B lub NT</h2>
+  <p class="mut" style="max-width:100%">Spółki z <b>5 / 5 sygnałami</b> na wykresie tygodniowym (kurs nad chmurą, Tenkan nad Kijun, Chikou nad kursem sprzed 26 tygodni, przyszła chmura wzrostowa, kurs nad Kijun), na <b>początku ruchu</b> (dołek korekty C nie dawniej niż 26 tygodni temu), w których ruch jest <b>potwierdzony zamknięciem tygodnia</b> nad poprzednim szczytem <b>B</b> albo — bezpieczniej — także nad zasięgiem <b>NT</b> = C + (C − A), i kurs nadal jest nad tym poziomem. Gdy korekta była głębsza niż połowa ruchu A → B, NT leży poniżej B i liczy się samo przebicie B. Kolumna „Do następnego zasięgu” pokazuje, ile zostało do najbliższego nieosiągniętego zasięgu Hosody (N, V, E). Kliknij spółkę, by otworzyć pełną analizę Ichimoku. Progi są nasze; to analiza techniczna — informacyjnie, nie zmienia werdyktu metody.</p>
   <div class="ichi-pasek"><div class="seg" role="group" aria-label="Rynek"><button type="button" data-ichi-rynek="usa">USA</button><button type="button" data-ichi-rynek="gpw">GPW</button></div>
-    <label class="male"><input type="checkbox" id="ichi-sk-wsz"> pokaż wszystkie z 5/5 (też dalej w ruchu albo po osiągnięciu zasięgu)</label>
+    <div class="seg" role="group" aria-label="Potwierdzenie"><button type="button" data-ichi-tryb="nt">Po NT (najbezpieczniej)</button><button type="button" data-ichi-tryb="b">Po B</button></div>
+    <label class="male"><input type="checkbox" id="ichi-sk-wsz"> pokaż wszystkie z 5/5</label>
     <span class="mut male" id="ichi-sk-info"></span></div>
   <div id="ichi-sk"><p class="mut">Wczytywanie…</p></div>
 </section>
