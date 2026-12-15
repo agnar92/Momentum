@@ -344,12 +344,13 @@
               <label class="mut"><input type="checkbox" id="ichi-chm"${chm ? " checked" : ""}> pokaż chmurę (Senkou A / B, 26 tyg. w przód)</label></div>
             ${log ? '<p class="mut male">Skala logarytmiczna — równe odstępy w pionie = równe zmiany procentowe.</p>' : ""}${wyk}
             <div class="ichi-odczyt">${odczyt}</div>
+            <a class="ichi-link" href="ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}">Pełna analiza Ichimoku — fale, czas i zasięgi, tygodniowo i miesięcznie →</a>
             ${przyp("Jak czytać ichimoku i skąd dane", "Liczone z tygodniowych zamknięć z 5 lat (karta nie ma dziennych maksimów i minimów — maksimum i minimum okresu to najwyższe i najniższe zamknięcie, przybliżenie). Standard 9 / 26 / 52 tygodnie; pokazane ostatnie 3 lata (na telefonie 2), żeby wszystkie linie były pełne. Tenkan przecinający Kijun od dołu to klasyczny sygnał kupna, od góry — sprzedaży. Ichimoku to analiza techniczna — w naszych badaniach sygnały z samego kursu nie dawały przewagi; sama wizualizacja, bez punktów i bez wpływu na werdykt.")}`;
     }
     function podlaczIchimoku() {
         document.addEventListener("change", (e) => {
             if (e.target.id !== "ichi-chm") return;
-            save(KEY_ICHI, { chmura: e.target.checked });
+            save(KEY_ICHI, { ...(load(KEY_ICHI, {}) || {}), chmura: e.target.checked });
             const b = $("ichi"); if (b) b.innerHTML = ichimokuHTML();
         });
     }

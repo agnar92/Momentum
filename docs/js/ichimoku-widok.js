@@ -1,0 +1,289 @@
+/* Strona ichimoku.html?t=X&r=usa|gpw — pełna analiza Ichimoku jednej spółki (tygodniowo i miesięcznie): wykres świecowy z chmurą, zygzak fal
+   z punktami A–B–C–D i długościami ruchów, zasięgi cenowe (NT / N / V / E), okna czasu (Kihon, Taito) i stan równowagi. Silnik: js/ichimoku.js.
+   Analiza techniczna — informacja, nie porada; nie zmienia werdyktu, punktów ani kolejności metody z książki. */
+(function () {
+    "use strict";
+    const M = window.M, ICHI = window.ICHI, ok = M.ok, esc = M.esc;
+    const $ = (id) => document.getElementById(id);
+    const KEY = "fundamenta_ichimoku";   // {chmura, okres, zakres} — ustawienie urządzenia (KOPIA.USTAWIENIA)
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+    const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...o })); } catch (e) { /* tryb prywatny */ } };
+    const KOL = { tenkan: "#8b6fd6", kijun: "var(--s2)", chikou: "#8a8f99", zygzak: "var(--s1)", czas: "var(--akcent)" };
+    const ZAKRESY = { t: [["1 rok", 52], ["2 lata", 104], ["3 lata", 156], ["5 lat", 260], ["wszystko", 0]], m: [["5 lat", 60], ["10 lat", 120], ["15 lat", 180], ["wszystko", 0]] };
+    const JEDN = { t: ["tydzień", "tygodnie", "tygodni", "tyg."], m: ["miesiąc", "miesiące", "miesięcy", "mies."] };
+
+    const q = new URLSearchParams(location.search), T = (q.get("t") || "").toUpperCase(), GPW = (q.get("r") || "").toLowerCase() === "gpw";
+    const WAL = GPW ? "PLN" : "USD";
+    const cena = (x) => M.cena(x, WAL);
+    const data = (x, okres) => !x ? "–" : okres === "m" ? x.slice(5, 7) + "." + x.slice(0, 4) : x.slice(8, 10) + "." + x.slice(5, 7) + "." + x.slice(0, 4);
+    const ile = (n, okres) => {
+        const j = JEDN[okres], a = Math.abs(n), r = a % 10, s = a % 100;
+        return n + " " + (a === 1 ? j[0] : r >= 2 && r <= 4 && (s < 12 || s > 14) ? j[1] : j[2]);
+    };
+    let ST = { okres: "t", chmura: true, zakres: { t: 104, m: 120 }, ...load() };
+    if (typeof ST.zakres !== "object" || !ST.zakres) ST.zakres = { t: 104, m: 120 };
+    let K = null, A = { t: null, m: null }, ZRODLO = "";
+
+    // ---------- wykres ----------
+    function wykres(an) {
+        const sw = an.sw, L = an.L, n = sw.length, okres = an.okres;
+        const pok = ST.zakres[okres] || 0, od = pok ? Math.max(0, n - pok) : 0, kon = n - 1 + ICHI.HORYZONT;
+        const W = Math.max(320, ($("ichi-wyk")?.clientWidth || 900)), tel = W < 560;
+        const H = tel ? 360 : 500, ml = tel ? 44 : 58, mr = tel ? 64 : 92, mt = 22, mb = 46;
+        const pw = W - ml - mr, ph = H - mt - mb, krok = pw / (kon - od + 1);
+        const X = (i) => ml + (i - od + 0.5) * krok;
+        // zakres w pionie: świece, linie, chmura i nieosiągnięte zasięgi w granicach 0,5–2 × kurs
+        const c = sw[n - 1].c, wart = [];
+        for (let i = od; i < n; i++) wart.push(sw[i].h, sw[i].l);
+        for (let i = od; i <= kon; i++) [L.tenkan[i], L.kijun[i], ST.chmura ? L.a[i] : null, ST.chmura ? L.b[i] : null].forEach((v) => ok(v) && wart.push(v));
+        const cele = (an.zasiegi?.lista || []).filter((z) => ok(z.v) && z.v > c * 0.5 && z.v < c * 2);
+        cele.forEach((z) => wart.push(z.v));
+        let lo = Math.min(...wart), hi = Math.max(...wart);
+        const log = hi / lo > 3;
+        const f = log ? Math.log : (v) => v;
+        const pad = (f(hi) - f(lo)) * 0.04 || 1;
+        const y0 = f(lo) - pad, y1 = f(hi) + pad;
+        const Y = (v) => mt + ph - (f(v) - y0) / (y1 - y0) * ph;
+        const out = [];
+        // siatka i oś Y
+        const ticks = [];
+        if (log) { for (let k = 0; k <= 5; k++) ticks.push(Math.exp(y0 + (y1 - y0) * k / 5)); } else { for (let k = 0; k <= 5; k++) ticks.push(y0 + (y1 - y0) * k / 5); }
+        ticks.forEach((v) => out.push(`<line x1="${ml}" x2="${ml + pw}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--siatka)"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end" class="ichi-os">${M.num(v, v >= 100 ? 0 : v >= 10 ? 1 : 2)}</text>`));
+        // oś X: lata (lub co 2 / 5 lat)
+        let ost = null;
+        const lata = new Set();
+        for (let i = od; i <= kon; i++) { const r = L.x[i].slice(0, 4); if (r !== ost) { lata.add(i); ost = r; } }
+        const co = Math.max(1, Math.ceil(lata.size / (tel ? 5 : 10)));
+        [...lata].forEach((i, k) => { if (i > od && k % co === 0) out.push(`<line x1="${X(i) - krok / 2}" x2="${X(i) - krok / 2}" y1="${mt}" y2="${mt + ph}" stroke="var(--siatka)"/><text x="${X(i) - krok / 2 + 3}" y="${mt + ph + 14}" class="ichi-os">${L.x[i].slice(0, 4)}</text>`); });
+        // chmura: czworokąty między Senkou A i B, zielone gdy A ≥ B
+        if (ST.chmura) {
+            for (let i = od; i < kon; i++) {
+                const a1 = L.a[i], b1 = L.b[i], a2 = L.a[i + 1], b2 = L.b[i + 1];
+                if (![a1, b1, a2, b2].every(ok)) continue;
+                const kol = a1 + a2 >= b1 + b2 ? "var(--dobry)" : "var(--zly)";
+                out.push(`<polygon points="${X(i)},${Y(a1)} ${X(i + 1)},${Y(a2)} ${X(i + 1)},${Y(b2)} ${X(i)},${Y(b1)}" fill="${kol}" fill-opacity=".13" stroke="none"/>`);
+            }
+            const lin = (v, kol) => { const p = []; for (let i = od; i <= kon; i++) if (ok(v[i])) p.push(`${X(i)},${Y(v[i])}`); return `<polyline points="${p.join(" ")}" fill="none" stroke="${kol}" stroke-width="1" stroke-opacity=".6"/>`; };
+            out.push(lin(L.a, "var(--dobry)"), lin(L.b, "var(--zly)"));
+        }
+        // dziś
+        out.push(`<line x1="${X(n - 1) + krok / 2}" x2="${X(n - 1) + krok / 2}" y1="${mt}" y2="${mt + ph}" stroke="var(--os)" stroke-dasharray="2 3"/><text x="${X(n - 1) + krok / 2 + 3}" y="${mt - 8}" class="ichi-os">dziś</text>`);
+        // okna czasu: pionowe linie, im więcej źródeł, tym mocniejsze
+        (an.czas.okna || []).forEach((w) => {
+            const s = Math.min(3, w.sila), x = X(w.i);
+            out.push(`<line x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}" stroke="${KOL.czas}" stroke-width="${s >= 3 ? 2 : 1.2}" stroke-opacity="${[0, 0.3, 0.55, 0.9][s]}" stroke-dasharray="${s >= 2 ? "" : "3 3"}"><title>${esc(data(w.x, okres))} · ${w.sila} ${w.sila === 1 ? "źródło" : "źródła"}</title></line>`);
+            if (s >= 2) out.push(`<text x="${x}" y="${mt + ph + 28}" text-anchor="middle" class="ichi-czas">${w.sila}</text>`);
+        });
+        // świece
+        const bw = Math.max(1, Math.min(9, krok * 0.62));
+        for (let i = od; i < n; i++) {
+            const s = sw[i], x = X(i), up = s.c >= s.o;
+            const yt = Y(Math.max(s.o, s.c)), yb = Y(Math.min(s.o, s.c));
+            out.push(`<line x1="${x}" x2="${x}" y1="${Y(s.h)}" y2="${Y(s.l)}" stroke="var(--tekst2)" stroke-width="1"/>`);
+            if (krok >= 2.5) out.push(`<rect x="${x - bw / 2}" y="${yt}" width="${bw}" height="${Math.max(1, yb - yt)}" fill="${up ? "var(--karta)" : "var(--tekst2)"}" stroke="var(--tekst2)" stroke-width="1"/>`);
+        }
+        // linie
+        const sciezka = (v, a, b) => { const p = []; for (let i = a; i <= b; i++) if (ok(v[i])) p.push(`${p.length ? "L" : "M"}${X(i).toFixed(1)},${Y(v[i]).toFixed(1)}`); return p.join(""); };
+        out.push(`<path d="${sciezka(L.chikou, od, n - 1)}" fill="none" stroke="${KOL.chikou}" stroke-width="1.3" stroke-dasharray="4 3"/>`);
+        out.push(`<path d="${sciezka(L.tenkan, od, n - 1)}" fill="none" stroke="${KOL.tenkan}" stroke-width="1.4"/>`);
+        out.push(`<path d="${sciezka(L.kijun, od, n - 1)}" fill="none" stroke="${KOL.kijun}" stroke-width="2"/>`);
+        // zygzak fal z długościami ruchów (liczby Kihon pogrubione)
+        const P = an.pv.lista.concat(an.pv.biezacy && (!an.pv.lista.length || an.pv.biezacy.i > an.pv.lista[an.pv.lista.length - 1].i) ? [an.pv.biezacy] : []);
+        const Pw = P.filter((p, k) => p.i >= od || (P[k + 1] && P[k + 1].i >= od));
+        if (Pw.length > 1) {
+            out.push(`<polyline points="${Pw.map((p) => `${X(Math.max(p.i, od))},${Y(p.cena)}`).join(" ")}" fill="none" stroke="${KOL.zygzak}" stroke-width="1.6" stroke-opacity=".9"/>`);
+            for (let k = 1; k < Pw.length; k++) {
+                const a = Pw[k - 1], b = Pw[k];
+                if (a.i < od || X(b.i) - X(a.i) < 14) continue;   // krótkie ruchy bez etykiety, żeby cyfry się nie nakładały
+                const dl = b.i - a.i, kh = ICHI.KIHON.includes(dl) || ICHI.najblizszaKihon(dl) != null;
+                out.push(`<text x="${(X(a.i) + X(b.i)) / 2}" y="${mt + ph + 28}" text-anchor="middle" class="ichi-dl${kh ? " kihon" : ""}">${dl}</text>`);
+            }
+        }
+        const fa = an.fala, etyk = { A: fa.A, B: fa.B, C: fa.C, D: fa.D && fa.C && fa.D.i > fa.C.i ? fa.D : null };
+        Object.entries(etyk).forEach(([k, p]) => {
+            if (!p || p.i < od) return;
+            const gora = p.typ === "H", y = Y(p.cena) + (gora ? -9 : 17);
+            out.push(`<circle cx="${X(p.i)}" cy="${Y(p.cena)}" r="3.5" fill="${KOL.zygzak}" stroke="var(--karta)" stroke-width="2"/><text x="${X(p.i)}" y="${y}" text-anchor="middle" class="ichi-pkt">${k}</text>`);
+        });
+        // zasięgi: przerywane linie od C do końca, etykiety po prawej (osiągnięte przygaszone); etykiety rozsunięte w kolejności cen, bez nakładania
+        const etyk2 = [{ y: Y(c), t: `◂ ${M.num(c, c >= 100 ? 1 : 2)}`, kl: "ichi-kurs", op: 1 }];
+        if (fa.C && fa.C.i >= od - 26) cele.forEach((z) => {
+            const y = Y(z.v), op = z.osiag ? 0.4 : 1;
+            out.push(`<line x1="${X(Math.max(fa.C.i, od))}" x2="${ml + pw}" y1="${y}" y2="${y}" stroke="var(--tekst)" stroke-opacity="${op * 0.7}" stroke-dasharray="1 3"/>`);
+            etyk2.push({ y, t: `<tspan font-weight="700">${z.k}</tspan> ${M.num(z.v, z.v >= 100 ? 1 : 2)}`, kl: "ichi-cel", op });
+        });
+        etyk2.sort((p, q) => p.y - q.y);
+        for (let k = 1; k < etyk2.length; k++) etyk2[k].yl = Math.max(etyk2[k].y, (etyk2[k - 1].yl ?? etyk2[k - 1].y) + 13);
+        etyk2[0].yl = etyk2[0].y;
+        const nadmiar = etyk2[etyk2.length - 1].yl - (mt + ph);
+        if (nadmiar > 0) etyk2.forEach((e) => { e.yl -= nadmiar; });
+        etyk2.forEach((e) => out.push(`<text x="${ml + pw + 4}" y="${e.yl + 4}" class="${e.kl}" opacity="${e.op}">${e.t}</text>`));
+        // warstwa najechania
+        out.push(`<line id="ichi-kr" x1="0" x2="0" y1="${mt}" y2="${mt + ph}" stroke="var(--tekst2)" stroke-width="1" visibility="hidden"/><rect id="ichi-hit" x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent"/>`);
+        const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Wykres Ichimoku ${okres === "m" ? "miesięczny" : "tygodniowy"} ${esc(T)}">${out.join("")}</svg>`;
+        return { svg, od, kon, X, krok, ml, pw, log };
+    }
+
+    function dymek(an, g) {
+        const hit = document.getElementById("ichi-hit"), kr = document.getElementById("ichi-kr"), dm = $("ichi-dymek");
+        if (!hit) return;
+        const sw = an.sw, L = an.L, n = sw.length;
+        const pokaz = (ev) => {
+            const r = hit.getBoundingClientRect(), svg = hit.ownerSVGElement.getBoundingClientRect();
+            const sx = svg.width / hit.ownerSVGElement.viewBox.baseVal.width;
+            const xv = (ev.clientX - svg.left) / sx;
+            const i = Math.max(g.od, Math.min(g.kon, Math.round((xv - g.ml) / g.krok - 0.5 + g.od)));
+            kr.setAttribute("x1", g.X(i)); kr.setAttribute("x2", g.X(i)); kr.setAttribute("visibility", "visible");
+            const w = (nazwa, v, kol) => ok(v) ? `<div><span class="kw" style="background:${kol}"></span>${nazwa}<b>${cena(v)}</b></div>` : "";
+            const s = i < n ? sw[i] : null;
+            dm.innerHTML = `<div class="d">${data(L.x[i], an.okres)}${i >= n ? " · przyszłość" : ""}</div>` +
+                (s ? `<div>otwarcie<b>${cena(s.o)}</b></div><div>maksimum<b>${cena(s.h)}</b></div><div>minimum<b>${cena(s.l)}</b></div><div>zamknięcie<b>${cena(s.c)}</b></div>` : "") +
+                w("Tenkan", L.tenkan[i], KOL.tenkan) + w("Kijun", L.kijun[i], KOL.kijun) + w("Senkou A", L.a[i], "var(--dobry)") + w("Senkou B", L.b[i], "var(--zly)") + w("Chikou", L.chikou[i], KOL.chikou);
+            dm.hidden = false;
+            const bx = $("ichi-wyk").getBoundingClientRect(), px = ev.clientX - bx.left, wd = dm.offsetWidth;
+            dm.style.left = (px + 14 + wd > bx.width ? px - 14 - wd : px + 14) + "px";
+            dm.style.top = Math.max(0, ev.clientY - bx.top - 40) + "px";
+            void r;
+        };
+        hit.addEventListener("pointermove", pokaz);
+        hit.addEventListener("pointerdown", pokaz);
+        hit.addEventListener("pointerleave", () => { dm.hidden = true; kr.setAttribute("visibility", "hidden"); });
+    }
+
+    // ---------- teksty ----------
+    const pill = (t, kl) => `<span class="pill ${kl}">${esc(t)}</span>`;
+    const trendPill = (o) => o.trend === "wzrostowy" ? pill("trend wzrostowy", "dobry") : o.trend === "spadkowy" ? pill("trend spadkowy", "zly") : pill("bez wyraźnego trendu", "uwaga");
+    function najblizszyCel(an) {
+        const z = (an.zasiegi?.lista || []).find((x) => ok(x.v) && !x.osiag);
+        return z ? `${z.k} ${cena(z.v)} (${M.pct(z.v / an.odczyt.c - 1, 0)})` : "–";
+    }
+    function najblizszeOkno(an) {
+        const w = (an.czas.okna || []).slice().sort((p, q) => q.sila - p.sila || p.i - q.i)[0];
+        return w ? `${data(w.x, an.okres)} (za ${ile(w.za, an.okres)}, ${w.sila} ${w.sila === 1 ? "źródło" : "źródła"})` : "brak w 26 okresach";
+    }
+    function podsumowanie() {
+        const kol = (an, tyt) => {
+            if (!an) return `<div class="ichi-pods-k"><h3>${tyt}</h3><p class="mut">Za mało danych (potrzeba co najmniej 78 świec).</p></div>`;
+            const o = an.odczyt;
+            return `<div class="ichi-pods-k"><h3>${tyt}</h3><p>${trendPill(o)} ${o.sanyaku ? pill(o.sanyaku === "kouten" ? "Sanyaku kouten" : "Sanyaku gyakuten", o.sanyaku === "kouten" ? "dobry" : "zly") : ""}</p>
+                <dl class="ichi-dl"><dt>Sygnały</dt><dd>${o.plus} za wzrostem · ${o.minus} za spadkiem (z 5)</dd>
+                <dt>Kurs vs chmura</dt><dd>${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : o.chmura === "w" ? "w chmurze" : "–"}</dd>
+                <dt>Fala</dt><dd>${ICHI.FALE[an.fala.typ].t}${an.fala.typ === "N" || an.fala.typ === "V" ? (an.fala.gora ? " w górę" : " w dół") : ""}</dd>
+                <dt>Najbliższy zasięg</dt><dd>${najblizszyCel(an)}</dd>
+                <dt>Najsilniejsze okno czasu</dt><dd>${najblizszeOkno(an)}</dd></dl></div>`;
+        };
+        let zg = "";
+        if (A.t && A.m) {
+            const a = A.t.odczyt.trend, b = A.m.odczyt.trend;
+            zg = a === b && a !== "bez wyraźnego trendu" ? `<p class="ichi-zg dobry">Oba interwały zgodne: trend ${a}. Trend miesięczny wyznacza kierunek, tygodniowy — moment.</p>`
+                : a === b ? `<p class="ichi-zg uwaga">Na obu interwałach brak wyraźnego trendu — rynek szuka równowagi.</p>`
+                    : `<p class="ichi-zg uwaga">Interwały się różnią: tygodniowo ${a}, miesięcznie ${b}. Krótszy ruch idzie pod prąd dłuższego — ${b === "wzrostowy" ? "korekta w trendzie wzrostowym" : b === "spadkowy" ? "odbicie w trendzie spadkowym" : "trend miesięczny niewyraźny"}.</p>`;
+        }
+        return `<div class="ichi-pods">${kol(A.t, "Tygodniowo")}${kol(A.m, "Miesięcznie")}</div>${zg}`;
+    }
+    function rownowaga(an) {
+        const o = an.odczyt, J = JEDN[an.okres][3];
+        const wiersz = (st, t, op) => `<div class="ichi-w"><span class="ik ${st}" aria-hidden="true">${st === "dobry" ? "↑" : st === "zly" ? "↓" : st === "uwaga" ? "~" : "–"}</span><span><b>${t}</b><small class="mut">${op}</small></span></div>`;
+        const r = [];
+        r.push(o.chmura ? wiersz(o.chmura === "nad" ? "dobry" : o.chmura === "pod" ? "zly" : "uwaga", `Kurs ${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : "w chmurze"}`,
+            `chmura dziś ${cena(o.chmuraDol)} – ${cena(o.chmuraGora)}; w chmurze = równowaga, brak trendu`) : wiersz("brak", "Chmura: brak", ""));
+        if (o.tk) {
+            const p = o.tk.przeciecie;
+            r.push(wiersz(o.tk.nad ? "dobry" : "zly", `Tenkan ${o.tk.nad ? "nad" : "pod"} Kijun`, p ? `ostatnie przecięcie ${p.wGore ? "w górę" : "w dół"} ${data(p.x, an.okres)} (${ile(p.okresow, an.okres)} temu)${p.sila ? `, ${p.wzgl === "nad" ? "nad chmurą" : p.wzgl === "pod" ? "pod chmurą" : "w chmurze"} — sygnał ${p.sila}` : ""}` : "brak przecięcia w danych"));
+        }
+        if (o.kijun) r.push(wiersz(o.kijun.odl >= 0 ? "dobry" : "zly", `Kurs ${M.pct(o.kijun.odl, 1)} od Kijun (${cena(o.kijun.v)})`,
+            o.kijun.plaska >= 5 ? `Kijun płaska od ${ile(o.kijun.plaska, an.okres)} — poziom równowagi, do którego kurs często wraca` : `Kijun = środek zakresu z 26 ${J}; daleko od niej = ruch rozciągnięty`));
+        if (o.chikou) r.push(wiersz(o.chikou.zmiana >= 0 ? "dobry" : "zly", `Chikou ${o.chikou.wolne === "nad" ? "nad kursem" : o.chikou.wolne === "pod" ? "pod kursem" : "w kursie"} sprzed 26 ${J}`,
+            `kurs ${M.pct(o.chikou.zmiana, 0)} wobec 26 ${J} temu${o.chikou.wzgl ? `, ${o.chikou.wzgl === "nad" ? "nad" : o.chikou.wzgl === "pod" ? "pod" : "w"} ówczesnej chmurze` : ""}; „w kursie” = Chikou wśród świec, brak wolnej drogi`));
+        if (o.przyszla) r.push(wiersz(o.przyszla === "wzrostowa" ? "dobry" : "zly", `Chmura za 26 ${J} ${o.przyszla}`,
+            o.skrety.length ? `skręt chmury (kumo twist): ${o.skrety.map((s) => `${data(s.x, an.okres)} ${s.naWzrost ? "na wzrostową" : "na spadkową"}`).join(", ")} — często okno zmiany` : "bez skrętu chmury w 26 okresach"));
+        if (o.sanyaku) r.push(wiersz(o.sanyaku === "kouten" ? "dobry" : "zly", o.sanyaku === "kouten" ? "Sanyaku kouten" : "Sanyaku gyakuten",
+            o.sanyaku === "kouten" ? "trzy potwierdzenia naraz: kurs nad chmurą, Tenkan nad Kijun, Chikou nad kursem i chmurą" : "trzy potwierdzenia spadku naraz: kurs pod chmurą, Tenkan pod Kijun, Chikou pod kursem i chmurą"));
+        return `<div class="ichi-row">${r.join("")}</div><p>${trendPill(o)} <span class="mut">${o.plus} z 5 sygnałów za wzrostem, ${o.minus} za spadkiem (kurs vs chmura, Tenkan vs Kijun, Chikou, przyszła chmura, kurs vs Kijun; trend = co najmniej 4 zgodne — nasza reguła)</span></p>`;
+    }
+    function falaHTML(an) {
+        const f = an.fala, opis = ICHI.FALE[f.typ];
+        const pkt = (k, p) => p ? `<tr><td><b>${k}</b></td><td>${p.typ === "H" ? "szczyt" : "dołek"}</td><td>${data(p.x, an.okres)}</td><td class="num">${cena(p.cena)}</td><td class="num">${M.pct(an.odczyt.c / p.cena - 1, 0)}</td></tr>` : "";
+        const D = f.D && f.C && f.D.i > f.C.i ? f.D : null;
+        return `<p><b>${opis.t}${f.typ === "N" || f.typ === "V" ? (f.gora ? " w górę" : " w dół") : ""}</b> — ${opis.o}.</p>
+            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Punkt</th><th>Rodzaj</th><th>Data</th><th class="num">Cena</th><th class="num">Kurs dziś vs punkt</th></tr></thead>
+            <tbody>${pkt("A", f.A)}${pkt("B", f.B)}${pkt("C", f.C)}${D ? pkt("D (bieżący, niepotwierdzony)", D) : ""}</tbody></table></div>
+            <p class="mut male">Punkty zwrotne = zygzak na maksimach i minimach: punkt potwierdza ruch powrotny o co najmniej ${M.num(an.prog * 100, 0)}% (2 × typowy zakres świecy, w granicach 5–30% — nasz próg). Ostatni skrajny punkt bez takiego ruchu powrotnego to D (może się jeszcze przesunąć).</p>`;
+    }
+    function zasiegiHTML(an) {
+        const z = an.zasiegi;
+        if (!z) return `<p class="mut">Za mało punktów zwrotnych (potrzeba A, B i C).</p>`;
+        const c = an.odczyt.c;
+        const w = z.lista.map((x) => `<tr class="${x.osiag ? "osiag" : ""}"><td><b>${x.k}</b></td><td class="mut c-wzor">${ICHI.ZASIEGI[x.k]}</td><td class="num">${ok(x.v) ? cena(x.v) : "–"}</td><td class="num">${ok(x.v) ? M.pct(x.v / c - 1, 0) : "–"}</td>
+            <td>${x.nd ? "nie dotyczy — po złej stronie C (korekta głębsza niż ruch)" : !ok(x.v) ? "poniżej zera" : x.osiag ? `osiągnięty ${data(x.osiag.x, an.okres)}` : "jeszcze nie"}</td></tr>`).join("");
+        return `<p>Ruch ${z.gora ? "w górę" : "w dół"} z punktu C (${data(an.fala.C.x, an.okres)}, ${cena(an.fala.C.cena)}). Kurs dziś ${cena(c)}.</p>
+            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Zasięg</th><th class="c-wzor">Wzór</th><th class="num">Cena</th><th class="num">Od kursu</th><th>Stan</th></tr></thead><tbody>${w}</tbody></table></div>
+            <p class="mut male">Zasięgi Hosody to poziomy, przy których ruch często się zatrzymuje — nie prognoza. Osiągnięty zasięg przestaje być celem; wtedy kolejny staje się następnym poziomem. Typowo: NT &lt; N ≈ V &lt; E.</p>`;
+    }
+    function czasHTML(an) {
+        const cz = an.czas, okr = an.okres;
+        const od = cz.odcinki.slice(-8).map((o) => `<tr><td>${o.od.typ === "H" ? "szczyt" : "dołek"} ${data(o.od.x, okr)} → ${o.do.typ === "H" ? "szczyt" : "dołek"} ${data(o.do.x, okr)}</td><td class="num">${o.dl}</td><td>${o.kihon ? `<b class="kihon">${o.kihon}</b>` : "–"}</td><td class="num">${M.pct(o.do.cena / o.od.cena - 1, 0)}</td></tr>`).join("");
+        const dz = cz.odDzis.map((o) => `<tr><td>${o.p.typ === "H" ? "szczyt" : "dołek"} ${data(o.p.x, okr)}</td><td class="num">${o.okresow}</td><td>${o.kihon ? `<b class="kihon">${o.kihon}</b> — teraz okno zmiany` : "–"}</td></tr>`).join("");
+        const ok_ = cz.okna.map((w) => `<tr class="${w.sila >= 3 ? "silne" : ""}"><td>${data(w.x, okr)}</td><td class="num">${w.za}</td><td><span class="sila s${Math.min(3, w.sila)}">${"●".repeat(Math.min(3, w.sila))}</span> ${w.sila}</td><td class="mut">${w.zrodla.map((z) => (z.rodzaj === "kihon" ? "Kihon " : "Taito: ") + esc(z.zr)).join("; ")}</td></tr>`).join("");
+        return `<h3>Długości ruchów między punktami zwrotnymi</h3>
+            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Ruch</th><th class="num">${JEDN[okr][2]}</th><th>Liczba Kihon</th><th class="num">Zmiana</th></tr></thead><tbody>${od || '<tr><td colspan="4" class="mut">brak</td></tr>'}</tbody></table></div>
+            <h3>Od ostatnich punktów do dziś</h3>
+            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Punkt</th><th class="num">${JEDN[okr][2]} temu</th><th>Liczba Kihon</th></tr></thead><tbody>${dz}</tbody></table></div>
+            <h3>Okna czasu w ciągu 26 ${JEDN[okr][2]}</h3>
+            ${ok_ ? `<div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Data</th><th class="num">Za</th><th>Siła</th><th>Źródła</th></tr></thead><tbody>${ok_}</tbody></table></div>` : '<p class="mut">Brak okien w horyzoncie.</p>'}
+            <p class="mut male">Liczby Kihon (9, 17, 26, 33, 42, 51, 65, 76 …) — Hosoda zauważył, że zmiany kierunku często wypadają po tylu okresach od punktu zwrotnego (±1). Taito = równe czasy: kolejny ruch trwa tyle co poprzedni. Okna z kilku źródeł w odstępie do 2 okresów łączymy — więcej źródeł = silniejsze okno. Okno to czas, w którym warto patrzeć na wykres, nie kierunek zmiany.</p>`;
+    }
+
+    // ---------- strona ----------
+    function rysuj() {
+        const an = A[ST.okres];
+        const sekcje = $("ichi-tresc");
+        $("ichi-pods").innerHTML = podsumowanie();
+        document.querySelectorAll("[data-okres]").forEach((b) => b.classList.toggle("akt", b.dataset.okres === ST.okres));
+        if (!an) { sekcje.innerHTML = `<section class="karta"><p class="mut">Za mało danych dla tego interwału.</p></section>`; $("ichi-wyk").innerHTML = ""; $("ichi-zakres").innerHTML = ""; return; }
+        $("ichi-zakres").innerHTML = ZAKRESY[ST.okres].map(([t, v]) => `<button type="button" data-zakres="${v}" class="${(ST.zakres[ST.okres] || 0) === v ? "akt" : ""}">${t}</button>`).join("");
+        const g = wykres(an);
+        $("ichi-wyk").innerHTML = g.svg + '<div id="ichi-dymek" class="ichi-dymek" hidden></div>';
+        $("ichi-log").hidden = !g.log;
+        dymek(an, g);
+        const J = ST.okres === "m" ? "miesięczny" : "tygodniowy";
+        sekcje.innerHTML = `<section class="karta"><h2>Stan równowagi — ${J}</h2>${rownowaga(an)}</section>
+            <div class="ichi-2"><section class="karta"><h2>Fala</h2>${falaHTML(an)}</section>
+            <section class="karta"><h2>Zasięgi cenowe</h2>${zasiegiHTML(an)}</section></div>
+            <section class="karta"><h2>Analiza czasu</h2>${czasHTML(an)}</section>`;
+    }
+
+    function start() {
+        if (!T) { $("ichi-blad").hidden = false; $("ichi-blad").textContent = "Brak symbolu spółki w adresie (?t=…)."; return; }
+        const karta = GPW ? `data/gpw/spolki/${T}.json` : `data/spolki/${T}.json`, plik = GPW ? `data/gpw/ichimoku/${T}.json` : `data/ichimoku/${T}.json`;
+        const json = (u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+        $("ichi-karta").href = `spolka.html?t=${encodeURIComponent(T)}&r=${GPW ? "gpw" : "usa"}`;
+        Promise.all([json(karta), json(plik)]).then(([k, f]) => {
+            K = k || {};
+            document.title = `Ichimoku ${T} · Fundamenta`;
+            $("ichi-nazwa").textContent = (K.n ? K.n + " · " : "") + T;
+            let sw = f && f.w ? ICHI.dekoduj(f.w) : [], sm = f && f.m ? ICHI.dekoduj(f.m) : [];
+            if (sw.length) ZRODLO = `Świece z Yahoo Finance (otwarcie, maksimum, minimum, zamknięcie; ceny skorygowane o splity, bez korekty o dywidendy), pobrane ${esc(f.pobrano || "")}.`;
+            else if (K.ceny && K.ceny.c) {
+                sw = ICHI.zZamkniec(K.ceny.d, K.ceny.c);
+                ZRODLO = "Brak pliku świec dla tej spółki — przybliżenie z tygodniowych zamknięć karty (maksimum / minimum = większe / mniejsze z dwóch kolejnych zamknięć).";
+            }
+            if (!sm.length && sw.length) sm = ICHI.miesieczne(sw);
+            if (!sw.length) { $("ichi-blad").hidden = false; $("ichi-blad").textContent = `Brak notowań dla ${T}.`; return; }
+            $("ichi-zrodlo").innerHTML = ZRODLO;
+            A = { t: ICHI.analiza(sw, "t"), m: ICHI.analiza(sm, "m") };
+            if (!A[ST.okres]) ST.okres = A.t ? "t" : "m";
+            $("ichi-chm").checked = !!ST.chmura;
+            rysuj();
+        });
+        document.addEventListener("click", (e) => {
+            const o = e.target.closest("[data-okres]"), z = e.target.closest("[data-zakres]");
+            if (o) { ST.okres = o.dataset.okres; save({ okres: ST.okres }); rysuj(); }
+            if (z) { ST.zakres = { ...ST.zakres, [ST.okres]: +z.dataset.zakres }; save({ zakres: ST.zakres }); rysuj(); }
+        });
+        $("ichi-chm").addEventListener("change", (e) => { ST.chmura = e.target.checked; save({ chmura: ST.chmura }); rysuj(); });
+        let t0 = null;
+        window.addEventListener("resize", () => { window.clearTimeout(t0); t0 = window.setTimeout(() => A[ST.okres] && rysuj(), 200); });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
