@@ -12,12 +12,12 @@
   <div id="ichi-blad" class="blad" hidden></div>
   <section class="karta">
     <h1 class="ichi-h1">Analiza Ichimoku <span id="ichi-nazwa" class="mut"></span></h1>
-    <p class="mut">Fale, czas i zasięgi cenowe Goichiego Hosody, dziennie, tygodniowo i miesięcznie; plan z dwóch interwałów (cel tygodniowy, wejście i stop z dziennego). Analiza techniczna — tylko informacja, nie porada inwestycyjna; nie zmienia werdyktu, punktów ani kolejności metody z książki.</p>
+    <p class="mut">Fale, czas i zasięgi cenowe Goichiego Hosody: <b>analiza tygodniowa</b> (5 sygnałów, fala, zasięgi = cele), <b>wejście dzienne</b> (wejście i stop z wykresu dziennego, cele z tygodniowego); miesięczny tylko jako etykieta, czy trend jest wzrostowy. Analiza techniczna — tylko informacja, nie porada inwestycyjna; nie zmienia werdyktu, punktów ani kolejności metody z książki.</p>
     <div id="ichi-pods"><p class="mut">Wczytywanie…</p></div>
   </section>
   <section class="karta">
     <div class="ichi-pasek">
-      <div class="seg" role="group" aria-label="Interwał"><button type="button" data-okres="d">Dziennie</button><button type="button" data-okres="t">Tygodniowo</button><button type="button" data-okres="m">Miesięcznie</button></div>
+      <div class="seg" role="group" aria-label="Interwał"><button type="button" data-okres="t">Tygodniowo — analiza</button><button type="button" data-okres="d">Dziennie — wejście</button></div>
       <div class="seg" id="ichi-zakres" role="group" aria-label="Zakres"></div>
       <label class="mut"><input type="checkbox" id="ichi-chm"> chmura (Senkou A / B)</label>
     </div>
@@ -32,7 +32,7 @@
     <p id="ichi-zrodlo"></p>
     <p>Linie: Tenkan = środek zakresu (maksimum + minimum) ÷ 2 z 9 okresów, Kijun z 26, Senkou A = (Tenkan + Kijun) ÷ 2 przesunięte 26 okresów w przód, Senkou B = środek z 52 okresów przesunięty 26 w przód, Chikou = zamknięcie narysowane 26 okresów wstecz.</p>
     <p>Zasięgi (klasyczne wzory Hosody, z punktów A → B → C): NT = C + (C − A), N = C + (B − A), V = B + (B − C), E = B + (B − A). Fale: I, V, N, P (zbieżna), Y (rozbieżna). Czas: liczby Kihon 9, 17, 26, 33, 42, 51, 65, 76, 83, 97, 101, 129, 172, 200, 226, 257 i Taito (równe czasy).</p>
-    <p>Nasze wybory: próg zygzaka (3 × mediana zakresu świecy, 8–30% tygodniowo, 8–50% miesięcznie), tolerancja Kihon ±1 okres, łączenie okien w odstępie do 2 okresów, „trend” = co najmniej 4 z 5 sygnałów. W naszych badaniach sygnały z samego kursu nie dawały przewagi nad rynkiem — to narzędzie do patrzenia na wykres, nie do decyzji.</p>
+    <p>Nasze wybory: próg zygzaka (3 × mediana zakresu świecy, 8–30% tygodniowo, 5–20% dziennie), tolerancja Kihon ±1 okres, łączenie okien w odstępie do 2 okresów, „trend” = co najmniej 4 z 5 sygnałów; etykieta miesięczna „wzrostowy” = co najmniej 4 z 5 sygnałów na świecach miesięcznych. W naszych badaniach sygnały z samego kursu nie dawały przewagi nad rynkiem — to narzędzie do patrzenia na wykres, nie do decyzji.</p>
   </details></section>
 </main>
 <script src="js/metoda.js"></script><script src="js/ichimoku.js"></script><script src="js/ichimoku-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
