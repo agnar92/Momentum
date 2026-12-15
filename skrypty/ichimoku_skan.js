@@ -85,8 +85,11 @@ function rynek(katDane, lista, podkatalog) {
         if (s && s.i) inw.push({ t: r.t, n: r.n, s: r.s, mc: r.mc, wd: r.wd, kl: r.kl, ...s.i });
     });
     const sortuj = (l) => l.sort((a, b) => b.poNT - a.poNT || b.poB - a.poB || (b.cel ? b.cel.do : -1) - (a.cel ? a.cel.do : -1));
-    // lista inwestorska: tylko potwierdzone (po B) albo z co najmniej 13 zasadami — miesięczne 5/5 ma co trzecia spółka, reszta to szum
-    return { k: sortuj(out), i: sortuj(inw.filter((x) => x.poB || (x.hosoda && x.hosoda.n >= x.hosoda.max - 2))) };
+    // lista inwestorska = OKAZJE NA TERAZ (użytkownik, grudzień 2026: „po co mi stare wejście … w tym tygodniu potencjalni kandydaci kupna”):
+    // potwierdzony ruch (po B) albo ≥ 13 zasad Hosody, z zasięgiem przed sobą ORAZ tygodniowym punktem wejścia dziś / dobrą strefą przy Kijun
+    const okazja = (x) => (x.poB || (x.hosoda && x.hosoda.n >= x.hosoda.max - 2)) && !!x.cel && !!x.wej && (x.wej.teraz || x.wej.strefa);
+    const sortujI = (l) => l.sort((a, b) => (b.wej.teraz ? 1 : 0) - (a.wej.teraz ? 1 : 0) || (b.hosoda ? b.hosoda.n : 0) - (a.hosoda ? a.hosoda.n : 0) || b.poNT - a.poNT || b.cel.do - a.cel.do);
+    return { k: sortuj(out), i: sortujI(inw.filter(okazja)) };
 }
 
 function main(kat) {
