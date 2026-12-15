@@ -128,3 +128,27 @@ test("skoki (niezaktualizowany split) i próg zygzaka w granicach", () => {
     assert.strictEqual(ICHI.prog(zmienne, "t"), 0.30);
     assert.strictEqual(ICHI.prog(zmienne, "m"), 0.50);
 });
+
+test("plan: cel tygodniowy, wejście i stop z dziennego, RR", () => {
+    const at = { zasiegi: { gora: true, lista: [{ k: "NT", v: 105, osiag: { i: 1 } }, { k: "V", v: 150, osiag: null }, { k: "E", v: 200, osiag: null }] } };
+    const ad = {
+        sw: [{ x: "2026-12-14", h: 111, l: 109, c: 110 }, { x: "2026-12-15", h: 120, l: 118, c: 120 }],
+        pv: { lista: [{ typ: "L", cena: 100, x: "2026-11-20" }, { typ: "H", cena: 125, x: "2026-12-01" }, { typ: "L", cena: 117, x: "2026-12-08" }] },
+        L: { kijun: [112, 115] }, odczyt: { plus: 5, minus: 0, chmura: "nad", trend: "wzrostowy" },
+    };
+    const p = ICHI.plan(at, ad);
+    assert.strictEqual(p.wejscie, 120);
+    assert.strictEqual(p.cel.k, "V");                       // NT osiągnięty, V = najbliższy nad kursem
+    // ATR(14) z jednej świecy: max(120, 110) − min(118, 110) = 10 → bufor 0,5 × 10 = 5
+    assert.strictEqual(p.atr, 10);
+    assert.ok(Math.abs(p.kijun.v - 110) < 1e-9 && p.kijun.poziom === 115);
+    assert.ok(Math.abs(p.kijun.rr - 30 / 10) < 1e-9);       // (150 − 120) ÷ (120 − 110)
+    assert.ok(Math.abs(p.dolek.rr - 30 / 8) < 1e-9);        // ostatni dzienny dołek 117 − 5
+    assert.strictEqual(p.dolek.x, "2026-12-08");
+    assert.strictEqual(ICHI.plan({ zasiegi: { gora: false, lista: [] } }, ad), null);
+    // kurs zamrożony (przejęcie): ATR < 0,5 % ceny → bez stopów
+    const zam = ICHI.plan(at, { ...ad, sw: [{ x: "2026-12-14", h: 120.1, l: 119.9, c: 120 }, { x: "2026-12-15", h: 120.1, l: 119.9, c: 120 }] });
+    assert.strictEqual(zam.zamrozony, true);
+    assert.strictEqual(zam.kijun, null);
+    assert.strictEqual(ICHI.dataPo("2026-12-11", 1, "d"), "2026-12-14");   // piątek + 1 sesja = poniedziałek
+});

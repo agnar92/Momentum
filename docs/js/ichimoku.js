@@ -42,9 +42,14 @@
         });
         return [...m.values()];
     }
-    /** Data okresu `k` po ostatniej świecy (tydzień = +7 dni, miesiąc = +1 miesiąc). */
+    /** Data okresu `k` po ostatniej świecy (dzień = +k sesji pn–pt, tydzień = +7 dni, miesiąc = +1 miesiąc). */
     function dataPo(x, k, okres) {
         const t = Date.parse(x + "T00:00:00Z");
+        if (okres === "d") {
+            let d = t;
+            for (let j = 0; j < k;) { d += DZIEN; const w = new Date(d).getUTCDay(); if (w !== 0 && w !== 6) j++; }
+            return iso(d);
+        }
         if (okres === "m") { const d = new Date(t); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return iso(d.getTime()); }
         return iso(t + k * 7 * DZIEN);
     }
@@ -71,11 +76,12 @@
     }
 
     // ---------- punkty zwrotne (zygzak) ----------
-    /** Próg zygzaka: 3 × mediana zakresu świecy (maksimum − minimum) ÷ zamknięcie, w granicach 8–30 % (tydzień) / 8–50 % (miesiąc) — nasze.
+    /** Próg zygzaka: 3 × mediana zakresu świecy (maksimum − minimum) ÷ zamknięcie, w granicach 5–20 % (dzień) / 8–30 % (tydzień) / 8–50 % (miesiąc) — nasze.
         Audyt, grudzień 2026: przy 2 × i limicie 30 % ~40 % ruchów trwało ≤ 3 świece (szum zamiast fal); przy 3 × mediana ruchu = 8 tygodni / 9 miesięcy. */
     function prog(sw, okres) {
         const r = sw.map((b) => (b.h - b.l) / b.c).filter((v) => ok(v) && v > 0).sort((p, q) => p - q);
         const med = r.length ? r[Math.floor(r.length / 2)] : 0.05;
+        if (okres === "d") return Math.min(0.20, Math.max(0.05, 3 * med));   // dziennie 5–20 % (nasze)
         return Math.min(okres === "m" ? 0.50 : 0.30, Math.max(0.08, 3 * med));
     }
     /** Zygzak na maksimach / minimach: punkt zwrotny potwierdza ruch powrotny o co najmniej `p`. → {lista: potwierdzone, biezacy: ostatnie skrajne (niepotwierdzone)}. */
@@ -245,7 +251,35 @@
         E: "B + (B − A): przedłużenie — ruch od B równy ruchowi A → B (silny trend)",
     };
 
-    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki };
+    /** Plan wejścia z dwóch interwałów (użytkownik, grudzień 2026: „tygodniowy i dzienny … 10RR do zasięgu tygodniowego”): cel = najbliższy
+        nieosiągnięty zasięg TYGODNIOWY nad dzisiejszym zamknięciem dziennym (fala tygodniowa w górę), wejście = ostatnie zamknięcie dzienne,
+        stop = dzienna Kijun albo ostatni potwierdzony dzienny dołek pod kursem, minus bufor `BUFOR_ATR` × ATR(14) dzienne (nasze — bez bufora
+        kurs tuż nad Kijun dawał RR w setkach, a taki stop wybija zwykły szum). RR = (cel − wejście) ÷ (wejście − stop).
+        → null, gdy fala tygodniowa nie idzie w górę albo nad kursem nie ma zasięgu. */
+    const ATR = 14, BUFOR_ATR = 0.5, ATR_MIN = 0.005;   // ATR < 0,5 % ceny = kurs zamrożony (zwykle ogłoszone przejęcie) — RR bez sensu
+    function plan(at, ad) {
+        if (!at || !ad || !at.zasiegi || !at.zasiegi.gora) return null;
+        const sd = ad.sw, n = sd.length, c = sd[n - 1].c;
+        const cel = at.zasiegi.lista.find((z) => ok(z.v) && !z.osiag && z.v > c);
+        if (!cel) return null;
+        const dol = ad.pv.lista.filter((q) => q.typ === "L" && q.cena < c).pop();
+        const tr = [];
+        for (let i = Math.max(1, n - ATR); i < n; i++) tr.push(Math.max(sd[i].h, sd[i - 1].c) - Math.min(sd[i].l, sd[i - 1].c));
+        const atr = tr.length ? tr.reduce((p, q) => p + q, 0) / tr.length : 0;
+        const zamrozony = atr / c < ATR_MIN;
+        const stop = (poz, x) => {
+            if (!ok(poz) || poz >= c || zamrozony) return null;
+            const v = poz - BUFOR_ATR * atr;
+            return v > 0 ? { v, poziom: poz, x: x || null, ryzyko: 1 - v / c, rr: (cel.v - c) / (c - v) } : null;
+        };
+        return {
+            wejscie: c, x: sd[n - 1].x, atr, zamrozony, cel: { k: cel.k, v: cel.v, do: cel.v / c - 1 },
+            kijun: stop(ad.L.kijun[n - 1]), dolek: dol ? stop(dol.cena, dol.x) : null,
+            dzienny: { plus: ad.odczyt.plus, minus: ad.odczyt.minus, chmura: ad.odczyt.chmura, trend: ad.odczyt.trend },
+        };
+    }
+
+    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki, plan, BUFOR_ATR, ATR_MIN };
     if (typeof module !== "undefined" && module.exports) module.exports = ICHI;
     else root.ICHI = ICHI;
 })(typeof window !== "undefined" ? window : globalThis);
