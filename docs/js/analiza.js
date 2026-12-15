@@ -339,12 +339,11 @@
             [tak(ok(o.chikou) ? o.chikou >= 0 : null), ok(o.chikou) ? `Chikou: kurs ${pct(o.chikou, 0)} wobec 26 tyg. temu` : "Chikou: brak", "dzisiejszy kurs nad kursem sprzed pół roku potwierdza wzrost"],
             [o.chmura === "nad" ? ["↑", "dobry"] : o.chmura === "pod" ? ["↓", "zly"] : o.chmura === "w" ? ["~", "uwaga"] : ["–", "brak"], o.chmura ? `Kurs ${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : "w chmurze"}` : "Chmura: brak", "chmura = Senkou A / B z 26 i 52 tygodni; w chmurze = brak wyraźnego trendu"],
         ].map(([[i, k], t, op]) => wiersz(i, k, t, op)).join("");
-        return `<h3 style="margin-top:4px">Ichimoku — wykres tygodniowy</h3>
+        return `<h3 style="margin-top:14px">Wykres tygodniowy</h3>
             <div class="ichi-opcje"><div class="legenda" style="margin:0"><span style="--k:${ICHI_KOL.kurs}">kurs</span><span style="--k:${ICHI_KOL.kijun}">Kijun 26</span><span style="--k:${ICHI_KOL.tenkan}">Tenkan 9</span><span class="przer" style="--k:${ICHI_KOL.chikou}">Chikou (kurs przesunięty 26 tyg. wstecz)</span></div>
               <label class="mut"><input type="checkbox" id="ichi-chm"${chm ? " checked" : ""}> pokaż chmurę (Senkou A / B, 26 tyg. w przód)</label></div>
             ${log ? '<p class="mut male">Skala logarytmiczna — równe odstępy w pionie = równe zmiany procentowe.</p>' : ""}${wyk}
             <div class="ichi-odczyt">${odczyt}</div>
-            <a class="ichi-link" href="ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}">Pełna analiza Ichimoku — fale, czas i zasięgi, tygodniowo i miesięcznie →</a>
             ${przyp("Jak czytać ichimoku i skąd dane", "Liczone z tygodniowych zamknięć z 5 lat (karta nie ma dziennych maksimów i minimów — maksimum i minimum okresu to najwyższe i najniższe zamknięcie, przybliżenie). Standard 9 / 26 / 52 tygodnie; pokazane ostatnie 3 lata (na telefonie 2), żeby wszystkie linie były pełne. Tenkan przecinający Kijun od dołu to klasyczny sygnał kupna, od góry — sprzedaży. Ichimoku to analiza techniczna — w naszych badaniach sygnały z samego kursu nie dawały przewagi; sama wizualizacja, bez punktów i bez wpływu na werdykt.")}`;
     }
     function podlaczIchimoku() {
@@ -371,8 +370,6 @@
             wykK = (logS ? '<p class="mut male">Skala logarytmiczna — kurs urósł wielokrotnie; równe odstępy w pionie = równe zmiany procentowe.</p>' : "")
                 + WY.linia({ log: logS, szer: 1100, wys: 300, x: klucze.map((x) => ms.get(x)[0]), xfmt: mies, serie, fmt: (x) => cena(x, WAL), tytul: "Kurs akcji i indeks — miesięcznie, 5 lat" });
         }
-        // 3) ichimoku tygodniowe (użytkownik, grudzień 2026: miesięczne było „nieczytelne … za mało danych”) — wizualizacja, bez progów i punktów
-        const wykI = c.length > 60 ? '<div id="ichi">' + ichimokuHTML() + "</div>" : "";
         // 2) zmienność teraz vs mediana z ostatnich lat
         const zs = zmiennoscSeria(c), poziomy = [];
         if (ok(k.zm_med)) poziomy.push({ v: k.zm_med, nazwa: "mediana" }, { v: k.zm_med * 1.5, nazwa: "1,5× med." });
@@ -391,47 +388,26 @@
             + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", k.z_ai ? "ADR / ATR z ostatnich 20 sesji wyższy niż 1,5× typowy z 5 lat = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)" : "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
         return krokZ({ wynik: `kurs ${pct(k.r3, 0)} w 3 lata · ${pct(k.r5, 0)} w 5 lat · ${pct(k.od_szczytu, 0)} od szczytu 52 tyg.` })(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
-            `${karuzela([["Kurs i indeks", `<h3 style="margin-top:4px">Kurs akcji i indeks — miesięcznie</h3><div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
-             ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}`], ["Ichimoku", wykI]])}
+            `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
+             ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
              ${checki}
              ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}`);
     }
-    // wykresy przesuwane w lewo / w prawo z kropkami (użytkownik, grudzień 2026: krok Kurs — kurs i Ichimoku „przesuwany w lewo i w prawo, dwie kropki”);
-    // puste slajdy pomijane, jeden slajd = bez karuzeli
-    function karuzela(slajdy) {
-        const l = slajdy.filter((x) => x[1]);
-        if (l.length < 2) return l.map((x) => x[1]).join("");
-        const kropki = l.map(([n], i) => `<button type="button" data-kar="${i}" aria-label="${esc(n)}" title="${esc(n)}"${i ? "" : ' aria-current="true"'}></button>`).join("");
-        return `<div class="kar"><div class="kar-nav">${l.map(([n], i) => `<button type="button" class="kar-tab${i ? "" : " akt"}" data-kar="${i}">${esc(n)}</button>`).join("")}</div>
-            <div class="kar-tor">${l.map(([, h]) => `<div class="kar-slajd">${h}</div>`).join("")}</div>
-            <div class="kar-kropki">${kropki}</div></div>`;
-    }
-    function podlaczKaruzele() {
-        // tor ma wysokość aktualnego slajdu (inaczej krótszy wykres zostawia pustkę pod spodem)
-        const wysokosc = (kar, i) => { const tor = kar.querySelector(".kar-tor"), sl = tor && tor.children[i]; if (sl) tor.style.height = sl.offsetHeight + "px"; };
-        const ustaw = (kar, i) => { kar.dataset.i = i; wysokosc(kar, i); kar.querySelectorAll("[data-kar]").forEach((b) => {
-            const a = +b.dataset.kar === i;
-            b.classList.toggle("akt", a);
-            if (a) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
-        }); };
-        const odswiez = () => document.querySelectorAll(".kar").forEach((kar) => wysokosc(kar, +(kar.dataset.i || 0)));
-        document.addEventListener("toggle", odswiez, true);
-        window.addEventListener("resize", odswiez);
-        odswiez();
-        document.addEventListener("click", (e) => {
-            const b = e.target.closest("[data-kar]"), kar = b && b.closest(".kar");
-            if (!kar) return;
-            const tor = kar.querySelector(".kar-tor"), i = +b.dataset.kar;
-            tor.scrollTo({ left: i * tor.clientWidth, behavior: "smooth" });
-            ustaw(kar, i);
-        });
-        document.addEventListener("scroll", (e) => {
-            const tor = e.target;
-            if (!tor.classList || !tor.classList.contains("kar-tor")) return;
-            ustaw(tor.closest(".kar"), Math.round(tor.scrollLeft / Math.max(1, tor.clientWidth)));
-        }, true);
+    // Ichimoku jako osobna sekcja karty (użytkownik, grudzień 2026: „mówiłem, ma to być osobno … za dużo kroków”, nie wewnątrz kroku Kurs):
+    // na telefonie własna strona z kafelkiem, na komputerze pozycja w mapie kroków; pełna analiza (fale, czas, zasięgi) jednym przyciskiem
+    function krokIchimoku() {
+        const ce = K.ceny || {}, ik = (ce.c || []).length > 60 ? M.ichimoku(ce.d || [], ce.c || [], "t") : null;
+        if (!ik) return "";
+        const o = ik.odczyt, wynik = [o.chmura ? (o.chmura === "nad" ? "kurs nad chmurą" : o.chmura === "pod" ? "kurs pod chmurą" : "kurs w chmurze") : "",
+            o.tenkanNad == null ? "" : `Tenkan ${o.tenkanNad ? "nad" : "pod"} Kijun`, ok(o.kijun) ? `${pct(o.kijun, 0)} od Kijun` : ""].filter(Boolean).join(" · ");
+        const url = `ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}`;
+        return `<section class="karta krok krok-poza" id="kichi"><details class="krok-d" data-dom="0">
+          <summary class="krok-nag"><span class="nr">I</span><span class="krok-t"><h2>Ichimoku</h2><span class="krok-wynik">${esc(wynik || "analiza techniczna — bez wpływu na werdykt")}</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
+          <a class="ichi-pelna" href="${url}">Pełna analiza Ichimoku — fale, czas i zasięgi cenowe, tygodniowo i miesięcznie →</a>
+          <div id="ichi">${ichimokuHTML()}</div>
+        </div></details></section>`;
     }
 
     // ---------- 4. Biznes i przyszłość (ocena własna) ----------
@@ -937,7 +913,8 @@
             : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "") : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
         const akt = (document.querySelector(".bok .mapa a.akt") || {}).hash || "";
         return `<a href="#zbierz" class="mapa-ai${akt === "#zbierz" ? " akt" : ""}"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
-            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`; }).join("")}`;
+            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`
+                + (h === "#k3" && ((K.ceny || {}).c || []).length > 60 ? `<a href="#kichi"${akt === "#kichi" ? ' class="akt"' : ""}><span class="nr neutr">I</span><span><b>Ichimoku</b><small>fale, czas, zasięgi</small></span></a>` : ""); }).join("")}`;
     }
     function bokOdswiez() {
         if (!$("bok-zp")) return;
@@ -986,7 +963,7 @@
     // Strona 0 = panel spółki (werdykt, liczby, za / przeciw), dalej każda sekcja treści; na komputerze bez zmian.
     const STR_MQ = window.matchMedia("(max-width: 760px)");
     const STR_NAZWY = { zbierz: ["AI", "Zbierz dane"], pods: ["AI", "Podsumowanie"], raport_ai: ["AI", "Raport z AI"], k1: ["1", "Skaner"], k2: ["2", "Historia"], kfin: ["3", "Sprawozdania"],
-        k3: ["4", "Kurs"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
+        k3: ["4", "Kurs"], kichi: ["I", "Ichimoku"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
     let STR = { akt: 0, strony: [] };
     function stronyKarty() {
         const bok = document.querySelector(".uklad > .bok"), tr = document.querySelector(".uklad > .tresc");
@@ -1047,7 +1024,7 @@
         stronicowanie();
         STR_MQ.addEventListener("change", stronicowanie);
         document.addEventListener("click", (e) => { const b = e.target.closest("[data-str]"); if (b && !b.disabled) pokazStrone(+b.dataset.str); });
-        // przesunięcie palcem w poziomie; nie wtedy, gdy zaczyna się na czymś, co samo przewija się w bok (tabele, karuzela wykresów) albo w polu tekstowym
+        // przesunięcie palcem w poziomie; nie wtedy, gdy zaczyna się na czymś, co samo przewija się w bok (tabele, wykresy) albo w polu tekstowym
         let st = null;
         const wBok = (el) => { for (; el && el !== document.body; el = el.parentElement) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true; const o = window.getComputedStyle(el).overflowX; if ((o === "auto" || o === "scroll") && el.scrollWidth > el.clientWidth + 2) return true; } return false; };
         document.addEventListener("touchstart", (e) => {
@@ -1380,8 +1357,8 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krokIchimoku() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
-        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczIchimoku(); podlaczKaruzele(); podlaczStronicowanie();
+        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczIchimoku(); podlaczStronicowanie();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();

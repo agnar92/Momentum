@@ -660,18 +660,8 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .ichi-odczyt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin: 10px 0 4px; }
 .ichi-odczyt > div { display: flex; gap: 10px; align-items: flex-start; background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
 .ichi-odczyt b { display: block; }
-/* krok Kurs: wykresy przesuwane w lewo / w prawo z kropkami */
-.kar { margin: 4px 0 10px; }
-.kar-nav { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--karta2); border: 1px solid var(--linia); margin-bottom: 6px; }
-.kar-tab { border: 0; background: none; color: var(--tekst2); font: inherit; font-size: 14px; padding: 5px 12px; border-radius: 8px; cursor: pointer; }
-.kar-tab.akt { background: var(--karta); color: var(--tekst); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-.kar-tor { display: flex; align-items: flex-start; transition: height .2s; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; }
-.kar-tor::-webkit-scrollbar { display: none; }
-.kar-slajd { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
-.kar-kropki { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
-.kar-kropki button { border: 0; background: none; padding: 10px 6px; cursor: pointer; display: grid; place-items: center; }
-.kar-kropki button::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 4px; background: var(--os); transition: width .2s, background .2s; }
-.kar-kropki button.akt::before { width: 22px; background: var(--s1); }
+.ichi-pelna { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border-radius: 12px; background: var(--akcent); color: #fff; font-weight: 600; text-decoration: none; text-align: center; margin: 4px 0 8px; }
+.ichi-pelna:hover { filter: brightness(1.06); }
 .ichi-opcje { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 6px 0; font-size: 14px; }
 .ichi-odczyt .ik { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
 .ichi-odczyt .ik.dobry { background: var(--dobry-tlo); color: var(--dobry); } .ichi-odczyt .ik.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
@@ -711,7 +701,6 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .ichi-t tr.silne td { background: var(--akcent-tlo); } .ichi-t .kihon, .kihon { color: var(--akcent-t); }
 .ichi-t .sila { color: var(--akcent); letter-spacing: 1px; }
 #ichi-tresc h3 { margin-top: 16px; }
-.ichi-link { display: inline-block; margin-top: 8px; font-weight: 600; }
 .ichi-t tr.biez td { font-style: italic; } .tel-tylko { display: none; }
 @media (max-width: 760px) {
   /* tabele Ichimoku jako karty: etykieta kolumny nad wartością, pierwsza kolumna = nagłówek karty */
