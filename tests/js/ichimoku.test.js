@@ -169,3 +169,20 @@ test("hosoda: checklista wszystkich zasad, idealny tylko gdy wszystkie spełnion
     assert.equal(ICHI.hosoda(null), null);
     assert.ok(h.braki.every((k) => ICHI.HOSODA_KROTKO[k]));
 });
+
+test("hosoda tryb inwestorski: 15 zasad (bez etykiety miesięcznej) i punkty wejścia tygodniowe", () => {
+    const sw = [];
+    const pkt = [[0, 100], [40, 200], [60, 160], [90, 230]];
+    for (let k = 0; k < pkt.length - 1; k++) {
+        const [i0, v0] = pkt[k], [i1, v1] = pkt[k + 1];
+        for (let i = i0; i < i1; i++) { const c = v0 + (v1 - v0) * (i - i0) / (i1 - i0); sw.push({ x: ICHI.dataPo("2020-01-03", i, "t"), o: c, h: c * 1.01, l: c * 0.99, c }); }
+    }
+    const a = ICHI.analiza(sw, "t");
+    const h = ICHI.hosoda(a, a, null, true), h0 = ICHI.hosoda(a, a, a, false);
+    assert.equal(h.max, h0.max - 1);
+    assert.ok(!h.grupy.flatMap((g) => g.lista).some((q) => q.k === "mies"));
+    const w = ICHI.wejscia(a);
+    assert.ok(Array.isArray(w.lista) && typeof w.powod === "string");
+    w.lista.forEach((q) => assert.ok(q.typ === "tk" || q.typ === "kijun"));
+    assert.equal(ICHI.wejscia(null), null);
+});
