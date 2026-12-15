@@ -294,7 +294,7 @@
         dziennie = potwierdzenie wejścia. Progi „blisko Kijun” (próg zygzaka), „4 okresy”, „okno ≥ 3 źródła” są NASZE — Hosoda nie podał liczb.
         → {grupy: [{g, lista: [{k, t, ok, o}]}], n, max, idealny, braki: [t]} albo null bez analizy tygodniowej. */
     const POCZATEK_MAKS = 26, OKNO_BLISKO = 4, OKNO_SILNE = 3;
-    function hosoda(at, ad, am) {
+    function hosoda(at, ad, am, inw) {
         if (!at) return null;
         const o = at.odczyt, L = at.L, n = at.sw.length, i = n - 1, fi = i + PRZESUN, f = at.fala, c = o.c;
         const wGore = !!(f.C && f.C.typ === "L");
@@ -344,18 +344,37 @@
                 { k: "czasC", t: "Dołek C w liczbie Kihon albo Taito (równe czasy)", ok: !!czasC, o: czasC || "nie" },
                 { k: "okno", t: `Brak silnego okna zmiany (≥ ${OKNO_SILNE} źródła) w najbliższych ${OKNO_BLISKO} okresach`, ok: !okno, o: okno ? `${okno.x}, ${okno.sila} źródła` : "wolne" },
             ] },
-            { g: "Interwały", lista: [
-                { k: "mies", t: "Trend miesięczny wzrostowy (≥ 4 z 5)", ok: !!mi && mi.trend === "wzrostowy", o: mi ? `${mi.plus} z 5` : "brak danych" },
-                { k: "dzien", t: "Dziennie potwierdza: kurs nad chmurą i Tenkan nad Kijun", ok: !!dz && dz.chmura === "nad" && !!(dz.tk && dz.tk.nad), o: dz ? `${dz.plus} z 5` : "brak świec dziennych" },
-            ] },
+            { g: "Interwały", lista: (inw ? [] : [{ k: "mies", t: "Trend miesięczny wzrostowy (≥ 4 z 5)", ok: !!mi && mi.trend === "wzrostowy", o: mi ? `${mi.plus} z 5` : "brak danych" }]).concat([
+                { k: "dzien", t: inw ? "Tygodniowo potwierdza: kurs nad chmurą i Tenkan nad Kijun" : "Dziennie potwierdza: kurs nad chmurą i Tenkan nad Kijun", ok: !!dz && dz.chmura === "nad" && !!(dz.tk && dz.tk.nad), o: dz ? `${dz.plus} z 5` : (inw ? "brak świec tygodniowych" : "brak świec dziennych") },
+            ]) },
         ];
         const wsz = grupy.flatMap((g) => g.lista), nOk = wsz.filter((q) => q.ok).length;
         return { grupy, n: nOk, max: wsz.length, idealny: nOk === wsz.length, braki: wsz.filter((q) => !q.ok).map((q) => q.k) };
     }
+    /** Punkty wejścia na wykresie TYGODNIOWYM (tryb inwestorski): „tk” = przecięcie Tenkan nad Kijun, gdy kurs jest nad chmurą (silne kupna),
+        „kijun” = odbicie od Kijun w trendzie (minimum dotknęło Kijun ±1 %, zamknięcie nad nią, Tenkan nad Kijun, kurs nad chmurą). Kijun wg Hosody
+        jest poziomem równowagi, do którego kurs wraca — wejście przy cofnięciu do niej jest tańsze niż pościg. Tolerancja 1 % jest nasza.
+        → {lista: [{i, x, typ, cena}], teraz: ostatnia świeca jest punktem wejścia, ostatni, odKijun, powod}. */
+    function wejscia(an) {
+        if (!an) return null;
+        const L = an.L, sw = an.sw, n = sw.length, lista = [];
+        for (let i = 1; i < n; i++) {
+            if (![L.tenkan[i], L.kijun[i], L.tenkan[i - 1], L.kijun[i - 1], L.a[i], L.b[i]].every(ok)) continue;
+            const nad = sw[i].c > Math.max(L.a[i], L.b[i]);
+            if (!nad || L.tenkan[i] <= L.kijun[i]) continue;
+            if (L.tenkan[i - 1] <= L.kijun[i - 1]) lista.push({ i, x: sw[i].x, typ: "tk", cena: sw[i].c });
+            else if (sw[i].l <= L.kijun[i] * 1.01 && sw[i].c > L.kijun[i] && sw[i - 1].c > L.kijun[i - 1]) lista.push({ i, x: sw[i].x, typ: "kijun", cena: sw[i].c });
+        }
+        const o = an.odczyt, ostatni = lista[lista.length - 1] || null, teraz = !!ostatni && ostatni.i === n - 1;
+        const kj = o.kijun ? o.kijun.odl : null;
+        const powod = o.chmura !== "nad" ? "kurs nie jest nad chmurą tygodniową" : !(o.tk && o.tk.nad) ? "Tenkan pod Kijun" : kj != null && kj < 0 ? "kurs pod Kijun"
+            : teraz ? "dziś jest punkt wejścia" : kj != null && kj > an.prog * 0.5 ? `kurs ${(kj * 100).toFixed(0)} % nad Kijun — poczekaj na cofnięcie do niej` : "blisko Kijun — dobra strefa wejścia";
+        return { lista, teraz, ostatni, odKijun: kj, powod, strefa: o.chmura === "nad" && !!(o.tk && o.tk.nad) && kj != null && kj >= 0 && kj <= an.prog * 0.5 };
+    }
     const HOSODA_KROTKO = { "5z5": "5/5", sanyaku: "Sanyaku", tk: "TK słabe", spanA: "przyszła chmura", spanB: "Senkou B", kijunR: "Kijun spada", kijunB: "daleko od Kijun",
         falaN: "nie fala N", poczatek: "C za dawno", pB: "bez przebicia B", N: "N osiągnięty", cel: "brak celu", czasC: "C poza Kihon / Taito", okno: "okno zmiany blisko", mies: "miesięczny", dzien: "dzienny" };
 
-    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki, plan, BUFOR_ATR, ATR_MIN, przebicie, hosoda, HOSODA_KROTKO };
+    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki, plan, BUFOR_ATR, ATR_MIN, przebicie, hosoda, wejscia, HOSODA_KROTKO };
     if (typeof module !== "undefined" && module.exports) module.exports = ICHI;
     else root.ICHI = ICHI;
 })(typeof window !== "undefined" ? window : globalThis);
