@@ -339,12 +339,11 @@
             [tak(ok(o.chikou) ? o.chikou >= 0 : null), ok(o.chikou) ? `Chikou: kurs ${pct(o.chikou, 0)} wobec 26 tyg. temu` : "Chikou: brak", "dzisiejszy kurs nad kursem sprzed pół roku potwierdza wzrost"],
             [o.chmura === "nad" ? ["↑", "dobry"] : o.chmura === "pod" ? ["↓", "zly"] : o.chmura === "w" ? ["~", "uwaga"] : ["–", "brak"], o.chmura ? `Kurs ${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : "w chmurze"}` : "Chmura: brak", "chmura = Senkou A / B z 26 i 52 tygodni; w chmurze = brak wyraźnego trendu"],
         ].map(([[i, k], t, op]) => wiersz(i, k, t, op)).join("");
-        return `<h3 style="margin-top:18px">Ichimoku — wykres tygodniowy</h3>
+        return `<h3 style="margin-top:14px">Wykres tygodniowy</h3>
             <div class="ichi-opcje"><div class="legenda" style="margin:0"><span style="--k:${ICHI_KOL.kurs}">kurs</span><span style="--k:${ICHI_KOL.kijun}">Kijun 26</span><span style="--k:${ICHI_KOL.tenkan}">Tenkan 9</span><span class="przer" style="--k:${ICHI_KOL.chikou}">Chikou (kurs przesunięty 26 tyg. wstecz)</span></div>
               <label class="mut"><input type="checkbox" id="ichi-chm"${chm ? " checked" : ""}> pokaż chmurę (Senkou A / B, 26 tyg. w przód)</label></div>
             ${log ? '<p class="mut male">Skala logarytmiczna — równe odstępy w pionie = równe zmiany procentowe.</p>' : ""}${wyk}
             <div class="ichi-odczyt">${odczyt}</div>
-            <a class="ichi-link" href="ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}">Pełna analiza Ichimoku — fale, czas i zasięgi, tygodniowo i miesięcznie →</a>
             ${przyp("Jak czytać ichimoku i skąd dane", "Liczone z tygodniowych zamknięć z 5 lat (karta nie ma dziennych maksimów i minimów — maksimum i minimum okresu to najwyższe i najniższe zamknięcie, przybliżenie). Standard 9 / 26 / 52 tygodnie; pokazane ostatnie 3 lata (na telefonie 2), żeby wszystkie linie były pełne. Tenkan przecinający Kijun od dołu to klasyczny sygnał kupna, od góry — sprzedaży. Ichimoku to analiza techniczna — w naszych badaniach sygnały z samego kursu nie dawały przewagi; sama wizualizacja, bez punktów i bez wpływu na werdykt.")}`;
     }
     function podlaczIchimoku() {
@@ -352,6 +351,7 @@
             if (e.target.id !== "ichi-chm") return;
             save(KEY_ICHI, { ...(load(KEY_ICHI, {}) || {}), chmura: e.target.checked });
             const b = $("ichi"); if (b) b.innerHTML = ichimokuHTML();
+            window.dispatchEvent(new window.Event("resize"));
         });
     }
 
@@ -370,8 +370,6 @@
             wykK = (logS ? '<p class="mut male">Skala logarytmiczna — kurs urósł wielokrotnie; równe odstępy w pionie = równe zmiany procentowe.</p>' : "")
                 + WY.linia({ log: logS, szer: 1100, wys: 300, x: klucze.map((x) => ms.get(x)[0]), xfmt: mies, serie, fmt: (x) => cena(x, WAL), tytul: "Kurs akcji i indeks — miesięcznie, 5 lat" });
         }
-        // 3) ichimoku tygodniowe (użytkownik, grudzień 2026: miesięczne było „nieczytelne … za mało danych”) — wizualizacja, bez progów i punktów
-        const wykI = c.length > 60 ? '<div id="ichi">' + ichimokuHTML() + "</div>" : "";
         // 2) zmienność teraz vs mediana z ostatnich lat
         const zs = zmiennoscSeria(c), poziomy = [];
         if (ok(k.zm_med)) poziomy.push({ v: k.zm_med, nazwa: "mediana" }, { v: k.zm_med * 1.5, nazwa: "1,5× med." });
@@ -395,8 +393,21 @@
              <div class="liczby">${fakty}</div>
              ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
              ${checki}
-             ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}
-             ${wykI}`);
+             ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}`);
+    }
+    // Ichimoku jako osobna sekcja karty (użytkownik, grudzień 2026: „mówiłem, ma to być osobno … za dużo kroków”, nie wewnątrz kroku Kurs):
+    // na telefonie własna strona z kafelkiem, na komputerze pozycja w mapie kroków; pełna analiza (fale, czas, zasięgi) jednym przyciskiem
+    function krokIchimoku() {
+        const ce = K.ceny || {}, ik = (ce.c || []).length > 60 ? M.ichimoku(ce.d || [], ce.c || [], "t") : null;
+        if (!ik) return "";
+        const o = ik.odczyt, wynik = [o.chmura ? (o.chmura === "nad" ? "kurs nad chmurą" : o.chmura === "pod" ? "kurs pod chmurą" : "kurs w chmurze") : "",
+            o.tenkanNad == null ? "" : `Tenkan ${o.tenkanNad ? "nad" : "pod"} Kijun`, ok(o.kijun) ? `${pct(o.kijun, 0)} od Kijun` : ""].filter(Boolean).join(" · ");
+        const url = `ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}`;
+        return `<section class="karta krok krok-poza" id="kichi"><details class="krok-d" data-dom="0">
+          <summary class="krok-nag"><span class="nr">I</span><span class="krok-t"><h2>Ichimoku</h2><span class="krok-wynik">${esc(wynik || "analiza techniczna — bez wpływu na werdykt")}</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
+          <a class="ichi-pelna" href="${url}">Pełna analiza Ichimoku — fale, czas i zasięgi cenowe, tygodniowo i miesięcznie →</a>
+          <div id="ichi">${ichimokuHTML()}</div>
+        </div></details></section>`;
     }
 
     // ---------- 4. Biznes i przyszłość (ocena własna) ----------
@@ -902,7 +913,8 @@
             : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "") : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
         const akt = (document.querySelector(".bok .mapa a.akt") || {}).hash || "";
         return `<a href="#zbierz" class="mapa-ai${akt === "#zbierz" ? " akt" : ""}"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
-            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`; }).join("")}`;
+            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`
+                + (h === "#k3" && ((K.ceny || {}).c || []).length > 60 ? `<a href="#kichi"${akt === "#kichi" ? ' class="akt"' : ""}><span class="nr neutr">I</span><span><b>Ichimoku</b><small>fale, czas, zasięgi</small></span></a>` : ""); }).join("")}`;
     }
     function bokOdswiez() {
         if (!$("bok-zp")) return;
@@ -938,9 +950,92 @@
     // podświetlenie kroku, który właśnie czytasz (lewy panel)
     // link do kroku (mapa w panelu, „krok 3” w tekście, #hash w adresie) otwiera zwinięty krok
     function otworzKrok(h) {
+        if (document.body.classList.contains("stronice")) {
+            const j = stronaZ(h);
+            if (j >= 0) { pokazStrone(j, { bezHash: true }); const t = document.getElementById(String(h).replace(/^#/, "")); if (t && t !== STR.strony[j]) window.setTimeout(() => t.scrollIntoView({ block: "start" }), 0); }
+        }
         const el = h && document.getElementById(h.replace(/^#/, ""));
         const d = el && (el.matches("details.krok-d") ? el : el.querySelector("details.krok-d") || el.closest("details.krok-d"));
         if (d) d.open = true;
+    }
+    // telefon: karta jako strony przesuwane w lewo / w prawo zamiast jednego długiego przewijania (użytkownik, grudzień 2026:
+    // „zamiast skrolować w dół wolałbym x kroków z kafelkiem do każdej sekcji … przesuwać w prawo lub w lewo. Taka paginacja na karcie”).
+    // Strona 0 = panel spółki (werdykt, liczby, za / przeciw), dalej każda sekcja treści; na komputerze bez zmian.
+    const STR_MQ = window.matchMedia("(max-width: 760px)");
+    const STR_NAZWY = { zbierz: ["AI", "Zbierz dane"], pods: ["AI", "Podsumowanie"], raport_ai: ["AI", "Raport z AI"], k1: ["1", "Skaner"], k2: ["2", "Historia"], kfin: ["3", "Sprawozdania"],
+        k3: ["4", "Kurs"], kichi: ["I", "Ichimoku"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
+    let STR = { akt: 0, strony: [] };
+    function stronyKarty() {
+        const bok = document.querySelector(".uklad > .bok"), tr = document.querySelector(".uklad > .tresc");
+        if (!bok || !tr) return [];
+        return [bok].concat([...tr.children].filter((el) => !el.classList.contains("stopka") && el.id !== ""));
+    }
+    function etykietaStrony(el, i) {
+        if (!i) return ["★", "Spółka", "neutr"];
+        const n = STR_NAZWY[el.id] || ["•", (el.querySelector("h2") || {}).textContent || el.id];
+        const m = document.querySelector(`.bok .mapa a[href="#${el.id}"] .nr`);
+        return [n[0], n[1], m ? [...m.classList].find((c) => c !== "nr") || "neutr" : "neutr"];
+    }
+    function pagerHTML() {
+        return STR.strony.map((el, i) => { const [nr, n, k] = etykietaStrony(el, i);
+            return `<button type="button" class="str-kaf${i === STR.akt ? " akt" : ""}" data-str="${i}"${i === STR.akt ? ' aria-current="page"' : ""}><span class="nr ${k}">${esc(nr)}</span><span>${esc(n)}</span></button>`; }).join("");
+    }
+    function pokazStrone(i, opcje = {}) {
+        if (!document.body.classList.contains("stronice") || !STR.strony.length) return;
+        i = Math.max(0, Math.min(STR.strony.length - 1, i));
+        const kier = i > STR.akt ? "z-prawej" : i < STR.akt ? "z-lewej" : "";
+        STR.akt = i;
+        STR.strony.forEach((el, j) => { el.classList.toggle("str-akt", j === i); el.classList.remove("z-prawej", "z-lewej"); });
+        const el = STR.strony[i];
+        if (kier && !opcje.bezAnimacji) { void el.offsetWidth; el.classList.add(kier); }
+        const d = el.querySelector(":scope > details.krok-d"); if (d) d.open = true;
+        window.dispatchEvent(new window.Event("resize"));
+        const pas = $("str-pas"); if (pas) {
+            pas.innerHTML = pagerHTML();
+            const b = pas.querySelector(".akt"); if (b) pas.scrollTo({ left: b.offsetLeft - (pas.clientWidth - b.offsetWidth) / 2, behavior: opcje.bezAnimacji ? "auto" : "smooth" });
+        }
+        const dol = $("str-dol"); if (dol) {
+            const [, np] = i ? etykietaStrony(STR.strony[i - 1], i - 1) : [], [, nn] = i < STR.strony.length - 1 ? etykietaStrony(STR.strony[i + 1], i + 1) : [];
+            dol.innerHTML = `<button type="button" data-str="${i - 1}"${i ? "" : " disabled"}>‹ ${esc(np || "")}</button><span class="mut">${i + 1} z ${STR.strony.length}</span><button type="button" data-str="${i + 1}"${nn ? "" : " disabled"}>${esc(nn || "")} ›</button>`;
+        }
+        if (!opcje.bezPrzewijania) window.scrollTo({ top: 0, behavior: "auto" });
+        if (el.id && !opcje.bezHash) history.replaceState(null, "", "#" + el.id);
+    }
+    function stronaZ(h) {
+        const el = h && document.getElementById(String(h).replace(/^#/, ""));
+        return el ? STR.strony.findIndex((s) => s === el || s.contains(el)) : -1;
+    }
+    function stronicowanie() {
+        const wl = STR_MQ.matches, uk = document.querySelector(".uklad");
+        document.body.classList.toggle("stronice", wl);
+        const g = document.querySelector(".gora"); document.documentElement.style.setProperty("--str-top", (wl && g && window.getComputedStyle(g).position === "sticky" ? g.offsetHeight : 0) + "px");
+        if (!uk) return;
+        if (!$("str-pas")) {
+            uk.insertAdjacentHTML("beforebegin", '<nav class="str-pas" id="str-pas" aria-label="Sekcje karty"></nav>');
+            uk.insertAdjacentHTML("afterend", '<nav class="str-dol" id="str-dol" aria-label="Poprzednia i następna sekcja"></nav>');
+        }
+        STR.strony = stronyKarty();
+        if (!wl) { STR.strony.forEach((el) => el.classList.remove("str-akt", "z-prawej", "z-lewej")); return; }
+        const j = stronaZ(location.hash);
+        pokazStrone(j >= 0 ? j : STR.akt, { bezAnimacji: true, bezPrzewijania: j > 0 && STR.strony[j].id !== location.hash.slice(1), bezHash: true });
+        if (j >= 0 && STR.strony[j].id !== location.hash.slice(1)) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+    }
+    function podlaczStronicowanie() {
+        stronicowanie();
+        STR_MQ.addEventListener("change", stronicowanie);
+        document.addEventListener("click", (e) => { const b = e.target.closest("[data-str]"); if (b && !b.disabled) pokazStrone(+b.dataset.str); });
+        // przesunięcie palcem w poziomie; nie wtedy, gdy zaczyna się na czymś, co samo przewija się w bok (tabele, wykresy) albo w polu tekstowym
+        let st = null;
+        const wBok = (el) => { for (; el && el !== document.body; el = el.parentElement) { if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return true; const o = window.getComputedStyle(el).overflowX; if ((o === "auto" || o === "scroll") && el.scrollWidth > el.clientWidth + 2) return true; } return false; };
+        document.addEventListener("touchstart", (e) => {
+            st = document.body.classList.contains("stronice") && e.touches.length === 1 && !e.target.closest(".str-pas") && !wBok(e.target)
+                ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+        }, { passive: true });
+        document.addEventListener("touchend", (e) => {
+            if (!st) return;
+            const t = e.changedTouches[0], dx = t.clientX - st.x, dy = t.clientY - st.y; st = null;
+            if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) pokazStrone(STR.akt + (dx < 0 ? 1 : -1));
+        }, { passive: true });
     }
     document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) otworzKrok(a.getAttribute("href")); });
     window.addEventListener("hashchange", () => otworzKrok(location.hash));
@@ -1233,7 +1328,7 @@
         const a = K.ai, uw = a.kontrole.filter((x) => x.s === "uwaga"), n = a.notowania || {};
         const rozb = a.rozbieznosci.slice(0, 30).map((r) => `<li>${esc(r.gdzie)} · ${esc(r.pole)}: ${r.wartosci.map(([m, v]) => `${esc(m)} ${num(v, 1)}`).join(", ")} → mediana ${num(r.mediana, 1)}</li>`).join("");
         const zr = (l) => l.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("");
-        return `<section class="karta ai-raport"><h2>Raport z AI — sprawdź źródła</h2>
+        return `<section class="karta ai-raport" id="raport_ai"><h2>Raport z AI — sprawdź źródła</h2>
           <p>Tej spółki nie ma w naszych danych. Liczby przepisał${a.modele.length > 1 ? "y modele" : " model"} <b>${esc(a.modele.join(", ") || "AI")}</b> (${esc(a.data || "")}) z raportów spółki; wszystkie kroki metody liczy aplikacja tym samym kodem co dla spółek z listy.${a.modele.length > 1 ? " Każda liczba to mediana modeli." : " Dodaj drugi model w skanerze (Spółki spoza naszej listy) — różnice ponad 5 % zostaną zaznaczone."}</p>
           <p class="mut male">Kurs i zmienność: z kilku punktów od AI (kurs 9 tyg., 1, 3 i 5 lat temu, maksimum 52 tyg.) i ADR / ATR przeliczonego na zmienność roczną (nasze przybliżenie: średni dzienny zakres ÷ 1,6 × √252), stan rynku z naszych notowań indeksu.${a.przeliczenie && a.przeliczenie.z ? ` Kwoty przeliczone z ${esc(a.przeliczenie.z)} po kursie ${num(a.przeliczenie.kurs, 4)}.` : ""}${n.zrodlo ? " Notowania: " + esc(n.zrodlo) + "." : ""}</p>
           <ul class="male">${a.kontrole.map((x) => `<li class="${x.s === "uwaga" ? "minus" : ""}">${x.s === "uwaga" ? "⚠" : "✓"} ${esc(x.t)}</li>`).join("")}</ul>
@@ -1262,8 +1357,8 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krokIchimoku() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
-        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczIchimoku();
+        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczIchimoku(); podlaczStronicowanie();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();
