@@ -665,4 +665,54 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .ichi-odczyt .ik.dobry { background: var(--dobry-tlo); color: var(--dobry); } .ichi-odczyt .ik.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
 .ichi-odczyt .ik.zly { background: var(--zly-tlo); color: var(--zly); } .ichi-odczyt .ik.brak { background: var(--brak-tlo); color: var(--brak); }
 .ichi-odczyt small { display: block; margin-top: 2px; }
+/* strona ichimoku.html */
+.ichi-h1 { font-size: 26px; } .ichi-h1 span { font-size: 18px; font-weight: 500; }
+.ichi-pods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-top: 10px; }
+.ichi-pods-k { background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 12px 14px; }
+.ichi-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: 14px; }
+.ichi-dl dt { color: var(--tekst2); } .ichi-dl dd { margin: 0; }
+.ichi-zg { margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 14px; }
+.ichi-zg.dobry { background: var(--dobry-tlo); } .ichi-zg.uwaga { background: var(--uwaga-tlo); }
+.ichi-pasek { display: flex; gap: 12px 18px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; font-size: 14px; }
+.ichi-pasek .seg { display: inline-flex; border: 1px solid var(--linia); border-radius: 999px; overflow: hidden; }
+.ichi-pasek .seg button { border: 0; background: transparent; color: var(--tekst2); padding: 6px 12px; font: inherit; cursor: pointer; min-height: 34px; }
+.ichi-pasek .seg button.akt { background: var(--akcent-tlo); color: var(--akcent-t); font-weight: 700; }
+.ichi-wyk { position: relative; width: 100%; overflow: hidden; touch-action: pan-y; }
+.ichi-wyk svg { display: block; max-width: 100%; height: auto; }
+.ichi-wyk text { font-size: 11px; fill: var(--tekst2); }
+.ichi-wyk .ichi-pkt { font-size: 12px; font-weight: 800; fill: var(--s1); }
+.ichi-wyk .ichi-dl { font-size: 10px; } .ichi-wyk .ichi-dl.kihon { font-weight: 800; fill: var(--tekst); }
+.ichi-wyk .ichi-czas { font-size: 10px; font-weight: 700; fill: var(--akcent-t); }
+.ichi-wyk .ichi-cel { font-size: 11px; fill: var(--tekst); } .ichi-wyk .ichi-kurs { font-size: 11px; font-weight: 700; fill: var(--tekst); }
+.ichi-dymek { position: absolute; pointer-events: none; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; box-shadow: var(--cien); padding: 8px 10px; font-size: 12px; min-width: 170px; z-index: 5; }
+.ichi-dymek > div { display: flex; justify-content: space-between; gap: 12px; align-items: center; } .ichi-dymek .d { font-weight: 700; margin-bottom: 4px; }
+.ichi-dymek .kw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; margin-right: 6px; } .ichi-dymek > div > :first-child + * { margin-left: auto; }
+.ichi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 8px; margin: 10px 0; }
+.ichi-w { display: flex; gap: 10px; align-items: flex-start; background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.ichi-w b, .ichi-w small { display: block; } .ichi-w small { margin-top: 2px; }
+.ichi-w .ik { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.ichi-w .ik.dobry { background: var(--dobry-tlo); color: var(--dobry); } .ichi-w .ik.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
+.ichi-w .ik.zly { background: var(--zly-tlo); color: var(--zly); } .ichi-w .ik.brak { background: var(--brak-tlo); color: var(--brak); }
+.ichi-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 18px; }
+.ichi-t { font-size: 14px; } .ichi-t th, .ichi-t td { padding: 6px 8px; border-bottom: 1px solid var(--linia); text-align: left; vertical-align: top; }
+.ichi-t .num { text-align: right; white-space: nowrap; } .ichi-t tr.osiag td { opacity: .55; }
+.ichi-t tr.silne td { background: var(--akcent-tlo); } .ichi-t .kihon, .kihon { color: var(--akcent-t); }
+.ichi-t .sila { color: var(--akcent); letter-spacing: 1px; }
+#ichi-tresc h3 { margin-top: 16px; }
+.ichi-link { display: inline-block; margin-top: 8px; font-weight: 600; }
+.ichi-t tr.biez td { font-style: italic; } .tel-tylko { display: none; }
+@media (max-width: 760px) {
+  /* tabele Ichimoku jako karty: etykieta kolumny nad wartością, pierwsza kolumna = nagłówek karty */
+  .ichi-t, .ichi-t tbody { display: block; } .ichi-t thead { display: none; }
+  .ichi-t tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; padding: 10px 2px; border-bottom: 1px solid var(--linia); }
+  .ichi-t td, .ichi-t td.num { display: block; border: 0; padding: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+  .ichi-t td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--tekst2); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 1px; }
+  .ichi-t td.gl { grid-column: 1 / -1; font-size: 15px; } .ichi-t td.gl::before { display: none; }
+  .ichi-t td.szer { grid-column: 1 / -1; } .ichi-t td.ukryj-tel { display: none; } .ichi-t .tel-tylko { display: inline; }
+  .ichi-t tr.silne { background: var(--akcent-tlo); border-radius: 10px; padding: 10px 8px; } .ichi-t tr.silne td { background: none; }
+  .ichi-t { font-size: 14px; }
+  #ichimoku .legenda { gap: 4px 12px; font-size: 12px; }
+  .ichi-dl { grid-template-columns: 1fr; gap: 0; } .ichi-dl dd { margin-bottom: 6px; font-weight: 600; }
+  .ichi-pasek .seg button { padding: 6px 9px; min-height: 44px; }
+}
 .krok-nag .pill + .krok-strz { margin-left: 10px; }

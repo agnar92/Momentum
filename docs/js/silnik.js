@@ -11,6 +11,7 @@
     };
     const LATA = 5, REGULARNY = 4, LATA_PO_STRACIE = 4, ZM_OKNO = 26, SPADEK_SIGMA = 1.0, SPADEK_TYG = 9, ZM_ODSTAJE = 1.5, KOREKTA = -0.10, BESSA = -0.20;
     const WZROST_MAX = 0.30, SKUP_TOLERANCJA = 0.01, LATA_WYPRZEDZENIA = 3, PODATEK = { GPW: 0.19, USA: 0.21 };
+    const BUFOR_KAPITALU = [0.08, 0.05], SPADEK_ZYSKU = 0.25;   // spółki finansowe zamiast zadłużenia i płynności (metoda.py)
     const DLUG_KAPITAL = [1.0, 2.0], PLYNNOSC_MIN = 1.0, GOTOWKA_ZYSK = [1.0, 0.8], ROCE_MIN = 0.25;
     // kolejne kontrole sprawozdań — progi nasze (jak w metoda.py)
     const ZYSKOWNE_LATA = [5, 4], MARZA_NETTO_FCF = [0.10, 0.05], NALEZNOSCI_PP = [0.05, 0.10], SBC_PRZYCH = [0.05, 0.10], POKRYCIE_ODSETEK = [8.0, 3.0],
@@ -70,6 +71,24 @@
     }
     const SEKTORY_FINANSOWE = ["Financial", "Financial Services"];
     const finansowa = (karta) => SEKTORY_FINANSOWE.includes(karta.sector);
+    function buforKapitalu(lata) {
+        const x = [...lata].reverse().find((r) => jest(r.kapital) && r.aktywa);
+        if (!x) return ["brak", null, null];
+        const v = x.kapital / x.aktywa;
+        return [v >= BUFOR_KAPITALU[0] ? "ok" : v >= BUFOR_KAPITALU[1] ? "czesc" : "nie", v,
+            `spółka finansowa — kapitał własny ÷ aktywa ${x.rok.slice(0, 4)}; ≥ 8 % ok, 5–8 % częściowo (nasze progi); `
+            + "niski wskaźnik bywa strukturalny (środki klientów, aktywa rachunków wydzielonych w bilansie) — sprawdź w raporcie"];
+    }
+    function stabilnyZysk(os) {
+        const z = os.map((r) => r.zysk).filter(jest);
+        if (z.length < 3) return ["brak", null, null];
+        const zm = [];
+        for (let i = 1; i < z.length; i++) if (z[i - 1] > 0) zm.push(z[i] / z[i - 1] - 1);
+        const najg = zm.length ? Math.min(...zm) : null, spadki = zm.filter((v) => v < -SPADEK_ZYSKU).length, strata = Math.min(...z) <= 0;
+        const st = strata || spadki >= 2 ? "nie" : spadki === 1 ? "czesc" : "ok";
+        return [st, najg, (strata ? "strata netto w oknie 5 lat" : `spadki zysku netto o ponad 25 % r/r: ${spadki} z ${zm.length}`)
+            + " · spółka finansowa — zamiast płynności bieżącej (bilans bez podziału na obrotowy i trwały); nasz próg"];
+    }
     // prawdopodobieństwo bankructwa wg O-score Ohlsona (lustro metoda.py: ohlson)
     function ohlson(x, poprz) {
         const ta = x.aktywa, tl = x.zobowiazania, ca = x.aobr, cl = x.zob_kr, ni = x.zysk, cfo = x.cfo, ni0 = poprz ? poprz.zysk : null;
@@ -124,8 +143,13 @@
         let pl = nz(([...lata].reverse().find((r) => jest(r.plynnosc)) || {}).plynnosc);
         if (!jest(pl) && jest(m.cr)) pl = m.cr;
         let st5 = !jest(pl) ? "brak" : pl > PLYNNOSC_MIN ? "ok" : "nie";
-        // spółki finansowe: oba wskaźniki bilansowe „nie dotyczy” (metoda.py: finansowa)
-        if (finansowa(karta)) { st4 = "nd"; op4 = "nie dotyczy spółek finansowych — zobowiązania (depozyty, rezerwy ubezpieczeniowe) to ich surowiec działalności"; st5 = "nd"; }
+        // spółki finansowe: bufor kapitałowy i stabilny zysk zamiast zadłużenia i płynności (metoda.py: _bufor_kapitalu, _stabilny_zysk)
+        let n4 = "Zadłużenie: zobowiązania ÷ kapitał własny", n5 = "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", op5 = null;
+        if (finansowa(karta)) {
+            n4 = "Bufor kapitałowy: kapitał własny ÷ aktywa (zamiast zadłużenia)"; n5 = "Stabilny zysk netto w 5 latach (zamiast płynności)";
+            [st4, dk, op4] = buforKapitalu(lata);
+            [st5, pl, op5] = stabilnyZysk(os);
+        }
         const [st6, w6, op6] = wyplatyZFcf(lata, hist);
         // 7. ROCE (metoda.py): m.roce z 12 miesięcy albo ostatni rok obrotowy; nasz próg 25%
         let roce = nz(m.roce), op7 = "zysk operacyjny z 12 miesięcy ÷ (aktywa − zobowiązania krótkoterminowe)";
@@ -195,9 +219,8 @@
             chk("zysk_gotowka", "Zysk netto ma potwierdzenie w gotówce z działalności (CFO)", st1, konw, zrodlo),
             chk("cfo_rosnie", "Przepływy operacyjne (CFO) regularnie rosną", st2, [cw, cn], ujemne ? `ujemne CFO w ${ujemne} z ${os.length} lat` : null),
             chk("fcf", "Wolne przepływy pieniężne (FCF = CFO − CapEx)", st3, fcf.length ? ost(fcf) : null, op3),
-            chk("dlug_kapital", "Zadłużenie: zobowiązania ÷ kapitał własny", st4, dk, ujemnyKap && st4 !== "nd" ? "ujemny kapitał własny" : op4),
-            chk("plynnosc", "Płynność bieżąca: aktywa obrotowe ÷ zobowiązania krótkoterminowe", st5, pl,
-                st5 === "nd" ? "nie dotyczy spółek finansowych — bilans bez podziału na obrotowy i trwały" : null),
+            chk("dlug_kapital", n4, st4, dk, ujemnyKap ? "ujemny kapitał własny" : op4),
+            chk("plynnosc", n5, st5, pl, op5),
             chk("wyplaty_fcf", "Skup akcji i dywidendy finansowane z wolnej gotówki (FCF), nie z długu", st6, w6, op6),
             chk("roce", "ROCE co najmniej 25% (zwrot z zaangażowanego kapitału)", st7, roce, op7),
             chk("zysk_lata", "Zysk netto dodatni w każdym z ostatnich 5 lat", st8, v8, null),

@@ -248,12 +248,14 @@
              <details class="zasada" style="margin-top:12px"><summary><b>📖 Przy FCF zadaj sobie dwa pytania</b></summary><div><b>„Czy firma generuje coraz więcej gotówki dzięki swojej działalności?”</b> oraz <b>„Czy poziom inwestycji wystarcza, aby utrzymać konkurencyjność i rozwijać się w przyszłości?”</b> Liczy się nie samo tempo wzrostu FCF, ale skąd się bierze.</div></details>
              ${c6 ? check(c6, wypl(c6), (c6.o ? esc(c6.o) + " · " : "") + "suma skupu akcji i dywidend z 5 lat porównana z sumą FCF z tych lat; gdy wypłaty przewyższają FCF, a dług w tym czasie urósł, skup jest częściowo na kredyt — działa tylko przy tanim długu") : ""}
              <h3 style="margin-top:16px">Bilans — czy firma jest stabilna finansowo?</h3>${bilans}
-             ${check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
-             ${check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
+             ${/^Bufor/.test(c4.n) ? check(c4, ok(c4.v) ? pct(c4.v, 1, false) : "–", esc(c4.o || "") + " · im więcej własnego kapitału na każdą złotówkę aktywów, tym większe straty firma przetrwa")
+                : check(c4, x(c4.v), esc(c4.o || "") + " · poniżej 1× bezpiecznie; 2–3× = rozwój mocno finansowany długiem, wrażliwy na stopy procentowe")}
+             ${/^Stabilny/.test(c5.n) ? check(c5, ok(c5.v) ? `najgorszy rok ${pct(c5.v, 0)}` : "–", esc(c5.o || ""))
+                : check(c5, x(c5.v), "powyżej 1 = firma ma czym spłacić zobowiązania na najbliższe 12 miesięcy (najpewniejsza gotówka, potem należności, na końcu zapasy)")}
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
              ${marzeHTML(L, et)}
              ${dalszeKontrole(C)}
-             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0, „nie dotyczy” = 1.")}
+             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0; „nie dotyczy” (np. zadłużenie banku) nie daje punktu i nie liczy się do maksimum — wynik jest przeskalowany do 28, żeby spółki finansowe nie dostawały punktów za darmo.")}
              ${tab}`);
     }
 
@@ -342,12 +344,13 @@
               <label class="mut"><input type="checkbox" id="ichi-chm"${chm ? " checked" : ""}> pokaż chmurę (Senkou A / B, 26 tyg. w przód)</label></div>
             ${log ? '<p class="mut male">Skala logarytmiczna — równe odstępy w pionie = równe zmiany procentowe.</p>' : ""}${wyk}
             <div class="ichi-odczyt">${odczyt}</div>
+            <a class="ichi-link" href="ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}">Pełna analiza Ichimoku — fale, czas i zasięgi, tygodniowo i miesięcznie →</a>
             ${przyp("Jak czytać ichimoku i skąd dane", "Liczone z tygodniowych zamknięć z 5 lat (karta nie ma dziennych maksimów i minimów — maksimum i minimum okresu to najwyższe i najniższe zamknięcie, przybliżenie). Standard 9 / 26 / 52 tygodnie; pokazane ostatnie 3 lata (na telefonie 2), żeby wszystkie linie były pełne. Tenkan przecinający Kijun od dołu to klasyczny sygnał kupna, od góry — sprzedaży. Ichimoku to analiza techniczna — w naszych badaniach sygnały z samego kursu nie dawały przewagi; sama wizualizacja, bez punktów i bez wpływu na werdykt.")}`;
     }
     function podlaczIchimoku() {
         document.addEventListener("change", (e) => {
             if (e.target.id !== "ichi-chm") return;
-            save(KEY_ICHI, { chmura: e.target.checked });
+            save(KEY_ICHI, { ...(load(KEY_ICHI, {}) || {}), chmura: e.target.checked });
             const b = $("ichi"); if (b) b.innerHTML = ichimokuHTML();
         });
     }
