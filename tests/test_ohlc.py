@@ -48,3 +48,16 @@ def test_bez_bledow_przycina_knot_i_otwarcie():
     assert ohlc.bez_bledow(oke) == oke
     otw = [("2019-12-16", 0.72, 0.75, 0.70, 0.72), ("2019-12-23", 0.015, 0.75, 0.015, 0.72), ("2019-12-30", 0.72, 0.8, 0.7, 0.75)]
     assert ohlc.bez_bledow(otw)[1] == ("2019-12-23", 0.72, 0.75, 0.72, 0.72)
+
+
+def test_zapisz_rynek_zapisuje_swiece_dzienne_od_poczatku_poprzedniego_roku(tmp_path, monkeypatch):
+    wolania = []
+
+    def pob(sym, interwal, od, log=print):
+        wolania.append((interwal, od))
+        return {"A": [("2026-12-14", 1, 2, 1, 1.5)]}
+    monkeypatch.setattr(ohlc, "pobierz", pob)
+    assert ohlc.zapisz_rynek(["A"], str(tmp_path), lambda t: t, log=lambda *a: None, dzis="2026-12-15") == 1
+    assert ("1d", "2025-01-01") in wolania
+    doc = json.loads((tmp_path / "A.json").read_text())
+    assert doc["dz"]["c"] == [1.5] and doc["w"] and doc["m"]

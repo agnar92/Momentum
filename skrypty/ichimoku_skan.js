@@ -1,5 +1,7 @@
 /* Skaner Ichimoku dla wszystkich spółek (użytkownik, grudzień 2026: „szukaj spółek, które są na początku ruchu i mają 5/5 sygnałów,
-   ale jeszcze nie osiągnęły zasięgu w czasie — mają pole do wzrostu według Ichimoku”).
+   ale jeszcze nie osiągnęły zasięgu w czasie — mają pole do wzrostu według Ichimoku”, potem: „wolę bezpieczne potwierdzone ruchy, albo po przebiciu
+   punktu B, albo jeszcze bezpieczniej po NT”). Potwierdzenie = zamknięcie tygodnia nad poziomem po dołku C i kurs nadal nad nim; „po NT” wymaga też
+   przebicia B (przy korekcie głębszej niż połowa ruchu A → B zasięg NT leży poniżej B i sam nie potwierdza ruchu).
    Liczy silnikiem strony (docs/js/ichimoku.js) tygodniowe i miesięczne analizy z plików docs/data/ichimoku/<T>.json i docs/data/gpw/ichimoku/<T>.json
    i zapisuje docs/data/ichimoku_skan.json — tylko spółki z 5/5 sygnałami na tygodniowym (reszta i tak nie przechodzi).
    Uruchomienie: node skrypty/ichimoku_skan.js docs/data  (krok w dane.yml po świecach). Analiza techniczna — informacyjnie, nigdy werdykt metody. */
@@ -32,6 +34,22 @@ function skan(plik) {
     const silne = okna.slice().sort((a, b) => b.sila - a.sila || a.za - b.za)[0] || null;
     const poczatek = wGore && ok(odC) && odC <= POCZATEK_MAKS;
     const pole = !!cel && !osiagniete.length;
+    // przebicie poziomu na zamknięciu tygodnia po dołku C (pierwsze takie zamknięcie) — liczy się tylko, gdy kurs dalej jest nad poziomem
+    const przebicie = (lvl) => {
+        if (!wGore || !ok(lvl) || c <= lvl) return null;
+        for (let i = f.C.i + 1; i < n; i++) if (sw[i].c > lvl) return { x: sw[i].x, tyg: n - 1 - i };
+        return null;
+    };
+    const B = wGore && f.B ? f.B.cena : null;
+    const ntZ = cele.find((z) => z.k === "NT"), NT = ntZ ? ntZ.v : null;
+    const pB = przebicie(B), pNT = ok(NT) && ok(B) ? przebicie(Math.max(NT, B)) : null;
+    const poB = poczatek && !!pB && !!cel, poNT = poB && !!pNT;
+    // plan z dziennego: wejście = ostatnie zamknięcie dzienne, stop = dzienna Kijun / dzienny dołek, cel = zasięg tygodniowy (ICHI.plan)
+    const sd = plik && plik.dz ? ICHI.dekoduj(plik.dz) : [];
+    const d = sd.length ? ICHI.analiza(sd, "d") : null;
+    const pl = d && !d.skoki.length ? ICHI.plan(t, d) : null;
+    const st = (z) => z ? { v: z.v, x: z.x, ryz: z.ryzyko, rr: z.rr } : null;
+    const plan = pl ? { wej: pl.wejscie, x: pl.x, cel: pl.cel, kijun: st(pl.kijun), dolek: st(pl.dolek), d: pl.dzienny, zam: pl.zamrozony || undefined } : null;
     return {
         c, fala: f.typ, wGore, odC, cDataC: f.C ? f.C.x : null, cenaC: f.C ? f.C.cena : null,
         cel: cel ? { k: cel.k, v: cel.v, do: cel.v / c - 1 } : null,
@@ -40,7 +58,7 @@ function skan(plik) {
         silne: silne ? { za: silne.za, x: silne.x, sila: silne.sila } : null,
         kijun: o.kijun ? o.kijun.odl : null, sanyaku: o.sanyaku, tk: o.tk && o.tk.przeciecie ? { x: o.tk.przeciecie.x, okresow: o.tk.przeciecie.okresow, sila: o.tk.przeciecie.sila } : null,
         mies: m ? { plus: m.odczyt.plus, minus: m.odczyt.minus, trend: m.odczyt.trend } : null,
-        poczatek, pole, ostatnia: sw[n - 1].x,
+        poczatek, pole, B, NT, ntPodB: ok(NT) && ok(B) ? NT < B : null, pB, pNT, poB, poNT, plan, ostatnia: sw[n - 1].x,
     };
 }
 
@@ -52,7 +70,7 @@ function rynek(katDane, lista, podkatalog) {
         const s = p && skan(p);
         if (s) out.push({ t: r.t, n: r.n, s: r.s, mc: r.mc, wd: r.wd, kl: r.kl, ...s });
     });
-    return out.sort((a, b) => (b.poczatek && b.pole) - (a.poczatek && a.pole) || (b.cel ? b.cel.do : -1) - (a.cel ? a.cel.do : -1));
+    return out.sort((a, b) => b.poNT - a.poNT || b.poB - a.poB || (b.cel ? b.cel.do : -1) - (a.cel ? a.cel.do : -1));
 }
 
 function main(kat) {
@@ -60,7 +78,7 @@ function main(kat) {
     if (!usa.length && !gpw.length) { console.log("Brak plików świec — nic nie zapisano."); return; }
     const dane = { utworzono: new Date().toISOString().slice(0, 10), poczatek_maks: POCZATEK_MAKS, usa, gpw };
     fs.writeFileSync(path.join(kat, "ichimoku_skan.json"), JSON.stringify(dane));
-    const ile = (l) => `${l.length} z 5/5, początek + pole: ${l.filter((x) => x.poczatek && x.pole).length}`;
+    const ile = (l) => `${l.length} z 5/5, po przebiciu B: ${l.filter((x) => x.poB).length}, po przebiciu NT: ${l.filter((x) => x.poNT).length}`;
     console.log(`Ichimoku skan — USA: ${ile(usa)}; GPW: ${ile(gpw)}`);
 }
 

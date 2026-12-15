@@ -1,4 +1,4 @@
-/* Strona ichimoku.html?t=X&r=usa|gpw — pełna analiza Ichimoku jednej spółki (tygodniowo i miesięcznie): wykres świecowy z chmurą, zygzak fal
+/* Strona ichimoku.html?t=X&r=usa|gpw — pełna analiza Ichimoku jednej spółki (dziennie, tygodniowo i miesięcznie): wykres świecowy z chmurą, zygzak fal
    z punktami A–B–C–D i długościami ruchów, zasięgi cenowe (NT / N / V / E), okna czasu (Kihon, Taito) i stan równowagi. Silnik: js/ichimoku.js.
    Analiza techniczna — informacja, nie porada; nie zmienia werdyktu, punktów ani kolejności metody z książki. */
 (function () {
@@ -9,8 +9,8 @@
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
     const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...o })); } catch (e) { /* tryb prywatny */ } };
     const KOL = { tenkan: "#8b6fd6", kijun: "var(--s2)", chikou: "#8a8f99", zygzak: "var(--s1)", czas: "var(--akcent)" };
-    const ZAKRESY = { t: [["1 rok", 52], ["2 lata", 104], ["3 lata", 156], ["5 lat", 260], ["wszystko", 0]], m: [["5 lat", 60], ["10 lat", 120], ["15 lat", 180], ["wszystko", 0]] };
-    const JEDN = { t: ["tydzień", "tygodnie", "tygodni", "tyg."], m: ["miesiąc", "miesiące", "miesięcy", "mies."] };
+    const ZAKRESY = { d: [["3 mies.", 63], ["6 mies.", 126], ["1 rok", 252], ["wszystko", 0]], t: [["1 rok", 52], ["2 lata", 104], ["3 lata", 156], ["5 lat", 260], ["wszystko", 0]], m: [["5 lat", 60], ["10 lat", 120], ["15 lat", 180], ["wszystko", 0]] };
+    const JEDN = { d: ["dzień", "dni", "dni", "dni"], t: ["tydzień", "tygodnie", "tygodni", "tyg."], m: ["miesiąc", "miesiące", "miesięcy", "mies."] };
 
     const q = new URLSearchParams(location.search), T = (q.get("t") || "").toUpperCase(), GPW = (q.get("r") || "").toLowerCase() === "gpw";
     const WAL = GPW ? "PLN" : "USD";
@@ -20,10 +20,12 @@
         const j = JEDN[okres], a = Math.abs(n), r = a % 10, s = a % 100;
         return n + " " + (a === 1 ? j[0] : r >= 2 && r <= 4 && (s < 12 || s > 14) ? j[1] : j[2]);
     };
-    const ZAKRES0 = window.innerWidth <= 760 ? { t: 52, m: 60 } : { t: 104, m: 120 };   // telefon: rok / 5 lat, żeby świece były czytelne
+    const ZAKRES0 = window.innerWidth <= 760 ? { d: 126, t: 52, m: 60 } : { d: 252, t: 104, m: 120 };   // telefon: rok / 5 lat, żeby świece były czytelne
     let ST = { okres: "t", chmura: true, zakres: ZAKRES0, ...load() };
     if (typeof ST.zakres !== "object" || !ST.zakres) ST.zakres = ZAKRES0;
-    let K = null, A = { t: null, m: null }, ZRODLO = "";
+    if (!ST.zakres.d) ST.zakres = { ...ST.zakres, d: ZAKRES0.d };
+    let K = null, A = { d: null, t: null, m: null }, ZRODLO = "";
+    const NAZWA = { d: "dzienny", t: "tygodniowy", m: "miesięczny" };
     const DZIS = new Date().toISOString().slice(0, 10);
 
     // ---------- wykres ----------
@@ -123,7 +125,7 @@
         etyk2.forEach((e) => out.push(`<text x="${ml + pw + 4}" y="${e.yl + 4}" class="${e.kl}" opacity="${e.op}">${e.t}</text>`));
         // warstwa najechania
         out.push(`<line id="ichi-kr" x1="0" x2="0" y1="${mt}" y2="${mt + ph}" stroke="var(--tekst2)" stroke-width="1" visibility="hidden"/><rect id="ichi-hit" x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent"/>`);
-        const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Wykres Ichimoku ${okres === "m" ? "miesięczny" : "tygodniowy"} ${esc(T)}">${out.join("")}</svg>`;
+        const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Wykres Ichimoku ${NAZWA[okres]} ${esc(T)}">${out.join("")}</svg>`;
         return { svg, od, kon, X, krok, ml, pw, log };
     }
 
@@ -182,7 +184,24 @@
                 : a === b ? `<p class="ichi-zg uwaga">Na obu interwałach brak wyraźnego trendu — rynek szuka równowagi.</p>`
                     : `<p class="ichi-zg uwaga">Interwały się różnią: tygodniowo ${a}, miesięcznie ${b}. Krótszy ruch idzie pod prąd dłuższego — ${b === "wzrostowy" ? "korekta w trendzie wzrostowym" : b === "spadkowy" ? "odbicie w trendzie spadkowym" : "trend miesięczny niewyraźny"}.</p>`;
         }
-        return `<div class="ichi-pods">${kol(A.t, "Tygodniowo")}${kol(A.m, "Miesięcznie")}</div>${zg}`;
+        return `<div class="ichi-pods">${kol(A.t, "Tygodniowo")}${kol(A.m, "Miesięcznie")}</div>${zg}${planHTML()}`;
+    }
+    /** Plan RR: cel z tygodniowego, wejście i stop z dziennego (ICHI.plan) — użytkownik, grudzień 2026: „10RR do zasięgu tygodniowego”. */
+    function planHTML() {
+        if (!A.t) return "";
+        if (!A.d) return `<div class="ichi-plan"><h3>Plan: cel tygodniowy, wejście i stop z dziennego</h3><p class="mut male">Brak świec dziennych dla tej spółki — pojawią się po najbliższym pobraniu danych.</p></div>`;
+        const p = ICHI.plan(A.t, A.d);
+        if (!p) return `<div class="ichi-plan"><h3>Plan: cel tygodniowy, wejście i stop z dziennego</h3><p class="mut male">Fala tygodniowa nie idzie w górę albo nad kursem nie ma już zasięgu tygodniowego — brak celu do policzenia RR.</p></div>`;
+        if (p.zamrozony) return `<div class="ichi-plan"><h3>Plan: cel tygodniowy, wejście i stop z dziennego</h3><p class="mut male">Kurs zamrożony — średni dzienny zakres (ATR 14) poniżej ${M.pct(ICHI.ATR_MIN, 1)} ceny. Zwykle to ogłoszone przejęcie po stałej cenie; RR nie ma sensu.</p></div>`;
+        const rr = (z) => z.rr >= 10 ? `<b class="plus">${M.num(z.rr, 1)}</b>` : `<b>${M.num(z.rr, 1)}</b>`;
+        const st = (nazwa, z) => z ? `<tr><td>${nazwa} <small class="mut">${cena(z.poziom)}${z.x ? ` · ${data(z.x, "d")}` : ""}</small></td><td class="n">${cena(z.v)}</td><td class="n">${M.pct(-z.ryzyko, 1)}</td><td class="n">${rr(z)}</td></tr>`
+            : `<tr><td>${nazwa}</td><td class="n mut" colspan="3">brak poziomu pod kursem</td></tr>`;
+        const d = p.dzienny;
+        return `<div class="ichi-plan"><h3>Plan: cel tygodniowy, wejście i stop z dziennego</h3>
+            <p>Wejście (zamknięcie ${data(p.x, "d")}) <b>${cena(p.wejscie)}</b> · cel: zasięg tygodniowy <b>${esc(p.cel.k)} ${cena(p.cel.v)}</b> <span class="plus">${M.pct(p.cel.do, 1)}</span> · dziennie ${d.plus}/5 sygnałów, kurs ${d.chmura === "nad" ? "nad chmurą" : d.chmura === "pod" ? "pod chmurą" : "w chmurze"}</p>
+            <div class="tabela-wrap"><table class="ichi-t"><thead><tr><th>Stop</th><th class="n">Poziom</th><th class="n">Ryzyko</th><th class="n">RR</th></tr></thead>
+            <tbody>${st("dzienna Kijun", p.kijun)}${st("ostatni dzienny dołek", p.dolek)}</tbody></table></div>
+            <p class="mut male">RR = (cel − wejście) ÷ (wejście − stop). Stop = poziom minus bufor ${M.num(ICHI.BUFOR_ATR, 1)} × ATR(14) dzienne (${cena(p.atr)}) — nasz próg, żeby zwykły ruch dzienny go nie wybijał. Ciasny stop daje wysokie RR, ale częściej go wybija zwykły ruch dzienny — przy 10RR trafia mniejszość transakcji, zarabiają nieliczne trafione. Analiza techniczna, informacyjnie; nie porada.</p></div>`;
     }
     function rownowaga(an) {
         const o = an.odczyt, J = JEDN[an.okres][3];
@@ -264,10 +283,10 @@
         $("ichi-wyk").innerHTML = g.svg + '<div id="ichi-dymek" class="ichi-dymek" hidden></div>';
         $("ichi-log").hidden = !g.log;
         dymek(an, g);
-        const J = ST.okres === "m" ? "miesięczny" : "tygodniowy";
-        const ost = an.sw[an.sw.length - 1].x, niepelna = ST.okres === "m" ? ost.slice(0, 7) === DZIS.slice(0, 7) : (Date.parse(DZIS) - Date.parse(ost)) / 864e5 < 7;
+        const J = NAZWA[ST.okres];
+        const ost = an.sw[an.sw.length - 1].x, niepelna = ST.okres === "m" ? ost.slice(0, 7) === DZIS.slice(0, 7) : ST.okres === "d" ? ost === DZIS : (Date.parse(DZIS) - Date.parse(ost)) / 864e5 < 7;
         $("ichi-uwagi").innerHTML = (an.skoki.length ? `<p class="blad">Uwaga: kurs zmienił się ${an.skoki.map((k) => `${k.r > 1 ? "×" + M.num(k.r, 0) : "÷" + M.num(1 / k.r, 0)} (${data(k.x, an.okres)})`).join(", ")} z jednej świecy na drugą — zwykle to split, którego Yahoo nie uwzględnił. Linie, fale i zasięgi z tego okresu są błędne.</p>` : "")
-            + (niepelna ? `<p class="mut male">Ostatnia świeca (${data(ost, an.okres)}) jest niepełna — ${ST.okres === "m" ? "miesiąc" : "tydzień"} jeszcze trwa; bieżący punkt D i dzisiejsze linie mogą się zmienić.</p>` : "");
+            + (niepelna ? `<p class="mut male">Ostatnia świeca (${data(ost, an.okres)}) jest niepełna — ${ST.okres === "m" ? "miesiąc" : ST.okres === "d" ? "sesja" : "tydzień"} jeszcze trwa; bieżący punkt D i dzisiejsze linie mogą się zmienić.</p>` : "");
         sekcje.innerHTML = `<section class="karta"><h2>Stan równowagi — ${J}</h2>${rownowaga(an)}</section>
             <div class="ichi-2"><section class="karta"><h2>Fala</h2>${falaHTML(an)}</section>
             <section class="karta"><h2>Zasięgi cenowe</h2>${zasiegiHTML(an)}</section></div>
@@ -284,6 +303,7 @@
             document.title = `Ichimoku ${T} · Fundamenta`;
             $("ichi-nazwa").textContent = (K.n ? K.n + " · " : "") + T;
             let sw = f && f.w ? ICHI.dekoduj(f.w) : [], sm = f && f.m ? ICHI.dekoduj(f.m) : [];
+            const sd = f && f.dz ? ICHI.dekoduj(f.dz) : [];
             if (sw.length) ZRODLO = `Świece z Yahoo Finance (otwarcie, maksimum, minimum, zamknięcie; ceny skorygowane o splity, bez korekty o dywidendy), pobrane ${esc(f.pobrano || "")}.`;
             else if (K.ceny && K.ceny.c) {
                 sw = ICHI.zZamkniec(K.ceny.d, K.ceny.c);
@@ -292,7 +312,7 @@
             if (!sm.length && sw.length) sm = ICHI.miesieczne(sw);
             if (!sw.length) { $("ichi-blad").hidden = false; $("ichi-blad").textContent = `Brak notowań dla ${T}.`; return; }
             $("ichi-zrodlo").innerHTML = ZRODLO;
-            A = { t: ICHI.analiza(sw, "t"), m: ICHI.analiza(sm, "m") };
+            A = { d: sd.length ? ICHI.analiza(sd, "d") : null, t: ICHI.analiza(sw, "t"), m: ICHI.analiza(sm, "m") };
             if (!A[ST.okres]) ST.okres = A.t ? "t" : "m";
             $("ichi-chm").checked = !!ST.chmura;
             rysuj();

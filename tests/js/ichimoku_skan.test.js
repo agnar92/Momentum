@@ -35,3 +35,19 @@ test("skan Ichimoku: trend spadkowy nie przechodzi, za krótka historia też", (
     assert.strictEqual(skan(plik(droga([[0, 100], [40, 150]]))), null);
     assert.strictEqual(ICHI.analiza([], "t"), null);
 });
+
+test("skan Ichimoku: potwierdzenie zamknięciem nad B, a potem nad NT (i B)", () => {
+    // płytka korekta: NT = C + (C − A) leży nad B — po przebiciu B, przed NT
+    const b = skan(plik(droga([[0, 100], [90, 200], [100, 180], [110, 210]])));
+    assert.ok(b && b.pB && b.B < b.c, "B przebite na zamknięciu");
+    assert.strictEqual(b.ntPodB, false);
+    assert.strictEqual(b.pNT, null);
+    assert.strictEqual(b.poB, true);
+    assert.strictEqual(b.poNT, false);
+    // dalszy wzrost ponad NT, przed N: oba potwierdzenia, następny zasięg nad kursem
+    const nt = skan(plik(droga([[0, 100], [90, 200], [100, 180], [115, 265]])));
+    assert.ok(nt, "5/5 sygnałów");
+    assert.ok(nt.pNT && nt.NT < nt.c && nt.pNT.tyg <= nt.pB.tyg);
+    assert.strictEqual(nt.poNT, true);
+    assert.ok(nt.cel && nt.cel.v > nt.c && nt.cel.k !== "NT");
+});

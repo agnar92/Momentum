@@ -2,7 +2,7 @@
 
 Karty spółek mają tylko tygodniowe zamknięcia z 5 lat — za mało na Ichimoku miesięczne (Senkou B = 52 miesiące) i bez maksimów / minimów
 potrzebnych do fal i zasięgów cenowych. Ten moduł pobiera z yfinance świece tygodniowe od `OD_TYG` i miesięczne od `OD_MIES` dla wszystkich
-spółek z lista.json (USA) i gpw.json (GPW, symbol `<T>.WA`) i zapisuje je osobno: docs/data/ichimoku/<T>.json, docs/data/gpw/ichimoku/<T>.json.
+spółek z lista.json (USA) i gpw.json (GPW, symbol `<T>.WA`), a także dzienne od 1 stycznia poprzedniego roku (`dz`), i zapisuje je osobno: docs/data/ichimoku/<T>.json, docs/data/gpw/ichimoku/<T>.json.
 
 Ceny NIE są korygowane o dywidendy (auto_adjust=False; yfinance koryguje je tylko o splity) — poziomy z Ichimoku i zasięgi cenowe mają
 odpowiadać kursom z wykresu notowań. Stała data początkowa sprawia, że co tydzień do pliku dochodzi tylko nowa świeca (mały przyrost w git).
@@ -18,6 +18,12 @@ import sys
 
 OD_TYG = "2018-01-01"     # świece tygodniowe: ~9 lat (pokazane do 6, reszta na Senkou B i fale)
 OD_MIES = "2005-01-01"    # świece miesięczne: ~22 lata
+# świece dzienne (wejście i stop z dziennego, cel z tygodniowego — użytkownik, grudzień 2026: „tygodniowy i dzienny … 10RR do zasięgu
+# tygodniowego”): od 1 stycznia poprzedniego roku, 12–24 miesiące; stała data przez cały rok = co tydzień dochodzą tylko nowe świece
+
+
+def od_dzien(dzis):
+    return f"{int(dzis[:4]) - 1}-01-01"
 PACZKA = 80
 MIN_UDANYCH = 0.7         # mniej spółek z notowaniami = nic nie zapisujemy (zostają stare pliki)
 BLAD_SWIECY = 2.5         # świeca / knot tyle razy dalej od sąsiadów = błąd danych Yahoo (nasz próg)
@@ -136,14 +142,16 @@ def zapisz_rynek(tickery, katalog, symbol, log=print, dzis=None):
     sym = {t: symbol(t) for t in tickery}
     tyg = pobierz(sym, "1wk", OD_TYG, log)
     mies = pobierz(sym, "1mo", OD_MIES, log)
+    dzis = dzis or dt.date.today().isoformat()
+    dzien = pobierz(sym, "1d", od_dzien(dzis), log)
     ok = [t for t in tickery if t in tyg or t in mies]
     if len(ok) < MIN_UDANYCH * len(tickery):
         log(f"  OHLC: tylko {len(ok)} z {len(tickery)} spółek z notowaniami — nic nie zapisuję")
         return 0
     os.makedirs(katalog, exist_ok=True)
-    dzis = dzis or dt.date.today().isoformat()
     for t in ok:
-        doc = dict(t=t, zrodlo="yfinance", pobrano=dzis, w=koduj(bez_bledow(tyg.get(t, []))), m=koduj(bez_bledow(mies.get(t, []))))
+        doc = dict(t=t, zrodlo="yfinance", pobrano=dzis, w=koduj(bez_bledow(tyg.get(t, []))), m=koduj(bez_bledow(mies.get(t, []))),
+                   dz=koduj(bez_bledow(dzien.get(t, []))))
         with open(os.path.join(katalog, f"{t}.json"), "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     zostaw = {f"{t}.json" for t in tickery}
