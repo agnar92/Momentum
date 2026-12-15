@@ -45,6 +45,9 @@ jobs:
       - name: Świece do analizy Ichimoku (tygodniowe i miesięczne, Yahoo)
         continue-on-error: true
         run: python -u -m momentum.ohlc docs/data
+      - name: Skaner Ichimoku (początek ruchu, 5/5 sygnałów, pole do zasięgu)
+        continue-on-error: true
+        run: node skrypty/ichimoku_skan.js docs/data
       - name: Commit data
         run: |
           if [ -z "$(git status --porcelain docs/data)" ]; then
