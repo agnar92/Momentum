@@ -75,6 +75,7 @@
         const T = tryb(), wsz = (inw() ? (D.inw || {})[st.rynek] : D[st.rynek]) || [];
         const l = wsz.filter((x) => (st.wszystkie || T.jest(x)) && (!st.rr || (rrZ(x) || 0) >= st.rr));
         if (st.tryb === "h") l.sort((a, b) => hN(b) - hN(a) || (rrZ(b) ?? -1) - (rrZ(a) ?? -1));
+        else if (inw()) l.sort((a, b) => (b.wej && b.wej.teraz ? 1 : 0) - (a.wej && a.wej.teraz ? 1 : 0) || hN(b) - hN(a) || (rrZ(b) ?? -1) - (rrZ(a) ?? -1));
         else if (!st.wszystkie) l.sort((a, b) => (rrZ(b) ?? -1) - (rrZ(a) ?? -1));
         if ($("ichi-sk-stop")) { $("ichi-sk-stop").innerHTML = Object.entries(STOPN()).map(([k, t]) => `<option value="${k}">${t}</option>`).join(""); $("ichi-sk-stop").value = st.stop; }
         document.querySelectorAll("[data-ichi-hor]").forEach((b) => b.classList.toggle("akt", b.dataset.ichiHor === (inw() ? "i" : "k")));
