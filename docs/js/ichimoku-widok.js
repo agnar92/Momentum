@@ -180,7 +180,15 @@
                 <dt>Najbliższy zasięg</dt><dd>${najblizszyCel(an)}</dd>
                 <dt>Najsilniejsze okno czasu</dt><dd>${najblizszeOkno(an)}</dd></dl></div>`;
         };
-        return `${miesiecznyHTML()}<div class="ichi-pods">${kol(A.t, "Tygodniowo — analiza (fala, zasięgi = cele)")}${kolD(A.d)}</div>${planHTML()}`;
+        return `${miesiecznyHTML()}<div class="ichi-pods">${kol(A.t, "Tygodniowo — analiza (fala, zasięgi = cele)")}${kolD(A.d)}</div>${planHTML()}${hosodaHTML()}`;
+    }
+    /** Checklista idealnego setupu wg teorii Hosody (ICHI.hosoda): wszystkie zasady naraz, tygodniowo + miesięczny kierunek + dzienne potwierdzenie. */
+    function hosodaHTML() {
+        const h = ICHI.hosoda(A.t, A.d && !A.d.skoki.length ? A.d : null, A.m);
+        if (!h) return "";
+        const gr = h.grupy.map((g) => `<h4>${esc(g.g)}</h4><ul class="ichi-hos">${g.lista.map((q) => `<li class="${q.ok ? "tak" : "nie"}"><b>${q.ok ? "✓" : "✕"}</b> ${esc(q.t)} <small class="mut">${esc(q.o)}</small></li>`).join("")}</ul>`).join("");
+        return `<details class="ichi-plan"${h.idealny ? " open" : ""}><summary><b>Idealny setup wg Hosody: ${h.n} z ${h.max} zasad</b> ${h.idealny ? pill("wszystkie spełnione", "dobry") : `<span class="mut">brakuje ${h.max - h.n}</span>`}</summary>${gr}
+            <p class="mut male">Wszystkie teorie Hosody naraz: równowaga pięciu linii (spany, Sanyaku), Kijun jako kotwica, fale, zasięgi i czas; miesięczny tylko kierunek, dzienny potwierdza wejście. Progi „blisko Kijun”, „4 okresy” i „3 źródła” są nasze. Reguły nie były testowane historycznie — informacyjnie, nie porada.</p></details>`;
     }
     /** Miesięczny = tylko etykieta: trend wzrostowy (≥ 4 z 5 sygnałów na świecach miesięcznych) albo nie (użytkownik, grudzień 2026). */
     function miesiecznyHTML() {

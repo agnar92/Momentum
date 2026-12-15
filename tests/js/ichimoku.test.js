@@ -152,3 +152,20 @@ test("plan: cel tygodniowy, wejście i stop z dziennego, RR", () => {
     assert.strictEqual(zam.kijun, null);
     assert.strictEqual(ICHI.dataPo("2026-12-11", 1, "d"), "2026-12-14");   // piątek + 1 sesja = poniedziałek
 });
+
+test("hosoda: checklista wszystkich zasad, idealny tylko gdy wszystkie spełnione", () => {
+    const sw = [];
+    // A dołek 100 → B szczyt 200 → C dołek 160 (płytka korekta, fala N) → wybicie nad B
+    const pkt = [[0, 100], [40, 200], [60, 160], [90, 230]];
+    for (let k = 0; k < pkt.length - 1; k++) {
+        const [i0, v0] = pkt[k], [i1, v1] = pkt[k + 1];
+        for (let i = i0; i < i1; i++) { const c = v0 + (v1 - v0) * (i - i0) / (i1 - i0); sw.push({ x: ICHI.dataPo("2020-01-03", i, "t"), o: c, h: c * 1.01, l: c * 0.99, c }); }
+    }
+    const at = ICHI.analiza(sw, "t"), h = ICHI.hosoda(at, null, null);
+    assert.equal(h.max, h.grupy.reduce((s, g) => s + g.lista.length, 0));
+    assert.equal(h.n + h.braki.length, h.max);
+    assert.ok(h.braki.includes("mies") && h.braki.includes("dzien"));   // brak miesięcznego i dziennego = nie idealny
+    assert.equal(h.idealny, false);
+    assert.equal(ICHI.hosoda(null), null);
+    assert.ok(h.braki.every((k) => ICHI.HOSODA_KROTKO[k]));
+});

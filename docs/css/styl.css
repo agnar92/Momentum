@@ -674,6 +674,8 @@ tr.ichi-sk-tak td { background: color-mix(in srgb, var(--dobry) 7%, transparent)
 .ichi-h1 { font-size: 26px; } .ichi-h1 span { font-size: 18px; font-weight: 500; }
 .ichi-pods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; margin-top: 10px; }
 .ichi-pods-k { background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 12px 14px; }
+.ichi-hos { list-style: none; padding: 0; margin: 2px 0 10px; } .ichi-hos li { padding: 3px 0; } .ichi-hos li.tak b { color: var(--dobry); } .ichi-hos li.nie b { color: var(--zly); }
+details.ichi-plan summary { cursor: pointer; } details.ichi-plan h4 { margin: 10px 0 2px; font-size: .9rem; }
 .ichi-plan { background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 12px 14px; margin-top: 14px; }
 .ichi-plan h3 { margin: 0 0 6px; font-size: 1rem; }
 .ichi-plan .ichi-t { max-width: 560px; }
