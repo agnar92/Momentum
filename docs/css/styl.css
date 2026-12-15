@@ -141,8 +141,8 @@ textarea.teza { min-width: 220px; }
 .mapa a { display: block; text-align: center; padding: 10px 6px; border-radius: 12px; background: var(--karta2); border: 1px solid var(--linia); color: var(--tekst); font-size: 13px; line-height: 1.25; }
 .mapa a:hover { text-decoration: none; border-color: var(--akcent); }
 .mapa .nr { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-weight: 800; margin-bottom: 4px; font-size: 13px; }
-.mapa .nr.dobry { background: var(--dobry-tlo); color: var(--dobry); } .mapa .nr.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
-.mapa .nr.zly { background: var(--zly-tlo); color: var(--zly); } .mapa .nr.brak, .mapa .nr.neutr { background: var(--brak-tlo); color: var(--brak); }
+.str-kaf .nr.dobry, .mapa .nr.dobry { background: var(--dobry-tlo); color: var(--dobry); } .str-kaf .nr.uwaga, .mapa .nr.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
+.str-kaf .nr.zly, .mapa .nr.zly { background: var(--zly-tlo); color: var(--zly); } .str-kaf .nr.brak, .str-kaf .nr.neutr, .mapa .nr.brak, .mapa .nr.neutr { background: var(--brak-tlo); color: var(--brak); }
 .krok { scroll-margin-top: 80px; }
 .krok-nag { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .krok-nag .nr { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 17px; border: 2px solid var(--akcent); color: var(--akcent-t); background: var(--akcent-tlo); }
@@ -660,6 +660,18 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
 .ichi-odczyt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin: 10px 0 4px; }
 .ichi-odczyt > div { display: flex; gap: 10px; align-items: flex-start; background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
 .ichi-odczyt b { display: block; }
+/* krok Kurs: wykresy przesuwane w lewo / w prawo z kropkami */
+.kar { margin: 4px 0 10px; }
+.kar-nav { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--karta2); border: 1px solid var(--linia); margin-bottom: 6px; }
+.kar-tab { border: 0; background: none; color: var(--tekst2); font: inherit; font-size: 14px; padding: 5px 12px; border-radius: 8px; cursor: pointer; }
+.kar-tab.akt { background: var(--karta); color: var(--tekst); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.kar-tor { display: flex; align-items: flex-start; transition: height .2s; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; overscroll-behavior-x: contain; scrollbar-width: none; }
+.kar-tor::-webkit-scrollbar { display: none; }
+.kar-slajd { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.kar-kropki { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.kar-kropki button { border: 0; background: none; padding: 10px 6px; cursor: pointer; display: grid; place-items: center; }
+.kar-kropki button::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 4px; background: var(--os); transition: width .2s, background .2s; }
+.kar-kropki button.akt::before { width: 22px; background: var(--s1); }
 .ichi-opcje { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin: 6px 0; font-size: 14px; }
 .ichi-odczyt .ik { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
 .ichi-odczyt .ik.dobry { background: var(--dobry-tlo); color: var(--dobry); } .ichi-odczyt .ik.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
@@ -716,3 +728,23 @@ dialog.kopia button.niebezp { color: var(--strata, #b3261e); border-color: var(-
   .ichi-pasek .seg button { padding: 6px 9px; min-height: 44px; }
 }
 .krok-nag .pill + .krok-strz { margin-left: 10px; }
+
+/* telefon: karta spółki jako strony przesuwane w lewo / w prawo (body.stronice ustawia analiza.js ≤ 760 px) */
+.str-pas, .str-dol { display: none; }
+body.stronice .str-pas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: var(--str-top, 0px); z-index: 15;
+  margin: 0 -2.5vw 10px; padding: 8px 2.5vw; background: color-mix(in srgb, var(--tlo) 82%, transparent); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--linia); }
+body.stronice .str-pas::-webkit-scrollbar { display: none; }
+.str-kaf { flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px 4px 5px; border-radius: 20px; border: 1px solid var(--linia); background: var(--karta); color: var(--tekst2); font: inherit; font-size: 14px; cursor: pointer; }
+.str-kaf.akt { color: var(--tekst); font-weight: 600; border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.str-kaf .nr { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+body.stronice .uklad > .bok, body.stronice .tresc > *:not(.stopka) { display: none; }
+body.stronice .uklad > .bok.str-akt, body.stronice .tresc > .str-akt { display: block; }
+body.stronice .uklad > .bok { position: static; max-height: none; overflow: visible; }
+body.stronice .bok .mapa { display: none; }
+body.stronice .str-dol { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 16px; }
+.str-dol button { min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--linia); background: var(--karta); color: var(--tekst); font: inherit; font-size: 14px; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.str-dol button:disabled { visibility: hidden; }
+.str-akt.z-prawej { animation: str-z-prawej .22s ease-out; } .str-akt.z-lewej { animation: str-z-lewej .22s ease-out; }
+@keyframes str-z-prawej { from { opacity: .3; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes str-z-lewej { from { opacity: .3; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .str-akt.z-prawej, .str-akt.z-lewej { animation: none; } }
