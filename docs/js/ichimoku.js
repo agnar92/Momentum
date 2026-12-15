@@ -279,7 +279,83 @@
         };
     }
 
-    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki, plan, BUFOR_ATR, ATR_MIN };
+    /** Pierwsze zamknięcie po dołku C nad poziomem `lvl` (fala w górę), gdy kurs nadal jest nad nim → {x, tyg} albo null. */
+    function przebicie(an, lvl) {
+        const f = an && an.fala, sw = an && an.sw;
+        if (!f || !f.C || f.C.typ !== "L" || !ok(lvl)) return null;
+        const n = sw.length;
+        if (sw[n - 1].c <= lvl) return null;
+        for (let i = f.C.i + 1; i < n; i++) if (sw[i].c > lvl) return { x: sw[i].x, tyg: n - 1 - i };
+        return null;
+    }
+
+    /** Checklista „idealny setup Hosody” (użytkownik, grudzień 2026: „wszystkie teorie, nawet kotwica … łącznie ze wszystkimi spanami”):
+        tygodniowo = analiza (równowaga pięciu linii, Kijun jako kotwica, teoria fal, zasięgów i czasu), miesięcznie = tylko kierunek,
+        dziennie = potwierdzenie wejścia. Progi „blisko Kijun” (próg zygzaka), „4 okresy”, „okno ≥ 3 źródła” są NASZE — Hosoda nie podał liczb.
+        → {grupy: [{g, lista: [{k, t, ok, o}]}], n, max, idealny, braki: [t]} albo null bez analizy tygodniowej. */
+    const POCZATEK_MAKS = 26, OKNO_BLISKO = 4, OKNO_SILNE = 3;
+    function hosoda(at, ad, am) {
+        if (!at) return null;
+        const o = at.odczyt, L = at.L, n = at.sw.length, i = n - 1, fi = i + PRZESUN, f = at.fala, c = o.c;
+        const wGore = !!(f.C && f.C.typ === "L");
+        const kj = (j) => L.kijun[j], sb = (j) => L.b[j];
+        const kijunRosnie = ok(kj(i)) && ok(kj(i - 4)) && kj(i) >= kj(i - 4);
+        const sbRosnie = ok(sb(fi)) && ok(sb(fi - 4)) && sb(fi) >= sb(fi - 4);
+        const tk = o.tk, tkOk = !!(tk && tk.nad && (!tk.przeciecie || tk.przeciecie.sila !== "słabe"));
+        const skretSp = (o.skrety || []).some((q) => !q.naWzrost);
+        const odl = o.kijun ? o.kijun.odl : null;
+        const B = wGore && f.B ? f.B.cena : null;
+        const cele = at.zasiegi && at.zasiegi.gora ? at.zasiegi.lista.filter((z) => ok(z.v)) : [];
+        const N = cele.find((z) => z.k === "N");
+        const cel = cele.find((z) => !z.osiag && z.v > c);
+        const odC = wGore ? i - f.C.i : null;
+        // czas: dołek C wypadł w liczbie Kihon od A lub B (±1) albo korekta B → C trwała tyle co ruch A → B (Taito, ±1)
+        let czasC = null;
+        if (wGore && f.A && f.B) {
+            const ab = f.B.i - f.A.i, bc = f.C.i - f.B.i, ac = f.C.i - f.A.i;
+            czasC = najblizszaKihon(bc) ? `B → C = ${bc} (Kihon)` : najblizszaKihon(ac) ? `A → C = ${ac} (Kihon)` : Math.abs(ab - bc) <= 1 ? `B → C = A → B = ${bc} (Taito)` : null;
+        }
+        const okno = at.czas.okna.find((w) => w.za > 0 && w.za <= OKNO_BLISKO && w.sila >= OKNO_SILNE);
+        const pB = przebicie(at, B);
+        const dz = ad && ad.odczyt, mi = am && am.odczyt;
+        const pc = (v) => (v * 100).toFixed(1).replace(".", ",") + " %";
+        const grupy = [
+            { g: "Równowaga — pięć linii (tygodniowo)", lista: [
+                { k: "5z5", t: "5 z 5 sygnałów", ok: o.plus === 5, o: `${o.plus} z 5` },
+                { k: "sanyaku", t: "Sanyaku kouten (kurs nad chmurą, Tenkan nad Kijun, Chikou wolny nad kursem i chmurą sprzed 26)", ok: o.sanyaku === "kouten", o: o.sanyaku || "brak" },
+                { k: "tk", t: "Przecięcie Tenkan / Kijun nie słabe (nie pod chmurą)", ok: tkOk, o: tk && tk.przeciecie ? `${tk.przeciecie.sila || "–"}, ${tk.przeciecie.okresow} okr. temu` : tk && tk.nad ? "Tenkan nad Kijun" : "Tenkan pod Kijun" },
+                { k: "spanA", t: "Przyszła chmura wzrostowa (Senkou A nad B) bez skrętu w dół w 26 okresach", ok: o.przyszla === "wzrostowa" && !skretSp, o: (o.przyszla || "–") + (skretSp ? ", skręt w dół" : "") },
+                { k: "spanB", t: "Senkou B rośnie lub płaska", ok: sbRosnie, o: ok(sb(fi)) && ok(sb(fi - 4)) ? pc(sb(fi) / sb(fi - 4) - 1) + " w 4 okr." : "–" },
+            ] },
+            { g: "Kotwica — Kijun", lista: [
+                { k: "kijunR", t: "Kijun rośnie lub płaska", ok: kijunRosnie, o: ok(kj(i)) && ok(kj(i - 4)) ? pc(kj(i) / kj(i - 4) - 1) + " w 4 okr." : "–" },
+                { k: "kijunB", t: "Kurs blisko Kijun (nie dalej niż typowy ruch = próg zygzaka) — Kijun przyciąga kurs", ok: ok(odl) && odl >= 0 && odl <= at.prog, o: ok(odl) ? `${pc(odl)} (próg ${pc(at.prog)})` : "–" },
+            ] },
+            { g: "Teoria fal", lista: [
+                { k: "falaN", t: "Fala N w górę (korekta płytsza niż ruch A → B)", ok: f.typ === "N" && wGore, o: f.typ + (f.typ === "N" || f.typ === "V" ? (f.gora ? " w górę" : " w dół") : "") },
+                { k: "poczatek", t: `Początek ruchu — dołek C nie dawniej niż ${POCZATEK_MAKS} okresów`, ok: ok(odC) && odC <= POCZATEK_MAKS, o: ok(odC) ? `${odC} okr. temu` : "–" },
+                { k: "pB", t: "Ruch potwierdzony zamknięciem nad szczytem B", ok: !!pB, o: pB ? pB.x : "nie" },
+            ] },
+            { g: "Teoria zasięgów", lista: [
+                { k: "N", t: "Zasięg N (podstawowy cel fali N) jeszcze nieosiągnięty i nad kursem", ok: !!N && !N.osiag && N.v > c, o: N ? `${N.v.toFixed(2).replace(".", ",")}${N.osiag ? " osiągnięty" : ""}` : "–" },
+                { k: "cel", t: "Nad kursem jest nieosiągnięty zasięg", ok: !!cel, o: cel ? `${cel.k} ${pc(cel.v / c - 1)}` : "brak" },
+            ] },
+            { g: "Teoria czasu", lista: [
+                { k: "czasC", t: "Dołek C w liczbie Kihon albo Taito (równe czasy)", ok: !!czasC, o: czasC || "nie" },
+                { k: "okno", t: `Brak silnego okna zmiany (≥ ${OKNO_SILNE} źródła) w najbliższych ${OKNO_BLISKO} okresach`, ok: !okno, o: okno ? `${okno.x}, ${okno.sila} źródła` : "wolne" },
+            ] },
+            { g: "Interwały", lista: [
+                { k: "mies", t: "Trend miesięczny wzrostowy (≥ 4 z 5)", ok: !!mi && mi.trend === "wzrostowy", o: mi ? `${mi.plus} z 5` : "brak danych" },
+                { k: "dzien", t: "Dziennie potwierdza: kurs nad chmurą i Tenkan nad Kijun", ok: !!dz && dz.chmura === "nad" && !!(dz.tk && dz.tk.nad), o: dz ? `${dz.plus} z 5` : "brak świec dziennych" },
+            ] },
+        ];
+        const wsz = grupy.flatMap((g) => g.lista), nOk = wsz.filter((q) => q.ok).length;
+        return { grupy, n: nOk, max: wsz.length, idealny: nOk === wsz.length, braki: wsz.filter((q) => !q.ok).map((q) => q.k) };
+    }
+    const HOSODA_KROTKO = { "5z5": "5/5", sanyaku: "Sanyaku", tk: "TK słabe", spanA: "przyszła chmura", spanB: "Senkou B", kijunR: "Kijun spada", kijunB: "daleko od Kijun",
+        falaN: "nie fala N", poczatek: "C za dawno", pB: "bez przebicia B", N: "N osiągnięty", cel: "brak celu", czasC: "C poza Kihon / Taito", okno: "okno zmiany blisko", mies: "miesięczny", dzien: "dzienny" };
+
+    const ICHI = { KIHON, HORYZONT, TENKAN, KIJUN, SENKOU_B, PRZESUN, FALE, ZASIEGI, dekoduj, zZamkniec, miesieczne, dataPo, linie, prog, piwoty, zasiegi, fala, czas, odczyt, analiza, najblizszaKihon, skoki, plan, BUFOR_ATR, ATR_MIN, przebicie, hosoda, HOSODA_KROTKO };
     if (typeof module !== "undefined" && module.exports) module.exports = ICHI;
     else root.ICHI = ICHI;
 })(typeof window !== "undefined" ? window : globalThis);

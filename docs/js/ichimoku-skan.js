@@ -2,7 +2,7 @@
    „wolę bezpieczne potwierdzone ruchy, albo po przebiciu punktu B, albo jeszcze bezpieczniej po NT”). Dane: docs/data/ichimoku_skan.json
    z skrypty/ichimoku_skan.js (silnik ichimoku.js, tygodniowo). Każdy wiersz otwiera od razu pełną analizę Ichimoku.
    Plan RR (użytkownik: „tygodniowy i dzienny … 10RR do zasięgu tygodniowego”): wejście i stop z dziennego, cel tygodniowy (ICHI.plan), sortowanie po RR.
-   Ustawienia: fundamenta_ichimoku_skan {rynek, tryb nt | b, wszystkie, stop kijun | dolek, rr}. Informacyjnie, nigdy werdykt. */
+   Ustawienia: fundamenta_ichimoku_skan {rynek, tryb nt | b | h (idealne wg Hosody, ICHI.hosoda), wszystkie, stop kijun | dolek, rr}. Informacyjnie, nigdy werdykt. */
 (function () {
     "use strict";
     const { esc, pct, cena, pill, WERDYKT } = M;
@@ -14,7 +14,15 @@
     let D = null, st = { rynek: "usa", tryb: "nt", wszystkie: false, stop: "kijun", rr: 0, ...load() };
     const STOP = { kijun: "dzienna Kijun", dolek: "dzienny dołek" };
     const rrZ = (x) => x.plan && x.plan[st.stop] ? x.plan[st.stop].rr : null;
-    const TRYB = { nt: { pole: "poNT", nazwa: "po przebiciu NT i B" }, b: { pole: "poB", nazwa: "po przebiciu B" } };
+    const TRYB = { nt: { jest: (x) => x.poNT, nazwa: "po przebiciu NT i B" }, b: { jest: (x) => x.poB, nazwa: "po przebiciu B" },
+        h: { jest: (x) => !!(x.hosoda && x.hosoda.idealny), nazwa: "idealnych wg Hosody" } };
+    const hN = (x) => x.hosoda ? x.hosoda.n : -1;
+    function hosodaKom(x) {
+        const h = x.hosoda;
+        if (!h) return "–";
+        const K = (window.ICHI && window.ICHI.HOSODA_KROTKO) || {};
+        return `<b class="${h.idealny ? "plus" : ""}">${h.n}/${h.max}</b>${h.braki.length ? `<br><small class="mut">brak: ${h.braki.map((k) => esc(K[k] || k)).join(", ")}</small>` : ' <small class="mut">wszystkie</small>'}`;
+    }
     const tryb = () => TRYB[st.tryb] || TRYB.nt;
     const tyg = (p) => p.tyg === 0 ? "w tym tygodniu" : `${p.tyg} tyg. temu`;
 
@@ -33,11 +41,11 @@
         const dalej = (x.cele || []).slice(1).map(([k, v]) => `${esc(k)} ${cena(v, wal)}`).join(" · ");
         const okno = x.okno ? `za ${x.okno.za} tyg. <small class="mut">${esc(x.okno.x)}${x.okno.sila > 1 ? ` · ${x.okno.sila} źródła` : ""}</small>` : "–";
         const silne = x.silne && x.okno && x.silne.za !== x.okno.za ? `<br><small class="mut">najsilniejsze: za ${x.silne.za} tyg. (${x.silne.sila})</small>` : "";
-        const mies = x.mies ? `${x.mies.plus}/5 <small class="mut">${esc(x.mies.trend)}</small>` : '<span class="mut">za krótka historia</span>';
+        const mies = !x.mies ? '<span class="mut">za krótka historia</span>' : x.mies.trend === "wzrostowy" ? '<b class="plus">wzrostowy</b>' : `<span class="mut">nie <small>(${x.mies.plus}/5)</small></span>`;
         const ruch = x.wGore ? `od dołka C ${x.odC} tyg. <small class="mut">${esc(x.cDataC || "")}</small>` : '<span class="mut">ostatni punkt to szczyt — korekta</span>';
         const poz = (nazwa, v, p) => v == null ? "" : `<div>${p ? '<b class="plus">✓</b>' : '<span class="mut">✕</span>'} ${nazwa} <small class="mut">${cena(v, wal)}${p ? ` · ${tyg(p)}` : ""}</small></div>`;
         const przeb = x.wGore ? poz("B", x.B, x.pB) + poz("NT", x.NT, x.pNT) + (x.ntPodB ? '<small class="mut">NT poniżej B — liczy się B</small>' : "") : '<span class="mut">–</span>';
-        return `<tr${x[tryb().pole] ? ' class="ichi-sk-tak"' : ""}>
+        return `<tr${tryb().jest(x) ? ' class="ichi-sk-tak"' : ""}>
           <td class="firma c-firma" data-l="Spółka"><a href="${url}"><b>${esc(x.n || x.t)}</b></a><small>${esc(x.t)} · ${esc(x.s || "")} · <a href="spolka.html?t=${encodeURIComponent(x.t)}&r=${rk}">karta</a></small></td>
           <td data-l="Fala">${esc(FALA[x.fala] || x.fala)}${x.sanyaku === "kouten" ? ' <span class="pill ok">Sanyaku</span>' : ""}</td>
           <td data-l="Ruch">${ruch}</td>
@@ -46,7 +54,8 @@
           <td class="c-szer" data-l="Plan (dzienny)">${planKom(x, wal)}</td>
           <td data-l="Okno czasu">${okno}${silne}</td>
           <td class="n" data-l="Od Kijun">${pct(x.kijun, 0)}</td>
-          <td data-l="Miesięczny">${mies}</td>
+          <td data-l="Trend miesięczny">${mies}</td>
+          <td class="c-szer" data-l="Hosoda">${hosodaKom(x)}</td>
           <td class="c-wd" data-l="Metoda">${pill(WERDYKT, x.wd)}</td>
           <td class="c-gw"><a class="ichi-sk-btn" href="${url}">Ichimoku →</a></td></tr>`;
     }
@@ -55,16 +64,17 @@
         if (!el) return;
         if (!D) { el.innerHTML = '<p class="mut">Brak danych skanu — pojawią się po najbliższym pobraniu danych.</p>'; return; }
         const T = tryb(), wsz = D[st.rynek] || [];
-        const l = wsz.filter((x) => (st.wszystkie || x[T.pole]) && (!st.rr || (rrZ(x) || 0) >= st.rr));
-        if (!st.wszystkie) l.sort((a, b) => (rrZ(b) ?? -1) - (rrZ(a) ?? -1));
+        const l = wsz.filter((x) => (st.wszystkie || T.jest(x)) && (!st.rr || (rrZ(x) || 0) >= st.rr));
+        if (st.tryb === "h") l.sort((a, b) => hN(b) - hN(a) || (rrZ(b) ?? -1) - (rrZ(a) ?? -1));
+        else if (!st.wszystkie) l.sort((a, b) => (rrZ(b) ?? -1) - (rrZ(a) ?? -1));
         if ($("ichi-sk-stop")) $("ichi-sk-stop").value = st.stop;
         if ($("ichi-sk-rr")) $("ichi-sk-rr").value = String(st.rr || 0);
         document.querySelectorAll("[data-ichi-rynek]").forEach((b) => b.classList.toggle("akt", b.dataset.ichiRynek === st.rynek));
         document.querySelectorAll("[data-ichi-tryb]").forEach((b) => b.classList.toggle("akt", b.dataset.ichiTryb === (TRYB[st.tryb] ? st.tryb : "nt")));
         $("ichi-sk-wsz").checked = !!st.wszystkie;
-        $("ichi-sk-info").textContent = `${l.length} spółek · dane z ${D.utworzono}${st.wszystkie ? ` · wszystkie z 5/5 sygnałów (${wsz.filter((x) => x[T.pole]).length} ${T.nazwa}, podświetlone)` : ""}`;
-        el.innerHTML = l.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Fala</th><th>Ruch</th><th>Przebicie (zamknięcie)</th><th>Do następnego zasięgu</th><th>Plan (dzienny)</th><th>Okno czasu</th><th class="n">Od Kijun</th><th>Miesięczny</th><th>Metoda</th><th></th></tr></thead>
-            <tbody>${l.map((x) => wiersz(x, st.rynek)).join("")}</tbody></table></div>` : '<p class="mut">Dziś żadna spółka nie spełnia warunków.</p>';
+        $("ichi-sk-info").textContent = `${l.length} spółek · dane z ${D.utworzono}${st.wszystkie ? ` · wszystkie z 5/5 sygnałów (${wsz.filter(T.jest).length} ${T.nazwa}, podświetlone)` : ""}`;
+        el.innerHTML = l.length ? `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>Spółka</th><th>Fala</th><th>Ruch</th><th>Przebicie (zamknięcie)</th><th>Do następnego zasięgu</th><th>Plan (dzienny)</th><th>Okno czasu</th><th class="n">Od Kijun</th><th>Trend miesięczny</th><th>Hosoda</th><th>Metoda</th><th></th></tr></thead>
+            <tbody>${l.map((x) => wiersz(x, st.rynek)).join("")}</tbody></table></div>` : `<p class="mut">Dziś żadna spółka nie spełnia warunków.${st.tryb === "h" ? " Zaznacz „pokaż wszystkie z 5/5”, żeby zobaczyć najbliższe — posortowane od największej liczby spełnionych zasad." : ""}</p>`;
     }
     document.addEventListener("click", (e) => {
         const b = e.target.closest("[data-ichi-rynek]"), t = e.target.closest("[data-ichi-tryb]");

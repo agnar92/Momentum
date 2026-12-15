@@ -49,6 +49,7 @@ function skan(plik) {
     const d = sd.length ? ICHI.analiza(sd, "d") : null;
     const pl = d && !d.skoki.length ? ICHI.plan(t, d) : null;
     const st = (z) => z ? { v: z.v, x: z.x, ryz: z.ryzyko, rr: z.rr } : null;
+    const h = ICHI.hosoda(t, d && !d.skoki.length ? d : null, m);
     const plan = pl ? { wej: pl.wejscie, x: pl.x, cel: pl.cel, kijun: st(pl.kijun), dolek: st(pl.dolek), d: pl.dzienny, zam: pl.zamrozony || undefined } : null;
     return {
         c, fala: f.typ, wGore, odC, cDataC: f.C ? f.C.x : null, cenaC: f.C ? f.C.cena : null,
@@ -58,6 +59,7 @@ function skan(plik) {
         silne: silne ? { za: silne.za, x: silne.x, sila: silne.sila } : null,
         kijun: o.kijun ? o.kijun.odl : null, sanyaku: o.sanyaku, tk: o.tk && o.tk.przeciecie ? { x: o.tk.przeciecie.x, okresow: o.tk.przeciecie.okresow, sila: o.tk.przeciecie.sila } : null,
         mies: m ? { plus: m.odczyt.plus, minus: m.odczyt.minus, trend: m.odczyt.trend } : null,
+        hosoda: h ? { n: h.n, max: h.max, idealny: h.idealny, braki: h.braki } : null,
         poczatek, pole, B, NT, ntPodB: ok(NT) && ok(B) ? NT < B : null, pB, pNT, poB, poNT, plan, ostatnia: sw[n - 1].x,
     };
 }

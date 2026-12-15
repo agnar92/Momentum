@@ -1,4 +1,4 @@
-/* Strona ichimoku.html?t=X&r=usa|gpw — pełna analiza Ichimoku jednej spółki (dziennie, tygodniowo i miesięcznie): wykres świecowy z chmurą, zygzak fal
+/* Strona ichimoku.html?t=X&r=usa|gpw — pełna analiza Ichimoku jednej spółki (analiza tygodniowa, wejście dzienne z celami z tygodniowego, miesięczny = etykieta trendu): wykres świecowy z chmurą, zygzak fal
    z punktami A–B–C–D i długościami ruchów, zasięgi cenowe (NT / N / V / E), okna czasu (Kihon, Taito) i stan równowagi. Silnik: js/ichimoku.js.
    Analiza techniczna — informacja, nie porada; nie zmienia werdyktu, punktów ani kolejności metody z książki. */
 (function () {
@@ -24,6 +24,7 @@
     let ST = { okres: "t", chmura: true, zakres: ZAKRES0, ...load() };
     if (typeof ST.zakres !== "object" || !ST.zakres) ST.zakres = ZAKRES0;
     if (!ST.zakres.d) ST.zakres = { ...ST.zakres, d: ZAKRES0.d };
+    if (ST.okres !== "d" && ST.okres !== "t") ST.okres = "t";   // miesięczny = tylko etykieta trendu (użytkownik, grudzień 2026)
     let K = null, A = { d: null, t: null, m: null }, ZRODLO = "";
     const NAZWA = { d: "dzienny", t: "tygodniowy", m: "miesięczny" };
     const DZIS = new Date().toISOString().slice(0, 10);
@@ -40,7 +41,7 @@
         const c = sw[n - 1].c, wart = [];
         for (let i = od; i < n; i++) wart.push(sw[i].h, sw[i].l);
         for (let i = od; i <= kon; i++) [L.tenkan[i], L.kijun[i], ST.chmura ? L.a[i] : null, ST.chmura ? L.b[i] : null].forEach((v) => ok(v) && wart.push(v));
-        const cele = (an.zasiegi?.lista || []).filter((z) => ok(z.v) && z.v > c * 0.5 && z.v < c * 2);
+        const cele = ((okres === "d" && A.t ? A.t.zasiegi : an.zasiegi)?.lista || []).filter((z) => ok(z.v) && z.v > c * 0.5 && z.v < c * 2);
         cele.forEach((z) => wart.push(z.v));
         let lo = Math.min(...wart), hi = Math.max(...wart);
         const log = hi / lo > 3;
@@ -112,10 +113,12 @@
         });
         // zasięgi: przerywane linie od C do końca, etykiety po prawej (osiągnięte przygaszone); etykiety rozsunięte w kolejności cen, bez nakładania
         const etyk2 = [{ y: Y(c), t: `◂ ${M.num(c, c >= 100 ? 1 : 2)}`, kl: "ichi-kurs", op: 1 }];
-        if (fa.C && fa.C.i >= od - 26) cele.forEach((z) => {
+        // dziennie: cele = zasięgi TYGODNIOWE, linia przez cały widoczny zakres
+        const celeTyg = okres === "d";
+        if (celeTyg || (fa.C && fa.C.i >= od - 26)) cele.forEach((z) => {
             const y = Y(z.v), op = z.osiag ? 0.4 : 1;
-            out.push(`<line x1="${X(Math.max(fa.C.i, od))}" x2="${ml + pw}" y1="${y}" y2="${y}" stroke="var(--tekst)" stroke-opacity="${op * 0.7}" stroke-dasharray="1 3"/>`);
-            etyk2.push({ y, t: `<tspan font-weight="700">${z.k}</tspan> ${M.num(z.v, z.v >= 100 ? 1 : 2)}`, kl: "ichi-cel", op });
+            out.push(`<line x1="${X(celeTyg ? od : Math.max(fa.C.i, od))}" x2="${ml + pw}" y1="${y}" y2="${y}" stroke="var(--tekst)" stroke-opacity="${op * 0.7}" stroke-dasharray="1 3"/>`);
+            etyk2.push({ y, t: `<tspan font-weight="700">${z.k}</tspan>${celeTyg ? " tyg." : ""} ${M.num(z.v, z.v >= 100 ? 1 : 2)}`, kl: "ichi-cel", op });
         });
         etyk2.sort((p, q) => p.y - q.y);
         for (let k = 1; k < etyk2.length; k++) etyk2[k].yl = Math.max(etyk2[k].y, (etyk2[k - 1].yl ?? etyk2[k - 1].y) + 13);
@@ -177,14 +180,31 @@
                 <dt>Najbliższy zasięg</dt><dd>${najblizszyCel(an)}</dd>
                 <dt>Najsilniejsze okno czasu</dt><dd>${najblizszeOkno(an)}</dd></dl></div>`;
         };
-        let zg = "";
-        if (A.t && A.m) {
-            const a = A.t.odczyt.trend, b = A.m.odczyt.trend;
-            zg = a === b && a !== "bez wyraźnego trendu" ? `<p class="ichi-zg dobry">Oba interwały zgodne: trend ${a}. Trend miesięczny wyznacza kierunek, tygodniowy — moment.</p>`
-                : a === b ? `<p class="ichi-zg uwaga">Na obu interwałach brak wyraźnego trendu — rynek szuka równowagi.</p>`
-                    : `<p class="ichi-zg uwaga">Interwały się różnią: tygodniowo ${a}, miesięcznie ${b}. Krótszy ruch idzie pod prąd dłuższego — ${b === "wzrostowy" ? "korekta w trendzie wzrostowym" : b === "spadkowy" ? "odbicie w trendzie spadkowym" : "trend miesięczny niewyraźny"}.</p>`;
-        }
-        return `<div class="ichi-pods">${kol(A.t, "Tygodniowo")}${kol(A.m, "Miesięcznie")}</div>${zg}${planHTML()}`;
+        return `${miesiecznyHTML()}<div class="ichi-pods">${kol(A.t, "Tygodniowo — analiza (fala, zasięgi = cele)")}${kolD(A.d)}</div>${planHTML()}${hosodaHTML()}`;
+    }
+    /** Checklista idealnego setupu wg teorii Hosody (ICHI.hosoda): wszystkie zasady naraz, tygodniowo + miesięczny kierunek + dzienne potwierdzenie. */
+    function hosodaHTML() {
+        const h = ICHI.hosoda(A.t, A.d && !A.d.skoki.length ? A.d : null, A.m);
+        if (!h) return "";
+        const gr = h.grupy.map((g) => `<h4>${esc(g.g)}</h4><ul class="ichi-hos">${g.lista.map((q) => `<li class="${q.ok ? "tak" : "nie"}"><b>${q.ok ? "✓" : "✕"}</b> ${esc(q.t)} <small class="mut">${esc(q.o)}</small></li>`).join("")}</ul>`).join("");
+        return `<details class="ichi-plan"${h.idealny ? " open" : ""}><summary><b>Idealny setup wg Hosody: ${h.n} z ${h.max} zasad</b> ${h.idealny ? pill("wszystkie spełnione", "dobry") : `<span class="mut">brakuje ${h.max - h.n}</span>`}</summary>${gr}
+            <p class="mut male">Wszystkie teorie Hosody naraz: równowaga pięciu linii (spany, Sanyaku), Kijun jako kotwica, fale, zasięgi i czas; miesięczny tylko kierunek, dzienny potwierdza wejście. Progi „blisko Kijun”, „4 okresy” i „3 źródła” są nasze. Reguły nie były testowane historycznie — informacyjnie, nie porada.</p></details>`;
+    }
+    /** Miesięczny = tylko etykieta: trend wzrostowy (≥ 4 z 5 sygnałów na świecach miesięcznych) albo nie (użytkownik, grudzień 2026). */
+    function miesiecznyHTML() {
+        if (!A.m) return `<p class="ichi-zg uwaga">Trend miesięczny: za krótka historia.</p>`;
+        const o = A.m.odczyt, tak = o.trend === "wzrostowy";
+        return `<p class="ichi-zg ${tak ? "dobry" : "uwaga"}">Trend miesięczny: ${pill(tak ? "wzrostowy" : "nie wzrostowy", tak ? "dobry" : "zly")} <span class="mut">${o.plus} z 5 sygnałów za wzrostem${tak ? "" : ` · ${esc(o.trend)}`} — tylko kierunek; analiza fal i zasięgów jest na tygodniowym, wejście na dziennym.</span></p>`;
+    }
+    function kolD(an) {
+        const tyt = "Dziennie — wejście (cele z tygodniowego)";
+        if (!an) return `<div class="ichi-pods-k"><h3>${tyt}</h3><p class="mut">Brak świec dziennych dla tej spółki.</p></div>`;
+        const o = an.odczyt, kj = an.L.kijun[an.sw.length - 1];
+        return `<div class="ichi-pods-k"><h3>${tyt}</h3><p>${trendPill(o)}</p>
+            <dl class="ichi-dl"><dt>Sygnały</dt><dd>${o.plus} za wzrostem · ${o.minus} za spadkiem (z 5)</dd>
+            <dt>Kurs vs chmura</dt><dd>${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : o.chmura === "w" ? "w chmurze" : "–"}</dd>
+            <dt>Kurs vs Kijun</dt><dd>${ok(kj) ? `${cena(kj)} (${M.pct(o.c / kj - 1, 1)})` : "–"}</dd>
+            <dt>Najsilniejsze okno czasu</dt><dd>${najblizszeOkno(an)}</dd></dl></div>`;
     }
     /** Plan RR: cel z tygodniowego, wejście i stop z dziennego (ICHI.plan) — użytkownik, grudzień 2026: „10RR do zasięgu tygodniowego”. */
     function planHTML() {
@@ -240,7 +260,7 @@
             k: [`<b>${k}</b> ${rodzaj(p)}${k === "D" ? ' <small class="mut">(bieżący, niepotwierdzony)</small>' : ""}`, data(p.x, an.okres), cena(p.cena), M.pct(c / p.cena - 1, 0)] }));
         return `<p><b>${opis.t}${f.typ === "N" || f.typ === "V" ? (f.gora ? " w górę" : " w dół") : ""}</b> — ${opis.o}.</p>
             ${tabela([{ t: "Punkt", kl: "gl" }, { t: "Data" }, { t: "Cena", kl: "num" }, { t: "Kurs dziś vs punkt", kl: "num" }], w)}
-            <p class="mut male">Punkty zwrotne = zygzak na maksimach i minimach: punkt potwierdza ruch powrotny o co najmniej ${M.num(an.prog * 100, 0)}% (3 × typowy zakres świecy, w granicach 8–30% tygodniowo / 8–50% miesięcznie — nasz próg). Ostatni skrajny punkt bez takiego ruchu powrotnego to D (może się jeszcze przesunąć).</p>`;
+            <p class="mut male">Punkty zwrotne = zygzak na maksimach i minimach: punkt potwierdza ruch powrotny o co najmniej ${M.num(an.prog * 100, 0)}% (3 × typowy zakres świecy, w granicach 8–30% tygodniowo / 5–20% dziennie — nasz próg). Ostatni skrajny punkt bez takiego ruchu powrotnego to D (może się jeszcze przesunąć).</p>`;
     }
     function zasiegiHTML(an) {
         const z = an.zasiegi;
@@ -289,7 +309,9 @@
             + (niepelna ? `<p class="mut male">Ostatnia świeca (${data(ost, an.okres)}) jest niepełna — ${ST.okres === "m" ? "miesiąc" : ST.okres === "d" ? "sesja" : "tydzień"} jeszcze trwa; bieżący punkt D i dzisiejsze linie mogą się zmienić.</p>` : "");
         sekcje.innerHTML = `<section class="karta"><h2>Stan równowagi — ${J}</h2>${rownowaga(an)}</section>
             <div class="ichi-2"><section class="karta"><h2>Fala</h2>${falaHTML(an)}</section>
-            <section class="karta"><h2>Zasięgi cenowe</h2>${zasiegiHTML(an)}</section></div>
+            ${ST.okres === "d"
+        ? `<section class="karta"><h2>Cele — zasięgi tygodniowe</h2>${A.t ? zasiegiHTML(A.t) : '<p class="mut">Brak analizy tygodniowej.</p>'}<p class="mut male">Na wykresie dziennym cele to zasięgi z fali TYGODNIOWEJ (oznaczone „tyg.”); fala dzienna służy tylko do wejścia i stopu (ostatni dzienny dołek).</p></section>`
+        : `<section class="karta"><h2>Zasięgi cenowe</h2>${zasiegiHTML(an)}</section>`}</div>
             <section class="karta"><h2>Analiza czasu</h2>${czasHTML(an)}</section>`;
     }
 
