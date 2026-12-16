@@ -243,56 +243,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    /** Ichimoku (użytkownik, grudzień 2026) — SAMA WIZUALIZACJA, bez progów, punktów i werdyktu. Najpierw miesięczny (60 miesięcy z 5 lat to za mało:
-     *  Kijun startuje po 26, chmura po 78 okresach), więc domyślnie TYGODNIOWY z tych samych 5 lat notowań (okres "t"); "m" = miesięczny jak wcześniej.
-     *  Karta ma tylko zamknięcia: maksimum / minimum okresu = najwyższe / najniższe zamknięcie tygodniowe w okresie (przybliżenie).
-     *  Standard 9 / 26 / 52: Tenkan, Kijun, Chikou (zamknięcie narysowane 26 okresów wstecz), Senkou A / B przesunięte 26 okresów w przód (x ma 26 przyszłych okresów).
-     *  odczyt: kurs vs Kijun, Tenkan vs Kijun (+ ostatnie przecięcie), Chikou vs kurs sprzed 26 okresów, kurs vs chmura. Zwraca null przy < 60 okresach. */
-    function ichimoku(d, c, okres = "t") {
-        const mp = new Map();
-        (d || []).forEach((x, i) => {
-            if (!ok((c || [])[i]) || c[i] <= 0) return;
-            const k = okres === "m" ? x.slice(0, 7) : x, w = mp.get(k);
-            if (!w) mp.set(k, { x, h: c[i], l: c[i], c: c[i] });
-            else { w.x = x; w.h = Math.max(w.h, c[i]); w.l = Math.min(w.l, c[i]); w.c = c[i]; }
-        });
-        const m = [...mp.values()], n = m.length, P = 26;
-        if (n < 60) return null;
-        const sr = (i, k) => { if (i < k - 1) return null; let h = -Infinity, l = Infinity; for (let j = i - k + 1; j <= i; j++) { h = Math.max(h, m[j].h); l = Math.min(l, m[j].l); } return (h + l) / 2; };
-        const N = n + P, nul = () => Array(N).fill(null);
-        const close = nul(), tenkan = nul(), kijun = nul(), chikou = nul(), a = nul(), b = nul(), x = m.map((r) => r.x);
-        const t0 = Date.parse(x[n - 1] + "T00:00:00Z");
-        for (let j = 1; j <= P; j++) {
-            if (okres === "m") { const dt = new Date(t0); dt.setUTCDate(15); dt.setUTCMonth(dt.getUTCMonth() + j); x.push(dt.toISOString().slice(0, 10)); }
-            else x.push(new Date(t0 + j * 7 * 864e5).toISOString().slice(0, 10));
-        }
-        for (let i = 0; i < n; i++) {
-            close[i] = m[i].c; tenkan[i] = sr(i, 9); kijun[i] = sr(i, 26);
-            if (i + P < n) chikou[i] = m[i + P].c;
-            if (ok(tenkan[i]) && ok(kijun[i])) a[i + P] = (tenkan[i] + kijun[i]) / 2;
-            const sb = sr(i, 52); if (ok(sb)) b[i + P] = sb;
-        }
-        const L = n - 1, cl = close[L], gora = Math.max(a[L] ?? -Infinity, b[L] ?? -Infinity), dol = Math.min(a[L] ?? Infinity, b[L] ?? Infinity);
-        let przeciecie = null;
-        // ostatnie przecięcie Tenkan / Kijun (równość = brak zmiany znaku, liczy się ostatni niezerowy znak)
-        let teraz = 0, od = L;
-        for (let i = L; i >= 0 && ok(tenkan[i]) && ok(kijun[i]); i--) {
-            const z = Math.sign(tenkan[i] - kijun[i]);
-            if (!z) continue;
-            if (!teraz) { teraz = z; od = i; continue; }
-            if (z !== teraz) { przeciecie = { i: od, x: x[od], wGore: teraz > 0, okresow: L - od }; break; }
-            od = i;
-        }
-        const odczyt = {
-            kijun: ok(kijun[L]) ? cl / kijun[L] - 1 : null,
-            tenkanNad: ok(tenkan[L]) && ok(kijun[L]) ? tenkan[L] >= kijun[L] : null, przeciecie,
-            chikou: L - P >= 0 ? cl / close[L - P] - 1 : null,
-            chmura: ok(a[L]) && ok(b[L]) ? (cl > gora ? "nad" : cl < dol ? "pod" : "w") : null,
-        };
-        return { x, n, okres, close, tenkan, kijun, chikou, a, b, odczyt };
-    }
-
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG, ichimoku };
+    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
