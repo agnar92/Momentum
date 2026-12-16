@@ -72,6 +72,16 @@ PRZYCH_ZR = {  # skąd przychody, gdy spółka nie raportuje linii „przychody 
     "bank": "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji",
     "bank_usa": "przychody banku w USA = przychody netto po kosztach odsetek (RevenuesNetOfInterestExpense) albo wynik odsetkowy netto + przychody nieodsetkowe — bez samych prowizji",
 }
+# Jakość spółki USA — reguły z literatury, które powtarzają się w wielu rynkach i okresach (użytkownik, grudzień 2026: „spółki jakościowe …
+# wszystko co uda ci się znaleźć w literaturze i potwierdzić powtarzalnością reguł”; tylko USA, GPW bez zmian). Filary jak w Quality Minus Junk
+# (Asness, Frazzini, Pedersen): rentowność, wzrost rentowności, bezpieczeństwo, emisja akcji. Progi: „ok” ≈ górne 30 % spółek USA, „nie” ≈ dolne
+# 30 % (jak portfele QMJ), zaokrąglone; tam, gdzie literatura daje punkt odniesienia (koszt kapitału, podwojenie w 5 lat), progi go używają.
+JAKOSC = dict(gp_aktywa=(0.35, 0.20), roce=(0.15, 0.08), roe=(0.15, 0.10), marza_fcf=(0.15, 0.05), gotowka=(1.0, 0.8),
+              wzrost=(0.15, 0.07), wzrost_zysku=(0.12, 0.02), dlug=(0.15, 0.35), zmiennosc=(0.015, 0.04), emisja=(0.0, 0.02))
+JAKOSC_SPELNIA = 80      # werdykt USA „spełnia”: jakość ≥ 80 / 100 + wzrost + regularność
+JAKOSC_OBSERWUJ = 50
+
+
 FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
 
 
@@ -968,18 +978,93 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     # Werdykt
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]
-    if sk_ok == 4 and reg == ["ok", "ok"] and trend != "nie":
-        werdykt = "spelnia"
-    elif sk_ok >= 3 and "nie" not in reg and "brak" not in reg:
-        werdykt = "obserwuj"
-    else:
-        werdykt = "odrzuc"
+    jk = jakosc(karta, spr, rev_c, rynek)
+    werdykt = werdykt_usa([c["s"] for c in skaner], reg, jk["wynik"]) if jk else (
+        "spelnia" if sk_ok == 4 and reg == ["ok", "ok"] and trend != "nie" else
+        "obserwuj" if sk_ok >= 3 and "nie" not in reg and "brak" not in reg else "odrzuc")
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=spr, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                sprawozdania=spr, jakosc=jk, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
                 ruch=ruch(karta, k, kw))
 
 
+
+
+def jakosc(karta, spr, rev_c, rynek="USA"):
+    """Ocena jakości (tylko USA): 10 kontroli w 4 filarach, ✓ 1 / ◐ ½ / ✕ i brak danych 0, „nd” poza maksimum; wynik 0–100.
+    Źródła: zysk brutto ÷ aktywa — Novy-Marx (2013); ROCE / ROE, marża FCF, gotówka vs zysk, wzrost zysku, dług, zmienność zysku, Ohlson,
+    emisja — Asness, Frazzini, Pedersen „Quality Minus Junk” (2019); ROCE powyżej kosztu kapitału — Mauboussin „Measuring the Moat”, Fundsmith;
+    gotówka vs zysk — Sloan (1996), Piotroski (2000); emisja akcji — Pontiff, Woodgate (2008), McLean i in. (2009, 41 krajów);
+    rentowność — Fama, French (2015, 2017: także poza USA)."""
+    if rynek != "USA":
+        return None
+    m = karta.get("m") or {}
+    fin_nd = finansowa(karta)
+    lata = (spr or {}).get("lata") or []
+    c = {x["k"]: x for x in (spr or {}).get("kontrole", [])}
+    y = {r[0]: r for r in (karta.get("hist") or {}).get("y") or [] if r}
+    J = JAKOSC
+
+    def wyzej(v, prog):
+        return "brak" if v is None else "ok" if v >= prog[0] else "czesc" if v >= prog[1] else "nie"
+
+    def nizej(v, prog):
+        return "brak" if v is None else "ok" if v <= prog[0] else "czesc" if v <= prog[1] else "nie"
+
+    x = lata[-1] if lata else None
+    a = lata[-6] if len(lata) >= 6 else None
+    # rentowność
+    gm = _rok(y.get(x["rok"]) or [], 11) if x else None
+    gpa = x["przychody"] * gm / x["aktywa"] if x and gm is not None and x["przychody"] and x.get("aktywa") else None
+    s_gpa = "nd" if fin_nd or (x and gm is None) else wyzej(gpa, J["gp_aktywa"])
+    if fin_nd:
+        roe = x["zysk"] / x["kapital"] if x and x.get("zysk") is not None and x.get("kapital") and x["kapital"] > 0 else None
+        k_roce = _chk("roe", "ROE (zysk netto ÷ kapitał własny) co najmniej 15%", wyzej(roe, J["roe"]), roe, "spółka finansowa: ROE zamiast ROCE")
+    else:
+        rc = (c.get("roce") or {}).get("v")
+        k_roce = _chk("roce", "ROCE co najmniej 15% (wyraźnie ponad koszt kapitału)", wyzej(rc, J["roce"]), rc)
+    mf = (c.get("marza_fcf") or {}).get("v")
+    got = c.get("zysk_gotowka") or {}
+    # wzrost rentowności
+    dz = (x["ebit"] - a["ebit"]) / a["aktywa"] if a and x and x["ebit"] is not None and a["ebit"] is not None and a.get("aktywa") else None
+    # bezpieczeństwo
+    roa = [r["zysk"] / r["aktywa"] for r in lata[-LATA:] if r["zysk"] is not None and r.get("aktywa")]
+    zm = statistics.pstdev(roa) if len(roa) >= 4 else None
+    oh = c.get("ohlson") or {}
+    # emisja akcji (5 lat obrotowych, po splitach)
+    sh0 = _rok(y.get(a["rok"]) or [], 8) if a else None
+    sh1 = _rok(y.get(x["rok"]) or [], 8) if x else None
+    em = (sh1 / sh0) ** (1 / LATA) - 1 if sh0 and sh1 and sh0 > 0 else None
+    kontrole = [
+        dict(_chk("gp_aktywa", "Zysk brutto ÷ aktywa co najmniej 35%", s_gpa, gpa,
+                  "spółki finansowe: nie dotyczy" if fin_nd else "spółka nie raportuje zysku brutto" if s_gpa == "nd" else None), f="rentownosc"),
+        dict(k_roce, f="rentownosc"),
+        dict(_chk("marza_fcf", "Marża FCF (5 lat) co najmniej 15%", "nd" if fin_nd else wyzej(mf, J["marza_fcf"]), mf), f="rentownosc"),
+        dict(_chk("gotowka", "Zysk potwierdzony gotówką (CFO ÷ zysk netto, 5 lat ≥ 1)", "nd" if fin_nd else got.get("s", "brak"), got.get("v")), f="rentownosc"),
+        dict(_chk("wzrost", "Przychody na akcję rosną ≥ 15% rocznie (podwojenie w 5 lat)", wyzej(rev_c, J["wzrost"]), rev_c), f="wzrost"),
+        dict(_chk("wzrost_zysku", "Przyrost EBIT z 5 lat ÷ aktywa sprzed 5 lat co najmniej 12%", wyzej(dz, J["wzrost_zysku"]), dz), f="wzrost"),
+        dict(_chk("dlug", "Kapitał własny ÷ aktywa co najmniej 8% (bufor)", (c.get("dlug_kapital") or {}).get("s", "brak"), (c.get("dlug_kapital") or {}).get("v"),
+                  "spółka finansowa: bufor kapitałowy zamiast długu") if fin_nd else
+             _chk("dlug", "Dług ÷ aktywa do 15%", nizej(m.get("debt_assets"), J["dlug"]), m.get("debt_assets")), f="bezpieczenstwo"),
+        dict(_chk("zmiennosc", "Stabilny zysk: odchylenie ROA z 5 lat do 1,5 pkt proc.", nizej(zm, J["zmiennosc"]), zm), f="bezpieczenstwo"),
+        dict(_chk("ohlson", "Ryzyko bankructwa (Ohlson) poniżej 10%", oh.get("s", "brak"), oh.get("v")), f="bezpieczenstwo"),
+        dict(_chk("emisja", "Liczba akcji nie rośnie (5 lat)", nizej(em, J["emisja"]), em), f="emisja"),
+    ]
+    pkt = {"ok": 1.0, "czesc": 0.5}
+    mx = sum(1 for k in kontrole if k["s"] != "nd")
+    wynik = sum(pkt.get(k["s"], 0.0) for k in kontrole) / mx * 100 if mx else None
+    return dict(wynik=wynik, kontrole=kontrole)
+
+
+def werdykt_usa(sk, reg, jp):
+    """Werdykt USA (użytkownik, grudzień 2026): jakość + wzrost; bez kursu (to tylko dodatek) i bez wypłat (literatura mierzy emisję akcji, nie dywidendę).
+    sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty], reg = [regularność przychodów, EBIT], jp = wynik jakości 0–100."""
+    wz = sum(s == "ok" for s in sk[:2])
+    if jp is not None and jp >= JAKOSC_SPELNIA and wz == 2 and sk[2] == "ok" and reg == ["ok", "ok"]:
+        return "spelnia"
+    if jp is not None and jp >= JAKOSC_OBSERWUJ and wz >= 1 and sk[2] == "ok" and "nie" not in reg and "brak" not in reg:
+        return "obserwuj"
+    return "odrzuc"
 
 
 def _stawka_smith(rok, rynek):
@@ -1061,6 +1146,9 @@ def krotka(wiersz):
     h, fz, sz = wiersz.get("h") or [], wiersz.get("fz") or [], wiersz.get("sz")
     fz = list(fz) + [None] * 6
     sygn = not wiersz.get("sp")
+    if isinstance(wiersz.get("jk"), list):   # USA: dług i bezpieczeństwo są już w ocenie jakości
+        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn,
+                    bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
     return dict(spelnia=wiersz.get("wd") == "spelnia", dzwignia=len(h) > 2 and h[2] == "ok",
                 dlug=fz[3] != "nie", plynnosc=fz[4] != "nie",
                 dowozi=sz[0] != "nie" if sz else sygn, bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
@@ -1072,7 +1160,7 @@ def wiersz_listy(karta, o, rynek):
     sk = {c["k"]: c["v"] for c in o["skaner"]}
     w = o["wycena"]
     lata = o["lata"][-6:]
-    return dict(t=karta.get("t"), n=karta.get("n"), s=karta.get("sector"), i=karta.get("industry"), ind=karta.get("ind"),
+    r = dict(t=karta.get("t"), n=karta.get("n"), s=karta.get("sector"), i=karta.get("industry"), ind=karta.get("ind"),
                 mc=m.get("mcap"), cena=m.get("price"), wd=o["werdykt"],
                 sk=[c["s"] for c in o["skaner"]], h=[c["s"] for c in o["historia"]],
                 rev=sk.get("przychody"), ebit=sk.get("ebit"), wyp=sk.get("wyplaty"),
@@ -1083,6 +1171,9 @@ def wiersz_listy(karta, o, rynek):
                 sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
                 sws=None if (o.get("szeroki") or {}).get("s") is None else int(o["szeroki"]["s"]),
                 kw=ostatni_kwartal(karta))
+    if o.get("jakosc"):
+        r.update(jk=[c["s"] for c in o["jakosc"]["kontrole"]], jp=o["jakosc"]["wynik"])
+    return r
 
 
 def ostatni_kwartal(karta):

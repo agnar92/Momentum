@@ -16,6 +16,10 @@
     // kolejne kontrole sprawozdań — progi nasze (jak w metoda.py)
     const ZYSKOWNE_LATA = [5, 4], MARZA_NETTO_FCF = [0.10, 0.05], NALEZNOSCI_PP = [0.05, 0.10], SBC_PRZYCH = [0.05, 0.10], POKRYCIE_ODSETEK = [8.0, 3.0],
         DLUG_NETTO_EBIT = [3.0, 5.0], DLUG_KROTKI = [0.25, 0.50], PRZEJECIA_PRZYCH = [0.10, 0.25], OHLSON = [0.10, 0.50], OHLSON_DEFLATOR = 6.0;
+    // jakość spółki USA (= metoda.JAKOSC): literatura (Quality Minus Junk, Novy-Marx, Sloan, Piotroski, Pontiff-Woodgate, Mauboussin); tylko USA
+    const JAKOSC = { gp_aktywa: [0.35, 0.20], roce: [0.15, 0.08], roe: [0.15, 0.10], marza_fcf: [0.15, 0.05], gotowka: [1.0, 0.8],
+        wzrost: [0.15, 0.07], wzrost_zysku: [0.12, 0.02], dlug: [0.15, 0.35], zmiennosc: [0.015, 0.04], emisja: [0.0, 0.02] };
+    const JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
 
     const jest = (x) => x !== null && x !== undefined;
@@ -237,6 +241,60 @@
                 st18 === "nd" ? "tylko spółki USA spoza sektora finansowego (wskaźnik skalibrowany na ich danych)" : op18),
         ];
         return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
+    }
+
+    /** Ocena jakości USA (= metoda.jakosc): 10 kontroli w 4 filarach, wynik 0–100 (✓ 1, ◐ ½, ✕ / brak 0, „nd” poza maksimum). */
+    function jakosc(karta, spr, revC, rynek) {
+        if (rynek !== "USA") return null;
+        const m = karta.m || {}, finNd = finansowa(karta), lata = (spr || {}).lata || [], J = JAKOSC;
+        const c = Object.fromEntries(((spr || {}).kontrole || []).map((x) => [x.k, x]));
+        const y = {};
+        ((karta.hist || {}).y || []).forEach((r) => { if (r) y[r[0]] = r; });
+        const wyzej = (v, p) => !jest(v) ? "brak" : v >= p[0] ? "ok" : v >= p[1] ? "czesc" : "nie";
+        const nizej = (v, p) => !jest(v) ? "brak" : v <= p[0] ? "ok" : v <= p[1] ? "czesc" : "nie";
+        const x = lata.length ? ost(lata) : null, a = lata.length >= 6 ? lata[lata.length - 6] : null;
+        const gm = x ? kol(y[x.rok] || [], 11) : null;
+        const gpa = x && jest(gm) && x.przychody && x.aktywa ? x.przychody * gm / x.aktywa : null;
+        const sGpa = finNd || (x && !jest(gm)) ? "nd" : wyzej(gpa, J.gp_aktywa);
+        let kRoce;
+        if (finNd) {
+            const roe = x && jest(x.zysk) && x.kapital && x.kapital > 0 ? x.zysk / x.kapital : null;
+            kRoce = chk("roe", "ROE (zysk netto ÷ kapitał własny) co najmniej 15%", wyzej(roe, J.roe), roe, "spółka finansowa: ROE zamiast ROCE");
+        } else {
+            const rc = c.roce ? c.roce.v : null;
+            kRoce = chk("roce", "ROCE co najmniej 15% (wyraźnie ponad koszt kapitału)", wyzej(rc, J.roce), rc);
+        }
+        const mf = c.marza_fcf ? c.marza_fcf.v : null, got = c.zysk_gotowka || {};
+        const dz = a && x && jest(x.ebit) && jest(a.ebit) && a.aktywa ? (x.ebit - a.ebit) / a.aktywa : null;
+        const roa = lata.slice(-LATA).filter((r) => jest(r.zysk) && r.aktywa).map((r) => r.zysk / r.aktywa);
+        const zm = roa.length >= 4 ? pstdev(roa) : null;
+        const oh = c.ohlson || {};
+        const sh0 = a ? kol(y[a.rok] || [], 8) : null, sh1 = x ? kol(y[x.rok] || [], 8) : null;
+        const em = sh0 && sh1 && sh0 > 0 ? Math.pow(sh1 / sh0, 1 / LATA) - 1 : null;
+        const dk = c.dlug_kapital || {}, da = nz(m.debt_assets);
+        const f = (o, fil) => Object.assign(o, { f: fil });
+        const kontrole = [
+            f(chk("gp_aktywa", "Zysk brutto ÷ aktywa co najmniej 35%", sGpa, gpa, finNd ? "spółki finansowe: nie dotyczy" : sGpa === "nd" ? "spółka nie raportuje zysku brutto" : null), "rentownosc"),
+            f(kRoce, "rentownosc"),
+            f(chk("marza_fcf", "Marża FCF (5 lat) co najmniej 15%", finNd ? "nd" : wyzej(mf, J.marza_fcf), mf), "rentownosc"),
+            f(chk("gotowka", "Zysk potwierdzony gotówką (CFO ÷ zysk netto, 5 lat ≥ 1)", finNd ? "nd" : (got.s || "brak"), nz(got.v)), "rentownosc"),
+            f(chk("wzrost", "Przychody na akcję rosną ≥ 15% rocznie (podwojenie w 5 lat)", wyzej(revC, J.wzrost), revC), "wzrost"),
+            f(chk("wzrost_zysku", "Przyrost EBIT z 5 lat ÷ aktywa sprzed 5 lat co najmniej 12%", wyzej(dz, J.wzrost_zysku), dz), "wzrost"),
+            f(finNd ? chk("dlug", "Kapitał własny ÷ aktywa co najmniej 8% (bufor)", dk.s || "brak", nz(dk.v), "spółka finansowa: bufor kapitałowy zamiast długu")
+                : chk("dlug", "Dług ÷ aktywa do 15%", nizej(da, J.dlug), da), "bezpieczenstwo"),
+            f(chk("zmiennosc", "Stabilny zysk: odchylenie ROA z 5 lat do 1,5 pkt proc.", nizej(zm, J.zmiennosc), zm), "bezpieczenstwo"),
+            f(chk("ohlson", "Ryzyko bankructwa (Ohlson) poniżej 10%", oh.s || "brak", nz(oh.v)), "bezpieczenstwo"),
+            f(chk("emisja", "Liczba akcji nie rośnie (5 lat)", nizej(em, J.emisja), em), "emisja"),
+        ];
+        const pkt = { ok: 1, czesc: 0.5 }, mx = kontrole.filter((k) => k.s !== "nd").length;
+        return { wynik: mx ? kontrole.reduce((s0, k) => s0 + (pkt[k.s] || 0), 0) / mx * 100 : null, kontrole };
+    }
+    /** Werdykt USA (= metoda.werdykt_usa): jakość + wzrost, bez kursu i bez wypłat. */
+    function werdyktUsa(sk, reg, jp) {
+        const wz = sk.slice(0, 2).filter((s) => s === "ok").length;
+        if (jest(jp) && jp >= JAKOSC_SPELNIA && wz === 2 && sk[2] === "ok" && reg[0] === "ok" && reg[1] === "ok") return "spelnia";
+        if (jest(jp) && jp >= JAKOSC_OBSERWUJ && wz >= 1 && sk[2] === "ok" && !reg.includes("nie") && !reg.includes("brak")) return "obserwuj";
+        return "odrzuc";
     }
 
     // ---------- skaner ----------
@@ -568,10 +626,12 @@
         ];
         const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
-        const werdykt = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
+        const jk = jakosc(karta, spr, revC, rynek);
+        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), reg, jk.wynik)
+            : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
-            sprawozdania: spr, smith: smith(spr.lata, rynek), szeroki: szeroki(karta, spr, rynek), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
+            sprawozdania: spr, jakosc: jk, smith: smith(spr.lata, rynek), szeroki: szeroki(karta, spr, rynek), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
             ruch: ruch(karta, k, kw) };
     }
 
@@ -626,10 +686,11 @@
             cz: nz(w.cz), wz: nz(w.wzrost), et: nz(w.etykieta), sp: o.sygnaly, sz: o.sprzedaz.map((c) => c.s), r1: nz((o.kurs || {}).r1), r6: nz((o.kurs || {}).r6), m3: nz((o.ruch || {}).r3m), fr: nz((o.ruch || {}).faza), fd: nz((o.ruch || {}).fundamenty),
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit),
             sm: o.smith.s === null ? null : +o.smith.s, rc: o.smith.roce === null ? null : +o.smith.roce,
-            sw: ((o.szeroki || {}).kontrole || []).length ? o.szeroki.kontrole.map((c) => c.s) : null, sws: !o.szeroki || o.szeroki.s === null ? null : +o.szeroki.s };
+            sw: ((o.szeroki || {}).kontrole || []).length ? o.szeroki.kontrole.map((c) => c.s) : null, sws: !o.szeroki || o.szeroki.s === null ? null : +o.szeroki.s,
+            ...(o.jakosc ? { jk: o.jakosc.kontrole.map((c) => c.s), jp: o.jakosc.wynik } : {}) };
     }
 
-    const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
+    const API = { PROGI, LATA, JAKOSC, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, jakosc, werdyktUsa, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;

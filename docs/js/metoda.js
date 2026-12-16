@@ -65,7 +65,7 @@
     // oznaczać problemów, ale warto sprawdzić”, s. 262); wycena odsiewa tylko „kosmicznie” drogie („za jakość trzeba płacić”, s. 223, 233, 248);
     // przychody rok po roku 5 z 5 („najlepiej”, s. 221) = punkt w rankingu, nie filtr.
     const KROTKA = [
-        { k: "spelnia", n: "Spełnia metodę", z: "skaner 4/4, regularny wzrost przychodów i EBIT, kurs w długim trendzie (s. 221–228)" },
+        { k: "spelnia", n: "Spełnia metodę", z: "GPW: skaner 4/4, regularny wzrost, kurs w długim trendzie (s. 221–228); USA: jakość ≥ 80, wzrost i regularny wzrost" },
         { k: "dzwignia", n: "Dźwignia operacyjna — marża operacyjna rośnie", z: "s. 222 i 242" },
         { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265); spółki finansowe: kapitał własny ÷ aktywa co najmniej 5 % (nasz próg)" },
         { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266); spółki finansowe: zysk netto bez straty i bez dwóch spadków o ponad 25 % r/r w 5 latach (nasz próg)" },
@@ -80,8 +80,11 @@
     // przychody rosły rok po roku w każdym z 5 lat — ideał z s. 221, punkt w rankingu
     function rokPoRoku(r) { const [w, n] = lataWzrostu((r.wr || []).slice(-6)); return n >= 5 && w === n; }
     // r: wiersz listy (wd, h, fz, sz, sp) — zwraca { warunek: true/false }; „brak danych” i „nie dotyczy” nie odsiewają
+    // USA: dług i bezpieczeństwo są w ocenie jakości (r.jk), krótka lista = spełnia (jakość + wzrost) + dowozi + bez przewartościowania
+    const KROTKA_USA = ["spelnia", "dowozi", "bez_przewart"];
     function krotka(r, wd) {
         const fz = r.fz || [], sz = Array.isArray(r.sz) ? r.sz : null;
+        if (Array.isArray(r.jk)) return { spelnia: (wd || r.wd) === "spelnia", dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
         return { spelnia: (wd || r.wd) === "spelnia", dzwignia: (r.h || [])[2] === "ok", dlug: fz[3] !== "nie", plynnosc: fz[4] !== "nie",
             dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
     }
@@ -98,6 +101,7 @@
     // (użytkownik, grudzień 2026: „nd” = 1 punkt faworyzował finanse — średnio 9 z 17 kontroli sprawozdań za darmo).
     const pkt = (s) => s === "ok" ? 1 : s === "czesc" ? 0.5 : 0;
     function punkty(r, sk, kl) {
+        if (Array.isArray(r.jk)) return ok(r.jp) ? Math.round(r.jp * PUNKTY_MAX) / 100 : 0;   // USA: ocena jakości 0–100 przeskalowana do 28
         const l = [...(sk || r.sk || []), ...(r.h || []), ...(r.fz || []).slice(0, 17)];
         const nd = l.filter((s) => s === "nd").length;
         const suma = l.reduce((a, s) => a + pkt(s), 0) + (rokPoRoku(r) ? 1 : 0)
@@ -105,6 +109,15 @@
         const max = PUNKTY_MAX - nd;
         return max > 0 ? Math.round(suma / max * PUNKTY_MAX * 10) / 10 : 0;
     }
+
+    // --- ocena jakości USA (metoda.jakosc): filary i źródła z literatury ---
+    const JAKOSC_FILARY = {
+        rentownosc: { n: "Rentowność", z: "Novy-Marx (2013), Fama i French (2015), Asness, Frazzini, Pedersen — Quality Minus Junk (2019), Mauboussin — Measuring the Moat, Sloan (1996)" },
+        wzrost: { n: "Wzrost", z: "Quality Minus Junk: wzrost rentowności z 5 lat" },
+        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk: niski dług, stabilny zysk, Ohlson (1980)" },
+        emisja: { n: "Emisja akcji", z: "Pontiff i Woodgate (2008), McLean i in. (2009, 41 krajów)" },
+    };
+    const jakoscKlasa = (jp) => !ok(jp) ? "brak" : jp >= 80 ? "ok" : jp >= 50 ? "czesc" : "nie";
 
     // --- słowniki etykiet ---
     const WYCENA = {
@@ -243,7 +256,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
+    const M = { JAKOSC_FILARY, jakoscKlasa, KROTKA_USA, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

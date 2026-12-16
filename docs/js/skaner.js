@@ -3,7 +3,7 @@
 (() => {
     const $ = (id) => document.getElementById(id);
     const { esc, pct, kwota, num, pill, WERDYKT, WYCENA, PROGI } = M;
-    const KEY_PROGI = "fundamenta_progi_v4", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v4", KEY_WD = "fundamenta_filtr_wd";
+    const KEY_PROGI = "fundamenta_progi_v4", KEY_OBS = "fundamenta_obserwowane_v3", KEY_SORT = "fundamenta_sort_v4", KEY_WD = "fundamenta_filtr_wd_v2";   // v2: USA domyślnie krótka lista jakości (grudzień 2026)
     const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
     const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* prywatny tryb */ } };
     const params = new URLSearchParams(location.search);
@@ -76,7 +76,8 @@
         const p = progi();
         r.skU = WARUNKI.map((w) => { const v = wartosc(r, w.k); return v == null ? "brak" : v >= p[w.k] ? "ok" : "nie"; });
         const skOk = r.skU.filter((s) => s === "ok").length, reg = [r.h[0], r.h[1]];
-        r.wdU = skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
+        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, reg, r.jp)   // USA: jakość + wzrost (bez kursu i wypłat)
+            : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU);
         r.pk = M.punkty(r, r.skU, r.klW);
@@ -102,7 +103,7 @@
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"
             ? "Progi GPW dokładnie jak w książce (skaner MyFund, s. 226–228)."
-            : "Progi USA: wzrost ≥ 10 % zamiast 7 %, kapitalizacja ≥ 2 mld USD, dywidenda lub skup akcji (skup liczy się, gdy liczba akcji nie rośnie).")
+            : "USA: wzrost ≥ 10 %, kapitalizacja ≥ 2 mld USD; werdykt = jakość ≥ 80 + wzrost. Wypłaty tylko informacyjnie.")
             + (zm ? ' <button id="reset" class="male" style="padding:3px 10px">Przywróć domyślne progi</button>' : "");
         if ($("reset")) $("reset").onclick = () => { const all = load(KEY_PROGI, {}); delete all[rynek]; save(KEY_PROGI, all); start(); };
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
@@ -127,15 +128,22 @@
         };
         KAFLE = {};
         const n = rows.length, skaner = (r) => r.skU.every((x) => x === "ok");
+        if (rynek === "USA") {
+            const wzrost = (r) => r.skU[0] === "ok" && r.skU[1] === "ok" && r.skU[2] === "ok";
+            $("lejek").innerHTML = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
+                + etap("k-j", "Jakość ≥ 80", "rentowność, wzrost, bezpieczeństwo, brak emisji akcji (literatura)", (r) => r.jp >= SILNIK.JAKOSC_SPELNIA, n)
+                + etap("k-1", "+ wzrost", "przychody i EBIT na akcję rosną ≥ progu, kapitalizacja", (r) => r.jp >= SILNIK.JAKOSC_SPELNIA && wzrost(r), n)
+                + etap("k-3", "Spełnia metodę", "jakość ≥ 80 + wzrost + regularny wzrost przychodów i EBIT", (r) => r.wdU === "spelnia", n)
+                + etap("k-4", "Krótka lista", "spełnia metodę, dowozi wyniki, wycena nie wyprzedza wartości o lata", (r) => r.kl, n)
+                + etap("k-5", "+ Smith", "spełnia metodę i ROCE ≥ 25 % przez 5 lat, przychody 5/5, OCF ≥ EBIT po podatku", (r) => r.wdU === "spelnia" && r.sm === 1, n)
+                + etap("k-sz", "Skaner wzrostowy (autor)", "warunki skanera autora dla rynku USA", (r) => r.sws === 1, n);
+            return;
+        }
         let h = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
             + etap("k-1", "Skaner 4 z 4", "przychody i EBIT na akcję rosną, kapitalizacja, " + (rynek === "USA" ? "wypłaty (dywidenda lub skup)" : "dywidenda") + " przez lata (krok 1)", skaner, n)
             + etap("k-2", "+ regularny wzrost", "przychody i EBIT rosną w ≥ 4 z 5 lat (krok 2)", (r) => skaner(r) && r.h[0] === "ok" && r.h[1] === "ok", n)
             + etap("k-3", "Spełnia metodę", "skaner 4/4 + regularny wzrost + kurs bez długiego spadku", (r) => r.wdU === "spelnia", n)
             + etap("k-4", "Krótka lista", "spełnia metodę + rosnąca marża, zobowiązania < 2× kapitał, płynność > 1, dowozi wyniki, wycena nie wyprzedza wartości o lata", (r) => r.kl, n);
-        if (rynek === "USA") {
-            h += etap("k-5", "Spełnia metodę + Smith", "spełnia metodę i cechy Terry'ego Smitha: ROCE ≥ 25 % w każdym z 5 lat, przychody 5/5, OCF ≥ EBIT po podatku (w badaniach 81 % podwoiło wartość w 5 lat)", (r) => r.wdU === "spelnia" && r.sm === 1, n)
-                + etap("k-sz", "Skaner wzrostowy (autor)", "warunki skanera, którego autor używa na rynku USA: kapitalizacja ≥ 5 mld, dług, CFO, odsetki, płynność, Ohlson, wzrost przychodów i EPS", (r) => r.sws === 1, n);
-        }
         $("lejek").innerHTML = h;
     }
 
@@ -178,6 +186,7 @@
     const LIMIT_WIERSZY = 150;
     let limitWierszy = LIMIT_WIERSZY, ostatniKlucz = "";
     function render() {
+        document.querySelectorAll(".th-pk").forEach((th) => { th.textContent = rynek === "USA" ? "Jakość" : "Warunki"; });
         // wyszukiwanie szuka we WSZYSTKICH spółkach — kafelek, werdykt, sektor, indeks i „obserwowane” nie zawężają wyników (użytkownik, grudzień 2026:
         // „jak wpisuję MU, a mam krótką listę, to mi nie wyszukuje”)
         const q = $("q").value.trim().toLowerCase(), szukam = !!q;
@@ -209,7 +218,8 @@
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: pytania kroku 5 — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
-              <td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — spełniony (✓) = 1, częściowo (◐) = ½; „nie dotyczy” poza maksimum, wynik przeskalowany do 28"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>
+              ${Array.isArray(r.jk) ? `<td class="n" data-l="Jakość" title="Ocena jakości z literatury: rentowność, wzrost, bezpieczeństwo, emisja akcji"><b>${M.ok(r.jp) ? num(r.jp, 0) : "–"}</b><small class="mut"> / 100</small></td>`
+                : `<td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — wynik przeskalowany do 28"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>`}
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
               <td class="n" data-l="${rynek === "USA" ? "Lata wypłat" : "Lata dywidendy"}">${kom(r.skU[3], r.wyp == null ? "–" : r.wyp)}</td>
@@ -566,9 +576,9 @@
     function ustawWd() {
         const usa = rynek === "USA", o = $("opt-szeroki");
         o.hidden = !usa; o.disabled = !usa;
-        const w = load(KEY_WD, usa ? "szeroki" : "krotka");
+        const w = load(KEY_WD, "krotka");
         $("wd").value = !usa && w === "szeroki" ? "krotka" : w;
-        if ($("wd").value !== w && w !== "kafel") $("wd").value = usa ? "szeroki" : "krotka";
+        if ($("wd").value !== w && w !== "kafel") $("wd").value = "krotka";
     }
     ustawWd();
     if (load(KEY_WD, "") === "podw") { $("wd").value = "krotka"; dod = ["smith"]; save(KEY_DOD, dod); }
