@@ -630,7 +630,7 @@
     }
 
     const API = { PROGI, LATA, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
-        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni, _mediana: mediana };
+        kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;
 })(typeof window !== "undefined" ? window : this);

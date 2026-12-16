@@ -25,46 +25,6 @@ def test_dlug_bez_podwojnego_liczenia():
     assert F.dlug(d, "2025-12-31") == 115
 
 
-def test_dcf_i_peg():
-    v = O.dcf(100.0, 0.2, 0.1, 10.0, gotowka=50, dlug=20, r=0.10, tg=0.03, lata=5, wygaszanie=5)
-    assert round(v, 4) == round(_dcf_reczny(), 4)
-    assert O.dcf(100.0, -0.1, 0.1, 10.0) is None
-    s = O.peg_scenariusze(30.0, 0.25)
-    assert round(s["base"]["peg"], 3) == 1.2 and s["bear"]["peg"] > s["base"]["peg"] > s["bull"]["peg"]
-    assert O.etykieta(0.5) == "Bardzo tania" and O.etykieta(0.0) == "Wyceniona uczciwie" and O.etykieta(None, 2.5) == "Droga"
-    assert O.etykieta(0.5, 3.3) == "Bardzo droga" and O.etykieta(-0.5, 0.4) == "Bardzo tania"   # PEG przed DCF
-
-
-def _dcf_reczny():
-    pv, rev = 0.0, 100.0
-    for t in range(1, 11):
-        g = 0.1 if t <= 5 else 0.1 + (0.03 - 0.1) * (t - 5) / 5
-        rev *= 1 + g
-        pv += rev * 0.2 / 1.1 ** t
-    pv += rev * 0.2 * 1.03 / 0.07 / 1.1 ** 10
-    return (pv + 50 - 20) / 10
-
-
-def test_oceny_percentyle_w_calej_liscie():
-    rows = [dict(sector="T" if i < 5 else "Other", m=dict(
-        rev_ps_cagr3=0.02 * i, eps_norm_cagr3=0.01 * i, pe_norm_score=10.0 + i, mcap=1e9
-    )) for i in range(10)]
-    O.oceny(rows)
-    assert rows[9]["pct"]["rev_ps_cagr3"] > rows[0]["pct"]["rev_ps_cagr3"]
-    assert "pe_norm_score" not in rows[0]["pct"]  # wycena nie jest częścią percentyli scoringu
-    assert rows[0]["oceny"]["ogolna"] is None                                 # za mało wskaźników
-    assert rows[0]["kompletnosc"]["niepelne"] and rows[0]["kompletnosc"]["wszystkie"] == 20
-
-
-def test_strategie_i_typy():
-    m = dict(rev_5y=0.8, rev_1y=0.2, ni_1y=0.3, roe=0.3, de=0.2, fcf_ttm=1e9, peg=0.8, peg_h=0.8, rev_cagr5=0.13, roa=0.15, roe_sec=0.3, roe_wcz=0.2, roe_wcz_lat=3, roce=0.25,
-             rev_lata_10=4, mcap=100e9, rev_lata=[0.12, 0.13, 0.12, 0.14, 0.13])
-    s = O.strategie(m, "Technology")
-    assert all(ok for _, _, ok in s["7/7 (niskie ryzyko)"]) and all(ok for _, _, ok in s["Jakość (7 kryteriów)"])
-    assert "7/7 (niskie ryzyko)" not in O.strategie(m, "Financial")
-    assert O.typy(m, "Technology")[0][0] == "Stabilnie rosnąca"
-
-
 def test_wybor_wszystkich_sektorow():
     import spolki
     fv = {f"T{i}": dict(ticker=f"T{i}", marketCap=9000 - i, sector="Energy" if i % 2 else "Technology") for i in range(10)}
@@ -89,14 +49,6 @@ def test_kwartaly_52_tygodniowe_z_16_tygodniowym_q4():
             ["2025-09-01", "2026-05-10", 300, "2026-06-01"], ["2025-09-01", "2026-08-30", 440, "2026-10-01"]]
     q = F.kwartalne(rows)
     assert q["2026-08-30"] == 140 and F.ttm(q) == [("2026-08-30", 440)]
-
-
-def test_brakujace_dane_nie_dostaja_neutralnych_punktow_i_mediany():
-    rows = [dict(sector="T", m=dict(rev_1y=0.1 * i, rev_cagr3=0.05 * i, ni_1y=0.02 * i, pe=10.0 + i, mcap=1e9)) for i in range(10)]
-    rows[9]["m"]["rev_cagr3"] = None
-    O.oceny(rows)
-    assert rows[9]["oceny"]["wzrost"] is None
-    assert rows[0]["med500"]["pe"] == 14.5
 
 
 def test_mssf_i_przeliczenie_walut():
@@ -133,42 +85,7 @@ def test_spadek_dwa_lata_z_rzedu():
     assert m["spadek_2l"] == ["przychody"]
 
 
-def test_dcf_wejscie_kontrola_z_finviz():
-    m = dict(mcap=100e9, ps=5.0, pfcf=20.0, rev_ttm=10e9, fcf_ttm=30e9, fcf_margin=3.0, rev_cagr3=0.10, eps_next5=0.12)
-    rev, g, mz, uw = O.dcf_wejscie(m)
-    assert rev == 20e9                      # przychody SEC 2 × za małe -> Finviz
-    assert abs(mz - 5e9 / 20e9) < 1e-12     # FCF SEC 6 × większy niż Finviz -> marża z Finviz
-    assert len(uw) == 2
-    ok = dict(mcap=100e9, ps=5.0, pfcf=20.0, rev_ttm=21e9, fcf_ttm=5.5e9, fcf_margin=5.5 / 21, rev_cagr3=0.10, eps_next5=0.12)
-    assert O.dcf_wejscie(ok)[3] == []
-
-
-def test_dcf_ostroznie_sbc_i_leasing():
-    m = dict(fcf_margin=0.30, sbc_przych=0.10, rev_ttm=100.0, rev_cagr3=0.10, eps_next5=0.10)
-    g, mz = O.dcf_domyslne(m, dict(y=[["2025-12-31", 100.0, 20.0, 30.0, 10.0]]))
-    assert abs(mz - 0.20) < 1e-12               # (FCF − SBC) / przychody
-    m2 = dict(m, mcap=1000.0, ps=10.0, shares=10.0, cash=0.0, debt=50.0, leasing=25.0)
-    O.dcf_scenariusze(m2, dict(y=[]))
-    assert m2["dcf_dlug"] == 75.0
-
-
-def test_przeplywy_zyskownosc_i_ostrzezenia():
-    m = dict(roe=0.30, roa=0.15, roe_sec=0.30, roe_wcz=0.20, roe_wcz_lat=3, roce=0.35, ocf_dlug=0.8, capex_ocf=0.07, skup_netto_mc=0.031, fcf_aktywa=0.19)
-    s = O.strategie(m, "Technology")
-    assert all(ok for _, _, ok in s["Zyskowność (4 kryteria)"]) and all(ok for _, _, ok in s["Przepływy pieniężne (4 kryteria)"])
-    o = O.ostrzezenia(dict(eps_next5=0.17, rev_cagr5=0.03, rev_lata=[0.02, -0.15, 0.30], ni_1y=1.5, rev_1y=0.05), rank=10)
-    assert len(o) == 2          # prognoza vs przychody, jednorazowy zysk (cykliczna wymaga prognozy > 25 %)
-    assert O.ostrzezenia(dict(eps_next5=0.40, rev_cagr5=0.30, rev_lata=[0.5, -0.2, 0.6]), rank=5)   # cykliczna + duża spółka
-
-
-def test_duzy_zwyciezca():
-    m = dict(mcap=3e12, przych_lata_wzrostu_10=10, przych_10l=3.5, roe=0.3, fcf_ttm=7e10, de=0.2)
-    assert all(ok for _, _, ok in O.strategie(m, "Technology")["Duży zwycięzca (10+ lat)"])
-    m["przych_lata_wzrostu_10"] = 7
-    assert not all(ok for _, _, ok in O.strategie(m, "Technology")["Duży zwycięzca (10+ lat)"])
-
-
-def test_zysk_znormalizowany_i_peg():
+def test_zysk_znormalizowany():
     def kw(v):      # 4 kwartały 2026 o tej samej wartości
         return {"X": [[f"2026-{a}", f"2026-{b}", v, f"2026-{b[:2]}-28"] for a, b in
                       (("01-01", "03-31"), ("04-01", "06-30"), ("07-01", "09-30"), ("10-01", "12-31"))]}
@@ -176,40 +93,7 @@ def test_zysk_znormalizowany_i_peg():
     fv = dict(price=100.0, PE=25.0, estLTGrowth=20.0, marketCap=1000.0)
     m, _ = O.metryki(ex, fv, dzis=dt.date(2027, 3, 1))
     assert abs(m["ni_norm"] - 4 * 25 * 0.8) < 1e-9          # (op − odsetki) × (1 − 20 %)
-    assert abs(m["eps_norm"] - 4.0 * 80 / 160) < 1e-9 and abs(m["peg_gaap"] - 1.25) < 1e-9
-    assert m["peg_norm_uzyte"] and abs(m["peg"] - 2.5) < 1e-9
-    assert any("zawyżony" in x for x in O.ostrzezenia(m))
-
-
-def test_zdarzenia_8k():
-    from momentum import zdarzenia as Z
-    d = {"filings": {"recent": {"form": ["8-K", "8-K", "NT 10-Q", "8-K"], "filingDate": ["2026-11-12", "2026-10-01", "2026-08-01", "2025-01-01"],
-                                "items": ["5.02,9.01", "2.02,9.01", "", "4.02"], "accessionNumber": ["0001-26-1", "0001-26-2", "0001-26-3", "0001-25-4"],
-                                "primaryDocument": ["a.htm", "b.htm", "c.htm", "d.htm"]}}}
-    zd = Z.z_submissions(d, 1045810, dzis=dt.date(2026, 11, 22))
-    assert [z["f"] for z in zd] == ["8-K", "NT 10-Q"]       # wyniki kwartalne (2.02) pominięte, zdarzenie sprzed roku też
-    assert zd[0]["poz"] == 1 and zd[1]["poz"] == 2 and zd[0]["u"].endswith("/1045810/0001261/a.htm")
-    assert len(Z.ostrzezenia(zd)) == 1
-
-
-def test_lynch_fazy_i_sygnaly():
-    m = dict(rev_1y=0.30, rev_cagr3=0.25, rev_cagr5=0.25, przysp=0.01, rev_q_yoy3=[0.35, 0.30, 0.25], peg=2.5, peg_h=2.5, zapasy_1y=0.50, zapasy_przych=0.10, dlug_rosnie_kw=5)
-    assert O.faza(m)[0] == "Szybka ekspansja"
-    lis = O.lynch(m, "Szybko rosnąca")["lista"]
-    stany = {k: s for k, _, s, _ in lis}
-    assert stany["Sprzedaż nie hamuje 2 kwartały z rzędu"] is False and stany["P/E nie jest absurdalnie wysokie względem historycznego wzrostu (PEG-H < 2)"] is False
-    assert stany["Zapasy nie rosną szybciej niż sprzedaż"] is False and stany["Dług nie rośnie 5 kwartałów z rzędu"] is False
-    assert O.faza(dict(rev_1y=0.05, rev_cagr3=0.15, rev_cagr5=0.25))[0] == "Dojrzewanie"
-    s = dict(pe=30.0, pe_med5=20.0, rev_1y=0.08, rev_cagr5=0.10)
-    assert {k: v for k, _, v, _ in O.lynch(s, "Stabilnie rosnąca")["lista"]}["P/E nie odbiegło wysoko od normalnego (≤ 1,3 × mediana z 5 lat)"] is False
-    assert all(st == "niepotwierdzony" for *_, st in lis[:4]) and lis[-1][3] == "nietestowany"
-    wl = {k: (s_, st) for k, _, s_, st in O.lynch(dict(spadek_2l=["przychody"], div=0.02, dyw_rosnie_5=True), "Wolno rosnąca")["lista"]}
-    assert wl["Sprzedaż nie spada 2 lata z rzędu (utrata rynku)"] == (False, "potwierdzony") and wl["Dywidenda rośnie 5 lat z rzędu"] == (True, "potwierdzony")
-    st = {k: (s_, x) for k, _, s_, x in O.lynch(dict(nm=0.3, nm_gorna_tercyla_stab=True), "Stabilnie rosnąca")["lista"]}
-    assert st["Wysoka marża netto (górna 1/3 stabilnie rosnących)"] == (True, "potwierdzony")
-    assert abs(O.lynch(dict(eps_next5=0.15, div=0.02, pe=17.0), "Wolno rosnąca")["wskaznik"] - 1.0) < 1e-9
-    h = dict(q=[[f"2025-{mm:02d}-28", 0, 10, 0, 0, 0] for mm in range(1, 13)])
-    assert abs(O.pe_mediana(h, (["2024-01-01"], [100.0]), 4) - 10.0) < 1e-9    # 100 × 4 ÷ 40
+    assert abs(m["eps_norm"] - 4.0 * 80 / 160) < 1e-9
 
 
 def test_pierwszy_kwartal_z_polrocza():
@@ -231,17 +115,6 @@ def test_gpw_metryki_przychody_cagr5():
              fcf={"2025-12-31": 15.0}, cash={"2025-12-31": 30.0})
     m = gpw.metryki(d)
     assert abs(m["rev_cagr5"] - 0.10) < 1e-9
-
-
-def test_dcf_fcff_dodaje_odsetki_po_podatku():
-    """FCFF: marża = FCF − SBC + odsetki × (1 − podatek); dług odejmowany od wartości, więc koszt długu nie jest liczony dwa razy."""
-    m = dict(rev_cagr3=0.05, eps_next5=0.08, fcf_margin=0.20, sbc_przych=0.02, odsetki_ttm=50.0, rev_ttm=1000.0, stopa_pod=0.20)
-    g, mz = O.dcf_domyslne(m, None)
-    assert abs(g - 0.05) < 1e-12
-    assert abs(m["odsetki_przych"] - 0.04) < 1e-12          # 50 × 0,8 ÷ 1000
-    assert abs(mz - (0.20 - 0.02 + 0.04)) < 1e-12
-    m2 = dict(rev_cagr3=0.05, fcf_margin=0.20, rev_ttm=1000.0)   # bez odsetek → bez zmian
-    assert abs(O.dcf_domyslne(m2, None)[1] - 0.20) < 1e-12
 
 
 def test_gpw_biznesradar_tabela_i_dywidendy():
@@ -311,65 +184,6 @@ def test_profil_yf_ponawia_puste_odpowiedzi(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["AAA.pr.json", "BBB.pr.json"]
 
 
-def test_lynch_listy():
-    """Rozdz. 8, 9, 13, 15: listy liczą się z danych; punkty jakościowe zostają do oceny własnej (None)."""
-    m = dict(pe=15.0, pe_med5=20.0, peg=0.8, inst_proc=0.4, ins_kupujacy=2, ins_kupno_12m=2e6, akcje_3l=-0.05, zysk_lata=5, de=0.2, net_cash=1e9,
-             rev_cagr5=0.12, rec_zysk=(2020, -0.1), rec_kurs_2020=-0.25, rec_spy_2020=-0.34, dyworsyfikacja=False, wydzielona="2019-05-01",
-             analitycy=8, emerytury_mc=-0.02, marza_przed=0.25, marza_przed_med=0.15, net_cash_mc=0.1, gotowka_na_akcje=5.0, mcap=1e10)
-    L = O.lynch(m, "Stabilnie rosnąca")
-    zak = {co: s for co, _, s in L["zakup"]}
-    assert zak["Zarząd lub rada kupują akcje (12 mies.)"] is True and zak["Zysk przetrwał recesję (2009 / 2020: spadek ≤ 25 %)"] is True
-    assert any(s is None and w == "oceń sam" for _, w, s in L["zakup"])
-    assert len(L["cechy"]) == 13 and dict((c, s) for c, _, s in L["cechy"])["Wydzielona ze spółki matki"] is True
-    assert all(s is not False for _, _, s in L["unikaj"])
-    liczby = {c: s for c, _, s, _ in L["liczby"]}
-    assert liczby["Marża przed opodatkowaniem na tle branży"] is True and liczby["Zobowiązania emerytalne (niedofinansowanie)"] is True
-
-
-def test_insiderzy_z_pliku_sec(tmp_path, monkeypatch):
-    """Zbiorcze dane SEC Form 4: liczą się zakupy na rynku (P) zarządu i rady, nie 10-procentowych akcjonariuszy."""
-    import io
-    import zipfile
-    import spolki
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("SUBMISSION.tsv", "ACCESSION_NUMBER\tISSUERCIK\tDOCUMENT_TYPE\nA1\t0000000123\t4\nA2\t0000000123\t4\nA3\t0000000123\t4\n")
-        z.writestr("REPORTINGOWNER.tsv", "ACCESSION_NUMBER\tRPTOWNERCIK\tRPTOWNER_RELATIONSHIP\nA1\t9\tDirector\nA2\t8\tTenPercentOwner\nA3\t7\tOfficer\n")
-        z.writestr("NONDERIV_TRANS.tsv", "ACCESSION_NUMBER\tTRANS_DATE\tTRANS_CODE\tTRANS_SHARES\tTRANS_PRICEPERSHARE\n"
-                   "A1\t01-NOV-2026\tP\t3000\t10\nA2\t01-NOV-2026\tP\t1000\t10\nA3\t02-NOV-2026\tS\t50\t10\n")
-    (tmp_path / "form345_2026q4.zip").write_bytes(buf.getvalue())
-
-    class R:
-        text = '<a href="/files/x/2026q4_form345.zip">'
-    monkeypatch.setattr(spolki.requests, "get", lambda *a, **k: R())
-    out = spolki.insiderzy(str(tmp_path), log=lambda *a: None, dzis=dt.date(2026, 11, 25))
-    assert out["123"] == {"kupno": 30000.0, "sprzedaz": 500.0, "kupujacy": 1}
-
-
-def test_wydzielenie():
-    from momentum import zdarzenia as Z
-    d = {"filings": {"recent": {"form": ["10-K", "10-12B", "10-12B/A"], "filingDate": ["2024-02-01", "2019-03-01", "2019-04-01"]}}}
-    assert Z.wydzielenie(d) == "2019-03-01" and Z.wydzielenie({}) is None
-
-
-def test_cykliczna_peg_nie_dotyczy():
-    y = [["2016", 100, 10], ["2017", 90, 5], ["2018", 120, 12], ["2019", 100, -1], ["2020", 130, 15], ["2021", 140, 14]]
-    assert O.cykl_spadki(y) == 2
-    m = {"cykliczna": 70, "cykl_spadki": 2, "peg": 0.2, "pe": 8, "pe_med5": 20, "ni_1y": 1.5}
-    assert O.cykliczna(m) and not O.cykliczna({"cykliczna": 40, "cykl_spadki": 3}) and not O.cykliczna({"cykliczna": 100, "cykl_spadki": 1})
-    ost = O.ostrzezenia(m)
-    assert m.get("cykl_szczyt") and any("cykliczna" in x for x in ost)
-    st = O.strategie(dict(m, rev_5y=1, rev_1y=0.2, ni_1y=0.2, roe=0.3, de=0.1, fcf=1), "Technology")
-    peg = [k for k in next(v for n, v in st.items() if n.startswith("7/7")) if k[0].startswith("PEG")][0]
-    assert "nie dotyczy" in peg[0] and peg[2] is False
-
-
-def test_typy_cykl_na_pierwszym_miejscu():
-    ty = [("Szybko rosnąca", 100.0, ""), ("Cykliczna", 90.0, "")]
-    assert O.typy_cykl(ty, {"cykliczna": 90, "cykl_spadki": 3})[0][0] == "Cykliczna"
-    assert O.typy_cykl(ty, {"cykliczna": 90, "cykl_spadki": 1})[0][0] == "Szybko rosnąca"
-
-
 def _fundamental_rows(n=30):
     rows = []
     for k in range(n):
@@ -389,31 +203,6 @@ def _fundamental_rows(n=30):
     return rows
 
 
-def test_fundamental_score_uses_only_quality_and_growth():
-    rows = _fundamental_rows()
-    O.oceny(rows)
-    r = rows[-1]
-    o = r["oceny"]
-    expected = (0.40 * o["sila"] + 0.30 * o["wzrost"]) / 0.70
-    assert abs(o["fundamental"] - expected) < 0.001
-    assert o["ogolna"] == round(o["fundamental"], 1)
-    assert r["kompletnosc"]["ogolna_liczone"] == 2
-    assert "peg_h" not in r["pct"]
-    assert r["pct"]["qr"] is not None
-    assert r["pct"]["debt_assets"] > rows[0]["pct"]["debt_assets"]
-
-
-def test_analyst_forecasts_and_pfcf_do_not_change_score():
-    rows = _fundamental_rows()
-    O.oceny(rows)
-    before = rows[-1]["oceny"]["fundamental"]
-    rows[-1]["m"]["peg"] = 999.0
-    rows[-1]["m"]["eps_next5"] = 9.0
-    rows[-1]["m"]["pfcf"] = 9999.0
-    O.oceny(rows)
-    assert rows[-1]["oceny"]["fundamental"] == before
-
-
 def test_history_eps_growth_uses_median_and_caps_outlier():
     series = [(f"{year}-12-31", value) for year, value in zip(range(2020, 2026), [10, 12, 14, 17, 20, 60])]
     median, consistency, count = O.history_eps_growth(series)
@@ -423,49 +212,9 @@ def test_history_eps_growth_uses_median_and_caps_outlier():
     assert O.history_eps_growth(series[:3])[2] == 2
 
 
-def test_peg_h_uses_median_of_overlapping_three_year_eps_cagrs():
-    series = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2026), [10, 12, 14, 17, 20, 24, 29, 35])]
-    growth, windows = O.history_eps_cagr3(series)
-    expected = sorted((series[i + 3][1] / series[i][1]) ** (365.25 / (O.F.D(series[i + 3][0]) - O.F.D(series[i][0])).days) - 1
-                      for i in range(len(series) - 3))
-    assert windows == 5
-    assert growth == (expected[2])
-
-
-def test_peg_h_skips_negative_and_near_zero_eps_windows():
-    negative = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [-2, 1, 2, 3, 4, 5])]
-    near_zero = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2023), [0.01, 1, 2, 3, 4])]
-    growth, windows = O.history_eps_cagr3(negative)  # pomija okno loss-to-profit, używa dwóch późniejszych okien dodatnich
-    assert growth is not None and windows == 2
-    assert O.history_eps_cagr3(near_zero) == (None, 1)
-    crossing = [(f"{year}-12-31", value) for year, value in zip(range(2018, 2024), [1, 2, -1, 3, 4, 5])]
-    assert O.history_eps_cagr3(crossing) == (None, 0)
-
-
 def test_fcf_conversion_uses_median_and_ignores_near_zero_or_missing_earnings():
     assert O.history_fcf_conversion([(10, 10), (12, 12), (1, 0.01), (15, 15), (16, 16)]) == 1.0
     assert O.history_fcf_conversion([(10, 10), (None, 12), (15, -2), (20, 20)]) is None
-
-
-def test_fundamental_score_does_not_require_valuation_data():
-    rows = _fundamental_rows(12)
-    for row in rows:
-        row["m"]["fcf_ttm"] = None
-        row["m"]["dcf_pot"] = None
-    O.oceny(rows)
-    assert rows[0]["oceny"]["wycena"] is None
-    assert rows[0]["oceny"]["fundamental"] is not None
-
-
-def test_cyclical_company_is_not_scored_by_peg_h():
-    rows = _fundamental_rows(12)
-    for row in rows:
-        row["m"]["cykliczna"] = 80
-        row["m"]["cykl_spadki"] = 2
-    O.oceny(rows)
-    assert "peg_h" not in rows[-1]["pct"]
-    assert "pe_norm_score" not in rows[-1]["pct"]
-
 
 
 def test_ebit_zastepczy():

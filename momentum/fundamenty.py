@@ -100,8 +100,6 @@ DLUG = ["LongTermDebtNoncurrent", "LongTermDebtCurrent", "DebtCurrent", "ShortTe
         "LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent", "LongTermDebt"]
 
 
-def _okres(r):
-    return (D(r[1]) - D(r[0])).days
 
 
 def kwartalne(rows):

@@ -12,7 +12,7 @@ import time
 
 import requests
 
-from momentum import indeksy, metoda
+from momentum import indeksy, metoda, ocena
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -470,10 +470,6 @@ def _czysc(x):
     return x
 
 
-NAZWY = {"bf_sga_gp": "SG&A ÷ zysk brutto (mniej = lepiej, Buffett)", "bf_capex_ni": "Capex ÷ zysk netto (mniej = lepiej, Buffett)", "rev_1y": "Przychody 1 rok", "rev_cagr3": "Przychody 3 lata (rocznie)", "ni_1y": "Zysk netto 1 rok", "ni_cagr3": "Zysk netto 3 lata (rocznie)",
-         "lata_wzrostu": "Lata ze wzrostem przychodów > 6 % (z 3)", "gm": "Marża brutto", "om": "Marża operacyjna", "nm": "Marża netto", "roe": "ROE", "roa": "ROA",
-         "roce": "ROCE", "fcf_margin": "Marża FCF", "de": "Dług / kapitał", "net_cash_mc": "Gotówka netto / kapitalizacja", "pe": "P/E", "peg": "PEG (z przeszłego wzrostu)",
-         "ps": "P/S", "pfcf": "P/FCF"}
 DANE = {}
 
 
@@ -486,7 +482,6 @@ def _akcje_na(d, e):
 
 def karty(rows, katalog, dane):
     """Generuje kartę spółki GPW zgodną z pięcioetapową strategią USA/GPW."""
-    from momentum import ocena
     os.makedirs(katalog, exist_ok=True)
     for filename in os.listdir(katalog):
         os.remove(os.path.join(katalog, filename))
@@ -510,14 +505,11 @@ def karty(rows, katalog, dane):
                            abs((tt.get("dyw") or (None, 0))[1] or 0), m.get("shares")]
         prices = d.get("ceny") or []
         price_series = ([x[0] for x in prices], [x[1] for x in prices])
-        dcf = ocena.dcf_scenariusze(m, hist, r["s"])
-        m["dcf"] = dcf["base"]["wartosc"] if dcf else None
-        m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
-        m["pe_med5"] = ocena.pe_mediana(hist, price_series, m.get("shares"))
         karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska",
-                     www=r.get("www"), ind=r.get("ind"), m=m, hist=hist, dcf=dcf,
+                     www=r.get("www"), ind=r.get("ind"), m=m, hist=hist,
                      ceny={"d": price_series[0], "c": price_series[1]} if prices else None,
-                     generated_at=dt.date.today().isoformat(), dcf_param=ocena.DCF, gpw=True)
+                     generated_at=dt.date.today().isoformat(), gpw=True)
+        karta["m"] = {k: v for k, v in m.items() if k not in ocena.M_NIEUZYWANE}
         json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"),
                   ensure_ascii=False, separators=(",", ":"))
 

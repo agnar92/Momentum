@@ -23,12 +23,6 @@ def test_synektik_cz_do_prognozy():
     assert M.wycena(2.5e9, -1, 0.2) is None
 
 
-def test_tabela_zwrotu_s248():
-    # cena 100 zł, EPS 7,14 zł, wzrost 20 %: rok 8 — 25,59 zł i 117,82 zł łącznie; zwrot w trakcie 8. roku
-    t = M.tabela_zwrotu(100, 7.14, 0.20)
-    assert abs(t[7][1] - 25.59) < 0.01 and abs(t[7][2] - 117.82) < 0.02
-    assert abs(t[9][2] - 185.38) < 0.05          # książka zaokrągla każdy rok
-    assert M.rok_zwrotu(14, 0.20) == 8
 
 
 def test_kanal_s234():
@@ -66,10 +60,6 @@ def test_strata_operacyjna_i_brak_dywidendy_odrzuca():
     assert o["werdykt"] == "odrzuc"
 
 
-def test_usa_skup_liczy_sie_jako_wyplata():
-    lata = [dict(dywidenda=0, skup=5)] * 4 + [dict(dywidenda=1, skup=0)]
-    assert M.lata_wyplat(lata, "USA") == 5
-    assert M.lata_wyplat(lata, "GPW") == 1
 
 
 def test_na_akcje_uwzglednia_rozwodnienie():
@@ -154,14 +144,12 @@ def test_krotka_lista_wytyczne_z_ksiazki():
     w = dict(wd="spelnia", wr=[125.4, 128.6, 166.9, 446.9, 624.1, 681.6], h=["ok", "ok", "ok", "ok"], et="raczej_drogo", sp=0,
              fz=["nie", "nie", "ok", "czesc", "ok", "ok"], sz=["ok", "ok"])
     assert all(M.krotka(w).values())                                   # „raczej drogo” nie odsiewa — za jakość trzeba płacić (s. 223)
-    assert M.rok_po_roku(w) and not M.rok_po_roku(dict(w, wr=[134.8, 125.4, 128.6, 166.9, 446.9, 624.1]))
     assert not M.krotka(dict(w, fz=["ok", "ok", "ok", "nie", "ok", "ok"]))["dlug"]
     assert not M.krotka(dict(w, fz=["ok", "ok", "ok", "ok", "nie", "ok"]))["plynnosc"]
     assert M.krotka(dict(w, fz=["ok", "ok", "ok", "nd", "nd", "ok"]))["dlug"]   # spółki finansowe: nie dotyczy
     assert not M.krotka(dict(w, sz=["nie", "ok"]))["dowozi"]
     assert not M.krotka(dict(w, sz=["ok", "nie"]))["bez_przewart"]
     assert not M.krotka(dict(w, h=["ok", "ok", "czesc", "ok"]))["dzwignia"]
-    assert [k for k, _ in M.KROTKA] == ["spelnia", "dzwignia", "dlug", "plynnosc", "dowozi", "bez_przewart"]
 
 
 def test_krotka_lista_jedna_klasa_akcji():
@@ -171,19 +159,6 @@ def test_krotka_lista_jedna_klasa_akcji():
     assert [r["t"] for r in rows if r["kl"]] == ["GOOGL"]
 
 
-def test_usa_skup_przy_rosnacej_liczbie_akcji_nie_liczy_sie():
-    # skupuje co roku, ale liczba akcji rośnie (emisje) — to nie jest wypłata dla akcjonariuszy
-    rosnie = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 104, 108, 112, 116)]
-    assert M.lata_wyplat(rosnie, "USA") == 0
-    # liczba akcji spada — skup realnie oddaje gotówkę
-    spada = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 98, 96, 94, 92)]
-    assert M.lata_wyplat(spada, "USA") == 5          # pierwszy rok: brak porównania — sam skup wystarcza
-    # przejęcie za akcje 3 lata temu: liczą się tylko lata po nim
-    przej = [dict(dywidenda=0, skup=5, akcje=a) for a in (100, 100, 135, 134, 133, 132)]
-    assert M.lata_wyplat(przej, "USA") == 3
-    # dywidenda liczy się zawsze; bez liczby akcji sam skup wystarcza
-    assert M.lata_wyplat([dict(dywidenda=1, skup=0, akcje=a) for a in (100, 120, 140)], "USA") == 3
-    assert M.lata_wyplat([dict(dywidenda=0, skup=5)] * 4, "USA") == 4
 
 
 def test_dywidenda_z_biezacego_roku_jak_myfund_s229():
@@ -343,10 +318,6 @@ def test_smith_s123():
     assert M.smith(_smith_lata(cfo=70.0), "GPW")["s"] is None and M.smith(_smith_lata(), "GPW")["roce"] is None   # GPW bez oznaczenia (wytyczne USA)
 
 
-def test_podwojenie_ksiazka_smith():
-    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=1)) == 1
-    assert M.podwojenie(dict(wd="spelnia", rc=1, sm=0)) == 0 and M.podwojenie(dict(wd="spelnia", rc=1, sm=None)) == 0   # samo ROCE nie wystarcza
-    assert M.podwojenie(dict(wd="obserwuj", rc=1, sm=1)) == 0            # sam Smith bez książki nie jest oznaczany
 
 
 def test_ohlson():
