@@ -313,48 +313,6 @@
         return `${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`;
     }
 
-    // ---------- ichimoku (karta, krok Kurs) ----------
-    const KEY_ICHI = "fundamenta_ichimoku";   // {chmura: bool} — ustawienie urządzenia
-    const ICHI_KOL = { kurs: "var(--s1)", kijun: "var(--s2)", tenkan: "#8b6fd6", chikou: "#8a8f99" };
-    function ichimokuHTML() {
-        const ce = K.ceny || {}, ik = M.ichimoku(ce.d || [], ce.c || [], "t");
-        if (!ik) return "";
-        const chm = !!(load(KEY_ICHI, {}) || {}).chmura, POK = window.innerWidth <= 760 ? 104 : 156, od = Math.max(0, ik.n - POK), do_ = chm ? ik.x.length : ik.n;
-        const tnij = (v) => v.slice(od, do_);
-        const serie = [
-            { v: tnij(ik.close), kolor: ICHI_KOL.kurs, nazwa: "kurs", szer: 2.2 },
-            { v: tnij(ik.kijun), kolor: ICHI_KOL.kijun, nazwa: "Kijun 26", szer: 1.8, koniec: false },
-            { v: tnij(ik.tenkan), kolor: ICHI_KOL.tenkan, nazwa: "Tenkan 9", szer: 1.2, koniec: false },
-            { v: tnij(ik.chikou), kolor: ICHI_KOL.chikou, nazwa: "Chikou", szer: 1.2, przer: true, koniec: false }];
-        const wsz = serie.flatMap((x) => x.v).concat(chm ? tnij(ik.a).concat(tnij(ik.b)) : []).filter((x) => ok(x) && x > 0), log = wsz.length && Math.max(...wsz) / Math.min(...wsz) > 4;
-        const n = do_ - od, xt = [0, Math.round((ik.n - 1 - od) / 2), ik.n - 1 - od].concat(chm ? [n - 1] : []);
-        const wyk = WY.linia({ log, szer: 1100, wys: 340, x: tnij(ik.x), xfmt: mies, xTicks: xt, serie, chmura: chm ? { a: tnij(ik.a), b: tnij(ik.b) } : null, dzis: chm ? ik.n - 1 - od : null,
-            fmt: (x) => cena(x, WAL), tytul: "Ichimoku — kurs tygodniowy" });
-        const o = ik.odczyt, wiersz = (ikn, kl, t, opis) => `<div><span class="ik ${kl}" aria-hidden="true">${ikn}</span><span><b>${t}</b><small class="mut">${opis}</small></span></div>`;
-        const tak = (w) => w == null ? ["–", "brak"] : w ? ["↑", "dobry"] : ["↓", "zly"];
-        const pr = o.przeciecie ? ` · ostatnie przecięcie ${o.przeciecie.wGore ? "w górę" : "w dół"} ${mies(o.przeciecie.x)} (${o.przeciecie.okresow} tyg. temu)` : "";
-        const odczyt = [
-            [tak(ok(o.kijun) ? o.kijun >= 0 : null), ok(o.kijun) ? `Kurs ${o.kijun >= 0 ? "nad" : "pod"} Kijun (${pct(o.kijun, 0)})` : "Kurs vs Kijun: brak", "Kijun = środek zakresu z 26 tygodni; nad nią średni trend jest wzrostowy"],
-            [tak(o.tenkanNad), o.tenkanNad == null ? "Tenkan vs Kijun: brak" : `Tenkan ${o.tenkanNad ? "nad" : "pod"} Kijun`, `krótki trend (9 tyg.) ${o.tenkanNad ? "szybszy" : "słabszy"} niż średni${pr}`],
-            [tak(ok(o.chikou) ? o.chikou >= 0 : null), ok(o.chikou) ? `Chikou: kurs ${pct(o.chikou, 0)} wobec 26 tyg. temu` : "Chikou: brak", "dzisiejszy kurs nad kursem sprzed pół roku potwierdza wzrost"],
-            [o.chmura === "nad" ? ["↑", "dobry"] : o.chmura === "pod" ? ["↓", "zly"] : o.chmura === "w" ? ["~", "uwaga"] : ["–", "brak"], o.chmura ? `Kurs ${o.chmura === "nad" ? "nad chmurą" : o.chmura === "pod" ? "pod chmurą" : "w chmurze"}` : "Chmura: brak", "chmura = Senkou A / B z 26 i 52 tygodni; w chmurze = brak wyraźnego trendu"],
-        ].map(([[i, k], t, op]) => wiersz(i, k, t, op)).join("");
-        return `<h3 style="margin-top:14px">Wykres tygodniowy</h3>
-            <div class="ichi-opcje"><div class="legenda" style="margin:0"><span style="--k:${ICHI_KOL.kurs}">kurs</span><span style="--k:${ICHI_KOL.kijun}">Kijun 26</span><span style="--k:${ICHI_KOL.tenkan}">Tenkan 9</span><span class="przer" style="--k:${ICHI_KOL.chikou}">Chikou (kurs przesunięty 26 tyg. wstecz)</span></div>
-              <label class="mut"><input type="checkbox" id="ichi-chm"${chm ? " checked" : ""}> pokaż chmurę (Senkou A / B, 26 tyg. w przód)</label></div>
-            ${log ? '<p class="mut male">Skala logarytmiczna — równe odstępy w pionie = równe zmiany procentowe.</p>' : ""}${wyk}
-            <div class="ichi-odczyt">${odczyt}</div>
-            ${przyp("Jak czytać ichimoku i skąd dane", "Liczone z tygodniowych zamknięć z 5 lat (karta nie ma dziennych maksimów i minimów — maksimum i minimum okresu to najwyższe i najniższe zamknięcie, przybliżenie). Standard 9 / 26 / 52 tygodnie; pokazane ostatnie 3 lata (na telefonie 2), żeby wszystkie linie były pełne. Tenkan przecinający Kijun od dołu to klasyczny sygnał kupna, od góry — sprzedaży. Ichimoku to analiza techniczna — w naszych badaniach sygnały z samego kursu nie dawały przewagi; sama wizualizacja, bez punktów i bez wpływu na werdykt.")}`;
-    }
-    function podlaczIchimoku() {
-        document.addEventListener("change", (e) => {
-            if (e.target.id !== "ichi-chm") return;
-            save(KEY_ICHI, { ...(load(KEY_ICHI, {}) || {}), chmura: e.target.checked });
-            const b = $("ichi"); if (b) b.innerHTML = ichimokuHTML();
-            window.dispatchEvent(new window.Event("resize"));
-        });
-    }
-
     function krok3() {
         const c = (K.ceny && K.ceny.c) || [], d = (K.ceny && K.ceny.d) || [];
         const tr = O.historia[3], k = O.kurs || {}, rn = k.rynek || null, ix = k.indeks && IX[k.indeks];
@@ -395,21 +353,6 @@
              ${checki}
              ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}`);
     }
-    // Ichimoku jako osobna sekcja karty (użytkownik, grudzień 2026: „mówiłem, ma to być osobno … za dużo kroków”, nie wewnątrz kroku Kurs):
-    // na telefonie własna strona z kafelkiem, na komputerze pozycja w mapie kroków; pełna analiza (fale, czas, zasięgi) jednym przyciskiem
-    function krokIchimoku() {
-        const ce = K.ceny || {}, ik = (ce.c || []).length > 60 ? M.ichimoku(ce.d || [], ce.c || [], "t") : null;
-        if (!ik) return "";
-        const o = ik.odczyt, wynik = [o.chmura ? (o.chmura === "nad" ? "kurs nad chmurą" : o.chmura === "pod" ? "kurs pod chmurą" : "kurs w chmurze") : "",
-            o.tenkanNad == null ? "" : `Tenkan ${o.tenkanNad ? "nad" : "pod"} Kijun`, ok(o.kijun) ? `${pct(o.kijun, 0)} od Kijun` : ""].filter(Boolean).join(" · ");
-        const url = `ichimoku.html?t=${encodeURIComponent(T)}&r=${RYNEK === "GPW" ? "gpw" : "usa"}`;
-        return `<section class="karta krok krok-poza" id="kichi"><details class="krok-d" data-dom="0">
-          <summary class="krok-nag"><span class="nr">I</span><span class="krok-t"><h2>Ichimoku</h2><span class="krok-wynik">${esc(wynik || "analiza techniczna — bez wpływu na werdykt")}</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
-          <a class="ichi-pelna" href="${url}">Pełna analiza Ichimoku — fale, czas i zasięgi cenowe, tygodniowo i miesięcznie →</a>
-          <div id="ichi">${ichimokuHTML()}</div>
-        </div></details></section>`;
-    }
-
     // ---------- 4. Biznes i przyszłość (ocena własna) ----------
     const PYTANIA = [
         ["Przyszłość", [
@@ -913,8 +856,7 @@
             : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "") : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
         const akt = (document.querySelector(".bok .mapa a.akt") || {}).hash || "";
         return `<a href="#zbierz" class="mapa-ai${akt === "#zbierz" ? " akt" : ""}"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
-            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`
-                + (h === "#k3" && ((K.ceny || {}).c || []).length > 60 ? `<a href="#kichi"${akt === "#kichi" ? ' class="akt"' : ""}><span class="nr neutr">I</span><span><b>Ichimoku</b><small>fale, czas, zasięgi</small></span></a>` : ""); }).join("")}`;
+            ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`; }).join("")}`;
     }
     function bokOdswiez() {
         if (!$("bok-zp")) return;
@@ -963,7 +905,7 @@
     // Strona 0 = panel spółki (werdykt, liczby, za / przeciw), dalej każda sekcja treści; na komputerze bez zmian.
     const STR_MQ = window.matchMedia("(max-width: 760px)");
     const STR_NAZWY = { zbierz: ["AI", "Zbierz dane"], pods: ["AI", "Podsumowanie"], raport_ai: ["AI", "Raport z AI"], k1: ["1", "Skaner"], k2: ["2", "Historia"], kfin: ["3", "Sprawozdania"],
-        k3: ["4", "Kurs"], kichi: ["I", "Ichimoku"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
+        k3: ["4", "Kurs"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
     let STR = { akt: 0, strony: [] };
     function stronyKarty() {
         const bok = document.querySelector(".uklad > .bok"), tr = document.querySelector(".uklad > .tresc");
@@ -1357,8 +1299,8 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krokIchimoku() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
-        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczIchimoku(); podlaczStronicowanie();
+        podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczStronicowanie();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });
 })();
