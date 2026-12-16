@@ -364,3 +364,13 @@ def test_spolka_finansowa_bufor_i_stabilny_zysk_zamiast_nd():
     ost[3]["zysk"] = -1                                   # strata
     assert M._stabilny_zysk(ost)[0] == "nie"
     assert M._stabilny_zysk([dict(zysk=1.0), dict(zysk=1.1), dict(zysk=1.2)])[0] == "ok"
+
+
+def test_werdykt_usa_jakosc_bez_kursu_i_wyplat():
+    ok = ["ok", "ok", "ok", "nie"]          # wypłaty „nie” nie blokują w USA
+    assert M.werdykt_usa(ok, ["ok", "ok"], 85) == "spelnia"
+    assert M.werdykt_usa(ok, ["ok", "ok"], 75) == "obserwuj"
+    assert M.werdykt_usa(ok, ["ok", "nie"], 90) == "odrzuc"
+    assert M.werdykt_usa(["nie", "nie", "ok", "ok"], ["ok", "ok"], 90) == "odrzuc"
+    assert M.werdykt_usa(ok, ["ok", "ok"], None) == "odrzuc"
+    assert M.jakosc({"m": {}, "hist": {}}, {"lata": [], "kontrole": []}, None, "GPW") is None

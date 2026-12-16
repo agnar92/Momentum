@@ -26,7 +26,8 @@
     const kwartal = () => { const q = ((K.hist || {}).q || []).map((r) => r[0]).filter(Boolean).sort(); return q.length ? q[q.length - 1] : null; };
     // „do odświeżenia” po nowym kwartale tylko dla spółek z krótkiej listy i z portfela (audyt, grudzień 2026)
     const wPortfelu = () => (load(KEY_PF, { pozycje: [] }).pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
-    const naKrotkiej = () => { const w = stanWyceny().wynik; return M.naKrotkiej({ wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly }); };
+    const jkPola = () => O.jakosc ? { jk: O.jakosc.kontrole.map((c) => c.s), jp: O.jakosc.wynik } : {};   // USA: ocena jakości do krótkiej listy i punktów
+    const naKrotkiej = () => { const w = stanWyceny().wynik; return M.naKrotkiej({ ...jkPola(), wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly }); };
     const stanMiekki = () => AI.stan(moje(), kwartal(), wPortfelu() || naKrotkiej());
     // wspólna analiza AI: odpowiedź z pytaniami o pozycję („decyzja” — prompt z zakładki Analiza) trafia też do zakładki Analiza
     const KEY_PRZ = "fundamenta_przeglad_v1";
@@ -73,6 +74,20 @@
     const krokZ = (op) => (nr, id, tytul, status, zasada, tresc, slownik) => krok(nr, id, tytul, status, zasada, tresc, slownik, op);
     const zbiorczy = (lista) => lista.includes("nie") ? "nie" : lista.includes("czesc") ? "czesc" : lista.every((s) => s === "brak") ? "brak" : lista.includes("brak") ? "czesc" : "ok";
 
+    // ---------- Jakość (tylko USA): reguły z literatury, metoda.jakosc ----------
+    function krokJakosc() {
+        const J = O.jakosc;
+        if (!J) return "";
+        const fmt = (c) => !ok(c.v) ? (c.s === "nd" ? "nie dotyczy" : "–") : c.k === "gotowka" ? num(c.v, 2) + "×" : c.k === "zmiennosc" ? num(c.v * 100, 1) + " pp" : pct(c.v, 1, c.k === "emisja");
+        const grupy = Object.entries(M.JAKOSC_FILARY).map(([f, d]) => {
+            const l = J.kontrole.filter((c) => c.f === f);
+            return `<h3 class="male" style="margin:12px 0 4px">${esc(d.n)} <small class="mut" title="${esc(d.z)}">ⓘ źródła</small></h3>` + l.map((c) => check(c, fmt(c), c.o ? esc(c.o) : null)).join("");
+        }).join("");
+        const st = M.jakoscKlasa(J.wynik);
+        return krokZ({ wynik: `${ok(J.wynik) ? num(J.wynik, 0) : "–"} / 100`, otwarty: true })("J", "kjak", "Jakość spółki", st, "",
+            `<p class="mut male">Rentowność, wzrost, bezpieczeństwo i emisja akcji — reguły potwierdzone w wielu rynkach i okresach. Spełnia metodę od 80 / 100 (z regularnym wzrostem).</p>` + grupy);
+    }
+
     // ---------- 1. Skaner ----------
     function krok1() {
         const p = O.progi;
@@ -89,7 +104,7 @@
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         const sk0 = (O.skaner[0] || {}).v, sk1 = (O.skaner[1] || {}).v;
         return krokZ({ wynik: `${O.skaner_ok} z 4 · przychody na akcję ${pct(sk0)} · EBIT na akcję ${pct(sk1)} rocznie (5 lat)` })(1, "k1", "Skaner — cztery warunki wstępne", st,
-            `<b>Zasada:</b> przychody i EBIT na akcję rosną ≥ ${pct(p.przychody, 0, false)} rocznie przez 5 lat, spółka ma kapitalizację ${RYNEK === "USA" ? "i wypłaca dywidendę lub realnie skupuje akcje" : "i wypłaca dywidendę"}.`,
+            `<b>Zasada:</b> przychody i EBIT na akcję rosną ≥ ${pct(p.przychody, 0, false)} rocznie przez 5 lat, spółka ma kapitalizację${RYNEK === "USA" ? ". W USA wypłaty są tylko informacją — werdykt opiera się na jakości (sekcja J), a nie na dywidendzie." : " i wypłaca dywidendę."}`,
             rows + uzupHTML() + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>.</p>` + przyp("Skaner to tylko punkt zaczepienia", "Lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach)."));
     }
 
@@ -754,11 +769,11 @@
     function krotkaHTML(w) {
         const sz = (O.sprzedaz || []).map((c) => c.s);
         if (w && sz.length > 1) sz[1] = w.wyprzedza_lat == null ? "brak" : w.wyprzedza_lat >= M.LATA_WYPRZEDZENIA ? "nie" : "ok";   // Twoja wycena z kroku 7
-        const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly,
+        const r = { ...jkPola(), wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly,
             fz: ((O.sprawozdania && O.sprawozdania.kontrole) || []).map((c) => c.s), sz };
-        const k = M.krotka(r), brak = M.KROTKA.filter((x) => !k[x.k]);
+        const k = M.krotka(r), brak = M.KROTKA.filter((x) => x.k in k && !k[x.k]);
         return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
-          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6)."} <span class="krotka-uw" title="Krótka lista = wszystkie mierzalne wytyczne z książki (s. 221–266) po kolei: spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata. CFO poniżej zysku nie odsiewa — to pytanie do AI („warto sprawdzić”, s. 262).">ⓘ wytyczne z książki</span></span></div>`;
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.n.toLowerCase())).join("; ") : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6)."} <span class="krotka-uw" title="${O.jakosc ? "USA: spełnia (jakość ≥ 80 + wzrost), wyniki dowożone, wycena nie wyprzedza wartości o lata." : "Spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 221–266)."}">ⓘ warunki</span></span></div>`;
     }
     // Układ karty (użytkownik, grudzień 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej stronie, a po prawej wszystkie szczegółowe
     // analizy”): lewy panel przyklejony przy przewijaniu (na telefonie i węższym ekranie — na górze), w nim werdykt, przyciski, liczby i mapa kroków.
@@ -836,7 +851,8 @@
     }
     function liczbyBoku(w) {
         const m = K.m, zAI = stanWyceny().aiZ && !ok((moje().wycena || {}).zysk);
-        return `<div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
+        const jq = O.jakosc && ok(O.jakosc.wynik) ? `<div class="liczba"><small>Jakość <a href="#kjak">J</a></small><b class="${{ ok: "plus", nie: "minus" }[M.jakoscKlasa(O.jakosc.wynik)] || ""}">${num(O.jakosc.wynik, 0)} / 100</b></div>` : "";
+        return jq + `<div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
             <div class="liczba"><small>Kapitalizacja</small><b>${kwota(m.mcap, WAL)}</b></div>
             <div class="liczba"><small>C/Z do prognozy${zAI ? ' <span class="ai-zn" title="Od prognozy zysku zebranej przez AI (krok 7)">AI</span>' : ""}</small><b>${w ? num(w.cz, 1) : "–"}</b></div>
             <div class="liczba"><small>Wzrost zysku</small><b>${w ? num(w.wzrost * 100, 1) + "%" : "–"}</b></div>
@@ -855,7 +871,8 @@
         const opisKroku = (i, k) => i === 4 ? (stM.s === "ok" ? (stM.czeka ? `${stM.czeka} pytań do decyzji` : "rozstrzygnięte") : stM.s === "stara" ? "do odświeżenia" : "brak analizy")
             : i === 6 && w ? WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "") : i === 7 ? (O.sygnaly ? `sygnały: ${O.sygnaly}` : "brak sygnałów") : MAPA_ST[k] || "";
         const akt = (document.querySelector(".bok .mapa a.akt") || {}).hash || "";
-        return `<a href="#zbierz" class="mapa-ai${akt === "#zbierz" ? " akt" : ""}"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>
+        const jq = O.jakosc ? `<a href="#kjak"${akt === "#kjak" ? ' class="akt"' : ""}><span class="nr ${ikona(M.jakoscKlasa(O.jakosc.wynik)).k}">J</span><span><b>Jakość</b><small>${ok(O.jakosc.wynik) ? num(O.jakosc.wynik, 0) + " / 100" : "brak danych"}</small></span></a>` : "";
+        return `<a href="#zbierz" class="mapa-ai${akt === "#zbierz" ? " akt" : ""}"><span class="nr neutr">AI</span><span><b>Zbierz dane z AI</b><small>prompty i odpowiedzi</small></span></a>${jq}
             ${kroki.map(([n, k], i) => { const h = "#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i]; return `<a href="${h}"${h === akt ? ' class="akt"' : ""}><span class="nr ${k}">${i + 1}</span><span><b>${n}</b><small>${esc(opisKroku(i, k))}</small></span></a>`; }).join("")}`;
     }
     function bokOdswiez() {
@@ -904,7 +921,7 @@
     // „zamiast skrolować w dół wolałbym x kroków z kafelkiem do każdej sekcji … przesuwać w prawo lub w lewo. Taka paginacja na karcie”).
     // Strona 0 = panel spółki (werdykt, liczby, za / przeciw), dalej każda sekcja treści; na komputerze bez zmian.
     const STR_MQ = window.matchMedia("(max-width: 760px)");
-    const STR_NAZWY = { zbierz: ["AI", "Zbierz dane"], pods: ["AI", "Podsumowanie"], raport_ai: ["AI", "Raport z AI"], k1: ["1", "Skaner"], k2: ["2", "Historia"], kfin: ["3", "Sprawozdania"],
+    const STR_NAZWY = { zbierz: ["AI", "Zbierz dane"], pods: ["AI", "Podsumowanie"], raport_ai: ["AI", "Raport z AI"], kjak: ["J", "Jakość"], k1: ["1", "Skaner"], k2: ["2", "Historia"], kfin: ["3", "Sprawozdania"],
         k3: ["4", "Kurs"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
     let STR = { akt: 0, strony: [] };
     function stronyKarty() {
@@ -1194,9 +1211,9 @@
     // pełna analiza (użytkownik, grudzień 2026): AI dostaje nasz cały twardy raport (z Twoją wyceną z kroku 7) i na końcu łączy go z analizą miękką
     function raportDlaAI() {
         const sw = stanWyceny(), w = sw.wynik || {};
-        const r = { wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w.etykieta, sp: O.sygnaly,
+        const r = { ...jkPola(), wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w.etykieta, sp: O.sygnaly,
             sk: O.skaner.map((c) => c.s), fz: ((O.sprawozdania && O.sprawozdania.kontrole) || []).map((c) => c.s), sz: (O.sprzedaz || []).map((c) => c.s) };
-        const kl = M.krotka(r), brak = M.KROTKA.filter((x) => !kl[x.k]);
+        const kl = M.krotka(r), brak = M.KROTKA.filter((x) => x.k in kl && !kl[x.k]);
         return AI.raportTwardy(O, { waluta: WAL === "USD" ? "USD" : "zł", punkty: M.punkty(r), punktyMax: M.PUNKTY_MAX, dzis: K.generated_at ? String(K.generated_at).slice(0, 10) : "",
             krotka: brak.length ? `poza moją krótką listą (brakuje: ${brak.map((x) => x.n.toLowerCase()).join("; ")})` : "na mojej krótkiej liście",
             wycena: { cz: w.cz, stosunek: w.stosunek, etykieta: w.etykieta ? WYCENA[w.etykieta].t.toLowerCase() : "", wzrost: sw.wzrost, zr: sw.zr, gzr: sw.gzr } });
@@ -1299,7 +1316,7 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + krokJakosc() + krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7() + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
         podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczStronicowanie();
     }).catch((e) => { $("blad").hidden = false; $("blad").textContent = "Nie udało się wczytać spółki " + T + ": " + e.message; });

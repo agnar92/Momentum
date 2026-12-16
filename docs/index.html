@@ -17,7 +17,7 @@
   <div class="hero-sk">
     <div>
       <h1>Skaner spółek</h1>
-      <p class="mut" style="max-width:100%">Cztery proste warunki odsiewają słabe firmy. Kliknij spółkę, by zobaczyć analizę krok po kroku.</p>
+      <p class="mut" style="max-width:100%">GPW: cztery warunki z książki. USA: ocena jakości z literatury. Kliknij spółkę, by zobaczyć analizę.</p>
     </div>
     <div style="text-align:right">
       <div class="przelacznik" role="tablist" aria-label="Rynek"><button data-r="GPW" role="tab">GPW</button><button data-r="USA" role="tab">USA</button></div>
@@ -31,6 +31,7 @@
     <div class="lejek" id="lejek" aria-label="Etapy metody"></div>
     <details class="przyp"><summary>ⓘ Co oznaczają kafelki</summary><div>
       <p><b>Skaner 4 z 4 → regularny wzrost → spełnia metodę</b> — kroki 1–3 z książki. <b>Krótka lista</b> dokłada marżę, dług, płynność, dowożenie wyników i wycenę. Powody odrzucenia: ramka „Krótka lista” na karcie.</p>
+      <p><b>USA — Jakość</b>: rentowność (zysk brutto ÷ aktywa, ROCE, marża FCF, zysk w gotówce), wzrost, bezpieczeństwo (dług, stabilny zysk, Ohlson) i brak emisji akcji. Spełnia metodę = jakość ≥ 80 + wzrost + regularność; kurs i dywidenda nie decydują.</p>
       <p><b>Spełnia metodę + Smith</b> (USA) — ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, CFO ≥ zysk operacyjny po podatku. <b>Skaner wzrostowy</b> — warunki autora dla rynku USA.</p>
       <p>Pytań o biznes (rynek, fosa, zarząd, ryzyka) nie da się policzyć — to analiza miękka z AI na karcie, do Twojego zatwierdzenia. Za dużo spółek? Podnieś progi skanera wyżej.</p>
     </div></details>
@@ -75,7 +76,7 @@
     <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki z aktualną analizą miękką. „Razem” = warunki metody (z 28) + Twoja ocena miękka (z 16); przy remisie lepsza wycena.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
-        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n th-pk">Warunki</th>
         <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n">Lata wypłat</th><th class="n">Kapitalizacja</th>
         <th>Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
       </tr></thead>
@@ -101,7 +102,7 @@
     <summary><b>🗄 Archiwum analiz</b> <span class="mut male" id="arch-ile"></span></summary>
     <p class="mut male" style="max-width:100%">Spółki przeniesione przyciskiem 🗄. Analiza i decyzje zostają; „Przywróć” wraca je do rankingu.</p>
     <div class="tabela-wrap"><table class="mob-karty">
-      <thead><tr><th>Spółka</th><th>Werdykt</th><th class="n">Warunki</th><th class="n">Ocena miękka</th><th>W archiwum od</th><th></th></tr></thead>
+      <thead><tr><th>Spółka</th><th>Werdykt</th><th class="n th-pk">Warunki</th><th class="n">Ocena miękka</th><th>W archiwum od</th><th></th></tr></thead>
       <tbody id="lista-arch"></tbody>
     </table></div>
   </details>
@@ -111,7 +112,7 @@
     <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki spoza naszych danych — liczby z raportów przepisało AI, metodę liczy aplikacja. Nie wchodzą do lejka ani krótkiej listy.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
-        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n th-pk">Warunki</th>
         <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n">Lata wypłat</th><th class="n">Kapitalizacja</th>
         <th>Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
       </tr></thead>
@@ -121,7 +122,7 @@
   </div>
   <div class="tabela-wrap"><table class="mob-karty">
     <thead><tr>
-      <th></th><th data-sort="n">Spółka</th><th data-sort="wd">Werdykt</th><th data-sort="pk" class="n" title="Liczba spełnionych warunków metody — od najlepszej do najgorszej">Warunki</th>
+      <th></th><th data-sort="n">Spółka</th><th data-sort="wd">Werdykt</th><th data-sort="pk" class="n th-pk" title="Od najlepszej do najgorszej">Warunki</th>
       <th data-sort="rev" class="n">Przychody / akcję 5Y</th><th data-sort="ebit" class="n">EBIT / akcję 5Y</th>
       <th data-sort="wyp" class="n" id="th-wyp">Lata z dywidendą</th><th data-sort="mc" class="n">Kapitalizacja</th>
       <th data-sort="h">Historia</th><th data-sort="cz" class="n">C/Z</th><th data-sort="et">Wycena</th><th data-sort="sp" class="n" title="Sygnały sprzedaży">Sprzedaż</th><th data-sort="r6" class="n" title="Zmiana kursu w ostatnich 26 tygodniach — kliknij, by sortować od największego wzrostu">Kurs 6 m</th>

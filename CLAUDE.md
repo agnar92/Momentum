@@ -11,6 +11,7 @@
 - Karta: `m` (metryki; pola, których nic nie czyta, są w `ocena.M_NIEUZYWANE` i nie trafiają do plików), `hist {q, y, fin, ltm}`, `ceny`, `metoda`.
 - Frontend: zwykły HTML/CSS/JS bez builda. Klucze localStorage zaczynają się od `fundamenta_`; ustawienia urządzenia dopisać do `KOPIA.USTAWIENIA`, nowe klucze danych — reguła scalania w `KOPIA.polacz`, klucze tylko-AI do `KLUCZE_AI`.
 - Tagi skryptów i stylów zostawić jako zwykłe `src="js/x.js"` (deploy dopisuje `?v=<commit>` przez sed).
+- USA (grudzień 2026): werdykt = ocena jakości z literatury (`metoda.jakosc` = `SILNIK.jakosc`, 10 kontroli: rentowność, wzrost, bezpieczeństwo, emisja akcji; spełnia ≥ 80 + wzrost + regularność) — bez kursu i bez wypłat. GPW zostaje przy metodzie z książki, nie zmieniać.
 - Odpowiedzi AI wklejane jako JSON w przeglądarce; AI odpowiada na pytania, nie dostarcza liczb do werdyktu. Werdykt, punkty i kolejność zależą tylko od metody z książki.
 
 ## Nie przywracać bez pytania
