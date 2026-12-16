@@ -35,6 +35,38 @@
     ];
     const PYT_DECYZJE = PYT_AI.concat(PYT_WLASNE);           // wszystko, co rozstrzygasz w kroku 5 — liczy się do oceny miękkiej
     const RECZNE = new Set(["model", "czynniki"].concat(PYT_RYNEK.map(([k]) => k)));          // zawsze do przeczytania i akceptacji przez użytkownika
+    // USA (grudzień 2026, ocena jakości): liczby z raportów sprawdza ocena jakości (6 filarów), AI odpowiada na to, czego w nich nie ma — czy jakość ma tezę
+    // („firma wygląda na papierze dobrze, ale jak nie ma tezy, to nie ma po co jej trzymać … FOMO, HOT sektor”). Źródła przewagi: Morningstar (5 źródeł moat).
+    const PYT_USA = [
+        ["teza", "Teza: za 5 lat zarabia wyraźnie więcej", "Dlaczego za 5 lat ta spółka będzie zarabiać wyraźnie więcej niż dziś (3 zdania: silnik wzrostu, dlaczego ona, a nie konkurenci, co musi się udać)? tak = teza konkretna, mierzalna i poparta faktami; nie = wzrost opiera się na modzie, jednym kontrakcie lub nadziei."],
+        ["fosa", "Trwała przewaga konkurencyjna", "Które źródła przewagi ma spółka (Morningstar): wartości niematerialne (marka, patenty, licencje), koszty zmiany dostawcy, efekt sieci, przewaga kosztowa, efektywna skala? Każde z dowodem. tak = co najmniej jedno silne i trwałe (10+ lat)."],
+        ["konkurencja", "Wygrywa z konkurencją", "Czy spółka wygrywa z 2–3 głównymi rywalami (udział w rynku i jego trend, technologia, kluczowi klienci i partnerzy)? Kto jest z przodu i dlaczego (np. AMD kontra Intel). tak = zyskuje udziały z konkretnego powodu."],
+        ["produkt", "Mocny produkt, który klienci wybierają", "Czy produkt wygrywa u klientów: retencja, wskaźniki klientów (NPS, odnowienia, przychód na klienta), podwyżki cen bez odpływu klientów, nowości w ofercie? tak = twarde wskaźniki z ostatnich 2 lat."],
+        ["rynek", "Rosnący rynek", "Czy rynek spółki rośnie i ma długoterminowe prognozy wzrostu? Podaj tempo, wielkość i źródło."],
+        ["pole", "Daleki sufit wzrostu", "Jaki jest udział spółki w jej rynku i ile pola zostało (nowi klienci, produkty, kraje)? tak = może rosnąć ≥ 10 % rocznie jeszcze 5+ lat bez dominacji rynku."],
+        ["powtarzalne", "Przychody powtarzalne lub kontraktowe", "Jaka część przychodów się powtarza (abonamenty, umowy wieloletnie, serwis, materiały zużywalne, portfel zamówień / RPO)? tak = istotna i rosnąca część."],
+        ["zarzad", "Zarząd: dowozi i dobrze alokuje kapitał", "Czy zarząd dowozi zapowiedzi, rozsądnie wydaje gotówkę (inwestycje z wysokim zwrotem, skup tanio, przejęcia, które się zwróciły) i ma udział w akcjach? tak = historia dowożenia i dobrej alokacji."],
+        ["niecykliczna", "Wyniki nie zależą głównie od cyklu", "Czy wzrost jest organiczny i nie zależy głównie od cyklu koniunkturalnego lub chwilowo dobrych warunków? tak = niecykliczna."],
+        ["fomo", "Kurs ma pokrycie w wynikach (nie FOMO)", "Co z ostatniego wzrostu kursu tłumaczą wyniki i prognozy, a co narracja, moda sektorowa lub FOMO (np. „wszystko z AI”)? tak = wycena wynika z wyników i realnych perspektyw; nie = kurs niesie moda."],
+        ["zlamanie", "Wiem, co złamie tezę", "Jakie konkretne, mierzalne zdarzenia złamałyby tezę (np. spadek retencji poniżej X, utrata udziału, marża brutto poniżej Y) i kiedy je sprawdzić? tak = da się wskazać 2–4 mierniki z progami."],
+        ["model", "Rozumiem, na czym spółka zarabia", "Na czym spółka zarabia, kto jest klientem, które segmenty dają większość przychodów i zysku? tak = model da się prosto opisać w 2–3 zdaniach."],
+        ["czynniki", "Wiem, od czego zależą przyszłe wyniki", "Od jakich mierzalnych wskaźników zależą przyszłe wyniki (np. liczba klientów, przychód na klienta, wolumen)? tak = da się je wskazać."],
+    ];
+    const PYT_GPW = PYT_AI.slice(), DECYZJE_GPW = PYT_DECYZJE.slice(), RECZNE_GPW = [...RECZNE];
+    const RECZNE_USA = ["teza", "konkurencja", "produkt", "fomo", "zlamanie", "model", "czynniki"];
+    const PYT_WSZYSTKIE = PYT_GPW.concat(PYT_USA.filter(([k]) => !PYT_GPW.some(([g]) => g === k)));
+    let RYNEK_PYT = "GPW";
+    /** Zestaw pytań analizy miękkiej dla rynku: USA = teza i jakość biznesu, GPW = pytania z książki (bez zmian). Tablice zmieniane w miejscu,
+        żeby AI.PYT_AI / AI.PYT_DECYZJE wszędzie wskazywały aktywny zestaw. */
+    function ustawRynek(rynek) {
+        const r = String(rynek || "").toUpperCase() === "USA" ? "USA" : "GPW";
+        if (r === RYNEK_PYT) return r;
+        RYNEK_PYT = r;
+        PYT_AI.splice(0, PYT_AI.length, ...(r === "USA" ? PYT_USA : PYT_GPW));
+        PYT_DECYZJE.splice(0, PYT_DECYZJE.length, ...(r === "USA" ? PYT_USA : DECYZJE_GPW));
+        RECZNE.clear(); (r === "USA" ? RECZNE_USA : RECZNE_GPW).forEach((k) => RECZNE.add(k));
+        return r;
+    }
     const RYZ_AI = [
         ["konkurent", "Wejście na rynek silnego, zagranicznego konkurenta"],
         ["regulacje", "Odgórne zmiany regulacyjne"],
@@ -242,7 +274,7 @@
         const tab = (x) => Array.isArray(x) ? x : [];
         const txt = (x) => x == null ? "" : String(x);
         const oceny = {};
-        PYT_AI.forEach(([k]) => {
+        PYT_WSZYSTKIE.forEach(([k]) => {
             const o = (d.oceny || {})[k];
             if (o == null) return;
             const obj = typeof o === "object" ? o : { ocena: o };
@@ -290,7 +322,16 @@
             potencjal: (() => { const v = liczbaT(kv.potencjal); return v != null && v >= 1 && v <= 5 ? v : null; })(), miejsce: liczbaT(kv.miejsce),
             terminy: tab(kv.kiedy_sprawdzic).map((x) => x && typeof x === "object" ? { data: txt(x.data), zdarzenie: txt(x.zdarzenie), patrz: txt(x.na_co_patrzec), szacunek: /^sza|^est|^~/.test(bezOgonkow(x.data_pewna)), binarne: ocena(x.binarne) === "tak" } : { data: "", zdarzenie: txt(x), patrz: "", szacunek: false, binarne: false })
                 .filter((x) => x.zdarzenie).sort((a, b) => (a.data || "9").localeCompare(b.data || "9")) }] : [];
-        return { sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
+        // USA: teza, źródła przewagi, produkt, co złamie tezę
+        const tz = d.teza && typeof d.teza === "object" ? d.teza : null;
+        const teza = tz && txt(tz.w_3_zdaniach).trim() ? { tekst: txt(tz.w_3_zdaniach), silnik: txt(tz.silnik_wzrostu), musi: tab(tz.co_musi_sie_udac).map(txt).filter(Boolean) } : null;
+        const przewaga = tab(d.przewaga_zrodla).filter((x) => x && typeof x === "object" && txt(x.zrodlo).trim() && !/^brak/.test(bezOgonkow(x.sila)))
+            .map((x) => ({ zrodlo: txt(x.zrodlo), sila: bezOgonkow(x.sila).startsWith("szer") ? "szeroka" : "wąska", dowod: txt(x.dowod), trend: txt(x.trend) }));
+        const pr_ = d.produkt && typeof d.produkt === "object" ? d.produkt : null;
+        const produkt = pr_ && (ocena(pr_.wygrywa) || tab(pr_.dowody).length) ? { ocena: ocena(pr_.wygrywa), dowody: tab(pr_.dowody).map(txt).filter(Boolean), nowosci: tab(pr_.nowosci).map(txt).filter(Boolean) } : null;
+        const zlamanie = tab(d.zlamanie_tezy).filter((x) => x && typeof x === "object" && txt(x.zdarzenie).trim())
+            .map((x) => ({ zdarzenie: txt(x.zdarzenie), miernik: txt(x.miernik), prog: txt(x.prog), kiedy: txt(x.kiedy_sprawdzic) }));
+        return { teza, przewaga, produkt, zlamanie, sentyment: sentyment(d.sentyment), oceny, ryzyka, model: txt(d.model_biznesowy), czynniki: tab(d.czynniki).map(txt).filter(Boolean), segmenty, swot,
             kpi: tab(d.kpi).map(txt).filter(Boolean), obietnice, dowozi, flagi, alt, fakty, wzrost, prognoza, kurs, podsumowanie: podsumowanieZ(d.podsumowanie), uwagi: typeof d.uwagi === "string" && !/^wszystko, co chcesz/.test(d.uwagi) ? d.uwagi.trim() : "" };
     }
     /** Fakty spoza raportów: zostawia tylko pola z treścią (null, 0 z szablonu, „…” i puste listy wypadają). Kolejność i nazwy: FAKTY. */
@@ -457,7 +498,21 @@ Moje twarde dane (notowania tygodniowe i sprawozdania, stan na ostatnie notowani
         // analiza miękka już aktualna → tylko pytanie „co widzi rynek” (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana”)
         if (tylkoKurs) return rz ? { zasady: kursZasady + "\n\n" + sentZasady, pola: "  " + kursPola + ",\n  " + sentPola, tylkoKurs: true } : null;
         const o = `{"ocena": "tak | częściowo | nie | nie wiem", "uzasadnienie": "1–2 zdania z konkretnymi liczbami i datami", "pewnosc": "wysoka | średnia | niska", "zrodla": ["…"]}`;
-        const zasady = `### 1. Pytania do oceny (pole "oceny", klucze jak niżej)
+        const usa = RYNEK_PYT === "USA";
+        // USA: liczby (rentowność, marże, wzrost, bilans, alokacja) ocenia aplikacja — AI odpowiada, czy ta jakość ma tezę i wygrywa z konkurencją
+        const pytUsa = `### 1. Pytania do oceny (pole "oceny", klucze jak niżej)
+Liczby ze sprawozdań (ROIC, marże, wzrost na akcję, bilans, emisje) ocenia moja aplikacja. Od Ciebie potrzebuję tego, czego w liczbach nie ma: czy spółka ma tezę na 3–5 lat i produkt, który wygrywa z konkurencją, czy kurs niesie tylko moda (FOMO, gorący sektor).
+${PYT_USA.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
+
+Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić, że znana spółka jest dobra:
+- "ocena": JEDNO słowo — tak, częściowo, nie albo nie wiem;
+- "tak" tylko z konkretnym dowodem (liczba, data, źródło); znana marka, duża kapitalizacja czy popularność wśród inwestorów to nie dowód;
+- "uzasadnienie": 1–2 zdania — najpierw fakt z liczbą i datą, potem „Przeciw: …” z najmocniejszym kontrargumentem;
+- typowa dobra spółka ma 6–8 odpowiedzi "tak" z 13; jeśli wychodzi Ci 12–13, sprawdź każdą jeszcze raz;
+- fosa: wypisz źródła w polu "przewaga_zrodla" (każde z dowodem i trendem); „szeroka” tylko gdy przewaga przetrwa 10+ lat;
+- teza i zlamanie: rozwiń w polach "teza" i "zlamanie_tezy" — mierniki z progami, które sprawdzę w kolejnych raportach;
+- niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna;`;
+        const pyt1 = usa ? pytUsa : `### 1. Pytania do oceny (pole "oceny", klucze jak niżej)
 Pierwsze 10 pochodzi z książki:
 ${PYT_KSIAZKA.map(([k, , q]) => `- ${k}: ${q}`).join("\n")}
 
@@ -470,7 +525,8 @@ Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić,
 - "uzasadnienie": 1–2 zdania — najpierw fakt z liczbą i datą, potem „Przeciw: …” z najmocniejszym kontrargumentem;
 - typowa dobra spółka ma 5–7 odpowiedzi "tak" na pierwsze 10 pytań; jeśli wychodzi Ci 9–10, sprawdź każdą odpowiedź jeszcze raz; w czterech uzupełniających "tak" tylko z potwierdzonym faktem i datą (plotka, opinia forum czy sam wzrost kursu to nie dowód);
 - niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna (półprzewodniki, surowce, chemia, motoryzacja, reklama, budownictwo, banki) — wtedy "nie" albo "częściowo";
-- pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;
+- pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;`;
+        const zasady = `${pyt1}
 - "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
 
 ### 2. Ryzyka (pole "ryzyka", klucze jak niżej)
@@ -522,7 +578,11 @@ ${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   "ryzyka": {
 ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwałe", "uzasadnienie": "…", "pewnosc": "wysoka | średnia | niska"}`).join(",\n")}
   },
-  "model_biznesowy": "2–3 zdania: na czym zarabia, kto jest klientem",
+${usa ? `  "teza": {"w_3_zdaniach": "dlaczego za 5 lat zarabia wyraźnie więcej", "silnik_wzrostu": "co konkretnie napędza wzrost", "co_musi_sie_udac": ["…"]},
+  "przewaga_zrodla": [{"zrodlo": "wartości niematerialne | koszty zmiany | efekt sieci | przewaga kosztowa | efektywna skala", "sila": "szeroka | wąska | brak", "dowod": "fakt z liczbą i datą", "trend": "rośnie | stabilna | słabnie"}],
+  "produkt": {"wygrywa": "tak | częściowo | nie | nie wiem", "dowody": ["retencja, NPS, odnowienia, podwyżki cen — z liczbą i datą"], "nowosci": ["nowe produkty z ostatnich 2 lat i ich wynik"]},
+  "zlamanie_tezy": [{"zdarzenie": "co złamie tezę", "miernik": "co mierzyć", "prog": "próg, np. retencja < 110 %", "kiedy_sprawdzic": "raport / RRRR-MM"}],
+` : ""}  "model_biznesowy": "2–3 zdania: na czym zarabia, kto jest klientem",
   "czynniki": ["mierzalne wskaźniki, od których zależą wyniki"],
   "segmenty": [{"nazwa": "…", "udzial_proc": 70}],
   "swot": {"mocne": ["…"], "slabe": ["…"], "szanse": ["…"], "zagrozenia": ["…"]},
@@ -574,7 +634,12 @@ ${koniecJSON(ps ? "podsumowanie" : null)}`;
     /** Krótki prompt tylko „co widzi rynek” — gdy analiza miękka spółki jest już aktualna (zakładka Analiza, top wzrostów kursu). */
     /** Prompt dla całej listy top 10 po 6 miesiącach naraz (etap 3 planu satelity): model porównuje spółki między sobą.
         `spolki` = [{t, n, opis, rz}] (rz = AI.rozjazd(metoda, true) z twardymi danymi ruchu), `rynek` = "USA" | "GPW", `dzis` = RRRR-MM-DD. */
+    /** Prompt dla rynku `rynek` — pytania analizy miękkiej tego rynku, potem przywraca poprzedni zestaw. */
     function promptLista(spolki, rynek, dzis) {
+        const pop = RYNEK_PYT; ustawRynek(rynek);
+        try { return promptLista_(spolki, rynek, dzis); } finally { ustawRynek(pop); }
+    }
+    function promptLista_(spolki, rynek, dzis) {
         const c = czescMiekka({ r6: 0, r1: null, r3: null, werdykt: "odrzuc", slabe: [] }, true);
         const pola = c.pola.replace(/^ {2}/, "").replace(/\n {2}/g, "\n      ");
         const lista = spolki.map((x, i) => `${i + 1}. ${x.t} — ${x.opis}${x.rz ? `
@@ -924,6 +989,9 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             Object.values(n.oceny).forEach((o) => { o.glosy = [{ model: m, ocena: o.ocena, pewnosc: o.pewnosc, uzasadnienie: o.uzasadnienie }]; o.zgoda = 1; });
             n.kurs.forEach((x) => { x.model = m; });
             n.flagi.forEach((x) => { x.model = m; });
+            const zM = (x) => Object.assign({ model: m }, x);
+            n.teza = n.teza ? [zM(n.teza)] : []; n.produkt = n.produkt ? [zM(n.produkt)] : [];
+            n.przewaga = (n.przewaga || []).map(zM); n.zlamanie = (n.zlamanie || []).map(zM);
             return Object.assign(n, { modele: [m], podsumowanie: n.podsumowanie ? [Object.assign({ model: m, data: lista[0].data || "" }, n.podsumowanie)] : [], fakty: n.fakty ? [{ model: m, f: n.fakty }] : [], sentyment: n.sentyment ? [Object.assign({ model: m, data: lista[0].data || "" }, n.sentyment)] : [] });
         }
         const oceny = {}, ryzyka = {};
@@ -947,6 +1015,10 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         const sw = (k) => unikalne(ns.flatMap((n) => n.swot[k])).slice(0, 6);
         const wz = glos(ns.map((n) => ({ ocena: n.wzrost.ocena })), (a, b) => (PUNKT[a] || 0) - (PUNKT[b] || 0));
         return {
+            teza: lista.filter((o) => o.n.teza).map((o) => Object.assign({ model: o.model }, o.n.teza)),     // USA: każdy model osobno
+            przewaga: lista.flatMap((o) => (o.n.przewaga || []).map((x) => Object.assign({ model: o.model }, x))),
+            produkt: lista.filter((o) => o.n.produkt).map((o) => Object.assign({ model: o.model }, o.n.produkt)),
+            zlamanie: lista.flatMap((o) => (o.n.zlamanie || []).map((x) => Object.assign({ model: o.model }, x))),
             oceny, ryzyka, modele: lista.map((o) => o.model),
             kurs: lista.flatMap((o) => o.n.kurs.map((x) => Object.assign({ model: o.model }, x))),
             sentyment: lista.filter((o) => o.n.sentyment).map((o) => Object.assign({ model: o.model, data: o.data || "" }, o.n.sentyment)),     // każdy model osobno — to wyjaśnienie, nie głosowanie
@@ -1239,7 +1311,12 @@ ${koniecJSON()}`;
         i brakujących danych”): dla każdej spółki pełna analiza miękka z książki (te same pytania, ryzyka i prognoza co na karcie) oraz — gdy w naszych
         danych są puste komórki — brakujące liczby z raportów rocznych. `spolki` = [{t, n, s, ind, mc, opis, braki}] (`opis` = nasze twarde dane w jednej
         linii, `braki` = tekst z naszymi liczbami do uzupełnienia albo ""), `definicje` = RAPORT.definicje (tekst), `rynek` = "USA" | "GPW". */
+    /** Prompt dla rynku `rynek` — pytania analizy miękkiej tego rynku, potem przywraca poprzedni zestaw. */
     function promptKrotka(spolki, rynek, dzis, definicje) {
+        const pop = RYNEK_PYT; ustawRynek(rynek);
+        try { return promptKrotka_(spolki, rynek, dzis, definicje); } finally { ustawRynek(pop); }
+    }
+    function promptKrotka_(spolki, rynek, dzis, definicje) {
         const gpw = rynek === "GPW", wal = gpw ? "PLN" : "USD", cz = czescMiekka(null, false, []);
         const mln = (v) => v == null ? "brak" : Math.round(v / 1e6).toLocaleString("pl-PL") + " mln " + wal;
         const lista = (spolki || []).map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.s ? ` (${x.s}${x.ind ? ", " + x.ind : ""})` : ""}; kapitalizacja ${mln(x.mc)}${x.opis ? `\n   Moje twarde dane: ${x.opis}` : ""}${x.braki ? `\n   BRAKUJE LICZB (wypełnij "dane_finansowe"):\n${x.braki}` : "\n   Moje liczby są kompletne — \"dane_finansowe\" wpisz null."}`).join("\n");
@@ -1395,7 +1472,7 @@ ${koniecJSON("dane_finansowe")}`;
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

@@ -368,9 +368,47 @@ def test_spolka_finansowa_bufor_i_stabilny_zysk_zamiast_nd():
 
 def test_werdykt_usa_jakosc_bez_kursu_i_wyplat():
     ok = ["ok", "ok", "ok", "nie"]          # wypłaty „nie” nie blokują w USA
-    assert M.werdykt_usa(ok, ["ok", "ok"], 85) == "spelnia"
-    assert M.werdykt_usa(ok, ["ok", "ok"], 75) == "obserwuj"
-    assert M.werdykt_usa(ok, ["ok", "nie"], 90) == "odrzuc"
-    assert M.werdykt_usa(["nie", "nie", "ok", "ok"], ["ok", "ok"], 90) == "odrzuc"
-    assert M.werdykt_usa(ok, ["ok", "ok"], None) == "odrzuc"
-    assert M.jakosc({"m": {}, "hist": {}}, {"lata": [], "kontrole": []}, None, "GPW") is None
+    assert M.werdykt_usa(ok, 85, []) == "spelnia"
+    assert M.werdykt_usa(ok, 65, []) == "obserwuj"
+    assert M.werdykt_usa(ok, 90, ["emisja"]) == "odrzuc"            # czerwona flaga blokuje
+    assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, []) == "obserwuj"   # za wolny wzrost przychodów
+    assert M.werdykt_usa(["ok", "ok", "nie", "ok"], 90, []) == "odrzuc"     # kapitalizacja
+    assert M.werdykt_usa(ok, None, []) == "odrzuc"
+    assert M.jakosc({"m": {}, "hist": {}}, {"lata": [], "kontrole": []}, None, None, "GPW") is None
+
+
+def test_percentyl_interpolacja_i_remisy():
+    b = [float(i) for i in range(21)]
+    assert M.percentyl(-1, b) == 0 and M.percentyl(25, b) == 100
+    assert M.percentyl(2.5, b) == 12.5
+    assert M.percentyl(0, [0.0] * 5 + [float(i) for i in range(1, 17)]) == 10.0   # remis 5 progów = środek przedziału
+
+
+def test_ocen_jakosc_filary_kierunek_i_status():
+    progi = {"zw": {k: [float(i) for i in range(21)] for k, _, d in M.JAKOSC_WSK["zw"] if d in (1, -1)}}
+    progi["zw"]["_kompozyt"] = [5.0 * i for i in range(21)]
+    wsk = [dict(k=k, f=f, v=None) for k, f, _ in M.JAKOSC_WSK["zw"]]
+    ust = dict(gpa=15.0, roic=15.0, lata_roic=10.0, stab_gm=5.0, wzrost5=10.0, wzrost10=10.0, accruals=5.0, cfo_ni=15.0,
+               dlug_aktywa=5.0, zm_roa=5.0, akcje=5.0, wyplaty="ok")
+    for w in wsk:
+        w["v"] = ust.get(w["k"])
+    o = M.ocen_jakosc(dict(grupa="zw", wsk=wsk, flagi=[]), progi)
+    p = {w["k"]: w["p"] for w in o["wsk"]}
+    assert p["gpa"] == 75 and p["stab_gm"] == 75 and p["wyplaty"] == 100      # „mniej lepiej” odwrócone, status wprost
+    assert o["filary"]["rentownosc"] == 75 and o["filary"]["alokacja"] == 87.5
+    assert o["kompozyt"] is not None and o["wynik"] == o["kompozyt"]
+    assert M.ocen_jakosc(dict(grupa="zw", wsk=wsk[:3], flagi=[]), progi)["wynik"] is None    # za mało filarów
+
+
+def test_progi_jakosci_osobno_dla_finansowych():
+    jk = [dict(grupa="zw", wsk=[dict(k="gpa", f="rentownosc", v=float(i)), dict(k="roic", f="rentownosc", v=float(i))], flagi=[]) for i in range(40)]
+    pr = M.progi_jakosci(jk)
+    assert pr["zw"]["gpa"][0] == 0 and pr["zw"]["gpa"][-1] == 39 and len(pr["zw"]["gpa"]) == 21
+    assert "roe" not in pr["fin"]
+
+
+def test_beneish_neutralny_przy_braku_danych():
+    r = dict(rev=100.0, nal=10.0, assets=200.0, aobr=50.0, ppe=50.0, zob=100.0, gm=None, da=None, sga=None, ni=10.0, ocf=10.0)
+    m = M.beneish(r, dict(r))
+    assert abs(m - (-4.84 + 0.920 + 0.528 + 0.404 + 0.892 + 0.115 - 0.172 - 0.327)) < 1e-12
+    assert M.beneish(r, dict(r, ppe=None)) is None

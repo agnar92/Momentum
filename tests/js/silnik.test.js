@@ -9,6 +9,8 @@ const S = require("../../docs/js/silnik.js");
 
 const DANE = path.join(__dirname, "../../docs/data");
 const IX = fs.existsSync(path.join(DANE, "indeksy.json")) ? JSON.parse(fs.readFileSync(path.join(DANE, "indeksy.json"), "utf8")) : {};
+// progi percentyli oceny jakości USA (metoda.przelicz) — te same, które przeglądarka wczytuje z data/jakosc_progi.json
+if (fs.existsSync(path.join(DANE, "jakosc_progi.json"))) S.ustawProgiJakosci(JSON.parse(fs.readFileSync(path.join(DANE, "jakosc_progi.json"), "utf8")));
 
 // Python zapisuje liczby zaokrąglone do 6 miejsc (metoda._czysc), NaN / ∞ jako null
 function rozne(a, b, sc) {

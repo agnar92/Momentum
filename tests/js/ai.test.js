@@ -549,3 +549,25 @@ test("prompt zbiorczy krótkiej listy: pytania miękkie dla każdej spółki, br
     assert.equal(AI.dane(wpis).oceny.rynek.ocena, "tak");
     assert.ok(JSON.parse(w.spolki[0].dane).dane_finansowe.lata[0].ebit === 50);
 });
+
+test("USA: pytania o tezę i jakość biznesu, GPW bez zmian", () => {
+    const gpw = AI.PYT_AI.map(([k]) => k);
+    AI.ustawRynek("USA");
+    try {
+        const k = AI.PYT_AI.map(([x]) => x);
+        for (const x of ["teza", "fosa", "konkurencja", "produkt", "fomo", "zlamanie"]) assert.ok(k.includes(x), x);
+        assert.ok(!k.includes("monopol") && !k.includes("skok"));
+        assert.deepEqual(AI.PYT_DECYZJE.map(([x]) => x), k);          // bez ROIC / ROE — liczy je ocena jakości
+        const p = AI.prompt("MSFT (Microsoft)", null, [], null, "2026-12-16");
+        for (const x of k.concat(["przewaga_zrodla", "zlamanie_tezy"])) assert.ok(p.includes(`"${x}"`), x);
+        const n = AI.normalizuj({ oceny: { teza: { ocena: "tak" }, fomo: "nie" }, teza: { w_3_zdaniach: "Chmura rośnie.", co_musi_sie_udac: ["Azure"] },
+            przewaga_zrodla: [{ zrodlo: "koszty zmiany", sila: "szeroka", dowod: "x" }, { zrodlo: "marka", sila: "brak" }],
+            produkt: { wygrywa: "tak", dowody: ["retencja 120 %"] }, zlamanie_tezy: [{ zdarzenie: "spadek Azure", prog: "< 20 %" }] });
+        assert.equal(n.oceny.teza.ocena, "tak"); assert.equal(n.oceny.fomo.ocena, "nie");
+        assert.equal(n.teza.tekst, "Chmura rośnie."); assert.equal(n.przewaga.length, 1); assert.equal(n.przewaga[0].sila, "szeroka");
+        const a = AI.agreguj([{ n, model: "A" }]);
+        assert.equal(a.teza[0].model, "A"); assert.equal(a.zlamanie[0].prog, "< 20 %"); assert.equal(a.produkt[0].ocena, "tak");
+    } finally { AI.ustawRynek("GPW"); }
+    assert.deepEqual(AI.PYT_AI.map(([k]) => k), gpw);
+    assert.ok(!AI.prompt("X", null, [], null).includes("przewaga_zrodla"));
+});

@@ -1,5 +1,7 @@
 # Plan: USA = ocena jakości spółki (twarda) + teza (miękka, AI)
 
+**Stan: wdrożone (grudzień 2026)** — wariant łagodniejszy: wzrost przychodów na akcję ≥ 10 %/rok.
+
 Cel użytkownika: spółki jakościowe z mocnym motywem do dalszego wzrostu; zwrot najwcześniej po roku, podwojenie w 3–5 lat.
 Kurs i momentum to tylko dodatek. GPW zostaje przy metodzie z książki — **bez zmian**.
 
