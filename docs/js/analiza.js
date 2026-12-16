@@ -89,7 +89,7 @@
         const st = O.skaner_ok === 4 ? "ok" : O.skaner_ok === 3 ? "czesc" : "nie";
         const sk0 = (O.skaner[0] || {}).v, sk1 = (O.skaner[1] || {}).v;
         return krokZ({ wynik: `${O.skaner_ok} z 4 · przychody na akcję ${pct(sk0)} · EBIT na akcję ${pct(sk1)} rocznie (5 lat)` })(1, "k1", "Skaner — cztery warunki wstępne", st,
-            `<b>Zasada:</b> przychody i zysk operacyjny (EBIT) na akcję rosną średnio co najmniej ${pct(p.przychody, 0, false)} rocznie przez 5 lat (procent składany), spółka ma ustabilizowaną pozycję (kapitalizacja) i regularnie wypłaca ${RYNEK === "USA" ? "dywidendę lub skupuje akcje (skup liczy się, gdy liczba akcji naprawdę maleje, a nie tylko równoważy emisje)" : "dywidendę"} — dowód dyscypliny finansowej i realnej gotówki.`,
+            `<b>Zasada:</b> przychody i EBIT na akcję rosną ≥ ${pct(p.przychody, 0, false)} rocznie przez 5 lat, spółka ma kapitalizację ${RYNEK === "USA" ? "i wypłaca dywidendę lub realnie skupuje akcje" : "i wypłaca dywidendę"}.`,
             rows + uzupHTML() + `<p class="mut male" style="margin-top:10px">Spełnione: <b>${O.skaner_ok} z 4</b>.</p>` + przyp("Skaner to tylko punkt zaczepienia", "Lista zmienia się w czasie i może zawierać spółki z chwilowo dobrymi warunkami (np. banki przy wysokich stopach)."));
     }
 
@@ -112,7 +112,7 @@
         }).join("")}</tbody></table></div></details>`;
         const m0 = dz.v && dz.v[0], m1 = dz.v && dz.v[1];
         return krokZ({ wynik: `przychody w górę ${wz(rr)} · EBIT ${wz(re)}${ok(m0) && ok(m1) ? ` · marża operacyjna ${pct(m0, 1, false)} → ${pct(m1, 1, false)}` : ""}` })(2, "k2", "Historia wyników — przychody i zysk operacyjny", zbiorczy([rr.s, re.s, dz.s]),
-            `<b>Zasada:</b> przychody rosną rok po roku, a zysk z podstawowej działalności (EBIT) razem z nimi — jeśli koszty rosną szybciej niż sprzedaż, to słabo. Najlepiej, gdy EBIT rośnie szybciej niż przychody i marża operacyjna się zwiększa (dźwignia operacyjna). Na tym etapie patrzymy na <b>trend</b>, nie na cenę.`,
+            `<b>Zasada:</b> przychody i EBIT rosną rok po roku, najlepiej EBIT szybciej (dźwignia operacyjna). Liczy się trend, nie cena.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody ze sprzedaży</h3><p class="mut">lata obrotowe${nieGrudzien ? " (rok obrotowy kończy się " + esc(L[L.length - 1].rok.slice(8, 10) + "." + L[L.length - 1].rok.slice(5, 7)) + ")" : ""}</p>${wykR}</div>
              <div class="wyk-box"><h3>Zysk operacyjny (EBIT)</h3><p class="mut">strata operacyjna na czerwono</p>${wykE}</div></div>
              ${check(rr, wz(rr), `rok do roku w ostatnich 5 latach · 5 z 5 = idealnie, 4 z 5 = regularnie`)}${mikroHTML(rr)}
@@ -145,7 +145,7 @@
             [C.pokrycie_odsetek, (c) => ok(c.v) ? (c.v >= 50 ? "brak odsetek" : num(c.v, 1) + "×") : "–", "ile razy zysk operacyjny pokrywa odsetki; poniżej 3× spółka jest wrażliwa na gorszy rok lub wyższe stopy"],
             [C.dlug_netto_ebit, (c) => ok(c.v) ? (c.v === 0 ? "gotówka netto" : num(c.v, 1) + " lat") : "–", "po ilu latach zysku operacyjnego spłaciłaby dług po odjęciu gotówki (próg 3 lata, powyżej 5 ryzykowne)"],
             [C.dlug_krotki, p1, "jaka część długu wymaga spłaty lub refinansowania w ciągu roku; wysoki udział to ryzyko przy droższym kredycie"],
-            [C.ohlson, (c) => ok(c.v) ? (c.v < 0.001 ? "< 0,1 %" : pct(c.v, 1, false)) : "–", "prawdopodobieństwo bankructwa wg modelu Ohlsona (9 składników: rozmiar, zadłużenie, płynność, zyski, przepływy); blisko zera = bezpiecznie, około 50 % = poważny alarm. Tylko informacja — nie daje punktu (CFO zamiast „funduszy z działalności”)"],
+            [C.ohlson, (c) => ok(c.v) ? (c.v < 0.001 ? "< 0,1 %" : pct(c.v, 1, false)) : "–", "prawdopodobieństwo bankructwa wg Ohlsona; blisko zera = bezpiecznie, ~50 % = alarm. Bez punktu"],
         ]);
     }
     // marże z lat (użytkownik, grudzień 2026: „wykres marż, czy rosną, czy nie spadają … rosnące przychody i marże + mały dług = dobra spółka”):
@@ -171,7 +171,7 @@
             return `<li><b>${esc(x.n)}</b>: ${pct(z[0], 1, false)} → ${pct(z[1], 1, false)} (${pp >= 0 ? "+" : ""}${num(pp, 1)} pkt proc.) — <span class="${klasa}">${znak} w całym okresie</span>${dop}</li>`;
         }).join("");
         return `<h3 style="margin-top:16px">Marże — czy rosną, czy spadają?</h3>
-          <p class="mut male">Rosnące przychody przy rosnącej lub stabilnej marży i małym długu to najlepszy sygnał wzrostu: firma zarabia więcej na każdej sprzedanej złotówce (przewaga nad konkurencją). Spadająca marża przy rosnących przychodach oznacza, że wzrost jest „kupowany” — sprawdź dlaczego. Sama wizualizacja, bez progów i punktów.</p>
+          <p class="mut male">Rosnące przychody przy stabilnej lub rosnącej marży to najlepszy sygnał. Spadająca marża = wzrost „kupowany”. Tylko wizualizacja.</p>
           <div class="legenda">${S.map((x) => `<span${x.przer ? ' class="przer"' : ""} style="--k:${x.kolor}">${esc(x.n)}</span>`).join("")}</div>
           ${WY.linia({ x: et, xTicks: L.map((_, i) => i), serie: S.map((x) => ({ v: x.v, kolor: x.kolor, nazwa: x.n, przer: x.przer })), fmt: (v) => pct(v, 0, false), wys: 220, tytul: "Marże: EBIT, netto i FCF (% przychodów)" })}
           <ul class="male">${opis}</ul>`;
@@ -238,7 +238,7 @@
             `<tr><td>${esc(r.rok)}</td><td class="n">${kwota(r.zysk, WAL)}</td><td class="n">${kwota(r.cfo, WAL)}</td><td class="n">${kwota(r.capex, WAL)}</td><td class="n ${ok(r.fcf) && r.fcf < 0 ? "minus" : ""}">${kwota(r.fcf, WAL)}</td><td class="n">${kwota(r.kapital, WAL)}</td><td class="n">${kwota(r.zobowiazania, WAL)}</td><td class="n">${x(r.dlug_kapital)}</td><td class="n">${x(r.plynnosc)}</td></tr>`).join("")}</tbody></table></div></details>`;
         const kk = S.kontrole.filter((c) => c.k !== "ohlson"), zle = kk.filter((c) => c.s === "nie");
         return krokZ({ wynik: `${kk.filter((c) => c.s === "ok" || c.s === "nd").length} z ${kk.length} kontroli w normie${zle.length ? ` · na „nie”: ${zle.slice(0, 3).map((c) => esc(c.n.toLowerCase())).join(", ")}${zle.length > 3 ? " …" : ""}` : ""}` })(3, "kfin", "Sprawozdania finansowe — czy liczby potwierdzają historię?", zbiorczy(S.kontrole.map((c) => c.s)),
-            `<b>Zasada:</b> raporty to odbicie przeszłości — mają potwierdzić albo obalić Twój scenariusz, a nie myśleć za Ciebie. Zysk netto mówi, ile <i>teoretycznie</i> zarobiono według reguł księgowych; przepływy operacyjne (CFO) — ile <b>realnych</b> pieniędzy wpłynęło na konto. Z czasem zysk powinien znajdować potwierdzenie w gotówce.`,
+            `<b>Zasada:</b> raporty potwierdzają lub obalają scenariusz. Zysk netto powinien z czasem mieć pokrycie w gotówce (CFO).`,
             `<h3>Rachunek zysków i strat — z czego zostaje zysk</h3>${rzis}
              <div class="dwa" style="margin-top:14px"><div class="wyk-box"><h3>Gotówka vs zysk</h3><p class="mut">CFO rosnące razem z zyskiem = twarde potwierdzenie rozwoju</p>${wykCF}</div>
                <div class="wyk-box"><h3>FCF = CFO − nakłady inwestycyjne (CapEx)</h3><p class="mut">ile gotówki zostaje po inwestycjach; ujemne na czerwono</p>${wykFCF}</div></div>
@@ -255,7 +255,7 @@
              ${c7 ? `<h3 style="margin-top:16px">Zwrot z kapitału</h3>${check(c7, ok(c7.v) ? pct(c7.v, 1, false) : "–", esc(c7.o || "") + " · nasz próg 25% (nie z książki) — punkt w kolumnie „Warunki”, nie filtr krótkiej listy; ROIC i ROE ocenisz sam w kroku 5")}` : ""}
              ${marzeHTML(L, et)}
              ${dalszeKontrole(C)}
-             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Granica 2× dla zadłużenia i 1 dla płynności pochodzą z książki; 1× jako „bezpiecznie” i progi CFO ÷ zysk (1 i 0,8) są nasze. Dalsze kontrole (zysk i FCF z 5 lat, marże, należności, SBC, przejęcia, pokrycie odsetek, dług netto ÷ EBIT, dług krótkoterminowy) mają <b>nasze progi</b> i każda daje punkt w „Warunki” (✓ 1, ◐ ½); „brak danych” = 0; „nie dotyczy” (np. zadłużenie banku) nie daje punktu i nie liczy się do maksimum — wynik jest przeskalowany do 28, żeby spółki finansowe nie dostawały punktów za darmo.")}
+             ${przyp("Skąd progi i czy to zmienia werdykt", "Te wskaźniki nie zmieniają werdyktu metody — <b>żaden wskaźnik finansowy nie myśli za inwestora</b>. Progi 2× dla długu i 1 dla płynności są z książki, pozostałe nasze. Każda kontrola daje punkt (✓ 1, ◐ ½); „nie dotyczy” nie liczy się do maksimum (wynik skalowany do 28).")}
              ${tab}`);
     }
 
@@ -345,7 +345,7 @@
             + check(czesc(k.spadek, "Brak nienormalnego spadku na tle rynku"), `${pct(k.od_szczytu, 0)} <small class="mut">próg ${prog}</small>`, opisSpadku)
             + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", k.z_ai ? "ADR / ATR z ostatnich 20 sesji wyższy niż 1,5× typowy z 5 lat = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)" : "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
         return krokZ({ wynik: `kurs ${pct(k.r3, 0)} w 3 lata · ${pct(k.r5, 0)} w 5 lat · ${pct(k.od_szczytu, 0)} od szczytu 52 tyg.` })(4, "k3", "Długoterminowy trend kursu", tr.s,
-            `<b>Zasada:</b> spokojny, regularny wzrost kursu przez 3–5 lat zwiększa szansę, że spółka ma dobry produkt i skuteczny zarząd. Lepiej wybierać biznesy w stabilnych trendach wzrostowych niż po kilkudziesięcioprocentowych spadkach. Spadek razem z całym rynkiem (bessa) to raczej okazja; jeśli rynek rośnie lub stoi, a spółka od wielu miesięcy spada — szczególna ostrożność (s. 222–223).`,
+            `<b>Zasada:</b> lepszy stabilny wzrost kursu przez 3–5 lat niż spółka po głębokich spadkach. Spadek z całym rynkiem to raczej okazja, spadek przy rosnącym rynku — ostrożność (s. 222–223).`,
             `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
              ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
              <div class="liczby">${fakty}</div>
@@ -536,7 +536,7 @@
         const auto = `<div class="pytania" style="margin-top:12px"><div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych (krok 2): ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>
             ${K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`;
         return krokZ({ wynik: stanAI.s === "ok" ? (stanAI.czeka ? `${stanAI.czeka} pytań czeka na Twoją decyzję` : "pytania rozstrzygnięte") : stanAI.s === "stara" ? "analiza do odświeżenia (nowy kwartał)" : "brak analizy — zbierz dane z AI na górze karty", otwarty: stanAI.s !== "ok" || !!stanAI.czeka })(5, "k4", "Biznes i przyszłość — analiza miękka", null,
-            `<b>Zasada:</b> kupujemy przyszłość. Szukamy konkretnych <b>właściwości</b>: powtarzalnych przychodów, przewagi konkurencyjnej, dużego pola do rozwoju i dźwigni operacyjnej. Tego nie ma w sprawozdaniach — sprawdzamy w prezentacjach wynikowych, raportach, rekomendacjach i wywiadach. Zrozumienie biznesu to praca na kilka kwartałów.`,
+            `<b>Zasada:</b> kupujemy przyszłość: powtarzalne przychody, przewaga, pole do rozwoju. Tego nie ma w sprawozdaniach.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span><span id="ai-reset-box">${resetHTML()}</span></p>
              ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
              <p class="male">Prompt i wklejanie odpowiedzi AI: <a href="#zbierz">na górze karty, w „Najpierw zbierz dane z AI” ↑</a></p>
@@ -560,7 +560,7 @@
         const st = stany.includes("trwale") ? "nie" : stany.includes("przejsciowe") ? "czesc" : stany.length ? "ok" : null;
         const nT = stany.filter((x) => x === "trwale").length, nP = stany.filter((x) => x === "przejsciowe").length, nO = RYZYKA.length - stany.filter(Boolean).length;
         return krokZ({ wynik: [nT ? `⚠ trwałe: ${nT}` : "", nP ? `⏳ przejściowe: ${nP}` : "", nO ? `nie ocenione: ${nO}` : "", !nT && !nP && !nO ? "żadne ryzyko nie dotyczy" : ""].filter(Boolean).join(" · ") })(6, "k5", "Ryzyka — przejściowe czy trwałe?", st,
-            `<b>Zasada:</b> niepokój powinny budzić tylko informacje, które mają <b>realny</b> potencjał do <b>trwałego</b> obniżenia przychodów, zysków lub tempa rozwoju. Wszystko inne to typowe przeszkody, które napotyka każdy biznes. Zrozumienie spółki pozwala odróżnić spadek kursu z gorszego sentymentu od trwałego problemu.`,
+            `<b>Zasada:</b> niepokoi tylko to, co realnie i trwale obniża przychody, zyski lub tempo rozwoju.`,
             RYZYKA.map(([k, t, o]) => `<div class="check"><span class="ik ${my.r[k] === "trwale" ? "zly" : my.r[k] === "przejsciowe" ? "uwaga" : my.r[k] ? "dobry" : "brak"}" aria-hidden="true">${my.r[k] === "trwale" ? "!" : my.r[k] === "przejsciowe" ? "◐" : my.r[k] ? "✓" : "?"}</span>
               <div class="opis">${esc(t)}${o ? `<small>${esc(o)}</small>` : ""}${(my.rd || {})[k] === "auto" ? '<small class="mut">przyjęte automatycznie z analizy AI (pewność wysoka)</small>' : ""}</div>
               <div><select data-ryzyko="${k}" aria-label="${esc(t)}"><option value="">nie oceniono</option><option value="nie"${my.r[k] === "nie" ? " selected" : ""}>nie dotyczy</option><option value="przejsciowe"${my.r[k] === "przejsciowe" ? " selected" : ""}>wpływ przejściowy</option><option value="trwale"${my.r[k] === "trwale" ? " selected" : ""}>wpływ trwały</option></select></div></div>`).join(""));
@@ -593,12 +593,12 @@
           <p class="mut">dziś <b>${num(p.teraz, 1)}</b> · mediana z 3 lat <b>${num(p.mediana3, 1)}</b> · <b class="${kl}">${p.odMediany >= 0 ? "+" : ""}${num(p.odMediany * 100, 0)}%</b> ${p.odMediany >= 0 ? "powyżej" : "poniżej"} mediany</p>
           ${oc ? `<p class="${oc.kl}"><b>${oc.k === "tanio" ? "✓" : oc.k === "drogo" ? "⚠" : "≈"} ${esc(oc.t)}</b></p>` : ""}
           ${wykPS}
-          <p class="male mut">Cena × liczba akcji ÷ przychody z 4 ostatnich kwartałów (dostępnych po 45 dniach od końca kwartału), z notowań tygodniowych z 5 lat. Ocena: poniżej mediany o ≥ 10 % = raczej dobry moment, powyżej o ≥ 10 % = raczej drogo (próg nasz); jedna miara wyceny, nie punkty i nie werdykt.</p></div>`;
+          <p class="male mut">P/S = cena × akcje ÷ przychody z 4 kwartałów, mediana z 3 lat. Poniżej mediany o ≥ 10 % = raczej dobry moment, powyżej = raczej drogo. Bez punktów.</p></div>`;
     }
     function krok6() {
         const w = O.wycena || {};
         return krokZ({ wynik: wynikWyceny(), idWyniku: "k6-wynik", otwarty: O.sprzedaz.some((c) => c.k === "przewartosciowanie" && c.s === "nie") })(7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
-            `<b>Zasada:</b> wskaźniki same w sobie niewiele mówią — dopiero odniesienie do dynamiki przyszłego rozwoju nadaje im sens. Dzielimy kapitalizację przez <b>prognozowany</b> zysk netto (najlepiej rok do przodu). Jeżeli spółka ma szansę utrzymywać wzrost zysku wyższy niż C/Z — wycena jest atrakcyjna. Przy C/Z 20: wzrost 10% = drogo, 20% = odpowiednio, 30% = bardzo tanio.`,
+            `<b>Zasada:</b> C/Z = kapitalizacja ÷ prognozowany zysk. Wzrost zysku wyższy niż C/Z = wycena atrakcyjna (C/Z 20: wzrost 10% drogo, 20% odpowiednio, 30% bardzo tanio).`,
             `<div class="wyc-wej">
                <label>Prognozowany zysk netto (rok do przodu), mln ${WAL === "USD" ? "USD" : "zł"}<input id="w-zysk" type="number" step="0.1"><span class="zr mut" id="w-zysk-zr">${esc(w.zysk_zrodlo || "brak danych — wpisz prognozę")}</span></label>
                <label>Długoterminowy wzrost zysku netto, % rocznie<input id="w-wzrost" type="number" step="0.5"><span class="zr mut" id="w-wzrost-zr">${esc(w.wzrost_zrodlo || "brak danych — wpisz własny szacunek")}</span></label>
@@ -658,7 +658,7 @@
         $("w-zysk-zr").innerHTML = skrotHTML(s.zr || "brak danych — wpisz prognozę");
         $("w-wzrost-zr").innerHTML = skrotHTML(s.gzr || "brak danych — wpisz własny szacunek");
         const jestAI = !!aiDane();
-        $("w-bez").innerHTML = s.bezPrognozy && jestAI ? `<p class="uwagi">Analiza AI z kroku 5 nie podała prognozy zysku netto (np. tylko przychody) — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Wpisz prognozę zysku powyżej albo skopiuj prompt jeszcze raz: teraz prosi o EPS z konsensusu, gdy brak prognozy zysku, i sam przelicza go na zysk.</p>`
+        $("w-bez").innerHTML = s.bezPrognozy && jestAI ? `<p class="uwagi">Analiza AI nie podała prognozy zysku — wycena liczona z zysku z 4 kwartałów i wzrostu z historii. Wpisz prognozę albo skopiuj prompt jeszcze raz.</p>`
             : s.bezPrognozy ? `<p class="uwagi">Brak prognozy z rekomendacji — wycena liczona tymczasowo od zysku z ostatnich 4 kwartałów i wzrostu z historii. Autor dzieli kapitalizację przez <b>prognozę</b> zysku na rok do przodu z rekomendacji domów maklerskich, skorygowaną o wypowiedzi zarządu (s. 244–246): uruchom analizę AI w <a href="#k4">kroku 5</a> (zbiera prognozę), użyj wspólnego promptu prognoz w skanerze albo wpisz ją powyżej.</p>` : "";
         if (!w) {
             $("w-wynik").innerHTML = `<div class="uwagi">Nie da się policzyć wyceny: ${ok(s.zysk) && s.zysk <= 0 ? "spółka ma stratę — metoda dotyczy spółek zarabiających." : "brak prognozy zysku lub wzrostu. Wpisz je powyżej."}</div>`;
@@ -702,7 +702,7 @@
                     poziomy: [{ v: s.p, nazwa: "" }],
                     punkty: k.lata_dol > 0 && k.lata_dol <= 5 ? [{ i: np + Math.round(k.lata_dol * 12), v: s.p, tekst: `po ${num(k.lata_dol, 1)} r.` }] : [],
                     fmt: (x) => cena(x, WAL), tytul: "Kurs akcji w kanale wartości", log: Math.max(...wart) / Math.min(...wart.concat(kurs.filter(ok))) > 8 })
-                + (np ? przyp("Jak liczony jest kanał przed „dziś”", `Do „dziś”: kanał z zysku netto z 12 miesięcy na akcję w danym miesiącu (gdy wyższy niż EBIT — EBIT po podatku, jak w domyślnej prognozie) × dzisiejsze założenie wzrostu (${num(w.wzrost * 100, 1)}%); od „dziś”: z prognozy zysku. Linia uczciwej wartości jest wygładzona (średnia ważona w skali logarytmicznej, ostatni rok łagodnie dochodzi do dzisiejszej wartości z prognozy), żeby kwartalne skoki zysku nie robiły schodków.`) : "")
+                + (np ? przyp("Jak liczony jest kanał przed „dziś”", `Do „dziś”: kanał z zysku netto 12 m na akcję × dzisiejszy wzrost (${num(w.wzrost * 100, 1)}%); od „dziś”: z prognozy. Linia jest wygładzona.`) : "")
                 + `<p class="male">Uczciwa wartość dziś: <b>${cena(k.wartosc, WAL)}</b> (kanał ${cena(k.dol, WAL)} – ${cena(k.gora, WAL)}); za 5 lat ${cena(wart[wart.length - 1], WAL)}, dół kanału ${cena(wart[wart.length - 1] * 0.7, WAL)} = ${pct(wart[wart.length - 1] * 0.7 / s.p - 1, 0)} od dzisiejszej ceny. ${k.lata_dol === 0 ? "Dzisiejsza cena jest <b>poniżej dołu kanału</b> — nawet przy najgorszym sentymencie wartość jest wyższa." : `Dół kanału przebija dzisiejszą cenę po <b>${num(k.lata_dol, 1)} roku</b> — wtedy nawet przy najgorszym sentymencie bylibyśmy na plusie.`}</p>`;
         } else $("w-kanal").innerHTML = '<p class="mut">Kanał wymaga dodatniego wzrostu.</p>';
         krok7Wycena(w);
@@ -719,7 +719,7 @@
         const wykE = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => maE ? (ok(r.ebit_rr) ? r.ebit_rr : null) : (ok(r.zysk_rr) ? r.zysk_rr : null)), kolor: "var(--s2)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: maE ? "Dynamika EBIT r/r" : "Dynamika zysku netto r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const nde = Array.isArray(nd.v) ? `${nd.v[0]} z ${nd.v[1]}` : "–";
         return krokZ({ wynik: O.sygnaly ? `⚠ sygnały sprzedaży: ${O.sygnaly}` : "brak sygnałów sprzedaży", otwarty: !!O.sygnaly })(8, "k7", "Kiedy sprzedawać", null,
-            `<b>Zasada:</b> nie sprzedajemy <b>tylko</b> dlatego, że kurs urósł albo spadł — wahania są naturalne. Sprzedaż rozważamy, gdy od 3–4 kwartałów spółka zdecydowanie nie dowozi tego, co obiecywała, albo stało się coś, co trwale przekreśla dotychczasowy wzrost. Drugi przypadek: wycena, której nie uzasadnia nawet optymistyczny scenariusz — wtedy stopniowo zmniejszamy pozycję.`,
+            `<b>Zasada:</b> sprzedaż tylko gdy 3–4 kwartały spółka nie dowozi albo wzrost przestał być prawdziwy; wycena nieuzasadniona nawet optymistycznie = zmniejszamy pozycję.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymała trend wzrostu wyników? spadek na czerwono</p>${wykQ}</div>
                <div class="wyk-box"><h3>${maE ? "Zysk operacyjny (EBIT)" : "Zysk netto"} — kwartał do kwartału sprzed roku</h3><p class="mut">${maE ? "EBIT, nie zysk netto: odsetki, podatki i jednorazowe pozycje nie mówią o rozwoju biznesu" : "brak kwartalnego EBIT w danych"}</p>${wykE}</div></div>
              <details class="tabela"><summary>Tabela kwartałów (przychody, EBIT, zysk netto r/r)</summary>${tab}</details>
@@ -1205,7 +1205,7 @@
     function podsumowanieHTML() {
         const a = AI.dane(moje()), h = a ? AI.podsumowanieHTML(a, esc) : "";
         return `<section class="karta pods-karta" id="pods"><h2>Podsumowanie AI — pełna analiza spółki</h2>
-          ${h || `<p class="mut">Brak podsumowania. Prompt „Analiza miękka…” w sekcji powyżej zawiera nasz cały raport (kroki 1–8, Twoja wycena) i prosi AI na końcu o podsumowanie spółki: tezę, za / przeciw, zgodność z metodą, fundamenty vs sentyment i sugestię. ${moje().ai ? "Twoja zapisana odpowiedź jest ze starszego promptu — skopiuj prompt jeszcze raz, żeby dostać podsumowanie." : ""}</p>`}
+          ${h || `<p class="mut">Brak podsumowania — prompt „Analiza miękka” prosi o nie na końcu. ${moje().ai ? "Twoja zapisana odpowiedź jest ze starszego promptu — skopiuj prompt jeszcze raz, żeby dostać podsumowanie." : ""}</p>`}
           <p class="mut male">To sugestia AI, nie porada inwestycyjna — werdykt metody z książki, punkty i kolejność list liczy tylko aplikacja.</p></section>`;
     }
     function zbierzHTML() {
@@ -1224,13 +1224,13 @@
         // 2. analiza miękka z książki (kroki 5–7)
         const prompt = promptKarty();
         czesci.push(`<details class="zb-el prompt-zw" ${stanAI.s === "ok" ? "" : "open"}><summary><b>Analiza miękka, ryzyka, prognoza zysku i podsumowanie</b> <small class="mut">(kroki 5–7)</small> <span id="zb-st-ai">${AI.znacznik(stanAI, esc)}</span></summary>
-               ${przyp("Co zawiera prompt i co się stanie z odpowiedzią", `Prompt zawiera nasz cały twardy raport (kroki 1–8, Twoja wycena z kroku 7). Wszystkie pytania z kroku 5 i z ryzyk (krok 6) plus to, czego nie ma w raportach: obietnice zarządu i czy je dowozi, segmenty, SWOT, prognoza przychodów i zysku z rekomendacji (do wyceny, krok 7), dane alternatywne i wyjaśnienie naszych flag z liczb („dlaczego”), a na końcu podsumowanie całej spółki z sugestią AI (sekcja „Podsumowanie AI”). AI zwraca sam JSON; pewne odpowiedzi „nie” przyjmą się automatycznie, każde „tak” czeka w kafelkach w kroku 5 na Twoje ✓ — dopiero wtedy liczy się do oceny miękkiej.`)}
+               ${przyp("Co zawiera prompt i co się stanie z odpowiedzią", `Cały nasz raport + pytania z kroków 5–6, obietnice zarządu, segmenty, SWOT, prognoza i podsumowanie. AI zwraca sam JSON; pewne „nie” przyjmuje się samo, każde „tak” czeka na Twoje ✓.`)}
                <div class="prompt-box"><details class="pokaz-prompt"><summary>Pokaż / edytuj treść promptu</summary><pre id="prompt">${esc(prompt)}</pre></details><button class="glowny" id="kopiuj">Kopiuj prompt</button></div>
                <h3 style="margin-top:10px">Wklej JSON od AI <small class="mut" id="ai-data">${my.ai_data ? "zapisano " + esc(my.ai_data) : ""}</small></h3>
                <textarea class="notatki ai" rows="3" id="ai" placeholder="Wklej tutaj odpowiedź AI (JSON) — zapisze się w tej przeglądarce.">${esc(my.ai || "")}</textarea>
                <div id="ai-modele">${modeleHTML()}</div>
                <details class="kolejny"><summary><b>+ Odpowiedź kolejnego modelu</b> <small class="mut">(opcjonalnie — głosowanie kilku modeli)</small></summary>
-               <p class="mut male">Wklej ten sam prompt do innego modelu (np. Claude, ChatGPT, Gemini) i dodaj jego JSON. Aplikacja połączy odpowiedzi: głos ważony pewnością, przy remisie ostrożniej; „nie” przyjmie się samo tylko wtedy, gdy wszystkie modele zgodnie i z wysoką pewnością mówią „nie”. Liczą się odpowiedzi z tego samego kwartału co pierwsza.</p>
+               <p class="mut male">Wklej ten prompt do innego modelu i dodaj jego JSON — odpowiedzi się łączą (głos ważony pewnością, remis → ostrożniej).</p>
                <textarea class="notatki ai" rows="3" id="ai-inny" placeholder="JSON od kolejnego modelu"></textarea>
                <p><label class="male">Model <input id="ai-inny-model" type="text" placeholder="np. Gemini" style="width:200px"></label> <button id="ai-dodaj">Dodaj odpowiedź</button> <span class="male minus" id="ai-inny-blad"></span></p></details></details>`);
         return `<section class="karta zbierz" id="zbierz"><h2>Najpierw zbierz dane z AI</h2>
@@ -1272,7 +1272,7 @@
         const zr = (l) => l.map(([d, z]) => `<li>${esc(d)}: ${z ? esc(z) : '<span class="minus">brak źródła</span>'}</li>`).join("");
         return `<section class="karta ai-raport" id="raport_ai"><h2>Raport z AI — sprawdź źródła</h2>
           <p>Tej spółki nie ma w naszych danych. Liczby przepisał${a.modele.length > 1 ? "y modele" : " model"} <b>${esc(a.modele.join(", ") || "AI")}</b> (${esc(a.data || "")}) z raportów spółki; wszystkie kroki metody liczy aplikacja tym samym kodem co dla spółek z listy.${a.modele.length > 1 ? " Każda liczba to mediana modeli." : " Dodaj drugi model w skanerze (Spółki spoza naszej listy) — różnice ponad 5 % zostaną zaznaczone."}</p>
-          <p class="mut male">Kurs i zmienność: z kilku punktów od AI (kurs 9 tyg., 1, 3 i 5 lat temu, maksimum 52 tyg.) i ADR / ATR przeliczonego na zmienność roczną (nasze przybliżenie: średni dzienny zakres ÷ 1,6 × √252), stan rynku z naszych notowań indeksu.${a.przeliczenie && a.przeliczenie.z ? ` Kwoty przeliczone z ${esc(a.przeliczenie.z)} po kursie ${num(a.przeliczenie.kurs, 4)}.` : ""}${n.zrodlo ? " Notowania: " + esc(n.zrodlo) + "." : ""}</p>
+          <p class="mut male">Kurs i zmienność z punktów podanych przez AI (ADR / ATR → zmienność roczna, nasze przybliżenie).${a.przeliczenie && a.przeliczenie.z ? ` Kwoty przeliczone z ${esc(a.przeliczenie.z)} po kursie ${num(a.przeliczenie.kurs, 4)}.` : ""}${n.zrodlo ? " Notowania: " + esc(n.zrodlo) + "." : ""}</p>
           <ul class="male">${a.kontrole.map((x) => `<li class="${x.s === "uwaga" ? "minus" : ""}">${x.s === "uwaga" ? "⚠" : "✓"} ${esc(x.t)}</li>`).join("")}</ul>
           ${uw.length ? "" : '<p class="male plus">Liczby przeszły kontrole spójności.</p>'}
           ${rozb ? `<details class="tabela"><summary>Różnice między modelami (${a.rozbieznosci.length})</summary><ul class="male">${rozb}</ul></details>` : ""}

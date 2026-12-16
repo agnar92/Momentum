@@ -17,7 +17,7 @@
   <div class="hero-sk">
     <div>
       <h1>Skaner spółek</h1>
-      <p class="mut" style="max-width:100%">Krok 1 metody: cztery proste warunki odsiewają słabe firmy. Spółki, które przejdą skaner, sprawdzamy dalej — historię wyników, trend kursu, biznes, wycenę i sygnały sprzedaży. Kliknij spółkę, aby zobaczyć pełną analizę krok po kroku.</p>
+      <p class="mut" style="max-width:100%">Cztery proste warunki odsiewają słabe firmy. Kliknij spółkę, by zobaczyć analizę krok po kroku.</p>
     </div>
     <div style="text-align:right">
       <div class="przelacznik" role="tablist" aria-label="Rynek"><button data-r="GPW" role="tab">GPW</button><button data-r="USA" role="tab">USA</button></div>
@@ -30,15 +30,15 @@
     <div class="mut male" style="margin-top:8px" id="progi-opis"></div>
     <div class="lejek" id="lejek" aria-label="Etapy metody"></div>
     <details class="przyp"><summary>ⓘ Co oznaczają kafelki</summary><div>
-      <p><b>Skaner 4 z 4 → regularny wzrost → spełnia metodę</b> — kroki 1–3 z książki (s. 221–228). <b>Krótka lista</b> dokłada wszystkie mierzalne wytyczne: rosnąca marża operacyjna (s. 222), zobowiązania poniżej 2× kapitału (s. 265), płynność powyżej 1 (s. 266), wyniki dowożone (s. 236, 250), wycena, która nie wyprzedza wartości o lata (s. 248). Wycena „raczej drogo” nie odsiewa — „za jakość trzeba płacić”; CFO poniżej zysku i ujemny FCF to flagi dla AI. Co dokładnie odpada przy danej spółce, pokazuje ramka „Krótka lista” na karcie.</p>
-      <p><b>Spełnia metodę + Smith</b> (USA) — spełnia metodę i dodatkowo ROCE ≥ 25 % w każdym z 5 lat, przychody rosną 5 lat z rzędu, gotówka z działalności ≥ zysk operacyjny po podatku; w naszych badaniach to połączenie najczęściej podwajało wartość w 5 lat (81 %; bez przewagi portfela nad S&amp;P 500). <b>Skaner wzrostowy (autor)</b> — warunki, których autor używa dziś na rynku USA (kapitalizacja ≥ 5 mld USD, dług ÷ aktywa ≤ 50 %, CFO ÷ dług ≥ 0,4 z 12 mies., pokrycie odsetek &gt; 2, płynność &gt; 1, Ohlson &lt; 10 %, mediana wzrostu przychodów i EPS z 5 lat ≥ 8 %).</p>
+      <p><b>Skaner 4 z 4 → regularny wzrost → spełnia metodę</b> — kroki 1–3 z książki. <b>Krótka lista</b> dokłada marżę, dług, płynność, dowożenie wyników i wycenę. Powody odrzucenia: ramka „Krótka lista” na karcie.</p>
+      <p><b>Spełnia metodę + Smith</b> (USA) — ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, CFO ≥ zysk operacyjny po podatku. <b>Skaner wzrostowy</b> — warunki autora dla rynku USA.</p>
       <p>Pytań o biznes (rynek, fosa, zarząd, ryzyka) nie da się policzyć — to analiza miękka z AI na karcie, do Twojego zatwierdzenia. Za dużo spółek? Podnieś progi skanera wyżej.</p>
     </div></details>
     <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
   </details>
   <details id="prog" class="porow">
     <summary><b>Prognozy zysku z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt, wynik od razu w wycenie</span> <span id="prog-stan"></span></summary>
-    <p class="mut male" style="max-width:100%">Autor liczy C/Z od <b>prognozy</b> zysku z rekomendacji, skorygowanej o wypowiedzi zarządu (s. 244–246). Prompt zbiera tylko te prognozy — bez cen docelowych i zaleceń — dla spółek, które spełniają metodę, mają rosnącą marżę, zobowiązania < 2× kapitał, płynność > 1 i dowożą wyniki (warunki krótkiej listy niezależne od wyceny — bo to wycenę poprawiamy). Odpowiedź zapisuje się w każdej spółce i zastępuje zysk z ostatnich 4 kwartałów i wzrost z historii — na karcie i w tej tabeli; Twoja wpisana wartość na karcie nadal wygrywa. Przy wielu spółkach prompt dzieli się na paczki.</p>
+    <p class="mut male" style="max-width:100%">Prompt zbiera prognozy zysku (bez cen docelowych) dla kandydatów z krótkiej listy. Odpowiedź zastępuje zysk z 4 kwartałów w wycenie; Twoja wartość na karcie nadal wygrywa.</p>
     <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy lub z aktualną analizą miękką (ma już prognozę)</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
     <div class="prompt-box"><pre id="prog-prompt"></pre><button class="glowny" id="prog-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="prog-odp">Wklej odpowiedź AI (JSON):</label>
@@ -47,7 +47,7 @@
   </details>
   <details id="zbiorczy" class="porow">
     <summary><b id="zb-tyt">Analiza miękka i brakujące dane dla krótkiej listy</b> <span class="mut male">— jeden prompt na paczkę spółek</span> <span id="zb-stan"></span></summary>
-    <p class="mut male" style="max-width:100%">Prompt zbiorczy dla spółek z krótkiej listy (USA) lub spełniających metodę (GPW): dla każdej pełna analiza miękka z książki (pytania o biznes, ryzyka, prognoza zysku, zarząd — to samo co na karcie, krok 5–6) oraz, jeśli w naszych danych są puste komórki, brakujące liczby z raportów rocznych. Odpowiedź rozdziela się na spółki: analiza trafia do karty (do Twojej decyzji — nic nie jest zatwierdzane za Ciebie), a uzupełnione liczby do przeliczenia metody w tej przeglądarce (nasze dane wygrywają). Paczki po 5 spółek, bo odpowiedź na każdą jest długa. Nie zmienia werdyktu ani kolejności listy.</p>
+    <p class="mut male" style="max-width:100%">Jeden prompt na paczkę 5 spółek: analiza miękka z karty i brakujące liczby z raportów. Nic nie jest zatwierdzane za Ciebie, werdykt się nie zmienia.</p>
     <p><label class="male"><input id="zb-pomin" type="checkbox" checked> pomiń spółki z aktualną analizą miękką i kompletnymi danymi</label> <label class="male">Paczka <select id="zb-paczka"></select></label> <span class="mut male" id="zb-ile"></span></p>
     <div class="prompt-box"><pre id="zb-prompt"></pre><button class="glowny" id="zb-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="zb-odp">Wklej odpowiedź AI (JSON):</label>
@@ -62,7 +62,7 @@
     <select id="ind" aria-label="Indeks" hidden><option value="">Wszystkie indeksy</option><option>WIG20</option><option>mWIG40</option><option>sWIG80</option></select>
     <label class="mut"><input id="obs" type="checkbox"> tylko obserwowane ★</label>
     <span class="dodatki" id="dodatki" title="Dodatkowe filtry zawężają listę wybraną wyżej (kafelkiem lub listą): spółka musi spełniać wszystkie zaznaczone">
-      <label class="mut" title="Metoda z książki + cechy z filmu o Terrym Smithie: ROCE ≥ 25 % w każdym z 5 lat, przychody rosną 5 lat z rzędu, OCF ≥ zysk operacyjny po podatku (tylko USA). Sam filtr to tylko te 3 cechy; książkę wybierasz kafelkiem lub listą obok."><input type="checkbox" data-dod="smith"> 🚀 Smith</label>
+      <label class="mut" title="Smith (USA): ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku."><input type="checkbox" data-dod="smith"> 🚀 Smith</label>
       <label class="mut" id="dod-prog" title="Prognozy z odpowiedzi AI (konsensus): EPS w następnych 2 latach ≥ 7 % rocznie, przychody w 2 latach ≥ 5 %, EPS 5 lat ≥ 7 %. Spółki bez zapisanej prognozy nie przechodzą — zbierasz ją w „Prognozy AI” poniżej."><input type="checkbox" data-dod="prog"> 📈 Prognozy AI</label>
       <label class="mut" title="ROCE ≥ 25 % w każdym z ostatnich 5 lat"><input type="checkbox" data-dod="roce"> ROCE ≥ 25 % ×5</label>
     </span>
@@ -72,7 +72,7 @@
   <div id="zmiany" class="zmiany" hidden></div>
   <div id="potw" hidden>
     <h3 style="margin:6px 0 0">✓ Potwierdzone przez AI — ranking: warunki metody + ocena miękka</h3>
-    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki z aktualną analizą miękką (z tego kwartału), bez względu na filtr werdyktu. „Razem” = spełnione warunki metody (z 28, w tym ROCE ≥ 25% i 10 dalszych kontroli sprawozdań) + ocena miękka z 16 (10 pytań z książki + 4 uzupełniające: konkurencja, katalizator, nastroje, skok kursu + Twoja akceptacja ROIC i ROE) — liczą się Twoje decyzje ✓ / ½ / ✕. Przy równej sumie wyżej lepsza wycena. Po nowym raporcie kwartalnym spółka wraca do niepotwierdzonych, dopóki nie odświeżysz analizy.</p>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki z aktualną analizą miękką. „Razem” = warunki metody (z 28) + Twoja ocena miękka (z 16); przy remisie lepsza wycena.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
         <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
@@ -83,12 +83,12 @@
     </table></div>
     <details id="porow" class="porow">
       <summary><b>Rekomendacja: w co inwestować z potwierdzonych</b> <span class="mut male">— z naszych liczb i korelacji kursów (tylko podpowiedź)</span> <span id="porow-stan"></span></summary>
-      <p class="mut male" style="max-width:100%">Reguły bez AI dla spółek z listy powyżej (z bieżącymi filtrami), w kolejności listy: sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio” bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak spółka wyżej (korelacja tygodniowych zmian z 2 lat ≥ 0,7) → obserwuj; reszta → obserwuj. Reguły są nasze, nie z książki. To rekomendacja, nie przymus — nie zmienia werdyktu, punktów ani kolejności listy; liczby spółek i wielkości pozycji nie proponujemy.</p>
+      <p class="mut male" style="max-width:100%">Reguły bez AI: sygnał sprzedaży, ryzyko trwałe lub „drogo” → pomiń; reszta → inwestuj albo obserwuj (przy korelacji ≥ 0,7 z wyższą spółką → obserwuj). Tylko rekomendacja.</p>
       <p class="male" id="porow-kor"></p>
       <div id="porow-reguly"></div>
       <details class="porow-ai">
         <summary><b>Alternatywa: zapytaj AI</b> <span class="mut male">— do porównania z regułami</span></summary>
-        <p class="mut male" style="max-width:100%">Jeden krótki prompt z tymi samymi liczbami (warunki metody, Twoja ocena miękka, wycena, wzrost, sygnały, ryzyka, korelacja). AI odpowiada tylko: inwestuj / obserwuj / pomiń, kolejność i jedno zdanie dlaczego.</p>
+        <p class="mut male" style="max-width:100%">Krótki prompt z tymi samymi liczbami; AI odpowiada: inwestuj / obserwuj / pomiń.</p>
         <div class="prompt-box"><pre id="porow-prompt"></pre><button class="glowny" id="porow-kopiuj">Kopiuj prompt</button></div>
         <label class="male" for="porow-odp">Wklej odpowiedź AI (JSON):</label>
         <textarea id="porow-odp" rows="5" style="width:100%"></textarea>
@@ -99,7 +99,7 @@
   </div>
   <details id="archiwum" class="porow" hidden>
     <summary><b>🗄 Archiwum analiz</b> <span class="mut male" id="arch-ile"></span></summary>
-    <p class="mut male" style="max-width:100%">Spółki, które przeniosłeś do archiwum przyciskiem 🗄 — nie ma ich w rankingu potwierdzonych ani w tabeli niepotwierdzonych (wyszukiwarka nadal je znajduje). Analiza, Twoje decyzje i notatki zostają; „Przywróć” wraca spółkę do rankingu, „Usuń analizę” kasuje odpowiedzi AI i Twoje decyzje (notatki i wycena zostają).</p>
+    <p class="mut male" style="max-width:100%">Spółki przeniesione przyciskiem 🗄. Analiza i decyzje zostają; „Przywróć” wraca je do rankingu.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr><th>Spółka</th><th>Werdykt</th><th class="n">Warunki</th><th class="n">Ocena miękka</th><th>W archiwum od</th><th></th></tr></thead>
       <tbody id="lista-arch"></tbody>
@@ -108,7 +108,7 @@
   <h3 id="niepotw-h" style="margin:18px 0 8px" hidden>Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
   <div id="spoza" hidden>
     <h3 style="margin:6px 0 0">Spoza listy — raporty z AI <span class="ai-zn">dane z AI</span></h3>
-    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki, których nie ma w naszych danych, dodane w sekcji <a href="#spoza-analiza">Spółki spoza naszej listy</a> na dole strony: AI przepisało liczby z raportów, a aplikacja policzyła z nich metodę tym samym kodem. Nie wchodzą do lejka ani krótkiej listy — sprawdź źródła liczb na karcie.</p>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki spoza naszych danych — liczby z raportów przepisało AI, metodę liczy aplikacja. Nie wchodzą do lejka ani krótkiej listy.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
         <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n">Warunki</th>
@@ -129,11 +129,11 @@
     <tbody id="lista"></tbody>
   </table></div>
   <button id="wiecej" class="link" hidden></button>
-  <p class="mut male" style="margin-top:10px">Historia — kwadraty: regularny wzrost przychodów · regularny wzrost EBIT · dźwignia operacyjna · trend kursu (zielony spełnione, żółty częściowo, czerwony nie, szary brak danych). Mini-słupki: przychody (niebieskie) i EBIT (pomarańczowe) z ostatnich lat, strata na czerwono.</p>
+  <p class="mut male" style="margin-top:10px">Kwadraty: regularny wzrost przychodów, wzrost EBIT, dźwignia operacyjna, trend kursu (zielony ok, żółty częściowo, czerwony nie, szary brak). Słupki: przychody i EBIT.</p>
 </section>
 <section class="karta" id="spoza-analiza">
   <h2>Spółki spoza naszej listy — analiza AI</h2>
-  <p class="mut male" style="max-width:100%">Rozważasz zakup spółki, której nie ma w naszych danych (mniejsza kapitalizacja, spoza WIG20 / mWIG40 / sWIG80)? Dodaj ją tutaj. Dla spółek spoza naszej listy prompt prosi AI także o <b>twarde liczby z raportów</b> (6 lat, kwartały, bilans, przepływy, kurs i zmienność ADR / ATR) — ze źródłem każdej liczby. Aplikacja liczy z nich całą metodę tym samym kodem co dla spółek z listy i buduje pełną kartę oznaczoną „dane z AI”. Dla spółek z naszej listy nadrzędne są nasze dane — AI dokłada tylko analizę miękką.</p>
+  <p class="mut male" style="max-width:100%">Spółka spoza naszych danych? Dodaj ją tutaj — AI poda liczby z raportów (ze źródłami), a aplikacja policzy metodę. Dla spółek z listy liczą się nasze dane.</p>
   <form id="prz-obs-form" class="prz-obs-form"><label>Ticker <input id="prz-obs-t" type="text" required placeholder="np. CRWD albo DOM" style="width:140px" autocomplete="off"></label>
     <label>Rynek <select id="prz-obs-r"><option value="USA">USA</option><option value="GPW">GPW</option></select></label>
     <label>Nazwa (opcjonalnie) <input id="prz-obs-n" type="text" style="width:220px"></label>

@@ -191,7 +191,7 @@
         const usuwanie = modeleListy.length ? `<p class="male"><b>Zapisane odpowiedzi tej listy:</b> ${modeleListy.map((m) => `<span class="mod-lista">${esc(m)} <button data-lista-usun="${esc(rynek)}" data-model="${esc(m)}" title="Usuń odpowiedź tego modelu ze wszystkich spółek listy">✕ Usuń</button></span>`).join(" ")}</p>
           <p class="male mut">Aby zamienić: usuń odpowiedź albo wklej nową pod tą samą nazwą modelu — zastąpi poprzednią.</p>` : "";
         const promptListy = `<details class="prz-prompt prz-lista-prompt"${listaInfo[rk] ? " open" : ""}><summary><b>Jeden prompt dla całej listy (${top.length} spółek)</b> — katalizatory, faza ruchu, ryzyka końca, ranking potencjału</summary>
-          <p class="male mut">Najlepiej w modelu z wyszukiwaniem w sieci (np. ChatGPT Deep Research). Prompt zawiera dzisiejszą datę i nasze twarde dane każdej spółki. Odpowiedź rozdzieli się na spółki i pojawi w kolumnie „Co widzi rynek” oraz na karcie każdej z nich.</p>
+          <p class="male mut">Najlepiej model z wyszukiwaniem w sieci. Odpowiedź rozdzieli się na spółki.</p>
           <textarea class="ai" id="prz-lista-prompt-${rk}" readonly>${esc(AI.promptLista(spolki, rynek, dzis()))}</textarea>
           <p><button data-lista-kopiuj="${rk}">Kopiuj prompt</button> <span class="mut male" id="prz-lista-kop-${rk}"></span></p>
           <textarea class="ai" id="prz-lista-odp-${rk}" placeholder='{"model": "…", "ranking": […], "spolki": [{"ticker": "…", "kurs_vs_fundamenty": {…}, "sentyment": {…}}]}'></textarea>
