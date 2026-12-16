@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, indeksy, metoda, ocena, skladniki, zdarzenia
+from momentum import fundamenty, indeksy, metoda, ocena, skladniki
 
 OUT = os.path.join("docs", "data")
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -41,144 +41,12 @@ def cik_mapa():
     return {v["ticker"].upper().replace(".", "-"): int(v["cik_str"]) for v in (sec_get("https://www.sec.gov/files/company_tickers.json") or {}).values()}
 
 
-def sec_zdarzenia(tickers, mapa, cache=None, log=print, watki=4):
-    """Zdarzenia z raportów 8-K / spóźnionych i poprawionych raportów okresowych (momentum/zdarzenia.py), ostatnie 12 miesięcy."""
-    zad = [t for t in tickers if t in mapa]
-    out, wyd, lock = {}, {}, threading.Lock()
-    def praca():
-        while True:
-            with lock:
-                if not zad:
-                    return
-                t = zad.pop()
-            p = os.path.join(cache, f"{t}.zd.json") if cache else None
-            d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 2 * 86400 else None
-            if d is None:
-                d = sec_get(f"https://data.sec.gov/submissions/CIK{mapa[t]:010d}.json")
-                d = {"filings": {"recent": (d or {}).get("filings", {}).get("recent", {})}} if d else None
-                if p and d:
-                    json.dump(d, open(p, "w"))
-                time.sleep(0.25)
-            with lock:
-                out[t] = zdarzenia.z_submissions(d, mapa[t])
-                wyd[t] = zdarzenia.wydzielenie(d)
-    th = [threading.Thread(target=praca) for _ in range(watki)]
-    [x.start() for x in th]
-    [x.join() for x in th]
-    log(f"Zdarzenia SEC: {len(out)} spółek, poważne w {sum(1 for v in out.values() if any(z['poz'] == 2 for z in v))}, wydzielone ze spółki matki: {sum(1 for v in wyd.values() if v)}")
-    return out, wyd
 
 
-def insiderzy(cache=None, log=print, kwartaly=4, dzis=None):
-    """Lynch: zakupy akcji przez zarząd i radę (członkowie zarządu, dyrektorzy) na rynku w ostatnich 12 mies. — zbiorcze dane SEC z formularzy 3/4/5
-    (pliki kwartalne). {cik: {kupno: USD, kupujacy: liczba osób, sprzedaz: USD}}. Kod transakcji P = kupno na rynku, S = sprzedaż."""
-    import csv
-    import io
-    import zipfile
-    dzis = dzis or dt.date.today()
-    od = dzis - dt.timedelta(days=365)
-    try:
-        strona = requests.get("https://www.sec.gov/data-research/sec-markets-data/insider-transactions-data-sets", headers=UA, timeout=60).text
-    except requests.RequestException as e:
-        log(f"Insiderzy: brak listy plików ({e})")
-        return {}
-    pliki = sorted(set(re.findall(r'href="([^"]*?(\d{4}q\d)_form345\.zip)"', strona)), key=lambda x: x[1], reverse=True)[:kwartaly]
-    out = {}
-    for url, kw in pliki:
-        p = os.path.join(cache, f"form345_{kw}.zip") if cache else None
-        if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400:
-            dane = open(p, "rb").read()
-        else:
-            try:
-                r = requests.get("https://www.sec.gov" + url if url.startswith("/") else url, headers=UA, timeout=180)
-                r.raise_for_status()
-                dane = r.content
-            except requests.RequestException as e:
-                log(f"Insiderzy {kw}: błąd ({e})")
-                continue
-            if p:
-                open(p, "wb").write(dane)
-            time.sleep(0.5)
-        z = zipfile.ZipFile(io.BytesIO(dane))
-        czytaj = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8", errors="replace"), delimiter="\t")   # noqa: E731
-        sub = {r["ACCESSION_NUMBER"]: r["ISSUERCIK"].lstrip("0") for r in czytaj("SUBMISSION.tsv") if r.get("DOCUMENT_TYPE", "").startswith("4")}
-        rola = {}
-        for r in czytaj("REPORTINGOWNER.tsv"):
-            rel = r.get("RPTOWNER_RELATIONSHIP") or ""
-            if "Director" in rel or "Officer" in rel:                     # zarząd i rada; sami duzi akcjonariusze (10 %) się nie liczą
-                rola.setdefault(r["ACCESSION_NUMBER"], set()).add(r["RPTOWNERCIK"])
-        for r in czytaj("NONDERIV_TRANS.tsv"):
-            a = r["ACCESSION_NUMBER"]
-            if a not in sub or a not in rola or r.get("TRANS_CODE") not in ("P", "S"):
-                continue
-            try:
-                d_ = dt.datetime.strptime(r["TRANS_DATE"][:11], "%d-%b-%Y").date()
-                v = float(r["TRANS_SHARES"] or 0) * float(r["TRANS_PRICEPERSHARE"] or 0)
-            except ValueError:
-                continue
-            if d_ < od or v <= 0:
-                continue
-            o = out.setdefault(sub[a], {"kupno": 0.0, "sprzedaz": 0.0, "osoby": {}})
-            if r["TRANS_CODE"] == "P":
-                o["kupno"] += v
-                for os_ in rola[a]:
-                    o["osoby"][os_] = o["osoby"].get(os_, 0.0) + v
-            else:
-                o["sprzedaz"] += v
-        log(f"Insiderzy {kw}: spółek z transakcjami {len(out)}")
-    # kupujący = osoby, które kupiły za ≥ 25 tys. USD w 12 mies. (drobne, regularne zakupy pracownicze, np. TSM, to nie sygnał Lyncha)
-    return {c: {"kupno": o["kupno"], "sprzedaz": o["sprzedaz"], "kupujacy": sum(1 for v in o["osoby"].values() if v >= 25000)} for c, o in out.items()}
 
 
-def yf_info(tickers, cache=None, log=print, watki=8):
-    """Lynch (13 cech, lista kontrolna): udział funduszy w akcjonariacie i liczba analityków (yfinance info), {t: {inst, analitycy}}."""
-    import yfinance as yf
-    zad, out, lock = list(tickers), {}, threading.Lock()
-    def praca():
-        while True:
-            with lock:
-                if not zad:
-                    return
-                t = zad.pop()
-            p = os.path.join(cache, f"{t}.yi.json") if cache else None
-            d = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
-            if d is None:
-                try:
-                    i = yf.Ticker(t.replace(".", "-")).info or {}
-                    d = {"inst": i.get("heldPercentInstitutions"), "analitycy": i.get("numberOfAnalystOpinions")}
-                except Exception:  # noqa: BLE001 — pojedyncza spółka bez danych nie przerywa pobierania
-                    d = {}
-                if p and d:
-                    json.dump(d, open(p, "w"))
-            with lock:
-                out[t] = d
-    th = [threading.Thread(target=praca) for _ in range(watki)]
-    [x.start() for x in th]
-    [x.join() for x in th]
-    log(f"yfinance info: {sum(1 for v in out.values() if v.get('inst') is not None)} spółek z udziałem funduszy")
-    return out
 
 
-def recesja_2020(tickers, log=print):
-    """Lynch: jak spółka zniosła recesję — spadek kursu od szczytu (styczeń–luty 2020) do dołka (marzec–kwiecień 2020) i to samo dla S&P 500 (SPY)."""
-    import yfinance as yf
-    out = {}
-    lst = list(tickers) + ["SPY"]
-    for i in range(0, len(lst), 100):
-        part = lst[i:i + 100]
-        try:
-            d = yf.download(part, start="2020-01-01", end="2020-05-01", interval="1d", auto_adjust=True, progress=False, group_by="column", threads=True)["Close"]
-        except Exception as e:  # noqa: BLE001
-            log(f"recesja 2020: błąd ({e})")
-            continue
-        for t in part:
-            if t in d:
-                s_ = d[t].dropna()
-                a, b = s_[: "2020-02-29"], s_["2020-03-01":]
-                if len(a) > 10 and len(b) > 10:
-                    out[t] = float(b.min() / a.max() - 1)
-    log(f"recesja 2020: {len(out)} spółek")
-    return out
 
 
 def z_poprzednikiem(facts, cik, t, log=print):
@@ -502,35 +370,13 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
         m, hist = ocena.metryki(ex.get(t) or {}, r, splity=(px.get(t) or (None, None, []))[2] if px.get(t) and len(px[t]) > 2 else [])
         m["cyclical"] = ocena.cykl_spadki((hist or {}).get("y")) >= 2
         m["dividend_years"] = m.get("dywidenda_lata")
-        dcf = ocena.dcf_scenariusze(m, hist, r.get("sector"))
-        m["dcf"] = dcf["base"]["wartosc"] if dcf else None
-        m["dcf_pot"] = m["dcf"] / m["price"] - 1 if m.get("dcf") is not None and m.get("price") else None
-        m["pe_med5"] = ocena.pe_mediana(hist, px.get(t), m.get("shares"))
         rows.append(dict(t=t, n=r.get("company", t), sector=r.get("sector"),
                          industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
-                         m=m, hist=hist, dcf=dcf, ceny=px.get(t),
+                         m=m, hist=hist, ceny=px.get(t),
                          zw=zwroty(px.get(t))))
     return rows
 
 
-def lynch_dodatki(m, t, dod, zw=None):
-    """Dane spoza raportów spółki do metody Lyncha: zakupy przez zarząd, udział funduszy, analitycy, wydzielenie, recesja 2020, „najgorętsza spółka”."""
-    cik = dod.get("mapa", {}).get(t)
-    ins = dod.get("insiderzy", {}).get(str(cik)) if cik else None
-    if dod.get("insiderzy") and cik:
-        ins = ins or {"kupno": 0.0, "sprzedaz": 0.0, "kupujacy": 0}
-        m["ins_kupno_12m"], m["ins_sprzedaz_12m"], m["ins_kupujacy"] = ins["kupno"], ins["sprzedaz"], ins["kupujacy"]
-    yi = dod.get("yf", {}).get(t) or {}
-    m["inst_proc"], m["analitycy"] = yi.get("inst"), yi.get("analitycy")
-    w = dod.get("wydzielenia", {}).get(t)
-    if w:
-        m["wydzielona"] = w
-    rc = dod.get("recesja", {})
-    if t in rc and "SPY" in rc:
-        m["rec_kurs_2020"], m["rec_spy_2020"] = rc[t], rc["SPY"]
-    r1 = (zw or {}).get("1r")
-    # rozdz. 9 (czego unikać): najgorętsza spółka w gorącej branży — kurs ≥ 2× w rok przy P/E ≥ 50 albo stracie (nasze progi)
-    m["goraca"] = bool(r1 is not None and r1 >= 1.0 and (not m.get("pe") or m["pe"] <= 0 or m["pe"] >= 50))
 
 
 def _czysc(x):
@@ -556,10 +402,10 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
                           rev_cagr5=m.get("rev_cagr5"), ebitda_ps_cagr5=m.get("ebitda_ps_cagr5"),
                           dividend_years=m.get("dividend_years"), avg_dollar_volume=m.get("avg_dollar_volume"),
                           fundamental=None))
-        karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist", "dcf")}
+        karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r.get("ceny") else None
         karta["generated_at"] = today.isoformat()
-        karta["dcf_param"] = ocena.DCF
+        karta["m"] = {k: v for k, v in (karta.get("m") or {}).items() if k not in ocena.M_NIEUZYWANE}
         json.dump(_czysc(karta), open(os.path.join(out, "spolki", f"{r['t']}.json"), "w"),
                   ensure_ascii=False, separators=(",", ":"))
     json.dump(_czysc(dict(generated_at=today.isoformat(), usdpln=usdpln,

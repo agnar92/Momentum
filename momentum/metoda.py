@@ -111,14 +111,6 @@ def wycena(kapitalizacja, zysk, wzrost, cena=None):
     return out
 
 
-def tabela_zwrotu(cena, eps, wzrost, lata=10):
-    """Tabela z s. 248: zysk na akcję rosnący o `wzrost` i zysk skumulowany."""
-    rows, suma = [], 0.0
-    for n in range(1, lata + 1):
-        e = eps * (1 + wzrost) ** (n - 1)
-        suma += e
-        rows.append((n, e, suma))
-    return rows
 
 
 def rok_zwrotu(cz, wzrost, max_lat=30):
@@ -593,13 +585,6 @@ def skaner_cagr(hist, lata, klucz):
     return c, ps, "lata"
 
 
-def lata_wyplat(lata, rynek):
-    """Kolejne lata (od ostatniego wstecz) z dywidendą (USA: dywidendą lub skupem akcji).
-
-    Skup liczy się tylko wtedy, gdy dziś spółka ma nie więcej akcji niż przed tym rokiem (+1 % tolerancji):
-    skup, który tylko równoważy emisje (opcje dla pracowników, przejęcia za akcje), nie oddaje gotówki akcjonariuszom.
-    Bez historii liczby akcji — sam skup wystarcza."""
-    return _lata_wyplat(lata, rynek)[0]
 
 
 def _z_biezacym_rokiem(lata, hist):
@@ -995,14 +980,6 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
                 ruch=ruch(karta, k, kw))
 
 
-KROTKA = (  # krótka lista = mierzalne wytyczne z książki (s. 221–266) — kolejność i nazwy jak w JS M.KROTKA
-    ("spelnia", "Spełnia metodę"),
-    ("dzwignia", "Dźwignia operacyjna — marża operacyjna rośnie"),
-    ("dlug", "Zobowiązania poniżej 2× kapitału własnego"),
-    ("plynnosc", "Płynność bieżąca powyżej 1"),
-    ("dowozi", "Wyniki dowożone (nie 3–4 słabsze kwartały)"),
-    ("bez_przewart", "Wycena nie wyprzedza wartości o lata"),
-)
 
 
 def _stawka_smith(rok, rynek):
@@ -1074,16 +1051,8 @@ def smith(lata, rynek):
     return dict(s=sm, roce=c1, przychody=c2, ocf=c3, ocf_suma=sum_ocf, ebit_po_podatku=sum_ebit)
 
 
-def podwojenie(wiersz):
-    """Kandydat na podwojenie w 3–5 lat (własne badanie użytkownika, etap 145; baza 41 %): metoda z książki („spełnia”) + wszystkie trzy cechy z filmu Smitha (`sm` = 1: ROCE ≥ 25 % w 5 z 5 lat,
-    przychody rosną 5 lat z rzędu, OCF ≥ EBIT po podatku; podwoiło 81 %, strata 0 %). Zwraca 1 / 0. Nie zmienia werdyktu."""
-    return 1 if wiersz.get("wd") == "spelnia" and wiersz.get("sm") == 1 else 0
 
 
-def rok_po_roku(wiersz):
-    """Przychody rosły w każdym z 5 lat (s. 221 „najlepiej”) — punkt w rankingu, nie filtr."""
-    w, n = _lata_wzrostu((wiersz.get("wr") or [])[-6:])
-    return n >= 5 and w == n
 
 
 def krotka(wiersz):
