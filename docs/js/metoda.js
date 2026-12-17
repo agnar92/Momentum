@@ -142,7 +142,7 @@
     };
     const JAKOSC_FLAGI = {
         fcf_ujemny: "Ujemny FCF w 3 z 5 lat", strata_op: "Strata operacyjna w ostatnim roku", emisja: "Akcji przybywa > 5 % rocznie",
-        ohlson: "Ryzyko bankructwa (Ohlson) ≥ 50 %", beneish: "Beneish > −1,78 (możliwa manipulacja zyskiem)", dlug: "Dług netto > 4 × EBITDA",
+        ohlson: "Ryzyko bankructwa (Ohlson) ≥ 50 %", beneish: "Beneish > −1,78 i zysk bez pokrycia w gotówce (możliwa manipulacja)", dlug: "Dług netto > 4 × EBITDA",
         strata: "Strata netto w ostatnim roku", bufor: "Kapitał własny < 5 % aktywów",
     };
     const jakoscKlasa = (jp) => !ok(jp) ? "brak" : jp >= 70 ? "ok" : jp >= 50 ? "czesc" : "nie";

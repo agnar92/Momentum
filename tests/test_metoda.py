@@ -412,3 +412,23 @@ def test_beneish_neutralny_przy_braku_danych():
     m = M.beneish(r, dict(r))
     assert abs(m - (-4.84 + 0.920 + 0.528 + 0.404 + 0.892 + 0.115 - 0.172 - 0.327)) < 1e-12
     assert M.beneish(r, dict(r, ppe=None)) is None
+
+
+
+def test_flaga_beneish_tylko_bez_pokrycia_w_gotowce():
+    # M-score nagradza szybki wzrost sprzedaży — flaga dopiero, gdy zysk nie ma pokrycia w gotówce (sprawdzone na kartach USA)
+    import glob
+    import json
+    wysokie = 0
+    for plik in glob.glob("docs/data/spolki/*.json"):
+        jk = (json.load(open(plik, encoding="utf-8")).get("metoda") or {}).get("jakosc")
+        if not jk:
+            continue
+        w = {x["k"]: x["v"] for x in jk["wsk"]}
+        papierowy = (w.get("cfo_ni") is not None and w["cfo_ni"] < M.FLAGA_BENEISH_CFO) or (w.get("accruals") is not None and w["accruals"] >= M.FLAGA_BENEISH_AKR)
+        if w.get("beneish") is not None and w["beneish"] > M.FLAGA_BENEISH:
+            wysokie += 1
+            assert ("beneish" in jk["flagi"]) == papierowy, plik
+        else:
+            assert "beneish" not in jk["flagi"], plik
+    assert wysokie > 0
