@@ -603,13 +603,8 @@
         + (my.archiwum ? ` <span class="mut">· w archiwum od ${esc(my.archiwum)}</span> <button class="link" id="ai-arch" data-z="0">↩ Przywróć do rankingu</button>`
             : ' <button class="link" id="ai-arch" data-z="1" title="Spółka znika z rankingu potwierdzonych w skanerze; analiza zostaje i możesz ją przywrócić">🗄 Do archiwum</button>') : ""; };
     // nasze twarde flagi → pytanie „dlaczego” do AI (s. 255–266: „żaden wskaźnik finansowy nie myśli za inwestora”; s. 223: spadek, gdy rynek rośnie)
-    // USA: tylko czerwone flagi oceny jakości, z liczbami — „[klucz]” na początku pozwala dopasować odpowiedź AI do flagi
-    const FLAGA_WSK = { fcf_ujemny: ["marza_fcf"], emisja: ["akcje"], ohlson: ["ohlson"], beneish: ["beneish", "accruals", "cfo_ni"], dlug: ["dlug_ebitda"], bufor: ["bufor"] };
     function flagiTwarde() {
-        if (USA_JK()) {
-            const v = Object.fromEntries(O.jakosc.wsk.map((x) => [x.k, x.v]));
-            return O.jakosc.flagi.map((f) => `[${f}] ${M.JAKOSC_FLAGI[f] || f}${(FLAGA_WSK[f] || []).filter((k) => ok(v[k])).map((k, i) => `${i ? "," : ":"} ${(M.JAKOSC_WSK[k] || {}).n || k} ${M.jakoscWart(k, v[k])}`).join("")} — czy ma uzasadnienie, czy to realne ryzyko dla tezy?`);
-        }
+        if (USA_JK()) return M.flagiJakosciTekst(O.jakosc);     // USA: tylko czerwone flagi oceny jakości, z liczbami
         const ST = { nie: "niespełnione", czesc: "częściowo" };
         const l = ((O.sprawozdania || {}).kontrole || []).filter((c) => ST[c.s] && c.k !== "roce").map((c) => `${c.n} — ${ST[c.s]}${c.o ? ` (${c.o})` : ""}`);
         const k = O.kurs || {};

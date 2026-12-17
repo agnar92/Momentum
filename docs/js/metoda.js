@@ -145,6 +145,13 @@
         ohlson: "Ryzyko bankructwa (Ohlson) ≥ 50 %", beneish: "Beneish > −1,78 i zysk bez pokrycia w gotówce (możliwa manipulacja)", dlug: "Dług netto > 4 × EBITDA",
         strata: "Strata netto w ostatnim roku", bufor: "Kapitał własny < 5 % aktywów",
     };
+    // czerwone flagi jakości do promptu AI (karta i zbiorczy prompt skanera): „[klucz] nazwa: liczby — pytanie”; [klucz] dopasowuje odpowiedź (AI.flagiJakosci)
+    const FLAGA_WSK = { fcf_ujemny: ["marza_fcf"], emisja: ["akcje"], ohlson: ["ohlson"], beneish: ["beneish", "accruals", "cfo_ni"], dlug: ["dlug_ebitda"], bufor: ["bufor"] };
+    function flagiJakosciTekst(J) {
+        if (!J || !(J.flagi || []).length) return [];
+        const v = Object.fromEntries((J.wsk || []).map((x) => [x.k, x.v]));
+        return J.flagi.map((f) => `[${f}] ${JAKOSC_FLAGI[f] || f}${(FLAGA_WSK[f] || []).filter((k) => ok(v[k])).map((k, i) => `${i ? "," : ":"} ${(JAKOSC_WSK[k] || {}).n || k} ${jakoscWart(k, v[k])}`).join("")} — czy ma uzasadnienie, czy to realne ryzyko dla tezy?`);
+    }
     const jakoscKlasa = (jp) => !ok(jp) ? "brak" : jp >= 70 ? "ok" : jp >= 50 ? "czesc" : "nie";
     // wartość wskaźnika do wyświetlenia
     function jakoscWart(k, v) {
@@ -299,7 +306,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, KROTKA_USA, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
+    const M = { flagiJakosciTekst, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, KROTKA_USA, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
