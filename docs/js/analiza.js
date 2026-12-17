@@ -348,11 +348,14 @@
             ? `<a href="${esc(c)}" target="_blank" rel="noopener" title="${esc(c)}">${esc(c.replace(/^https?:\/\/(www\.)?/, "").split("/")[0])}</a>` : esc(c)).join("");
         const zrodla = (o) => o && o.zrodla && o.zrodla.length ? `<small class="mut ai-zr">Źródła: ${o.zrodla.map(linkuj).join(" · ")}</small>` : "";
         const ruch = M.ruchHTML(O.ruch), odp = AI.sentymentHTML(sl, esc) + (kl.length ? kursAIHTML({ kurs: kl }, zrodla) : "");
-        if (!ruch && !rz && !odp) return '<div id="kmom"></div>';
+        // USA: kurs jest poza oceną jakości — wykres kursu z indeksem trafia tutaj, obok oceny AI „co widzi rynek”
+        const usa = USA_JK(), kd = usa ? kursDane() : null;
+        if (!ruch && !rz && !odp && !usa) return '<div id="kmom"></div>';
+        const k = (O.kurs || {});
         return `<section class="karta krok krok-poza" id="kmom"><details class="krok-d" data-dom="0">
-          <summary class="krok-nag"><span class="nr">M</span><span class="krok-t"><h2>Ruch kursu, katalizator i nastroje</h2><span class="krok-wynik">poza metodą z książki — szczegóły do pytań z kroku 5</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
-          <div class="zasada">Ruch kursu, sentyment i „co widzi rynek”. Szczegóły do pytań „katalizator”, „nastroje” i „skok” z kroku 5 (Twoje ✓ przy nich liczy się do oceny miękkiej). Nie zmienia werdyktu metody ani wyceny.</div>
-          ${ruch}${kursRozjazdHTML()}${odp}
+          <summary class="krok-nag"><span class="nr">M</span><span class="krok-t"><h2>Ruch kursu${usa ? " i co widzi rynek" : ", katalizator i nastroje"}</h2><span class="krok-wynik">${usa ? `kurs ${pct(k.r1, 0)} w rok · ${pct(k.r5, 0)} w 5 lat — poza oceną jakości` : "poza metodą z książki — szczegóły do pytań z kroku 5"}</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
+          <div class="zasada">${usa ? "Kurs, sentyment i „co widzi rynek”. Nie zmienia oceny jakości; pomaga przy pytaniu „FOMO” w tezie." : "Ruch kursu, sentyment i „co widzi rynek”. Szczegóły do pytań „katalizator”, „nastroje” i „skok” z kroku 5 (Twoje ✓ przy nich liczy się do oceny miękkiej). Nie zmienia werdyktu metody ani wyceny."}</div>
+          ${kd ? kd.html : ""}${ruch}${kursRozjazdHTML()}${odp}
           ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
         </div></details></section>`;
     }
@@ -366,10 +369,10 @@
         return `${n} (${T}, ${RYNEK === "GPW" ? "GPW" : "giełda USA"}${K.sector ? ", sektor " + K.sector : ""}${K.industry ? " / " + K.industry : ""}${K.www ? ", " + K.www : ""}).${fakty ? " Z danych finansowych: " + fakty + "." : ""}`;
     }
 
-    function krok3() {
+    // wykres kursu z indeksem, zmienność i stopy zwrotu — krok 4 (GPW) albo sekcja „Ruch kursu” (USA, kurs poza oceną jakości)
+    function kursDane() {
         const c = (K.ceny && K.ceny.c) || [], d = (K.ceny && K.ceny.d) || [];
-        const tr = O.historia[3], k = O.kurs || {}, rn = k.rynek || null, ix = k.indeks && IX[k.indeks];
-        const STAN = { spokoj: "rynek spokojny (indeks mniej niż 10% pod szczytem)", korekta: "korekta (indeks 10–20% pod szczytem)", bessa: "bessa (indeks ponad 20% pod szczytem, dłużej niż 2 miesiące)" };
+        const k = O.kurs || {}, rn = k.rynek || null, ix = k.indeks && IX[k.indeks];
         // 1) miesięczny kurs spółki i indeks przeskalowany do ceny spółki z pierwszego wspólnego miesiąca
         let wykK = k.z_ai ? '<p class="mut">Raport z AI — bez notowań tygodniowych: kurs z kilku punktów podanych przez AI (dziś, 9 tygodni, 1, 3 i 5 lat temu, maksimum 52 tygodni), zmienność z ADR / ATR.</p>' : '<p class="mut">Brak notowań.</p>';
         if (c.length > 10) {
@@ -389,6 +392,15 @@
         const fakty = liczba("1 rok", k.r1) + liczba("3 lata", k.r3) + liczba("5 lat", k.r5) + liczba("od szczytu 52 tyg.", k.od_szczytu)
             + liczba("zmienność teraz", k.zm, false) + liczba("mediana zmienności", k.zm_med, false)
             + (rn ? liczba(`${k.indeks} od szczytu 52 tyg.`, rn.od_szczytu) : "");
+        const html = `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
+             ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
+             <div class="liczby">${fakty}</div>
+             ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}`;
+        return { html, k, rn };
+    }
+    function krok3() {
+        const tr = O.historia[3], { html, k, rn } = kursDane();
+        const STAN = { spokoj: "rynek spokojny (indeks mniej niż 10% pod szczytem)", korekta: "korekta (indeks 10–20% pod szczytem)", bessa: "bessa (indeks ponad 20% pod szczytem, dłużej niż 2 miesiące)" };
         const czesc = (s, n) => ({ s: s || "brak", n });
         const prog = ok(k.prog_spadku) ? pct(k.prog_spadku, 0) : "–";
         const opisSpadku = !rn ? "brak notowań indeksu — nie wiadomo, czy spada cały rynek"
@@ -397,12 +409,9 @@
         const checki = check(czesc(k.dlugi, "Kurs wyżej niż 3 i 5 lat temu"), `${pct(k.r3, 0)} / ${pct(k.r5, 0)}`, "spółka rośnie przez ostatnie trzy czy pięć lat (s. 222)")
             + check(czesc(k.spadek, "Brak nienormalnego spadku na tle rynku"), `${pct(k.od_szczytu, 0)} <small class="mut">próg ${prog}</small>`, opisSpadku)
             + check(czesc(k.zmiennosc, "Zmienność w normie spółki"), ok(k.zm) && ok(k.zm_med) ? `${num(k.zm / k.zm_med, 2)}× mediany` : "–", k.z_ai ? "ADR / ATR z ostatnich 20 sesji wyższy niż 1,5× typowy z 5 lat = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)" : "zmienność z 26 tygodni wyższa niż 1,5× mediana z ostatnich lat, gdy wcześniej było stabilnie = coś jest nie tak (chyba że tak samo zmienny jest cały rynek)");
-        return krokZ({ wynik: `kurs ${pct(k.r3, 0)} w 3 lata · ${pct(k.r5, 0)} w 5 lat · ${pct(k.od_szczytu, 0)} od szczytu 52 tyg.`, ...(USA_JK() ? { otwarty: false } : {}) })(4, "k3", USA_JK() ? "Kurs (dodatek, poza oceną)" : "Długoterminowy trend kursu", USA_JK() ? null : tr.s,
+        return krokZ({ wynik: `kurs ${pct(k.r3, 0)} w 3 lata · ${pct(k.r5, 0)} w 5 lat · ${pct(k.od_szczytu, 0)} od szczytu 52 tyg.` })(4, "k3", "Długoterminowy trend kursu", tr.s,
             `<b>Zasada:</b> lepszy stabilny wzrost kursu przez 3–5 lat niż spółka po głębokich spadkach. Spadek z całym rynkiem to raczej okazja, spadek przy rosnącym rynku — ostrożność (s. 222–223).`,
-            `<div class="legenda"><span style="--k:var(--s1)">kurs spółki (koniec miesiąca)</span>${ix ? `<span class="przer" style="--k:var(--s2)">${esc(ix.opis || k.indeks)} — przeskalowany do ceny spółki z pierwszego miesiąca</span>` : ""}</div>${wykK}
-             ${przyp("Jak czytać linię indeksu", "Linia indeksu startuje z tej samej ceny co spółka: gdy kurs jest nad nią, spółka radzi sobie lepiej niż rynek (siła relatywna), gdy pod — gorzej.")}
-             <div class="liczby">${fakty}</div>
-             ${wykZ ? `<h3 style="margin-top:14px">Zmienność kursu</h3><p class="mut">odchylenie tygodniowych zmian z 26 tygodni, w skali roku; spółka zmienna ma też większe „normalne” spadki</p>${wykZ}` : ""}
+            `${html}
              ${checki}
              ${przyp("Skąd progi (ustalone z Tobą, autor ich nie podaje)", "Spadek mierzony medianą zmienności spółki (1×), „od wielu miesięcy” = ponad 2 miesiące, korekta rynku 10–20%, bessa ponad 20% i dłużej niż 2 miesiące, zmienność odstaje przy 1,5× mediany.")}`);
     }
@@ -568,8 +577,7 @@
                 ${(a.teza || []).map((t) => `<div class="check">${ik("brak")}<div class="opis">${kto(t)}${esc(t.tekst)}${t.silnik ? `<small>Silnik wzrostu: ${esc(t.silnik)}</small>` : ""}${t.musi.length ? `<small>Musi się udać: ${t.musi.map(esc).join(" · ")}</small>` : ""}</div></div>`).join("")}
                 ${(a.przewaga || []).length ? `<h3 style="margin-top:14px">Źródła przewagi</h3>${a.przewaga.map((x) => `<div class="check">${ik(x.sila === "szeroka" ? "ok" : "czesc")}<div class="opis">${kto(x)}${esc(x.zrodlo)} — ${x.sila}${x.trend ? ` <span class="mut">(${esc(x.trend)})</span>` : ""}<small>${skrotHTML(x.dowod)}</small></div></div>`).join("")}` : ""}
                 ${(a.produkt || []).map((x) => `<div class="check">${ik(AI_ST[x.ocena] || "brak")}<div class="opis">${kto(x)}Produkt wygrywa: ${AI_TXT[x.ocena] || "nie wiem"}${x.dowody.length ? `<small>${x.dowody.map(esc).join(" · ")}</small>` : ""}${x.nowosci.length ? `<small>Nowości: ${x.nowosci.map(esc).join(" · ")}</small>` : ""}</div></div>`).join("")}
-                ${(a.zlamanie || []).length ? `<h3 style="margin-top:14px">Co złamie tezę</h3><div class="tabela-wrap"><table class="tab-mala"><tbody>${a.zlamanie.map((x) =>
-                    `<tr><td>${kto(x)}${esc(x.zdarzenie)}</td><td>${esc(x.miernik)}</td><td><b>${esc(x.prog)}</b></td><td class="mut">${esc(x.kiedy)}</td></tr>`).join("")}</tbody></table></div>` : ""}` : "";
+                ${(a.zlamanie || []).length ? '<p class="male"><a href="#k7">Co złamie tezę → krok 3</a></p>' : ""}` : "";
             reszta = { gora: reszta, dol: teza + segmenty + fakty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + flagi + swot + obietnice + kpi + alt };
         }
         return `${blad}<div class="ai-wynik">${reszta.gora || ""}
@@ -606,10 +614,11 @@
         const linki = RYNEK === "GPW"
             ? [["Biznesradar — raporty", `https://www.biznesradar.pl/raporty-finansowe-rachunek-zyskow-i-strat/${q(T)}`], ["Biznesradar — rekomendacje", `https://www.biznesradar.pl/rekomendacje-spolki/${q(T)}`], ["Bankier — profil", `https://www.bankier.pl/inwestowanie/profile/quote.html?symbol=${q(T)}`], ["Prezentacja wynikowa", `https://www.google.com/search?q=${q(n + " prezentacja wynikowa")}`], ["YouTube — wywiady i konferencje", `https://www.youtube.com/results?search_query=${q(n + " prezes wywiad wyniki")}`]]
             : [["SEC — raporty", `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company=&CIK=${q(T)}&type=10-K`], ["Investor relations", `https://www.google.com/search?q=${q(n + " investor relations presentation")}`], ["Konferencja wynikowa", `https://www.youtube.com/results?search_query=${q(n + " earnings call")}`], ["Rekomendacje analityków", `https://finviz.com/quote.ashx?t=${q(T)}`]];
-        const auto = `<div class="pytania" style="margin-top:12px"><div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych${USA_JK() ? "" : " (krok 2)"}: ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>
+        const auto = USA_JK() ? (K.m && K.m.cyclical ? `<div class="pytania" style="margin-top:12px"><div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div></div>` : "")
+            : `<div class="pytania" style="margin-top:12px"><div class="tick auto"><span class="ik" aria-hidden="true">${ikona(dzw.s).i}</span><span><b>Efekt dźwigni operacyjnej</b><small>Z danych${USA_JK() ? "" : " (krok 2)"}: ${esc(ikona(dzw.s).t.toLowerCase())}.</small></span></div>
             ${K.m && K.m.cyclical ? `<div class="tick auto"><span aria-hidden="true">⚠</span><span><b>Dane sugerują cykliczność</b><small>Zysk spadał w co najmniej 2 latach z ostatnich — sprawdź, czy wyniki nie zależą od cyklu.</small></span></div>` : ""}</div>`;
-        return krokZ({ wynik: stanAI.s === "ok" ? (stanAI.czeka ? `${stanAI.czeka} pytań czeka na Twoją decyzję` : "pytania rozstrzygnięte") : stanAI.s === "stara" ? "analiza do odświeżenia (nowy kwartał)" : "brak analizy — zbierz dane z AI na górze karty", otwarty: stanAI.s !== "ok" || !!stanAI.czeka })(5, "k4", "Biznes i przyszłość — analiza miękka", null,
-            `<b>Zasada:</b> kupujemy przyszłość: powtarzalne przychody, przewaga, pole do rozwoju. Tego nie ma w sprawozdaniach.`,
+        return krokZ({ wynik: stanAI.s === "ok" ? (stanAI.czeka ? `${stanAI.czeka} pytań czeka na Twoją decyzję` : "pytania rozstrzygnięte") : stanAI.s === "stara" ? "analiza do odświeżenia (nowy kwartał)" : "brak analizy — zbierz dane z AI na górze karty", otwarty: stanAI.s !== "ok" || !!stanAI.czeka })(USA_JK() ? 1 : 5, "k4", USA_JK() ? "Teza i biznes — analiza miękka" : "Biznes i przyszłość — analiza miękka", null,
+            USA_JK() ? null : `<b>Zasada:</b> kupujemy przyszłość: powtarzalne przychody, przewaga, pole do rozwoju. Tego nie ma w sprawozdaniach.`,
             `<p>Potwierdzone: <span class="licznik" id="licznik">${licznikTxt()}</span><span id="ai-reset-box">${resetHTML()}</span></p>
              ${stanAI.s === "stara" ? `<p class="uwagi">⟳ Od zapisanej odpowiedzi (${esc(my.ai_data || "")}) był nowy raport kwartalny — ocena miękka wygasa co kwartał, po konferencji zarządu. Uruchom prompt ponownie i wklej nowy JSON w miejsce starego.</p>` : stanAI.s === "brak" ? '<p class="uwagi">❔ Bez analizy miękkiej werdykt jest <b>niepotwierdzony</b> — liczby mówią, że spółka była dobra; prompt sprawdzi, czy ma też przewagę w samym biznesie.</p>' : ""}
              <p class="male">Prompt i wklejanie odpowiedzi AI: <a href="#zbierz">na górze karty, w „Najpierw zbierz dane z AI” ↑</a></p>
@@ -628,6 +637,7 @@
         ["wizerunek", "Wtopa wizerunkowa", "zwykle burza w internecie na tydzień czy dwa — rzadko widać ją nawet w wynikach kwartalnych"],
     ];
     function krok5() {
+        if (USA_JK()) return '<div id="k5"></div>';
         const my = moje();
         const stany = Object.values(my.r || {});
         const st = stany.includes("trwale") ? "nie" : stany.includes("przejsciowe") ? "czesc" : stany.length ? "ok" : null;
@@ -670,7 +680,7 @@
     }
     function krok6() {
         const w = O.wycena || {};
-        return krokZ({ wynik: wynikWyceny(), idWyniku: "k6-wynik", otwarty: O.sprzedaz.some((c) => c.k === "przewartosciowanie" && c.s === "nie") })(7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
+        return krokZ({ wynik: wynikWyceny(), idWyniku: "k6-wynik", otwarty: O.sprzedaz.some((c) => c.k === "przewartosciowanie" && c.s === "nie") })(USA_JK() ? 2 : 7, "k6", "Wycena — C/Z do prognozowanego zysku", null,
             `<b>Zasada:</b> C/Z = kapitalizacja ÷ prognozowany zysk. Wzrost zysku wyższy niż C/Z = wycena atrakcyjna (C/Z 20: wzrost 10% drogo, 20% odpowiednio, 30% bardzo tanio).`,
             `<div class="wyc-wej">
                <label>Prognozowany zysk netto (rok do przodu), mln ${WAL === "USD" ? "USD" : "zł"}<input id="w-zysk" type="number" step="0.1"><span class="zr mut" id="w-zysk-zr">${esc(w.zysk_zrodlo || "brak danych — wpisz prognozę")}</span></label>
@@ -782,6 +792,44 @@
     }
 
     // ---------- 7. Kiedy sprzedawać ----------
+    // USA: sygnały sprzedaży z modelu jakości — teza złamana (mierniki z AI), jakość spada (flagi, słaby wynik, wzrost < 10 %),
+    // wyniki kwartalne poniżej roku wcześniej, wycena wyprzedza wartość o lata
+    const JK_OBSERWUJ = 50;           // = metoda.JAKOSC_OBSERWUJ
+    function sygnalyUSA() {
+        const J = O.jakosc, nd = O.sprzedaz[0], sk0 = (O.skaner || [])[0] || {};
+        const l = [];
+        if (J.flagi.length) l.push("czerwone flagi");
+        if (ok(J.wynik) && J.wynik < JK_OBSERWUJ) l.push("jakość poniżej 50");
+        if (sk0.s === "nie") l.push("wzrost przychodów na akcję < 10 %");
+        if (nd && nd.s === "nie") l.push("słabsze kwartały");
+        const dz = (aiDane() || {}).dowozi;
+        if (dz && dz.ocena === "nie") l.push("zarząd nie dowozi");
+        return l;
+    }
+    function zlamanieHTML() {
+        const a = aiDane(), z = (a && a.zlamanie) || [], kto = (x) => a.modele && a.modele.length > 1 ? `<small class="mut">${esc(x.model)}</small> ` : "";
+        return z.length ? `<div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Co złamie tezę</th><th>Miernik</th><th>Próg</th><th>Kiedy</th></tr></thead><tbody>${z.map((x) =>
+            `<tr><td>${kto(x)}${esc(x.zdarzenie)}</td><td>${esc(x.miernik)}</td><td><b>${esc(x.prog)}</b></td><td class="mut">${esc(x.kiedy)}</td></tr>`).join("")}</tbody></table></div>`
+            : '<p class="mut male">Mierniki złamania tezy poda analiza AI (<a href="#zbierz">prompt na górze karty</a>).</p>';
+    }
+    function krok7USA(wykQ, wykE, tab, maE, nd, nde) {
+        const J = O.jakosc, sk0 = (O.skaner || [])[0] || {}, syg = sygnalyUSA();
+        const st = (b) => b == null ? "brak" : b ? "ok" : "nie";
+        const nazwy = J.flagi.map((f) => (M.JAKOSC_FLAGI[f] || f)).join(", ");
+        return krokZ({ wynik: syg.length ? `⚠ ${syg.join(" · ")}` : "teza i jakość bez sygnałów sprzedaży", otwarty: !!syg.length })(3, "k7", "Kiedy sprzedawać — teza i jakość", null, null,
+            `<h3>Teza</h3>${zlamanieHTML()}
+             <div id="k7-zapowiedzi">${zapowiedziHTML()}</div>
+             <h3 style="margin-top:14px">Jakość</h3>
+             ${check({ n: "Bez czerwonych flag", s: st(!J.flagi.length) }, J.flagi.length ? "⚑ " + J.flagi.length : "brak", J.flagi.length ? esc(nazwy) + ' — <a href="#kjak">sekcja J</a>' : "flaga = sygnał, że jakość się psuje", SPRZEDAZ)}
+             ${check({ n: "Jakość co najmniej 50 / 100", s: st(ok(J.wynik) ? J.wynik >= JK_OBSERWUJ : null) }, ok(J.wynik) ? num(J.wynik, 0) + " / 100" : "–", "spadek do dolnej połowy spółek USA = biznes traci przewagę", SPRZEDAZ)}
+             ${check({ n: "Przychody na akcję rosną ≥ 10 % rocznie", s: sk0.s || "brak" }, ok(sk0.v) ? pct(sk0.v, 1) : "–", "średnio przez 5 lat; wolniejszy wzrost oddala podwojenie w 3–5 lat", SPRZEDAZ)}
+             <h3 style="margin-top:14px">Wyniki kwartalne</h3>
+             <div class="dwa"><div class="wyk-box"><h3>Przychody r/r</h3>${wykQ}</div><div class="wyk-box"><h3>${maE ? "EBIT" : "Zysk netto"} r/r</h3>${wykE}</div></div>
+             <details class="tabela"><summary>Tabela kwartałów</summary>${tab}</details>
+             ${check(nd, nde, `kwartały z ostatnich 4 słabsze niż rok wcześniej (3+ = sygnał, chyba że teza dalej działa)`, SPRZEDAZ)}
+             <div id="k7-wycena"></div>
+             <ul class="male mut"><li>Sprzedaj, gdy miernik tezy przekroczy próg albo pojawi się czerwona flaga.</li><li>Słabszy kwartał przy działającej tezie to jeszcze nie powód.</li><li>Wycena daleko przed wartością — zmniejszaj pozycję stopniowo.</li></ul>`);
+    }
     function krok7() {
         const kw = O.kwartaly || [], [nd] = O.sprzedaz;
         const k = (x) => !ok(x) ? "mut" : x >= 0 ? "plus" : "minus";
@@ -791,6 +839,7 @@
         const wykQ = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => ok(r.przychody_rr) ? r.przychody_rr : null), kolor: "var(--s1)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: "Dynamika przychodów r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const wykE = kw.length ? WY.slupki({ etykiety: kw.map((r) => mies(r.kw)), wartosci: kw.map((r) => maE ? (ok(r.ebit_rr) ? r.ebit_rr : null) : (ok(r.zysk_rr) ? r.zysk_rr : null)), kolor: "var(--s2)", fmt: (x) => pct(x, 0), podpis: [kw.length - 1], tytul: maE ? "Dynamika EBIT r/r" : "Dynamika zysku netto r/r", wys: 160, limit: [-1, 1.5] }) : "";
         const nde = Array.isArray(nd.v) ? `${nd.v[0]} z ${nd.v[1]}` : "–";
+        if (USA_JK()) return krok7USA(wykQ, wykE, tab, maE, nd, nde);
         return krokZ({ wynik: O.sygnaly ? `⚠ sygnały sprzedaży: ${O.sygnaly}` : "brak sygnałów sprzedaży", otwarty: !!O.sygnaly })(8, "k7", "Kiedy sprzedawać", null,
             `<b>Zasada:</b> sprzedaż tylko gdy 3–4 kwartały spółka nie dowozi albo wzrost przestał być prawdziwy; wycena nieuzasadniona nawet optymistycznie = zmniejszamy pozycję.`,
             `<div class="dwa"><div class="wyk-box"><h3>Przychody — kwartał do kwartału sprzed roku</h3><p class="mut">czy spółka utrzymała trend wzrostu wyników? spadek na czerwono</p>${wykQ}</div>
@@ -843,6 +892,28 @@
         const c = (l, k) => (l || []).find((x) => x.k === k) || {};
         const sk = O.skaner || [], hi = O.historia || [], spr = (O.sprawozdania || {}).kontrole || [];
         const decyzje = (v) => AI.PYT_DECYZJE.filter(([k]) => AI.rozstrzygniecie(my, k) === v).map(([, n]) => n.toLowerCase());
+        if (USA_JK()) {
+            // USA: filary jakości, flagi, wzrost, teza (Twoje decyzje), wycena i sygnały sprzedaży z modelu jakości
+            const J = O.jakosc, F = M.JAKOSC_FILARY, fil = Object.keys(F).filter((f) => ok(J.filary[f]));
+            const syg = sygnalyUSA().filter((x) => x !== "czerwone flagi");
+            if (J.flagi.length) przeciw.push("Czerwone flagi: " + J.flagi.map((f) => (M.JAKOSC_FLAGI[f] || f).toLowerCase()).join(", "));
+            if (syg.length) przeciw.push("Sygnał sprzedaży: " + syg.join(", "));
+            const nieU = decyzje("nie");
+            if (nieU.length) przeciw.push("Twoje „nie” w tezie: " + nieU.join(", "));
+            const slabe = fil.filter((f) => J.filary[f] < 40);
+            if (slabe.length) przeciw.push("Słabe filary: " + slabe.map((f) => `${F[f].n.toLowerCase()} ${num(J.filary[f], 0)}`).join(", "));
+            if (w && (w.etykieta === "drogo" || w.etykieta === "raczej_drogo")) przeciw.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+            if (stM.s !== "ok") przeciw.push(stM.s === "stara" ? "Teza do odświeżenia po nowym kwartale (krok 1)" : "Teza jeszcze niesprawdzona — brak analizy AI (krok 1)");
+            const takU = decyzje("tak");
+            if (takU.length) za.push("Potwierdziłeś w tezie: " + takU.slice(0, 3).join(", ") + (takU.length > 3 ? ` i ${takU.length - 3} więcej` : ""));
+            const mocne = fil.filter((f) => J.filary[f] >= 70).sort((x, y) => J.filary[y] - J.filary[x]);
+            if (ok(J.wynik) && J.wynik >= 70) za.push(`Jakość ${num(J.wynik, 0)} / 100 — w górnych ${num(100 - J.wynik, 0)} % spółek USA`);
+            if (mocne.length) za.push("Mocne filary: " + mocne.map((f) => `${F[f].n.toLowerCase()} ${num(J.filary[f], 0)}`).join(", "));
+            const sk0 = (O.skaner || [])[0] || {};
+            if (sk0.s === "ok" && ok(sk0.v)) za.push(`Przychody na akcję ${pct(sk0.v, 1)} rocznie przez 5 lat`);
+            if (w && ["bardzo_tanio", "atrakcyjnie", "odpowiednio"].includes(w.etykieta)) za.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
+            return { za: za.slice(0, ZP_MAX), przeciw: przeciw.slice(0, ZP_MAX), wiecejZa: Math.max(0, za.length - ZP_MAX), wiecejPrzeciw: Math.max(0, przeciw.length - ZP_MAX) };
+        }
         // przeciw: sygnały sprzedaży, ryzyka trwałe, droga wycena, niespełnione warunki, Twoje „nie”
         // przewartościowanie liczone od Twojej wyceny (jak w kroku 8), nie od domyślnej z danych
         const syg = (O.sprzedaz || []).filter((x) => x.s === "nie" && x.k !== "przewartosciowanie").map((x) => x.n);
@@ -905,7 +976,7 @@
     // części panelu zależne od wyceny i analizy miękkiej — odświeżane po każdej zmianie (bokOdswiez), nie tylko przy otwarciu karty
     // (grudzień 2026: po wklejeniu prognozy z AI panel pokazywał starą wycenę „drogo”, a krok 7 już „bardzo tanio”)
     function zdanieBoku(w) {
-        if (USA_JK()) return O.werdykt === "spelnia" ? "Spółka jakościowa w liczbach. Teraz teza: dlaczego za 5 lat będzie zarabiać więcej (krok 5) i co może ją złamać (krok 6)."
+        if (USA_JK()) return O.werdykt === "spelnia" ? "Spółka jakościowa w liczbach. Teraz teza: dlaczego za 5 lat będzie zarabiać więcej i co może ją złamać (krok 1)."
             : O.jakosc.flagi.length ? "Czerwone flagi blokują ocenę „jakościowa” — sprawdź je w sekcji J." : ok(O.jakosc.wynik) && O.jakosc.wynik >= 70 ? "Wysoka jakość, ale przychody na akcję rosną wolniej niż 10 % rocznie."
             : "Jakość poniżej górnych 30 % spółek USA — sprawdź słabe filary.";
         return O.werdykt === "spelnia" && w ? `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).` : WERDYKT[O.werdykt].o;
@@ -948,8 +1019,9 @@
             const J = O.jakosc;
             return ai + link("#kjak", "J", ikona(M.jakoscKlasa(J.wynik)).k, "Jakość", (ok(J.wynik) ? num(J.wynik, 0) + " / 100" : "brak danych") + (J.flagi.length ? " · ⚑ " + J.flagi.length : ""))
                 + Object.entries(M.JAKOSC_FILARY).filter(([f]) => J.wsk.some((x) => x.f === f)).map(([f, d]) => link("#kj_" + f, FIL_NR[f], ikona(klasaP(J.filary[f])).k, d.n, ok(J.filary[f]) ? num(J.filary[f], 0) + " / 100" : "brak danych")).join("")
-                + [4, 5, 6, 7].map((i) => link("#" + ["k4", "k5", "k6", "k7"][i - 4], i + 1, kroki[i][1], i === 4 ? "Teza i biznes" : kroki[i][0], opisKroku(i, kroki[i][1]))).join("")
-                + link("#k3", 4, "neutr", "Kurs", "dodatek, poza oceną");
+                + link("#k4", 1, kroki[4][1], "Teza i biznes", opisKroku(4, kroki[4][1])) + link("#k6", 2, kroki[6][1], "Wycena", opisKroku(6, kroki[6][1]))
+                + link("#k7", 3, sygnalyUSA().length ? "zly" : "dobry", "Sprzedaż", sygnalyUSA().length ? "sygnały: " + sygnalyUSA().length : "brak sygnałów")
+                + link("#kmom", "M", "neutr", "Ruch kursu", "poza oceną");
         }
         return ai + kroki.map(([n, k], i) => link("#" + ["k1", "k2", "kfin", "k3", "k4", "k5", "k6", "k7"][i], i + 1, k, n, opisKroku(i, k))).join("");
     }
@@ -974,7 +1046,7 @@
           <h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
           <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div>
           <div class="bok-wd">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, M.werdyktTekst(O.werdykt, USA_JK() ? "USA" : "GPW")).replace('class="pill', 'class="pill duza')}</div>
-          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a><a href="#pods" id="sug-nag">${AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc)}</a></div>
+          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a>${USA_JK() ? "" : `<a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a>`}<a href="#pods" id="sug-nag">${AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc)}</a></div>
           <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>
           <p class="bok-zdanie" id="bok-zdanie">${esc(zdanieBoku(w))}</p>
           <div class="bok-zp" id="bok-zp">${zaPrzeciwHTML()}</div>
@@ -1002,6 +1074,7 @@
     const STR_NAZWY = { zbierz: ["AI", "Zbierz dane"], pods: ["AI", "Podsumowanie"], raport_ai: ["AI", "Raport z AI"], kjak: ["J", "Jakość"], kj_rentownosc: ["A", "Rentowność"], kj_trwalosc: ["B", "Trwałość"], kj_wzrost: ["C", "Wzrost"], kj_zyski: ["D", "Jakość zysków"],
         kj_bezpieczenstwo: ["E", "Bezpieczeństwo"], kj_alokacja: ["F", "Alokacja"], k1: ["1", "Skaner"], k2: ["2", "Historia"], kfin: ["3", "Sprawozdania"],
         k3: ["4", "Kurs"], k4: ["5", "Biznes"], k5: ["6", "Ryzyka"], k6: ["7", "Wycena"], k7: ["8", "Sprzedaż"], kmom: ["M", "Ruch kursu"] };
+    if (RYNEK === "USA") Object.assign(STR_NAZWY, { k4: ["1", "Teza"], k6: ["2", "Wycena"], k7: ["3", "Sprzedaż"] });
     let STR = { akt: 0, strony: [] };
     function stronyKarty() {
         const bok = document.querySelector(".uklad > .bok"), tr = document.querySelector(".uklad > .tresc");
@@ -1131,7 +1204,8 @@
         $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); $("ai-reset-box").innerHTML = resetHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc); $("zb-st-ai").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
-        $("k7-zapowiedzi").innerHTML = zapowiedziHTML(); rysujWycene();
+        if (USA_JK()) $("k7").outerHTML = krok7(); else $("k7-zapowiedzi").innerHTML = zapowiedziHTML();
+        rysujWycene();
         const mom = $("kmom"); if (mom) mom.outerHTML = krokMomentum();
         $("pods").outerHTML = podsumowanieHTML();
     }
@@ -1396,7 +1470,7 @@
         K = k; O = k.metoda; WAL = RYNEK === "GPW" ? "PLN" : "USD";
         if (!O) throw Error("brak oceny metody w danych — uruchom python -m momentum.metoda");
         document.title = (K.n || T) + " · Fundamenta";
-        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + (USA_JK() ? krokJakosc() + krokiJakosci() + krok4() + krok5() + krok6() + krok7() + krok3()
+        $("analiza").innerHTML = '<div class="uklad">' + naglowek() + '<div class="tresc">' + (K.zrodlo === "AI" ? raportAIHTML() : "") + zbierzHTML() + podsumowanieHTML() + (USA_JK() ? krokJakosc() + krokiJakosci() + krok4() + krok5() + krok6() + krok7()
                 : krok1() + krok2() + krokFin() + krok3() + krok4() + krok5() + krok6() + krok7()) + krokMomentum()
             + '<div class="stopka">Liczby z raportów finansowych; ocena biznesu, ryzyk i prognoz należy do Ciebie. Narzędzie analityczne, nie rekomendacja.</div></div></div>';
         podlacz(); podlaczUzup(); podlaczMikro(); rysujWycene(); sledzKroki(); otworzKrok(location.hash); podlaczStronicowanie();
