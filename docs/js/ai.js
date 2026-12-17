@@ -526,16 +526,20 @@ Jak oceniać — surowo, to ma odsiać przeciętne spółki, a nie potwierdzić,
 - typowa dobra spółka ma 5–7 odpowiedzi "tak" na pierwsze 10 pytań; jeśli wychodzi Ci 9–10, sprawdź każdą odpowiedź jeszcze raz; w czterech uzupełniających "tak" tylko z potwierdzonym faktem i datą (plotka, opinia forum czy sam wzrost kursu to nie dowód);
 - niecykliczna: sprawdź, czy przychody lub zysk operacyjny spadły w którymkolwiek roku ostatnich 10–15 lat (np. 2009, 2020, 2022–2023) i czy branża jest cykliczna (półprzewodniki, surowce, chemia, motoryzacja, reklama, budownictwo, banki) — wtedy "nie" albo "częściowo";
 - pole do rozwoju i ekspansja: przy spółce, która już dominuje na swoim rynku, dalszy szybki wzrost jest trudniejszy — uwzględnij to;`;
-        const zasady = `${pyt1}
-- "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
-
-### 2. Ryzyka (pole "ryzyka", klucze jak niżej)
+        // USA: ryzyka sprawdzają czerwone flagi (liczby) i mierniki złamania tezy — bez listy ryzyk z książki
+        const ryzUsa = `### 2. Ryzyka dla tezy (pole "zlamanie_tezy")
+Tylko konkretne, udokumentowane zdarzenia lub procesy, które mogą trwale obniżyć zyski albo tempo wzrostu (konkurent, który już zabiera klientów, regulacja z datą, utrata kluczowego klienta, zmiana technologii). Każde wpisz jako pozycję "zlamanie_tezy" z miernikiem i progiem. Ogólne ryzyka, które ma każda firma, pomiń.`;
+        const ryzGpw = `### 2. Ryzyka (pole "ryzyka", klucze jak niżej)
 Ocena każdego ryzyka to "nie dotyczy", "przejściowe" albo "trwałe". Domyślnie "nie dotyczy": ogólne, teoretyczne zagrożenie, które istnieje u każdej firmy (każda spółka może kiedyś mieć konkurenta, nową regulację, wahania walut lub wpadkę), NIE jest ryzykiem. Typowa dobra spółka ma 0–1 ryzyka różne od "nie dotyczy"; jeśli wychodzi Ci więcej, zaostrz kryteria.
 - "przejściowe": tylko gdy istnieje KONKRETNE, udokumentowane zdarzenie lub proces trwający teraz albo zapowiedziany w ciągu 12 miesięcy (np. toczące się postępowanie, wprowadzana regulacja z datą, nowy konkurent, który już zabiera klientów, ekspozycja walutowa przy znacznej części przychodów lub kosztów) i jego wpływ na zysk wygaśnie lub da się go wchłonąć.
 - "trwałe": tylko gdy to zdarzenie lub struktura rynku obniża zyski na stałe i można podać skalę (np. udział przychodów objętych ryzykiem w %, szacowany wpływ na marżę), z datą i źródłem.
 - W "uzasadnienie" dla "przejściowe" i "trwałe" podaj fakt: co, kiedy, jaka skala (% przychodów / marży) i źródło. Bez takiego faktu wpisz "nie dotyczy". W "uzasadnienie" dla "nie dotyczy" napisz jednym zdaniem, czemu nie (np. 90% przychodów w USD, brak regulatora z mocą zmiany modelu).
 - Ryzyko "ogólne dla całej branży" lub "możliwe w przyszłości" bez konkretu = "nie dotyczy".
-${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}
+${RYZ_AI.map(([k, n]) => `- ${k}: ${n}`).join("\n")}`;
+        const zasady = `${pyt1}
+- "pewnosc": "wysoka" tylko wtedy, gdy odpowiedź jest jednoznaczna i potwierdzona w źródłach (pewne „nie” przyjmę bez czytania, każde „tak” sprawdzę sam); lepiej "nie wiem" z pewnością "niska" niż zgadywanie lub zmyślone liczby.
+
+${usa ? ryzUsa : ryzGpw}
 
 ### 3. Prognoza zysku — przede wszystkim DŁUGOTERMINOWA 3–5 lat, potem najbliższy rok (pole "prognoza_zysku", s. 244–246 książki)
 - Weź prognozę przychodów i zysku netto z najnowszych rekomendacji domów maklerskich lub konsensusu (dom maklerski i data; na GPW m.in. biznesradar.pl, stockwatch.pl, strefainwestorow.pl; w USA konsensus analityków i guidance z earnings call).
@@ -575,10 +579,10 @@ ${kursZasady}` : ""}`;
         const pola = `  "oceny": {
 ${PYT_AI.map(([k]) => `    "${k}": ${o}`).join(",\n")}
   },
-  "ryzyka": {
+${usa ? "" : `  "ryzyka": {
 ${RYZ_AI.map(([k]) => `    "${k}": {"ocena": "nie dotyczy | przejściowe | trwałe", "uzasadnienie": "…", "pewnosc": "wysoka | średnia | niska"}`).join(",\n")}
   },
-${usa ? `  "teza": {"w_3_zdaniach": "dlaczego za 5 lat zarabia wyraźnie więcej", "silnik_wzrostu": "co konkretnie napędza wzrost", "co_musi_sie_udac": ["…"]},
+`}${usa ? `  "teza": {"w_3_zdaniach": "dlaczego za 5 lat zarabia wyraźnie więcej", "silnik_wzrostu": "co konkretnie napędza wzrost", "co_musi_sie_udac": ["…"]},
   "przewaga_zrodla": [{"zrodlo": "wartości niematerialne | koszty zmiany | efekt sieci | przewaga kosztowa | efektywna skala", "sila": "szeroka | wąska | brak", "dowod": "fakt z liczbą i datą", "trend": "rośnie | stabilna | słabnie"}],
   "produkt": {"wygrywa": "tak | częściowo | nie | nie wiem", "dowody": ["retencja, NPS, odnowienia, podwyżki cen — z liczbą i datą"], "nowosci": ["nowe produkty z ostatnich 2 lat i ich wynik"]},
   "zlamanie_tezy": [{"zdarzenie": "co złamie tezę", "miernik": "co mierzyć", "prog": "próg, np. retencja < 110 %", "kiedy_sprawdzic": "raport / RRRR-MM"}],
@@ -608,7 +612,7 @@ ${c.pola}${ps ? ",\n  " + ps.pola : ""},
   "uwagi": "wszystko, co chcesz dodać poza polami powyżej (albo null)"`;
         return `Jesteś doświadczonym analitykiem giełdowym z dostępem do internetu.${dzis ? ` Dziś jest ${dzis}.` : ""} Przeanalizuj spółkę ${opis}
 
-Cel: ${raport ? "pełna ocena spółki na lata według metody z książki „Inwestowanie aktywne w praktyce”: mój raport z liczbami (niżej) + to, czego nie ma w sprawozdaniach finansowych — a na końcu podsumowanie z Twoją sugestią." : "odpowiedzi na pytania metody z książki „Inwestowanie aktywne w praktyce” — tylko to, czego nie ma w sprawozdaniach finansowych."}
+Cel: ${RYNEK_PYT === "USA" ? "czy spółka, która w liczbach wygląda na jakościową, ma tezę na 3–5 lat i produkt, który wygrywa z konkurencją — tylko to, czego nie ma w sprawozdaniach finansowych" + (raport ? "; na końcu podsumowanie z Twoją sugestią." : ".") : raport ? "pełna ocena spółki na lata według metody z książki „Inwestowanie aktywne w praktyce”: mój raport z liczbami (niżej) + to, czego nie ma w sprawozdaniach finansowych — a na końcu podsumowanie z Twoją sugestią." : "odpowiedzi na pytania metody z książki „Inwestowanie aktywne w praktyce” — tylko to, czego nie ma w sprawozdaniach finansowych."}
 
 Jak pracować:
 1. ${raport ? "Przeczytaj mój raport z liczbami — dane ze sprawozdań są już policzone, nie zbieraj ich drugi raz." : "Liczb ze sprawozdań nie zbieraj — mam je."}
