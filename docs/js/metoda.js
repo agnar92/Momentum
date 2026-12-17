@@ -7,7 +7,7 @@
 
     const PROGI = {
         GPW: { przychody: 0.07, ebit: 0.07, kapitalizacja: 300e6, lata_wyplat: 4, waluta: "PLN" },
-        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, waluta: "USD" },
+        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, jakosc: 80, waluta: "USD" },   // jakosc = próg „Jakościowa” (= JAKOSC_SPELNIA)
     };
 
     // --- formatowanie (polskie przecinki) ---
@@ -65,7 +65,7 @@
     // oznaczać problemów, ale warto sprawdzić”, s. 262); wycena odsiewa tylko „kosmicznie” drogie („za jakość trzeba płacić”, s. 223, 233, 248);
     // przychody rok po roku 5 z 5 („najlepiej”, s. 221) = punkt w rankingu, nie filtr.
     const KROTKA = [
-        { k: "spelnia", n: "Spełnia metodę", z: "GPW: skaner 4/4, regularny wzrost, kurs w długim trendzie (s. 221–228); USA: jakościowa — Jakość ≥ 70, przychody na akcję ≥ 10 % rocznie" },
+        { k: "spelnia", n: "Spełnia metodę", z: "GPW: skaner 4/4, regularny wzrost, kurs w długim trendzie (s. 221–228); USA: jakościowa — Jakość ≥ 80 (próg do zmiany w skanerze), przychody na akcję ≥ 10 % rocznie" },
         { k: "dzwignia", n: "Dźwignia operacyjna — marża operacyjna rośnie", z: "s. 222 i 242" },
         { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265); spółki finansowe: kapitał własny ÷ aktywa co najmniej 5 % (nasz próg)" },
         { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266); spółki finansowe: zysk netto bez straty i bez dwóch spadków o ponad 25 % r/r w 5 latach (nasz próg)" },

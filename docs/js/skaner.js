@@ -77,7 +77,7 @@
         const p = progi();
         r.skU = WARUNKI.map((w) => { const v = wartosc(r, w.k); return v == null ? "brak" : v >= p[w.k] ? "ok" : "nie"; });
         const skOk = r.skU.filter((s) => s === "ok").length, reg = [r.h[0], r.h[1]];
-        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp)   // USA: jakość ≥ 70 + wzrost; flagi tylko informacja (bez kursu i wypłat)
+        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp, p.jakosc ?? SILNIK.JAKOSC_SPELNIA)   // USA: jakość ≥ progu + wzrost; flagi tylko informacja (bez kursu i wypłat)
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU);
@@ -102,15 +102,15 @@
             const jedn = w.proc ? "%" : w.mln ? "mln " + (wal === "USD" ? "USD" : "zł") : "lat";
             const nazwa = w.k === "lata_wyplat" && rynek === "USA" ? "Lata z dywidendą lub skupem" : w.n;
             return `<div class="warunek"><small>${esc(nazwa)}</small><div class="wej">≥ <input type="number" step="${w.proc ? 0.5 : 1}" min="0" data-w="${w.k}" value="${pokaz}" aria-label="${esc(nazwa)}"> <span class="jedn">${jedn}</span></div></div>`;
-        }).join("");
+        }).join("") + (rynek === "USA" ? `<div class="warunek"><small>Jakość (percentyl USA)</small><div class="wej">≥ <input type="number" step="1" min="0" max="100" data-w="jakosc" value="${p.jakosc}" aria-label="Próg jakości"> <span class="jedn">/ 100</span></div></div>` : "");
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"
             ? "Progi GPW dokładnie jak w książce (skaner MyFund, s. 226–228)."
-            : "USA: jakościowa = Jakość ≥ 70, przychody na akcję ≥ progu, kapitalizacja ≥ progu. Czerwone flagi (⚑) wyjaśnia AI — potwierdzona wyklucza z krótkiej listy.")
+            : `USA: jakościowa = Jakość ≥ ${p.jakosc}, przychody na akcję ≥ progu, kapitalizacja ≥ progu. Czerwone flagi (⚑) wyjaśnia AI — potwierdzona wyklucza z krótkiej listy.`)
             + (zm ? ' <button id="reset" class="male" style="padding:3px 10px">Przywróć domyślne progi</button>' : "");
         if ($("reset")) $("reset").onclick = () => { const all = load(KEY_PROGI, {}); delete all[rynek]; save(KEY_PROGI, all); start(); };
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
-            const w = WARUNKI.find((x) => x.k === inp.dataset.w), all = load(KEY_PROGI, {}), x = +inp.value;
+            const w = WARUNKI.find((x) => x.k === inp.dataset.w) || { k: inp.dataset.w }, all = load(KEY_PROGI, {}), x = +inp.value;
             all[rynek] = Object.assign({}, all[rynek], { [w.k]: w.proc ? x / 100 : w.mln ? x * 1e6 : x });
             save(KEY_PROGI, all); rows.forEach(przelicz); oznacz(); warunkiHTML(); render();
         }));
@@ -132,9 +132,9 @@
         KAFLE = {};
         const n = rows.length, skaner = (r) => r.skU.every((x) => x === "ok");
         if (rynek === "USA") {
-            const jak = (r) => r.jp >= SILNIK.JAKOSC_SPELNIA;
+            const pj = progi().jakosc ?? SILNIK.JAKOSC_SPELNIA, jak = (r) => r.jp >= pj;
             $("lejek").innerHTML = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
-                + etap("k-j", "Jakość ≥ 70", "górne ~30 % USA: rentowność, trwałość, wzrost, jakość zysków, bezpieczeństwo, alokacja", jak, n)
+                + etap("k-j", `Jakość ≥ ${pj}`, `górne ~${100 - pj} % USA: rentowność, trwałość, wzrost, jakość zysków, bezpieczeństwo, alokacja`, jak, n)
                 + etap("k-3", "Jakościowa", "+ przychody na akcję rosną ≥ progu", (r) => r.wdU === "spelnia", n)
                 + etap("k-4", "Krótka lista", "jakościowa, dowozi wyniki, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI", (r) => r.kl, n)
                 + etap("k-p", "Potwierdzona", "krótka lista + Twoja teza (analiza miękka)", (r) => r.kl && r.potw, n);

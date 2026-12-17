@@ -1014,7 +1014,7 @@ JAKOSC_MIN_FILAROW = {"zw": 4, "fin": 3}   # bez tylu filarów z danymi nie ma o
 JAKOSC_KOSZT_KAPITALU = 0.08   # ROIC ponad koszt kapitału (Mauboussin, Morningstar: zyski ekonomiczne)
 JAKOSC_ROE_FIN = 0.10
 PLIK_PROGI_JAKOSCI = "jakosc_progi.json"
-JAKOSC_SPELNIA = 70      # „jakościowa”: Jakość ≥ 70 (≈ górne 30 % USA) + brak czerwonych flag + przychody na akcję ≥ progu wzrostu (10 %)
+JAKOSC_SPELNIA = 80      # „jakościowa”: Jakość ≥ 80 (≈ górne 20 % USA; użytkownik, grudzień 2026) + przychody na akcję ≥ progu wzrostu (10 %); w skanerze próg do zmiany
 JAKOSC_OBSERWUJ = 50
 # czerwone flagi (blokują „jakościową” bez względu na wynik)
 FLAGA_EMISJA = 0.05      # akcji +5 % rocznie
@@ -1327,7 +1327,7 @@ def progi_jakosci(lista_jk):
 
 
 def werdykt_usa(sk, jp, flagi):
-    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ 70 + przychody na akcję rosną ≥ progu + kapitalizacja; „obserwuj” = Jakość ≥ 50.
+    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ JAKOSC_SPELNIA (80) + przychody na akcję rosną ≥ progu + kapitalizacja; „obserwuj” = Jakość ≥ 50.
     Bez kursu (to tylko dodatek) i bez wypłat. sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty].
     Czerwone flagi nie odcinają (użytkownik, grudzień 2026): są informacją i pytaniem do AI — dopiero potwierdzona przez AI flaga
     wyklucza spółkę z krótkiej listy w przeglądarce. Parametr `flagi` zostaje dla zgodności wywołań."""

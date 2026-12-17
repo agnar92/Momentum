@@ -95,7 +95,7 @@
         const flagi = J.flagi.length ? `<div class="uwagi"><b>⚑ Czerwone flagi</b> — nie odcinają spółki; wyjaśnia je AI (prompt na górze karty). Potwierdzona = spółka odpada z krótkiej listy.<ul>${J.flagi.map((f) => `<li>${esc(M.JAKOSC_FLAGI[f] || f)} — <b class="${{ nie: "minus", ok: "plus" }[FLAGA_ST[fs[f]][0]] || ""}">${FLAGA_ST[fs[f]][1]}</b></li>`).join("")}</ul></div>`
             : '<p class="male plus">✓ Brak czerwonych flag.</p>';
         return krokZ({ wynik: `${ok(J.wynik) ? num(J.wynik, 0) : "–"} / 100${J.flagi.length ? " · ⚑ " + J.flagi.length : ""}`, otwarty: true })("J", "kjak", "Jakość spółki", M.jakoscKlasa(J.wynik), "",
-            `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ 70 i przychody na akcję ≥ 10 % rocznie.</p>
+            `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ ${SILNIK.JAKOSC_SPELNIA} i przychody na akcję ≥ 10 % rocznie.</p>
              <div class="filary-lista">${filary}</div>${flagi}${uzupHTML()}
              ${przyp("Źródła", Object.values(M.JAKOSC_FILARY).map((d) => `<b>${esc(d.n)}</b>: ${esc(d.z)}`).join("<br>"))}`);
     }
@@ -887,7 +887,7 @@
         const k = M.krotka(r), brak = M.KROTKA.filter((x) => x.k in k && !k[x.k]);
         if (flagiPotw().length) brak.push({ k: "flaga", n: "Bez czerwonej flagi potwierdzonej przez AI" });
         return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
-          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.k === "spelnia" && O.jakosc ? "jakościowa" : x.k === "flaga" ? "czerwona flaga potwierdzona przez AI" : x.n.toLowerCase())).join("; ") : (O.jakosc ? "jakościowa, dowozi wyniki, wycena w normie — teraz teza (krok 1) i co ją złamie (krok 3)." : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6).")} <span class="krotka-uw" title="${O.jakosc ? "USA: jakościowa (Jakość ≥ 70, wzrost ≥ 10 %), wyniki dowożone, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI." : "Spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 221–266)."}">ⓘ warunki</span></span></div>`;
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.k === "spelnia" && O.jakosc ? "jakościowa" : x.k === "flaga" ? "czerwona flaga potwierdzona przez AI" : x.n.toLowerCase())).join("; ") : (O.jakosc ? "jakościowa, dowozi wyniki, wycena w normie — teraz teza (krok 1) i co ją złamie (krok 3)." : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6).")} <span class="krotka-uw" title="${O.jakosc ? `USA: jakościowa (Jakość ≥ ${SILNIK.JAKOSC_SPELNIA}, wzrost ≥ 10 %), wyniki dowożone, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI.` : "Spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 221–266)."}">ⓘ warunki</span></span></div>`;
     }
     // Układ karty (użytkownik, grudzień 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej stronie, a po prawej wszystkie szczegółowe
     // analizy”): lewy panel przyklejony przy przewijaniu (na telefonie i węższym ekranie — na górze), w nim werdykt, przyciski, liczby i mapa kroków.
@@ -916,7 +916,7 @@
             const takU = decyzje("tak");
             if (takU.length) za.push("Potwierdziłeś w tezie: " + takU.slice(0, 3).join(", ") + (takU.length > 3 ? ` i ${takU.length - 3} więcej` : ""));
             const mocne = fil.filter((f) => J.filary[f] >= 70).sort((x, y) => J.filary[y] - J.filary[x]);
-            if (ok(J.wynik) && J.wynik >= 70) za.push(`Jakość ${num(J.wynik, 0)} / 100 — w górnych ${num(100 - J.wynik, 0)} % spółek USA`);
+            if (ok(J.wynik) && J.wynik >= SILNIK.JAKOSC_SPELNIA) za.push(`Jakość ${num(J.wynik, 0)} / 100 — w górnych ${num(100 - J.wynik, 0)} % spółek USA`);
             if (mocne.length) za.push("Mocne filary: " + mocne.map((f) => `${F[f].n.toLowerCase()} ${num(J.filary[f], 0)}`).join(", "));
             const sk0 = (O.skaner || [])[0] || {};
             if (sk0.s === "ok" && ok(sk0.v)) za.push(`Przychody na akcję ${pct(sk0.v, 1)} rocznie przez 5 lat`);
@@ -988,8 +988,8 @@
         if (USA_JK() && flagiPotw().length) return "AI potwierdziło czerwoną flagę — spółka odpada z krótkiej listy (sekcja J).";
         if (USA_JK() && O.jakosc.flagi.length && O.werdykt !== "odrzuc") return "Czerwona flaga do wyjaśnienia — prompt AI pyta, czy ma uzasadnienie (sekcja J).";
         if (USA_JK()) return O.werdykt === "spelnia" ? "Spółka jakościowa w liczbach. Teraz teza: dlaczego za 5 lat będzie zarabiać więcej i co może ją złamać (krok 1)."
-            : ok(O.jakosc.wynik) && O.jakosc.wynik >= 70 ? "Wysoka jakość, ale przychody na akcję rosną wolniej niż 10 % rocznie."
-            : "Jakość poniżej górnych 30 % spółek USA — sprawdź słabe filary.";
+            : ok(O.jakosc.wynik) && O.jakosc.wynik >= SILNIK.JAKOSC_SPELNIA ? "Wysoka jakość, ale przychody na akcję rosną wolniej niż 10 % rocznie."
+            : `Jakość poniżej progu ${SILNIK.JAKOSC_SPELNIA} — sprawdź słabe filary.`;
         return O.werdykt === "spelnia" && w ? `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).` : WERDYKT[O.werdykt].o;
     }
     function liczbyBoku(w) {
