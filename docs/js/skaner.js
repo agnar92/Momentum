@@ -421,7 +421,9 @@
         const pomin = $("zb-pomin").checked;
         const kl = rows.filter(wZb).slice().sort((a, b) => b.pk - a.pk || (a.t < b.t ? -1 : 1));
         // bez filtra „pomiń” wszystkie; z filtrem — tylko spółki bez aktualnej analizy miękkiej (braki danych sprawdzimy dopiero po pobraniu karty)
-        return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s !== "ok") : kl;
+        // … oraz spółki USA, których czerwone flagi czekają na wyjaśnienie AI (analiza sprzed tej zmiany mogła o nie nie pytać)
+        const czeka = (r) => (r.jf || []).length > 0 && Object.values(AI.flagiJakosci(AI.dane(analizy[rynek + ":" + r.t]), r.jf)).includes("czeka");
+        return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s !== "ok" || czeka(r)) : kl;
     }
     function zbiorczyListy() {
         $("zb-tyt").textContent = rynek === "GPW" ? "Analiza miękka i brakujące dane dla spółek spełniających metodę" : "Analiza miękka i brakujące dane dla krótkiej listy";
@@ -451,9 +453,12 @@
                             + (b2.wczesniej ? `\n     + ${b2.wczesniej} ${b2.wczesniej === 1 ? "rok" : "lat"} obrotowych PRZED ${b2.pierwszy ? b2.pierwszy.slice(0, 10) : "pierwszym rokiem"} (najstarszy pierwszy) — wszystkie pola` : "");
                     }
                 }
-                return { t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc, opis: opisZb(r), braki };
+                // USA: czerwone flagi z liczbami — AI rozstrzyga, czy mają uzasadnienie („groźne” = flaga potwierdzona)
+                const flagi = rynek === "USA" && k ? M.flagiJakosciTekst((k.metoda || {}).jakosc) : [];
+                return { t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc, opis: opisZb(r), braki, flagi };
             });
-            const pozostale = $("zb-pomin").checked ? sp.filter((x, i) => AI.stan(analizy[rynek + ":" + x.t], paczka[i].kw, true).s !== "ok" || x.braki) : sp;
+            const flagaCzeka = (x, i) => x.flagi.length && Object.values(AI.flagiJakosci(AI.dane(analizy[rynek + ":" + x.t]), paczka[i].jf)).some((s) => s === "czeka");
+            const pozostale = $("zb-pomin").checked ? sp.filter((x, i) => AI.stan(analizy[rynek + ":" + x.t], paczka[i].kw, true).s !== "ok" || x.braki || flagaCzeka(x, i)) : sp;
             $("zb-prompt").textContent = AI.promptKrotka(pozostale.length ? pozostale : sp, rynek, dzis, RAPORT.definicje(rynek, {}));
         });
     }

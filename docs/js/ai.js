@@ -444,6 +444,8 @@
         return { t, d, r, rd };
     }
 
+    // USA: jak AI ma rozstrzygać czerwone flagi oceny jakości (karta i zbiorczy prompt skanera)
+    const FLAGI_JAKOSCI_ZASADY = `Flagi w nawiasach kwadratowych to czerwone flagi mojej oceny jakości — NIE odrzucam spółki automatycznie, rozstrzygasz Ty: sprawdź w raportach, czy liczba ma uzasadnienie (np. szybki wzrost, skup akcji, przejęcie, jednorazowy odpis). "groźne" = potwierdzasz realne ryzyko dla tezy (wtedy spółka odpada), "zdrowe" = ma udokumentowane wyjaśnienie, "do sprawdzenia" = nie da się rozstrzygnąć. Podaj liczby i źródła.`;
     /** Czerwone flagi oceny jakości USA (klucze `jf`) rozstrzygnięte przez AI w "wyjasnienia_flag" (flaga w prompcie zaczyna się od „[klucz]”):
         potwierdzona = któryś model ocenił „groźne”, wyjasniona = „zdrowe”, sprawdz = „do sprawdzenia”, czeka = brak odpowiedzi. */
     function flagiJakosci(a, jf) {
@@ -579,8 +581,7 @@ Twarde dowody do pytań z punktu 1, których nie ma w sprawozdaniach. Każda lic
 Dane alternatywne: wygrane przetargi i kontrakty, trend wyszukiwań (Google Trends), liczba i ton opinii klientów, ruch w aplikacjach lub sklepach — co pokazują i czy potwierdzają rozwój.
 
 ### 6. Pytania „dlaczego” do moich liczb (pole "wyjasnienia_flag", s. 255–266 — wskaźnik nie myśli za inwestora)
-${usa && (flagi || []).some((f) => /^\[/.test(f)) ? `Flagi w nawiasach kwadratowych to czerwone flagi mojej oceny jakości — NIE odrzucam spółki automatycznie, rozstrzygasz Ty: sprawdź w raportach, czy liczba ma uzasadnienie (np. szybki wzrost, skup akcji, przejęcie, jednorazowy odpis). "groźne" = potwierdzasz realne ryzyko dla tezy (wtedy spółka odpada), "zdrowe" = ma udokumentowane wyjaśnienie, "do sprawdzenia" = nie da się rozstrzygnąć. Podaj liczby i źródła.
-` : ""}Jedna pozycja na każdą flagę; pole "flaga" przepisz dokładnie:
+${usa && (flagi || []).some((f) => /^\[/.test(f)) ? FLAGI_JAKOSCI_ZASADY + "\n" : ""}Jedna pozycja na każdą flagę; pole "flaga" przepisz dokładnie:
 ${(flagi && flagi.length ? flagi : []).concat([FLAGA_PRZEJECIA]).map((f) => `- ${f}`).join("\n")}${rz ? `
 
 ### Szczegóły do pytań katalizator, nastroje i skok (pola "sentyment" i "kurs_vs_fundamenty") — dowody dla odpowiedzi z punktu 1; nie zmieniają werdyktu metody
@@ -1335,8 +1336,8 @@ ${koniecJSON()}`;
     function promptKrotka_(spolki, rynek, dzis, definicje) {
         const gpw = rynek === "GPW", wal = gpw ? "PLN" : "USD", cz = czescMiekka(null, false, []);
         const mln = (v) => v == null ? "brak" : Math.round(v / 1e6).toLocaleString("pl-PL") + " mln " + wal;
-        const lista = (spolki || []).map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.s ? ` (${x.s}${x.ind ? ", " + x.ind : ""})` : ""}; kapitalizacja ${mln(x.mc)}${x.opis ? `\n   Moje twarde dane: ${x.opis}` : ""}${x.braki ? `\n   BRAKUJE LICZB (wypełnij "dane_finansowe"):\n${x.braki}` : "\n   Moje liczby są kompletne — \"dane_finansowe\" wpisz null."}`).join("\n");
-        const maBraki = (spolki || []).some((x) => x.braki);
+        const lista = (spolki || []).map((x, i) => `${i + 1}. ${x.t} — ${x.n}${x.s ? ` (${x.s}${x.ind ? ", " + x.ind : ""})` : ""}; kapitalizacja ${mln(x.mc)}${x.opis ? `\n   Moje twarde dane: ${x.opis}` : ""}${(x.flagi || []).length ? `\n   CZERWONE FLAGI (wyjaśnij w "wyjasnienia_flag"):${x.flagi.map((f) => `\n     - ${f}`).join("")}` : ""}${x.braki ? `\n   BRAKUJE LICZB (wypełnij "dane_finansowe"):\n${x.braki}` : "\n   Moje liczby są kompletne — \"dane_finansowe\" wpisz null."}`).join("\n");
+        const maBraki = (spolki || []).some((x) => x.braki), maFlagi = (spolki || []).some((x) => (x.flagi || []).length);
         return `Jesteś doświadczonym analitykiem giełdowym. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
 
 Oceniam spółki metodą z książki „Inwestowanie aktywne w praktyce”: twarde liczby z raportów policzyłem sam, a od Ciebie potrzebuję tego, czego w raportach nie ma — analizy miękkiej (pytania o biznes, ryzyka, prognoza zysku, zarząd) oraz ${maBraki ? "brakujących liczb z raportów rocznych dla spółek oznaczonych niżej" : "(tym razem moje liczby są kompletne, więc bez uzupełniania danych)"}. Jestem inwestorem długoterminowym (Buffett, Lynch): liczy się 3–5 lat, nie najbliższy kwartał ani sentyment. To lista kandydatów po moim filtrze — oceniaj każdą spółkę osobno i niezależnie, bez porównywania ich ze sobą.
@@ -1347,7 +1348,9 @@ ${lista}
 # CZĘŚĆ A — analiza miękka każdej spółki (osobno)
 Zasady są takie same dla każdej spółki z listy; odpowiedź dla każdej ma mieć wszystkie pola z szablonu.
 
-${cz.zasady}
+${cz.zasady}${maFlagi ? `
+
+Czerwone flagi przy spółkach z listy (linie „CZERWONE FLAGI”): ${FLAGI_JAKOSCI_ZASADY} Dla takiej spółki w "wyjasnienia_flag" jedna pozycja na każdą jej flagę — pole "flaga" przepisz dokładnie, razem z nawiasem kwadratowym.` : ""}
 ${maBraki ? `
 # CZĘŚĆ B — brakujące liczby (tylko spółki oznaczone „BRAKUJE LICZB”)
 Uzupełnij TYLKO braki, przepisując je z raportów rocznych ${gpw ? "(raporty roczne, prospekt emisyjny; ewentualnie biznesradar.pl jako zestawienie)" : "(10-K / 20-F / 40-F z SEC EDGAR; dla lat przed debiutem — prospekt S-1 / F-1)"}.

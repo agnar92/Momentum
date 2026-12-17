@@ -587,3 +587,23 @@ test("USA: czerwone flagi jakości rozstrzyga AI — „groźne” potwierdza, �
         assert.ok(p.includes("NIE odrzucam spółki automatycznie") && p.includes("[beneish]"));
     } finally { AI.ustawRynek("GPW"); }
 });
+
+test("USA: zbiorczy prompt skanera pyta o czerwone flagi spółek z listy", () => {
+    const M = require("../../docs/js/metoda.js");
+    const J = { flagi: ["beneish"], wsk: [{ k: "beneish", v: -1.16 }, { k: "accruals", v: 0.063 }, { k: "cfo_ni", v: 0.89 }] };
+    const fl = M.flagiJakosciTekst(J);
+    assert.equal(fl.length, 1);
+    assert.ok(fl[0].startsWith("[beneish] ") && fl[0].includes("6,3"));
+    const p = AI.promptKrotka([{ t: "NVDA", n: "NVIDIA", mc: 4e12, opis: "jakość 92/100", flagi: fl }, { t: "MSFT", n: "Microsoft", mc: 3e12, flagi: [] }], "USA", "2026-12-17");
+    assert.ok(p.includes("CZERWONE FLAGI") && p.includes(fl[0]) && p.includes("NIE odrzucam spółki automatycznie"));
+    assert.equal(p.split("CZERWONE FLAGI (wyjaśnij").length - 1, 1);
+    const bez = AI.promptKrotka([{ t: "MSFT", n: "Microsoft", mc: 3e12, flagi: [] }], "USA", "2026-12-17");
+    assert.ok(!bez.includes("CZERWONE FLAGI"));
+    assert.deepEqual(M.flagiJakosciTekst({ flagi: [], wsk: [] }), []);
+    // odpowiedź zbiorcza → wpis spółki → status flagi
+    const odp = "```json\n" + JSON.stringify({ typ: "analiza_krotkiej_listy", model: "X", data: "2026-12-17", spolki: [{ ticker: "NVDA", oceny: { teza: "tak" },
+        wyjasnienia_flag: [{ flaga: fl[0], wyjasnienie: "należności rosną z hiperwzrostem, DSO stabilne", ocena: "zdrowe" }] }] }) + "\n```";
+    const r = AI.rozdzielKrotka(odp, ["NVDA"]);
+    const a = AI.agreguj([{ n: AI.normalizuj(JSON.parse(r.spolki[0].miekka)), model: "X" }]);
+    assert.deepEqual(AI.flagiJakosci(a, ["beneish"]), { beneish: "wyjasniona" });
+});
