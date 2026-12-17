@@ -571,3 +571,19 @@ test("USA: pytania o tezę i jakość biznesu, GPW bez zmian", () => {
     assert.deepEqual(AI.PYT_AI.map(([k]) => k), gpw);
     assert.ok(!AI.prompt("X", null, [], null).includes("przewaga_zrodla"));
 });
+
+test("USA: czerwone flagi jakości rozstrzyga AI — „groźne” potwierdza, „zdrowe” wyjaśnia", () => {
+    const n = AI.normalizuj({ oceny: {}, wyjasnienia_flag: [
+        { flaga: "[beneish] Beneish > −1,78", wyjasnienie: "należności rosną z hiperwzrostem", ocena: "zdrowe" },
+        { flaga: "[emisja] Akcji przybywa", wyjasnienie: "SBC 20 % przychodów", ocena: "groźne" }] });
+    const a = AI.agreguj([{ n, model: "A" }]);
+    assert.deepEqual(AI.flagiJakosci(a, ["beneish", "emisja", "dlug"]), { beneish: "wyjasniona", emisja: "potwierdzona", dlug: "czeka" });
+    assert.equal(AI.flagaPotwierdzona(a, ["beneish"]), false);
+    assert.equal(AI.flagaPotwierdzona(a, ["emisja"]), true);
+    assert.equal(AI.flagaPotwierdzona(null, ["emisja"]), false);
+    AI.ustawRynek("USA");
+    try {
+        const p = AI.prompt("NVDA", null, ["[beneish] Beneish > −1,78"], null);
+        assert.ok(p.includes("NIE odrzucam spółki automatycznie") && p.includes("[beneish]"));
+    } finally { AI.ustawRynek("GPW"); }
+});

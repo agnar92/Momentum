@@ -444,6 +444,17 @@
         return { t, d, r, rd };
     }
 
+    /** Czerwone flagi oceny jakości USA (klucze `jf`) rozstrzygnięte przez AI w "wyjasnienia_flag" (flaga w prompcie zaczyna się od „[klucz]”):
+        potwierdzona = któryś model ocenił „groźne”, wyjasniona = „zdrowe”, sprawdz = „do sprawdzenia”, czeka = brak odpowiedzi. */
+    function flagiJakosci(a, jf) {
+        const out = {};
+        (jf || []).forEach((f) => {
+            const l = ((a && a.flagi) || []).filter((x) => String(x.flaga || "").includes("[" + f + "]")).map((x) => x.ocena);
+            out[f] = l.includes("grozne") ? "potwierdzona" : l.includes("zdrowe") ? "wyjasniona" : l.length ? "sprawdz" : "czeka";
+        });
+        return out;
+    }
+    const flagaPotwierdzona = (a, jf) => Object.values(flagiJakosci(a, jf)).includes("potwierdzona");
     /** Ocena miękka: 10 pytań kroku 5 + ROIC i ROE (PYT_WLASNE, tylko Twoja decyzja). Bez zapisu użytkownika: sama propozycja AI (tak = 1, częściowo = ½). Z zapisem `my` ({t, d}): liczą się
         TYLKO rozstrzygnięcia — Twoje ✓ = 1, ◐ = ½, ✕ i pewne „nie” AI = 0; pytania czekające na decyzję = 0 (użytkownik, grudzień 2026: optymizm modelu
         nie wchodzi do punktów bez Twojego przeczytania). `ai` = propozycja AI do porównania, `czeka` = pytania bez rozstrzygnięcia. */
@@ -568,7 +579,8 @@ Twarde dowody do pytań z punktu 1, których nie ma w sprawozdaniach. Każda lic
 Dane alternatywne: wygrane przetargi i kontrakty, trend wyszukiwań (Google Trends), liczba i ton opinii klientów, ruch w aplikacjach lub sklepach — co pokazują i czy potwierdzają rozwój.
 
 ### 6. Pytania „dlaczego” do moich liczb (pole "wyjasnienia_flag", s. 255–266 — wskaźnik nie myśli za inwestora)
-Jedna pozycja na każdą flagę; pole "flaga" przepisz dokładnie:
+${usa && (flagi || []).some((f) => /^\[/.test(f)) ? `Flagi w nawiasach kwadratowych to czerwone flagi mojej oceny jakości — NIE odrzucam spółki automatycznie, rozstrzygasz Ty: sprawdź w raportach, czy liczba ma uzasadnienie (np. szybki wzrost, skup akcji, przejęcie, jednorazowy odpis). "groźne" = potwierdzasz realne ryzyko dla tezy (wtedy spółka odpada), "zdrowe" = ma udokumentowane wyjaśnienie, "do sprawdzenia" = nie da się rozstrzygnąć. Podaj liczby i źródła.
+` : ""}Jedna pozycja na każdą flagę; pole "flaga" przepisz dokładnie:
 ${(flagi && flagi.length ? flagi : []).concat([FLAGA_PRZEJECIA]).map((f) => `- ${f}`).join("\n")}${rz ? `
 
 ### Szczegóły do pytań katalizator, nastroje i skok (pola "sentyment" i "kurs_vs_fundamenty") — dowody dla odpowiedzi z punktu 1; nie zmieniają werdyktu metody
@@ -1476,7 +1488,7 @@ ${koniecJSON("dane_finansowe")}`;
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

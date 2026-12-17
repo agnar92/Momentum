@@ -439,8 +439,9 @@
         return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi };
     }
     /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ 70 + brak flag + wzrost przychodów na akcję ≥ progu + kapitalizacja; bez kursu i wypłat. */
-    function werdyktUsa(sk, jp, flagi) {
-        if (!jest(jp) || (flagi && flagi.length) || sk[2] !== "ok") return "odrzuc";
+    // czerwone flagi nie odcinają (= metoda.werdykt_usa): informacja + pytanie do AI; potwierdzona przez AI wyklucza z krótkiej listy
+    function werdyktUsa(sk, jp) {
+        if (!jest(jp) || sk[2] !== "ok") return "odrzuc";
         if (jp >= JAKOSC_SPELNIA && sk[0] === "ok") return "spelnia";
         return jp >= JAKOSC_OBSERWUJ ? "obserwuj" : "odrzuc";
     }
@@ -775,7 +776,7 @@
         const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
         const jk = jakosc(karta, spr, revC, ebitC, rynek);
-        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik, jk.flagi)
+        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik)
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,

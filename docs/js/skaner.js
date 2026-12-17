@@ -77,7 +77,7 @@
         const p = progi();
         r.skU = WARUNKI.map((w) => { const v = wartosc(r, w.k); return v == null ? "brak" : v >= p[w.k] ? "ok" : "nie"; });
         const skOk = r.skU.filter((s) => s === "ok").length, reg = [r.h[0], r.h[1]];
-        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp, r.jf)   // USA: jakość ≥ 70 + bez czerwonych flag + wzrost (bez kursu i wypłat)
+        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp)   // USA: jakość ≥ 70 + wzrost; flagi tylko informacja (bez kursu i wypłat)
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU);
@@ -88,7 +88,9 @@
     function oznacz() {
         const byly = new Set();
         [...rows].sort((a, b) => (b.mc || 0) - (a.mc || 0)).forEach((r) => {
-            r.kl = Object.values(r.klW).every(Boolean) && !byly.has(r.n);
+            // USA: czerwona flaga potwierdzona przez AI („groźne” w wyjaśnieniu flag) wyklucza z krótkiej listy; sama flaga — nie
+            r.fp = Array.isArray(r.jk) && (r.jf || []).length > 0 && AI.flagaPotwierdzona(AI.dane(analizy[rynek + ":" + r.t]), r.jf);
+            r.kl = !r.fp && Object.values(r.klW).every(Boolean) && !byly.has(r.n);
             if (r.kl) byly.add(r.n);
         });
     }
@@ -104,7 +106,7 @@
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"
             ? "Progi GPW dokładnie jak w książce (skaner MyFund, s. 226–228)."
-            : "USA: jakościowa = Jakość ≥ 70, bez czerwonych flag, przychody na akcję ≥ progu, kapitalizacja ≥ progu. EBIT i wypłaty tylko informacyjnie.")
+            : "USA: jakościowa = Jakość ≥ 70, przychody na akcję ≥ progu, kapitalizacja ≥ progu. Czerwone flagi (⚑) wyjaśnia AI — potwierdzona wyklucza z krótkiej listy.")
             + (zm ? ' <button id="reset" class="male" style="padding:3px 10px">Przywróć domyślne progi</button>' : "");
         if ($("reset")) $("reset").onclick = () => { const all = load(KEY_PROGI, {}); delete all[rynek]; save(KEY_PROGI, all); start(); };
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
@@ -130,12 +132,11 @@
         KAFLE = {};
         const n = rows.length, skaner = (r) => r.skU.every((x) => x === "ok");
         if (rynek === "USA") {
-            const jak = (r) => r.jp >= SILNIK.JAKOSC_SPELNIA, bezFlag = (r) => jak(r) && !(r.jf || []).length;
+            const jak = (r) => r.jp >= SILNIK.JAKOSC_SPELNIA;
             $("lejek").innerHTML = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
                 + etap("k-j", "Jakość ≥ 70", "górne ~30 % USA: rentowność, trwałość, wzrost, jakość zysków, bezpieczeństwo, alokacja", jak, n)
-                + etap("k-f", "+ bez flag", "bez czerwonych flag (ujemny FCF, strata, emisja, dług, Ohlson, Beneish)", bezFlag, n)
                 + etap("k-3", "Jakościowa", "+ przychody na akcję rosną ≥ progu", (r) => r.wdU === "spelnia", n)
-                + etap("k-4", "Krótka lista", "jakościowa, dowozi wyniki, wycena nie wyprzedza wartości o lata", (r) => r.kl, n)
+                + etap("k-4", "Krótka lista", "jakościowa, dowozi wyniki, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI", (r) => r.kl, n)
                 + etap("k-p", "Potwierdzona", "krótka lista + Twoja teza (analiza miękka)", (r) => r.kl && r.potw, n);
             return;
         }
