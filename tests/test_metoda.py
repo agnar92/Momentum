@@ -370,7 +370,7 @@ def test_werdykt_usa_jakosc_bez_kursu_i_wyplat():
     ok = ["ok", "ok", "ok", "nie"]          # wypłaty „nie” nie blokują w USA
     assert M.werdykt_usa(ok, 85, []) == "spelnia"
     assert M.werdykt_usa(ok, 65, []) == "obserwuj"
-    assert M.werdykt_usa(ok, 90, ["emisja"]) == "odrzuc"            # czerwona flaga blokuje
+    assert M.werdykt_usa(ok, 90, ["emisja"]) == "spelnia"           # czerwona flaga nie odcina — wyjaśnia ją AI
     assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, []) == "obserwuj"   # za wolny wzrost przychodów
     assert M.werdykt_usa(["ok", "ok", "nie", "ok"], 90, []) == "odrzuc"     # kapitalizacja
     assert M.werdykt_usa(ok, None, []) == "odrzuc"

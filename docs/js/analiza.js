@@ -76,6 +76,10 @@
 
     // ---------- USA: ocena jakości (metoda.jakosc) — przegląd + 6 filarów zamiast kroków 1–3 z książki ----------
     const USA_JK = () => RYNEK === "USA" && !!O.jakosc;
+    // czerwone flagi nie odcinają — rozstrzyga je AI (wyjaśnienie flag w prompcie); „potwierdzona” = AI oceniło „groźne”
+    const FLAGA_ST = { potwierdzona: ["nie", "potwierdzona przez AI"], wyjasniona: ["ok", "wyjaśniona przez AI"], sprawdz: ["czesc", "AI: do sprawdzenia"], czeka: ["czesc", "czeka na wyjaśnienie AI"] };
+    const flagiSt = () => USA_JK() ? AI.flagiJakosci(aiDane(), O.jakosc.flagi) : {};
+    const flagiPotw = () => Object.entries(flagiSt()).filter(([, s]) => s === "potwierdzona").map(([f]) => f);
     const FIL_NR = { rentownosc: "A", trwalosc: "B", wzrost: "C", zyski: "D", bezpieczenstwo: "E", alokacja: "F" };
     const klasaP = (p) => !ok(p) ? "brak" : p >= 70 ? "ok" : p >= 40 ? "czesc" : "nie";
     const pasekP = (p) => `<div class="miernik" role="img" aria-label="percentyl ${ok(p) ? Math.round(p) : "brak"}"><i style="width:${ok(p) ? Math.max(2, p) : 0}%;background:${{ ok: "var(--dobry)", czesc: "#e0a526", nie: "var(--strata)" }[klasaP(p)] || "var(--os)"}"></i><span class="prog" style="left:70%"></span></div>`;
@@ -87,10 +91,11 @@
             const p = J.filary[f];
             return `<a class="filar-w" href="#kj_${f}"><span class="nr ${ikona(klasaP(p)).k}">${FIL_NR[f]}</span><span class="filar-n">${esc(d.n)}</span><span class="filar-p">${pasekP(p)}</span><b>${ok(p) ? num(p, 0) : "–"}</b></a>`;
         }).join("");
-        const flagi = J.flagi.length ? `<div class="uwagi"><b>⚑ Czerwone flagi</b> — blokują „jakościową” bez względu na wynik:<ul>${J.flagi.map((f) => `<li>${esc(M.JAKOSC_FLAGI[f] || f)}</li>`).join("")}</ul></div>`
+        const fs = flagiSt();
+        const flagi = J.flagi.length ? `<div class="uwagi"><b>⚑ Czerwone flagi</b> — nie odcinają spółki; wyjaśnia je AI (prompt na górze karty). Potwierdzona = spółka odpada z krótkiej listy.<ul>${J.flagi.map((f) => `<li>${esc(M.JAKOSC_FLAGI[f] || f)} — <b class="${{ nie: "minus", ok: "plus" }[FLAGA_ST[fs[f]][0]] || ""}">${FLAGA_ST[fs[f]][1]}</b></li>`).join("")}</ul></div>`
             : '<p class="male plus">✓ Brak czerwonych flag.</p>';
         return krokZ({ wynik: `${ok(J.wynik) ? num(J.wynik, 0) : "–"} / 100${J.flagi.length ? " · ⚑ " + J.flagi.length : ""}`, otwarty: true })("J", "kjak", "Jakość spółki", M.jakoscKlasa(J.wynik), "",
-            `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ 70, bez flag, przychody na akcję ≥ 10 % rocznie.</p>
+            `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ 70 i przychody na akcję ≥ 10 % rocznie.</p>
              <div class="filary-lista">${filary}</div>${flagi}${uzupHTML()}
              ${przyp("Źródła", Object.values(M.JAKOSC_FILARY).map((d) => `<b>${esc(d.n)}</b>: ${esc(d.z)}`).join("<br>"))}`);
     }
@@ -598,7 +603,13 @@
         + (my.archiwum ? ` <span class="mut">· w archiwum od ${esc(my.archiwum)}</span> <button class="link" id="ai-arch" data-z="0">↩ Przywróć do rankingu</button>`
             : ' <button class="link" id="ai-arch" data-z="1" title="Spółka znika z rankingu potwierdzonych w skanerze; analiza zostaje i możesz ją przywrócić">🗄 Do archiwum</button>') : ""; };
     // nasze twarde flagi → pytanie „dlaczego” do AI (s. 255–266: „żaden wskaźnik finansowy nie myśli za inwestora”; s. 223: spadek, gdy rynek rośnie)
+    // USA: tylko czerwone flagi oceny jakości, z liczbami — „[klucz]” na początku pozwala dopasować odpowiedź AI do flagi
+    const FLAGA_WSK = { fcf_ujemny: ["marza_fcf"], emisja: ["akcje"], ohlson: ["ohlson"], beneish: ["beneish", "accruals", "cfo_ni"], dlug: ["dlug_ebitda"], bufor: ["bufor"] };
     function flagiTwarde() {
+        if (USA_JK()) {
+            const v = Object.fromEntries(O.jakosc.wsk.map((x) => [x.k, x.v]));
+            return O.jakosc.flagi.map((f) => `[${f}] ${M.JAKOSC_FLAGI[f] || f}${(FLAGA_WSK[f] || []).filter((k) => ok(v[k])).map((k, i) => `${i ? "," : ":"} ${(M.JAKOSC_WSK[k] || {}).n || k} ${M.jakoscWart(k, v[k])}`).join("")} — czy ma uzasadnienie, czy to realne ryzyko dla tezy?`);
+        }
         const ST = { nie: "niespełnione", czesc: "częściowo" };
         const l = ((O.sprawozdania || {}).kontrole || []).filter((c) => ST[c.s] && c.k !== "roce").map((c) => `${c.n} — ${ST[c.s]}${c.o ? ` (${c.o})` : ""}`);
         const k = O.kurs || {};
@@ -798,7 +809,7 @@
     function sygnalyUSA() {
         const J = O.jakosc, nd = O.sprzedaz[0], sk0 = (O.skaner || [])[0] || {};
         const l = [];
-        if (J.flagi.length) l.push("czerwone flagi");
+        if (flagiPotw().length) l.push("czerwona flaga potwierdzona przez AI");
         if (ok(J.wynik) && J.wynik < JK_OBSERWUJ) l.push("jakość poniżej 50");
         if (sk0.s === "nie") l.push("wzrost przychodów na akcję < 10 %");
         if (nd && nd.s === "nie") l.push("słabsze kwartały");
@@ -820,7 +831,7 @@
             `<h3>Teza</h3>${zlamanieHTML()}
              <div id="k7-zapowiedzi">${zapowiedziHTML()}</div>
              <h3 style="margin-top:14px">Jakość</h3>
-             ${check({ n: "Bez czerwonych flag", s: st(!J.flagi.length) }, J.flagi.length ? "⚑ " + J.flagi.length : "brak", J.flagi.length ? esc(nazwy) + ' — <a href="#kjak">sekcja J</a>' : "flaga = sygnał, że jakość się psuje", SPRZEDAZ)}
+             ${check({ n: "Bez czerwonej flagi potwierdzonej przez AI", s: flagiPotw().length ? "nie" : J.flagi.length && Object.values(flagiSt()).some((x) => x !== "wyjasniona") ? "czesc" : "ok" }, J.flagi.length ? "⚑ " + J.flagi.length : "brak", J.flagi.length ? esc(nazwy) + ' — <a href="#kjak">sekcja J</a>; potwierdzona przez AI = sygnał sprzedaży' : "flaga = sygnał, że jakość się psuje — rozstrzyga AI", SPRZEDAZ)}
              ${check({ n: "Jakość co najmniej 50 / 100", s: st(ok(J.wynik) ? J.wynik >= JK_OBSERWUJ : null) }, ok(J.wynik) ? num(J.wynik, 0) + " / 100" : "–", "spadek do dolnej połowy spółek USA = biznes traci przewagę", SPRZEDAZ)}
              ${check({ n: "Przychody na akcję rosną ≥ 10 % rocznie", s: sk0.s || "brak" }, ok(sk0.v) ? pct(sk0.v, 1) : "–", "średnio przez 5 lat; wolniejszy wzrost oddala podwojenie w 3–5 lat", SPRZEDAZ)}
              <h3 style="margin-top:14px">Wyniki kwartalne</h3>
@@ -879,8 +890,9 @@
         const r = { ...jkPola(), wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly,
             fz: ((O.sprawozdania && O.sprawozdania.kontrole) || []).map((c) => c.s), sz };
         const k = M.krotka(r), brak = M.KROTKA.filter((x) => x.k in k && !k[x.k]);
+        if (flagiPotw().length) brak.push({ k: "flaga", n: "Bez czerwonej flagi potwierdzonej przez AI" });
         return `<div class="krotka ${brak.length ? "" : "tak"}"><b>${brak.length ? "Poza krótką listą" : "✓ Na krótkiej liście"}</b>
-          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.k === "spelnia" && O.jakosc ? "jakościowa" : x.n.toLowerCase())).join("; ") : (O.jakosc ? "jakościowa, dowozi wyniki, wycena w normie — teraz teza (krok 1) i co ją złamie (krok 3)." : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6).")} <span class="krotka-uw" title="${O.jakosc ? "USA: jakościowa (Jakość ≥ 70, bez flag, wzrost ≥ 10 %), wyniki dowożone, wycena nie wyprzedza wartości o lata." : "Spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 221–266)."}">ⓘ warunki</span></span></div>`;
+          <span class="mut male"> — ${brak.length ? "brakuje: " + brak.map((x) => esc(x.k === "spelnia" && O.jakosc ? "jakościowa" : x.k === "flaga" ? "czerwona flaga potwierdzona przez AI" : x.n.toLowerCase())).join("; ") : (O.jakosc ? "jakościowa, dowozi wyniki, wycena w normie — teraz teza (krok 1) i co ją złamie (krok 3)." : "wszystkie mierzalne wytyczne z książki spełnione — przeanalizuj biznes i ryzyka (kroki 5–6).")} <span class="krotka-uw" title="${O.jakosc ? "USA: jakościowa (Jakość ≥ 70, wzrost ≥ 10 %), wyniki dowożone, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI." : "Spełnia metodę, dźwignia operacyjna, zobowiązania < 2× kapitał, płynność > 1, wyniki dowożone, wycena nie wyprzedza wartości o lata (s. 221–266)."}">ⓘ warunki</span></span></div>`;
     }
     // Układ karty (użytkownik, grudzień 2026: „podstawowe operacje i podstawowe dane o spółce … po lewej stronie, a po prawej wszystkie szczegółowe
     // analizy”): lewy panel przyklejony przy przewijaniu (na telefonie i węższym ekranie — na górze), w nim werdykt, przyciski, liczby i mapa kroków.
@@ -895,8 +907,10 @@
         if (USA_JK()) {
             // USA: filary jakości, flagi, wzrost, teza (Twoje decyzje), wycena i sygnały sprzedaży z modelu jakości
             const J = O.jakosc, F = M.JAKOSC_FILARY, fil = Object.keys(F).filter((f) => ok(J.filary[f]));
-            const syg = sygnalyUSA().filter((x) => x !== "czerwone flagi");
-            if (J.flagi.length) przeciw.push("Czerwone flagi: " + J.flagi.map((f) => (M.JAKOSC_FLAGI[f] || f).toLowerCase()).join(", "));
+            const fs = flagiSt(), syg = sygnalyUSA().filter((x) => x !== "czerwona flaga potwierdzona przez AI");
+            const fP = J.flagi.filter((f) => fs[f] === "potwierdzona"), fC = J.flagi.filter((f) => fs[f] === "czeka" || fs[f] === "sprawdz");
+            if (fP.length) przeciw.push("Czerwona flaga potwierdzona przez AI: " + fP.map((f) => (M.JAKOSC_FLAGI[f] || f).toLowerCase()).join(", "));
+            if (fC.length) przeciw.push("Czerwona flaga do wyjaśnienia: " + fC.map((f) => (M.JAKOSC_FLAGI[f] || f).toLowerCase()).join(", "));
             if (syg.length) przeciw.push("Sygnał sprzedaży: " + syg.join(", "));
             const nieU = decyzje("nie");
             if (nieU.length) przeciw.push("Twoje „nie” w tezie: " + nieU.join(", "));
@@ -976,8 +990,10 @@
     // części panelu zależne od wyceny i analizy miękkiej — odświeżane po każdej zmianie (bokOdswiez), nie tylko przy otwarciu karty
     // (grudzień 2026: po wklejeniu prognozy z AI panel pokazywał starą wycenę „drogo”, a krok 7 już „bardzo tanio”)
     function zdanieBoku(w) {
+        if (USA_JK() && flagiPotw().length) return "AI potwierdziło czerwoną flagę — spółka odpada z krótkiej listy (sekcja J).";
+        if (USA_JK() && O.jakosc.flagi.length && O.werdykt !== "odrzuc") return "Czerwona flaga do wyjaśnienia — prompt AI pyta, czy ma uzasadnienie (sekcja J).";
         if (USA_JK()) return O.werdykt === "spelnia" ? "Spółka jakościowa w liczbach. Teraz teza: dlaczego za 5 lat będzie zarabiać więcej i co może ją złamać (krok 1)."
-            : O.jakosc.flagi.length ? "Czerwone flagi blokują ocenę „jakościowa” — sprawdź je w sekcji J." : ok(O.jakosc.wynik) && O.jakosc.wynik >= 70 ? "Wysoka jakość, ale przychody na akcję rosną wolniej niż 10 % rocznie."
+            : ok(O.jakosc.wynik) && O.jakosc.wynik >= 70 ? "Wysoka jakość, ale przychody na akcję rosną wolniej niż 10 % rocznie."
             : "Jakość poniżej górnych 30 % spółek USA — sprawdź słabe filary.";
         return O.werdykt === "spelnia" && w ? `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).` : WERDYKT[O.werdykt].o;
     }
@@ -986,7 +1002,7 @@
         if (USA_JK()) {
             const J = O.jakosc, v = (k) => (J.wsk.find((x) => x.k === k) || {}).v;
             return `<div class="liczba"><small>Jakość <a href="#kjak">J</a></small><b class="${{ ok: "plus", nie: "minus" }[M.jakoscKlasa(J.wynik)] || ""}">${ok(J.wynik) ? num(J.wynik, 0) : "–"} / 100</b></div>
-            <div class="liczba"><small>Czerwone flagi</small><b class="${J.flagi.length ? "minus" : "plus"}">${J.flagi.length ? "⚑ " + J.flagi.length : "brak"}</b></div>
+            <div class="liczba"><small>Czerwone flagi</small><b class="${flagiPotw().length ? "minus" : J.flagi.length ? "" : "plus"}">${J.flagi.length ? "⚑ " + J.flagi.length + (flagiPotw().length ? " potwierdzone" : " do wyjaśnienia") : "brak"}</b></div>
             <div class="liczba"><small>${J.grupa === "fin" ? "ROE" : "ROIC"} (3 lata) <a href="#kj_rentownosc">A</a></small><b>${M.jakoscWart(J.grupa === "fin" ? "roe" : "roic", v(J.grupa === "fin" ? "roe" : "roic"))}</b></div>
             <div class="liczba"><small>Przychody / akcję 5 l <a href="#kj_wzrost">C</a></small><b>${M.jakoscWart("wzrost5", v("wzrost5"))}</b></div>
             <div class="liczba"><small>Cena</small><b>${cena(m.price, WAL)}</b></div>
@@ -1204,7 +1220,7 @@
         $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); $("ai-reset-box").innerHTML = resetHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc); $("zb-st-ai").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
-        if (USA_JK()) $("k7").outerHTML = krok7(); else $("k7-zapowiedzi").innerHTML = zapowiedziHTML();
+        if (USA_JK()) { $("k7").outerHTML = krok7(); $("kjak").outerHTML = krokJakosc(); } else $("k7-zapowiedzi").innerHTML = zapowiedziHTML();
         rysujWycene();
         const mom = $("kmom"); if (mom) mom.outerHTML = krokMomentum();
         $("pods").outerHTML = podsumowanieHTML();

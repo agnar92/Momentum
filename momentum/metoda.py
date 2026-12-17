@@ -1327,9 +1327,12 @@ def progi_jakosci(lista_jk):
 
 
 def werdykt_usa(sk, jp, flagi):
-    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ 70 + brak czerwonych flag + przychody na akcję rosną ≥ progu + kapitalizacja;
-    „obserwuj” = Jakość ≥ 50 bez flag. Bez kursu (to tylko dodatek) i bez wypłat. sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty]."""
-    if jp is None or flagi or sk[2] != "ok":
+    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ 70 + przychody na akcję rosną ≥ progu + kapitalizacja; „obserwuj” = Jakość ≥ 50.
+    Bez kursu (to tylko dodatek) i bez wypłat. sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty].
+    Czerwone flagi nie odcinają (użytkownik, grudzień 2026): są informacją i pytaniem do AI — dopiero potwierdzona przez AI flaga
+    wyklucza spółkę z krótkiej listy w przeglądarce. Parametr `flagi` zostaje dla zgodności wywołań."""
+    del flagi
+    if jp is None or sk[2] != "ok":
         return "odrzuc"
     if jp >= JAKOSC_SPELNIA and sk[0] == "ok":
         return "spelnia"
