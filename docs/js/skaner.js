@@ -77,7 +77,7 @@
         const p = progi();
         r.skU = WARUNKI.map((w) => { const v = wartosc(r, w.k); return v == null ? "brak" : v >= p[w.k] ? "ok" : "nie"; });
         const skOk = r.skU.filter((s) => s === "ok").length, reg = [r.h[0], r.h[1]];
-        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp, p.jakosc ?? SILNIK.JAKOSC_SPELNIA)   // USA: jakość ≥ progu + wzrost; flagi tylko informacja (bez kursu i wypłat)
+        r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp, r.jw, r.js, p.jakosc ?? SILNIK.JAKOSC_SPELNIA)   // USA: jakość ≥ progu + warunki + typ; flagi tylko informacja
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU);
@@ -135,7 +135,7 @@
             const pj = progi().jakosc ?? SILNIK.JAKOSC_SPELNIA, jak = (r) => r.jp >= pj;
             $("lejek").innerHTML = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
                 + etap("k-j", `Jakość ≥ ${pj}`, `górne ~${100 - pj} % USA: rentowność, trwałość, wzrost, jakość zysków, bezpieczeństwo, alokacja`, jak, n)
-                + etap("k-3", "Jakościowa", "+ przychody na akcję rosną ≥ progu", (r) => r.wdU === "spelnia", n)
+                + etap("k-3", "Jakościowa", "+ nie szczyt cyklu, ROIC ≥ 8 %, trwałość ≥ 40 i wzrost (≥ progu albo stabilnie ≥ 5 %)", (r) => r.wdU === "spelnia", n)
                 + etap("k-4", "Krótka lista", "jakościowa, dowozi wyniki, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI", (r) => r.kl, n)
                 + etap("k-p", "Potwierdzona", "krótka lista + Twoja teza (analiza miękka)", (r) => r.kl && r.potw, n);
             return;
@@ -219,7 +219,7 @@
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Smith: ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku. Nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
-              <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
+              <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU === "spelnia" && Array.isArray(r.jk) && r.skU[0] !== "ok" ? ' <span class="ai-zn" title="Przychody na akcję rosną 5–10 % rocznie, prawie co roku">stabilna</span>' : ""}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: ${rynek === "USA" ? "pytania o tezę" : "pytania kroku 5"} — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
               ${Array.isArray(r.jk) ? `<td class="n" data-l="Jakość" title="Jakość: percentyl w USA (6 filarów z literatury)"><b>${M.ok(r.jp) ? num(r.jp, 0) : "–"}</b><small class="mut"> / 100</small></td>`
