@@ -92,14 +92,14 @@
             return `<a class="filar-w" href="#kj_${f}"><span class="nr ${ikona(klasaP(p)).k}">${FIL_NR[f]}</span><span class="filar-n">${esc(d.n)}</span><span class="filar-p">${pasekP(p)}</span><b>${ok(p) ? num(p, 0) : "–"}</b></a>`;
         }).join("");
         const fs = flagiSt();
-        const WAR = { cykl: "Nie szczyt cyklu: przychody 3 l ≥ 5 % rocznie i ≥ 90 % szczytu", roic: fin ? "ROE ≥ 10 %" : "ROIC ≥ 8 % (ponad koszt kapitału)", trwalosc: `Trwałość ≥ ${SILNIK.JAKOSC_TRWALOSC_MIN}` };
-        const ZN = { ok: ["plus", "✓"], nie: ["minus", "✗"], brak: ["mut", "–"] }, typ = SILNIK.typUsa((O.skaner || []).map((c) => c.s), J.stab);
-        const warunki = `<ul class="male">${Object.entries(WAR).map(([k, t]) => { const z = ZN[(J.war || {})[k]] || ZN.brak; return `<li><b class="${z[0]}">${z[1]}</b> ${esc(t)}</li>`; }).join("")}
-            <li><b class="${typ ? "plus" : "minus"}">${typ ? "✓" : "✗"}</b> ${typ ? `Typ: ${typ}` : "Wzrost: przychody na akcję < 10 % i nie stabilnie ≥ 5 %"}</li></ul>`;
+        const WAR = { roic: fin ? "ROE ≥ 10 % (3 lata)" : "ROIC ≥ 8 % — ponad koszt kapitału (3 lata)", stale: `${fin ? "ROE > 10 %" : "ROIC > 8 %"} w ≥ ${num(SILNIK.JAKOSC_STALE * 100, 0)} % lat (do 10) — trwała zdolność zarabiania`,
+            wzrost: `${fin ? "Zysk" : "Zysk operacyjny"} i przychody na akcję rosną (5 lat)` };
+        const ZN = { ok: ["plus", "✓"], nie: ["minus", "✗"], brak: ["mut", "–"] };
+        const warunki = `<ul class="male">${Object.entries(WAR).map(([k, t]) => { const z = ZN[(J.war || {})[k]] || ZN.brak; return `<li><b class="${z[0]}">${z[1]}</b> ${esc(t)}</li>`; }).join("")}</ul>`;
         const flagi = J.flagi.length ? `<div class="uwagi"><b>⚑ Czerwone flagi</b> — nie odcinają spółki; wyjaśnia je AI (prompt na górze karty). Potwierdzona = spółka odpada z krótkiej listy.<ul>${J.flagi.map((f) => `<li>${esc(M.JAKOSC_FLAGI[f] || f)} — <b class="${{ nie: "minus", ok: "plus" }[FLAGA_ST[fs[f]][0]] || ""}">${FLAGA_ST[fs[f]][1]}</b></li>`).join("")}</ul></div>`
             : '<p class="male plus">✓ Brak czerwonych flag.</p>';
         return krokZ({ wynik: `${ok(J.wynik) ? num(J.wynik, 0) : "–"} / 100${J.flagi.length ? " · ⚑ " + J.flagi.length : ""}`, otwarty: true })("J", "kjak", "Jakość spółki", M.jakoscKlasa(J.wynik) === "ok" && O.werdykt !== "spelnia" ? "czesc" : M.jakoscKlasa(J.wynik), "",
-            `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ ${SILNIK.JAKOSC_SPELNIA} i warunki poniżej. Wzrostowa: przychody na akcję ≥ 10 % rocznie; stabilna: ≥ ${num(SILNIK.STABILNA_WZROST * 100, 0)} % i rosną prawie co roku.</p>
+            `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ ${SILNIK.JAKOSC_SPELNIA} i trzy warunki poniżej.${O.werdykt === "spelnia" ? ` Typ: ${SILNIK.typUsa((O.skaner || []).map((c) => c.s))}.` : ""}</p>
              <div class="filary-lista">${filary}</div>${warunki}${flagi}${uzupHTML()}
              ${przyp("Źródła", Object.values(M.JAKOSC_FILARY).map((d) => `<b>${esc(d.n)}</b>: ${esc(d.z)}`).join("<br>"))}`);
     }
@@ -924,8 +924,7 @@
             if (mocne.length) za.push("Mocne filary: " + mocne.map((f) => `${F[f].n.toLowerCase()} ${num(J.filary[f], 0)}`).join(", "));
             const sk0 = (O.skaner || [])[0] || {};
             if (sk0.s === "ok" && ok(sk0.v)) za.push(`Przychody na akcję ${pct(sk0.v, 1)} rocznie przez 5 lat`);
-            else if (J.stab && ok(sk0.v)) za.push(`Stabilny wzrost: przychody na akcję ${pct(sk0.v, 1)} rocznie, rosną prawie co roku`);
-            const WARP = { cykl: "Przychody blisko szczytu cyklu (słaby wzrost z 3 lat albo spadek od szczytu)", roic: J.grupa === "fin" ? "ROE poniżej 10 %" : "ROIC poniżej kosztu kapitału (8 %)", trwalosc: "Słaba trwałość przewagi" };
+            const WARP = { roic: J.grupa === "fin" ? "ROE poniżej 10 %" : "ROIC poniżej kosztu kapitału (8 %)", stale: "Zwrot ponad koszt kapitału nie jest trwały (< 80 % lat)", wzrost: "Zysk lub przychody na akcję spadają (5 lat)" };
             Object.entries(J.war || {}).filter(([, st]) => st === "nie").forEach(([k]) => przeciw.unshift(WARP[k]));
             if (w && ["bardzo_tanio", "atrakcyjnie", "odpowiednio"].includes(w.etykieta)) za.push(`Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%)`);
             return { za: za.slice(0, ZP_MAX), przeciw: przeciw.slice(0, ZP_MAX), wiecejZa: Math.max(0, za.length - ZP_MAX), wiecejPrzeciw: Math.max(0, przeciw.length - ZP_MAX) };
@@ -996,7 +995,7 @@
         if (USA_JK() && O.jakosc.flagi.length && O.werdykt !== "odrzuc") return "Czerwona flaga do wyjaśnienia — prompt AI pyta, czy ma uzasadnienie (sekcja J).";
         if (USA_JK()) return O.werdykt === "spelnia" ? "Spółka jakościowa w liczbach. Teraz teza: dlaczego za 5 lat będzie zarabiać więcej i co może ją złamać (krok 1)."
             : ok(O.jakosc.wynik) && O.jakosc.wynik >= SILNIK.JAKOSC_SPELNIA ? (Object.values(O.jakosc.war || {}).includes("nie")
-                ? "Wysoka jakość, ale nie spełnia warunku jakościowej (sekcja J)." : "Wysoka jakość, ale wzrost za słaby i za mało regularny.")
+                ? "Wysoka jakość, ale nie spełnia warunku jakościowej (sekcja J)." : "Wysoka jakość.")
             : `Jakość poniżej progu ${SILNIK.JAKOSC_SPELNIA} — sprawdź słabe filary.`;
         return O.werdykt === "spelnia" && w ? `Historia przemawia za spółką. Wycena: ${WYCENA[w.etykieta].t.toLowerCase().replace(/^wycena /, "")} (C/Z ${num(w.cz, 1)} przy wzroście ${num(w.wzrost * 100, 0)}%). Teraz zrozum biznes (krok 5) i ryzyka (krok 6).` : WERDYKT[O.werdykt].o;
     }

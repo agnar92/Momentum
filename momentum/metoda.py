@@ -975,7 +975,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]
     jk = jakosc(karta, spr, rev_c, ebit_c, rynek, progi_j)
-    werdykt = werdykt_usa([c["s"] for c in skaner], jk["wynik"], jk["war"], jk["stab"]) if jk else (
+    werdykt = werdykt_usa([c["s"] for c in skaner], jk["wynik"], jk["war"]) if jk else (
         "spelnia" if sk_ok == 4 and reg == ["ok", "ok"] and trend != "nie" else
         "obserwuj" if sk_ok >= 3 and "nie" not in reg and "brak" not in reg else "odrzuc")
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
@@ -988,26 +988,29 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
 
 # ----- ocena jakości USA, wersja 2 (użytkownik, grudzień 2026: „super dokładna ocena spółki jakościowa … wszystko, co się da policzyć”) -----
 # Każdy wskaźnik → percentyl w uniwersum USA (rangi jak w „Quality Minus Junk”, Asness, Frazzini, Pedersen 2019), średnia w filarze,
-# średnia filarów (równe wagi) i jeszcze raz percentyl = Jakość 0–100 (≥ 70 ≈ górne 30 %). Progi percentyli (`progi_jakosci`) liczy
+# średnia filarów (równe wagi, jak w QMJ) i jeszcze raz percentyl = Jakość 0–100 (≥ 70 ≈ górne 30 %). Progi percentyli (`progi_jakosci`) liczy
 # `przelicz` z wszystkich kart USA, osobno dla spółek finansowych, i zapisuje w data/jakosc_progi.json — silnik JS używa tych samych.
 # Źródła: rentowność — Novy-Marx 2013 (zysk brutto ÷ aktywa), Ball, Gerakos, Linnainmaa, Nikolaev 2016 (gotówkowa rentowność operacyjna),
-# Fama-French 2015/2017; trwałość — Mauboussin „Measuring the Moat”, Morningstar (zwrot ponad koszt kapitału przez lata), QMJ (stabilność);
-# wzrost — QMJ, Mohanram 2005 (G-score: R&D, stabilność); jakość zysków — Sloan 1996, Piotroski 2000, Beneish 1999; bezpieczeństwo — QMJ
-# (dźwignia, zmienność ROA, Ohlson), Altman 1968; alokacja — Pontiff-Woodgate 2008, McLean i in. 2009 (emisja akcji, 41 krajów).
+# Fama-French 2015/2017, QMJ; trwałość — Fama-French 2000 (rentowność wraca do średniej), Berkshire („consistent earning power”),
+# Fundsmith (stale wysoki zwrot z kapitału); wzrost — QMJ (wzrost zysku i rentowności), Chan, Karceski, Lakonishok 2003 (tempo przychodów
+# się nie powtarza); jakość zysków — Sloan 1996, Beneish 1999, Thomas i Zhang 2002; bezpieczeństwo — QMJ, Ohlson 1980, Altman 1968,
+# Campbell, Hilscher, Szilagyi 2008; alokacja — Pontiff-Woodgate 2008, McLean i in. 2009 (emisja akcji, 41 krajów), Cooper, Gulen, Schill 2008.
+# Punkty mają tylko wskaźniki z wieloletnich badań powtórzonych poza próbą (Hou, Xue, Zhang 2020: rentowność przetrwała replikację).
 JAKOSC_FILARY = ("rentownosc", "trwalosc", "wzrost", "zyski", "bezpieczenstwo", "alokacja")
 # (klucz, filar, kierunek): 1 = więcej lepiej, -1 = mniej lepiej, "s" = status ok / częściowo / nie, 0 = informacja bez punktów
 JAKOSC_WSK = {
+    # punktowane tylko wskaźniki z wieloletnich badań powtórzonych poza próbą; reszta (0) = informacja na karcie
     "zw": (("gpa", "rentownosc", 1), ("cfoa", "rentownosc", 1), ("roic", "rentownosc", 1), ("marza_op", "rentownosc", 1), ("marza_fcf", "rentownosc", 1),
-           ("lata_roic", "trwalosc", 1), ("stab_gm", "trwalosc", -1), ("stab_mop", "trwalosc", -1), ("roic_przyr", "trwalosc", 1),
-           ("wzrost5", "wzrost", 1), ("wzrost10", "wzrost", 1), ("ebit_ps", "wzrost", 1), ("fcf_ps", "wzrost", 1), ("regularnosc", "wzrost", 1),
-           ("przejecia", "wzrost", -1), ("reinwestycja", "wzrost", 1), ("rd", "wzrost", 1), ("odroczone", "wzrost", 1),
-           ("accruals", "zyski", -1), ("cfo_ni", "zyski", 1), ("beneish", "zyski", -1), ("sbc", "zyski", -1), ("naleznosci", "zyski", -1), ("zapasy", "zyski", -1),
+           ("lata_roic", "trwalosc", 1), ("stab_gm", "trwalosc", -1), ("stab_mop", "trwalosc", -1), ("regularnosc", "trwalosc", 1),
+           ("ebit_ps", "wzrost", 1), ("fcf_ps", "wzrost", 1), ("roic_przyr", "wzrost", 1), ("wzrost5", "wzrost", 1),
+           ("wzrost10", "wzrost", 0), ("reinwestycja", "wzrost", 0), ("rd", "wzrost", 0), ("odroczone", "wzrost", 0),
+           ("accruals", "zyski", -1), ("cfo_ni", "zyski", 1), ("beneish", "zyski", -1), ("naleznosci", "zyski", -1), ("zapasy", "zyski", -1), ("sbc", "zyski", 0),
            ("dlug_ebitda", "bezpieczenstwo", -1), ("pokrycie", "bezpieczenstwo", 1), ("dlug_aktywa", "bezpieczenstwo", -1), ("ohlson", "bezpieczenstwo", -1),
-           ("altman", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("wnip", "bezpieczenstwo", -1),
-           ("akcje", "alokacja", -1), ("wyplaty", "alokacja", "s"), ("capex_da", "alokacja", 0)),
+           ("altman", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("wnip", "bezpieczenstwo", 0),
+           ("akcje", "alokacja", -1), ("przejecia", "alokacja", -1), ("wyplaty", "alokacja", "s"), ("capex_da", "alokacja", 0)),
     # banki, ubezpieczyciele, firmy płatnicze: marże, ROIC, dług i przepływy nic nie mówią — ROE / ROA, bufor kapitałowy, stabilność zysku
-    "fin": (("roe", "rentownosc", 1), ("roa", "rentownosc", 1), ("lata_roe", "trwalosc", 1), ("stab_roe", "trwalosc", -1),
-            ("wzrost5", "wzrost", 1), ("wzrost10", "wzrost", 1), ("eps_ps", "wzrost", 1), ("regularnosc", "wzrost", 1),
+    "fin": (("roe", "rentownosc", 1), ("roa", "rentownosc", 1), ("lata_roe", "trwalosc", 1), ("stab_roe", "trwalosc", -1), ("regularnosc", "trwalosc", 1),
+            ("eps_ps", "wzrost", 1), ("wzrost5", "wzrost", 1), ("wzrost10", "wzrost", 0),
             ("bufor", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("spadki", "bezpieczenstwo", -1), ("akcje", "alokacja", -1)),
 }
 JAKOSC_MIN_FILAROW = {"zw": 4, "fin": 3}   # bez tylu filarów z danymi nie ma oceny
@@ -1016,13 +1019,13 @@ JAKOSC_ROE_FIN = 0.10
 PLIK_PROGI_JAKOSCI = "jakosc_progi.json"
 JAKOSC_SPELNIA = 80      # „jakościowa”: Jakość ≥ 80 (≈ górne 20 % USA; użytkownik, grudzień 2026) + przychody na akcję ≥ progu wzrostu (10 %); w skanerze próg do zmiany
 JAKOSC_OBSERWUJ = 50
-# warunki „jakościowej” poza wynikiem (audyt, grudzień 2026): nie szczyt cyklu, zwrot ponad koszt kapitału, trwała przewaga
-CYKL_CAGR3 = 0.05        # przychody: CAGR z 3 lat ≥ 5 %…
-CYKL_OD_SZCZYTU = 0.90   # …i ostatni rok ≥ 90 % maksimum z 4 lat (5-letni CAGR od dołka 2020 zawyża wzrost cyklicznych)
-JAKOSC_TRWALOSC_MIN = 40  # filar trwałości (percentyl)
-STABILNA_WZROST = 0.05   # „stabilna”: przychody na akcję ≥ 5 % rocznie…
-STABILNA_REGULARNOSC = 0.8  # …i wzrost przychodów w ≥ 80 % lat (do 10)
-JAKOSC_WARUNKI = ("cykl", "roic", "trwalosc")
+# warunki „jakościowej” poza wynikiem — zgodne z badaniami i kryteriami inwestorów z udokumentowanymi wynikami:
+# zwrot ponad koszt kapitału (Novy-Marx 2013, Fama-French 2015; Buffett: „good returns on equity while employing little or no debt”),
+# trwale — w ≥ 80 % lat (Berkshire: „demonstrated consistent earning power”; Smith, Fundsmith: „consistently high return on capital”;
+# Fama-French 2000: wysoka rentowność wraca do średniej, więc liczy się jej trwałość), oraz zysk i przychody na akcję rosną
+# (QMJ: wzrost rentowności) — bez progu tempa: przeszły szybki wzrost się nie powtarza (Chan, Karceski, Lakonishok 2003; Lakonishok, Shleifer, Vishny 1994)
+JAKOSC_STALE = 0.8
+JAKOSC_WARUNKI = ("roic", "stale", "wzrost")
 # czerwone flagi (blokują „jakościową” bez względu na wynik)
 FLAGA_EMISJA = 0.05      # akcji +5 % rocznie
 FLAGA_OHLSON = 0.50
@@ -1129,11 +1132,6 @@ def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
     rv = [r["rev"] for r in L[-11:]]
     pary = list(zip(rv, rv[1:]))
     v["regularnosc"] = sum(1 for p, n in pary if n > p) / len(pary) if len(pary) >= 5 else None
-    r4 = [r["rev"] for r in L[-4:]]
-    cykl = "brak"
-    if len(r4) == 4 and r4[0] > 0 and r4[-1] > 0:
-        cykl = "ok" if (r4[-1] / r4[0]) ** (1 / 3) - 1 >= CYKL_CAGR3 and r4[-1] >= CYKL_OD_SZCZYTU * max(r4) else "nie"
-    stab = rev_c is not None and rev_c >= STABILNA_WZROST and v["regularnosc"] is not None and v["regularnosc"] >= STABILNA_REGULARNOSC
     akc = (x["akcje"] / a["akcje"]) ** (1 / LATA) - 1 if a and a["akcje"] and x["akcje"] and a["akcje"] > 0 else None
     v["akcje"] = akc
     roa10 = [r["roa"] for r in L10 if r["roa"] is not None]
@@ -1244,7 +1242,7 @@ def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
         if v["dlug_ebitda"] is not None and v["dlug_ebitda"] > FLAGA_DLUG:
             flagi.append("dlug")
     wsk = [dict(k=k, f=f, v=v.get(k), p=None) for k, f, _ in JAKOSC_WSK[grupa]]
-    return ocen_jakosc(dict(grupa=grupa, wsk=wsk, flagi=flagi, cykl=cykl, stab=stab), progi)
+    return ocen_jakosc(dict(grupa=grupa, wsk=wsk, flagi=flagi), progi)
 
 
 def beneish(p, x):
@@ -1305,18 +1303,20 @@ def ocen_jakosc(jk, progi):
     fs = [s for s in filary.values() if s is not None]
     komp = _srednia(fs) if len(fs) >= JAKOSC_MIN_FILAROW[g] else None
     wynik = percentyl(komp, pr["_kompozyt"]) if komp is not None and "_kompozyt" in pr else None
-    return dict(grupa=g, wsk=wsk, filary=filary, kompozyt=komp, wynik=wynik, flagi=jk["flagi"], cykl=jk.get("cykl", "brak"),
-                stab=bool(jk.get("stab")), war=warunki_jakosci(g, wsk, filary, jk.get("cykl", "brak")))
+    return dict(grupa=g, wsk=wsk, filary=filary, kompozyt=komp, wynik=wynik, flagi=jk["flagi"],
+                war=warunki_jakosci(g, wsk))
 
 
-def warunki_jakosci(g, wsk, filary, cykl):
-    """Warunki „jakościowej” poza wynikiem: cykl (nie szczyt koniunktury), ROIC ≥ 8 % (finanse: ROE ≥ 10 %), trwałość ≥ 40; brak danych nie blokuje."""
+def warunki_jakosci(g, wsk):
+    """Warunki „jakościowej” poza wynikiem: roic — zwrot ponad koszt kapitału (ROIC 3 l ≥ 8 %, finanse ROE ≥ 10 %); stale — tak w ≥ 80 % lat (do 10);
+    wzrost — przychody i zysk operacyjny na akcję rosną (5 l, > 0). Brak danych nie blokuje."""
     v = {w["k"]: w["v"] for w in wsk}
-    zw = v.get("roe" if g == "fin" else "roic")
-    tr = filary.get("trwalosc")
-    return dict(cykl=cykl,
-                roic="brak" if zw is None else "ok" if zw >= (JAKOSC_ROE_FIN if g == "fin" else JAKOSC_KOSZT_KAPITALU) else "nie",
-                trwalosc="brak" if tr is None else "ok" if tr >= JAKOSC_TRWALOSC_MIN else "nie")
+    fin = g == "fin"
+    zw, lata, zysk = v.get("roe" if fin else "roic"), v.get("lata_roe" if fin else "lata_roic"), v.get("eps_ps" if fin else "ebit_ps")
+    tempo = [x for x in (v.get("wzrost5"), zysk) if x is not None]
+    return dict(roic="brak" if zw is None else "ok" if zw >= (JAKOSC_ROE_FIN if fin else JAKOSC_KOSZT_KAPITALU) else "nie",
+                stale="brak" if lata is None else "ok" if lata >= JAKOSC_STALE else "nie",
+                wzrost="brak" if not tempo else "ok" if min(tempo) > 0 else "nie")
 
 
 def _kwantyle(w):
@@ -1349,19 +1349,19 @@ def progi_jakosci(lista_jk):
     return out
 
 
-def typ_usa(sk, stab):
-    """Typ jakościowej: „wzrostowa” = przychody na akcję ≥ progu (10 %); „stabilna” = ≥ 5 % rocznie i wzrost w ≥ 80 % lat (przewidywalność)."""
-    return "wzrostowa" if sk[0] == "ok" else "stabilna" if stab else None
+def typ_usa(sk):
+    """Etykieta jakościowej (informacja): „wzrostowa” = przychody na akcję ≥ progu (10 %), inaczej „stabilna”."""
+    return "wzrostowa" if sk[0] == "ok" else "stabilna"
 
 
-def werdykt_usa(sk, jp, war=None, stab=False, prog=JAKOSC_SPELNIA):
-    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ progu (80) + warunki (cykl, ROIC, trwałość) + typ wzrostowa / stabilna + kapitalizacja;
-    „obserwuj” = Jakość ≥ 50. Bez kursu i wypłat. sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty]; war = jk["war"] (albo lista jw z wiersza).
+def werdykt_usa(sk, jp, war=None, prog=JAKOSC_SPELNIA):
+    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ progu (80) + warunki jk["war"] (roic, stale, wzrost) + kapitalizacja; „obserwuj” = Jakość ≥ 50.
+    Bez kursu i wypłat. sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty]; war = słownik albo lista jw z wiersza.
     Czerwone flagi nie odcinają: są pytaniem do AI — potwierdzona przez AI wyklucza z krótkiej listy w przeglądarce."""
     if jp is None or sk[2] != "ok":
         return "odrzuc"
     ws = list((war or {}).values()) if isinstance(war, dict) else list(war or [])
-    if jp >= prog and "nie" not in ws and typ_usa(sk, stab):
+    if jp >= prog and "nie" not in ws:
         return "spelnia"
     return "obserwuj" if jp >= JAKOSC_OBSERWUJ else "odrzuc"
 
@@ -1472,7 +1472,7 @@ def wiersz_listy(karta, o, rynek):
                 kw=ostatni_kwartal(karta))
     if o.get("jakosc"):   # USA: filary jakości (kolejność JAKOSC_FILARY), Jakość 0–100, czerwone flagi
         j = o["jakosc"]
-        r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"], jw=[j["war"][k] for k in JAKOSC_WARUNKI], js=1 if j["stab"] else 0)
+        r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"], jw=[j["war"][k] for k in JAKOSC_WARUNKI])
     return r
 
 
@@ -1543,7 +1543,7 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
             o = k["metoda"]
             if o.get("jakosc"):
                 o["jakosc"] = ocen_jakosc(o["jakosc"], progi_j)
-                o["werdykt"] = werdykt_usa([c["s"] for c in o["skaner"]], o["jakosc"]["wynik"], o["jakosc"]["war"], o["jakosc"]["stab"])
+                o["werdykt"] = werdykt_usa([c["s"] for c in o["skaner"]], o["jakosc"]["wynik"], o["jakosc"]["war"])
         with open(os.path.join(os.path.dirname(plik_listy) or ".", PLIK_PROGI_JAKOSCI), "w") as fh:
             json.dump(progi_j, fh, ensure_ascii=False, separators=(",", ":"))
     rows = []

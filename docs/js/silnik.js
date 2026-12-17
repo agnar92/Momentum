@@ -19,21 +19,22 @@
     // jakość spółki USA (= metoda.JAKOSC_WSK): [klucz, filar, kierunek: 1 więcej lepiej, -1 mniej lepiej, "s" status, 0 informacja]
     const JAKOSC_FILARY = ["rentownosc", "trwalosc", "wzrost", "zyski", "bezpieczenstwo", "alokacja"];
     const JAKOSC_WSK = {
+        // punktowane tylko wskaźniki z wieloletnich badań; 0 = informacja (= metoda.JAKOSC_WSK)
         zw: [["gpa", "rentownosc", 1], ["cfoa", "rentownosc", 1], ["roic", "rentownosc", 1], ["marza_op", "rentownosc", 1], ["marza_fcf", "rentownosc", 1],
-            ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["roic_przyr", "trwalosc", 1],
-            ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["ebit_ps", "wzrost", 1], ["fcf_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
-            ["przejecia", "wzrost", -1], ["reinwestycja", "wzrost", 1], ["rd", "wzrost", 1], ["odroczone", "wzrost", 1],
-            ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["sbc", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1],
+            ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
+            ["ebit_ps", "wzrost", 1], ["fcf_ps", "wzrost", 1], ["roic_przyr", "wzrost", 1], ["wzrost5", "wzrost", 1],
+            ["wzrost10", "wzrost", 0], ["reinwestycja", "wzrost", 0], ["rd", "wzrost", 0], ["odroczone", "wzrost", 0],
+            ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1], ["sbc", "zyski", 0],
             ["dlug_ebitda", "bezpieczenstwo", -1], ["pokrycie", "bezpieczenstwo", 1], ["dlug_aktywa", "bezpieczenstwo", -1], ["ohlson", "bezpieczenstwo", -1],
-            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", -1],
-            ["akcje", "alokacja", -1], ["wyplaty", "alokacja", "s"], ["capex_da", "alokacja", 0]],
-        fin: [["roe", "rentownosc", 1], ["roa", "rentownosc", 1], ["lata_roe", "trwalosc", 1], ["stab_roe", "trwalosc", -1],
-            ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["eps_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
+            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", 0],
+            ["akcje", "alokacja", -1], ["przejecia", "alokacja", -1], ["wyplaty", "alokacja", "s"], ["capex_da", "alokacja", 0]],
+        fin: [["roe", "rentownosc", 1], ["roa", "rentownosc", 1], ["lata_roe", "trwalosc", 1], ["stab_roe", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
+            ["eps_ps", "wzrost", 1], ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 0],
             ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
     };
     const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
-    // warunki „jakościowej” poza wynikiem (= metoda.py): cykl, ROIC ponad koszt kapitału, trwałość; typ wzrostowa / stabilna
-    const CYKL_CAGR3 = 0.05, CYKL_OD_SZCZYTU = 0.90, JAKOSC_TRWALOSC_MIN = 40, STABILNA_WZROST = 0.05, STABILNA_REGULARNOSC = 0.8, JAKOSC_WARUNKI = ["cykl", "roic", "trwalosc"];
+    // warunki „jakościowej” poza wynikiem (= metoda.py): zwrot ponad koszt kapitału, trwale (≥ 80 % lat), zysk i przychody na akcję rosną
+    const JAKOSC_STALE = 0.8, JAKOSC_WARUNKI = ["roic", "stale", "wzrost"];
     const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_BENEISH_CFO = 0.8, FLAGA_BENEISH_AKR = 0.05, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy"];
 
@@ -327,10 +328,6 @@
         if (n >= 8) { const i0 = n >= 11 ? n - 11 : 0; v.wzrost10 = cagrNaAkcje(L[i0], x, "rev", n - 1 - i0); } else v.wzrost10 = null;
         const rv = L.slice(-11).map((r) => r.rev), pary = rv.slice(1).map((b, i) => [rv[i], b]);
         v.regularnosc = pary.length >= 5 ? pary.filter(([p, q]) => q > p).length / pary.length : null;
-        const r4 = L.slice(-4).map((r) => r.rev);
-        const cykl = r4.length === 4 && r4[0] > 0 && r4[3] > 0
-            ? (Math.pow(r4[3] / r4[0], 1 / 3) - 1 >= CYKL_CAGR3 && r4[3] >= CYKL_OD_SZCZYTU * Math.max(...r4) ? "ok" : "nie") : "brak";
-        const stab = jest(revC) && revC >= STABILNA_WZROST && jest(v.regularnosc) && v.regularnosc >= STABILNA_REGULARNOSC;
         const akc = a && a.akcje && x.akcje && a.akcje > 0 ? Math.pow(x.akcje / a.akcje, 1 / LATA) - 1 : null;
         v.akcje = akc;
         v.zm_roa = od(L10.filter((r) => jest(r.roa)).map((r) => r.roa));
@@ -422,7 +419,7 @@
             if (jest(v.dlug_ebitda) && v.dlug_ebitda > FLAGA_DLUG) flagi.push("dlug");
         }
         const wsk = JAKOSC_WSK[grupa].map(([k, f]) => ({ k, f, v: jest(v[k]) ? v[k] : null, p: null }));
-        return ocenJakosc({ grupa, wsk, flagi, cykl, stab }, progi === undefined ? PROGI_J : progi);
+        return ocenJakosc({ grupa, wsk, flagi }, progi === undefined ? PROGI_J : progi);
     }
     function ocenJakosc(jk, progi) {
         const g = jk.grupa, pr = (progi || {})[g] || {}, kier = Object.fromEntries(JAKOSC_WSK[g].map(([k, , d]) => [k, d]));
@@ -442,24 +439,24 @@
         });
         const fs = Object.values(filary).filter(jest), komp = fs.length >= JAKOSC_MIN_FILAROW[g] ? srednia(fs) : null;
         const wynik = jest(komp) && pr._kompozyt ? percentyl(komp, pr._kompozyt) : null;
-        const cykl = jk.cykl || "brak";
-        return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi, cykl, stab: !!jk.stab, war: warunkiJakosci(g, wsk, filary, cykl) };
+        return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi, war: warunkiJakosci(g, wsk) };
     }
-    /** = metoda.warunki_jakosci: cykl, ROIC ≥ 8 % (finanse: ROE ≥ 10 %), trwałość ≥ 40; brak danych nie blokuje. */
-    function warunkiJakosci(g, wsk, filary, cykl) {
-        const v = Object.fromEntries(wsk.map((w) => [w.k, w.v])), zw = v[g === "fin" ? "roe" : "roic"], tr = filary.trwalosc;
-        return { cykl,
-            roic: !jest(zw) ? "brak" : zw >= (g === "fin" ? JAKOSC_ROE_FIN : JAKOSC_KOSZT_KAPITALU) ? "ok" : "nie",
-            trwalosc: !jest(tr) ? "brak" : tr >= JAKOSC_TRWALOSC_MIN ? "ok" : "nie" };
+    /** = metoda.warunki_jakosci: roic (ROIC 3 l ≥ 8 %, finanse ROE ≥ 10 %), stale (tak w ≥ 80 % lat), wzrost (przychody i zysk na akcję 5 l > 0); brak danych nie blokuje. */
+    function warunkiJakosci(g, wsk) {
+        const v = Object.fromEntries(wsk.map((w) => [w.k, w.v])), fin = g === "fin";
+        const zw = v[fin ? "roe" : "roic"], lata = v[fin ? "lata_roe" : "lata_roic"], tempo = [v.wzrost5, v[fin ? "eps_ps" : "ebit_ps"]].filter(jest);
+        return { roic: !jest(zw) ? "brak" : zw >= (fin ? JAKOSC_ROE_FIN : JAKOSC_KOSZT_KAPITALU) ? "ok" : "nie",
+            stale: !jest(lata) ? "brak" : lata >= JAKOSC_STALE ? "ok" : "nie",
+            wzrost: !tempo.length ? "brak" : Math.min(...tempo) > 0 ? "ok" : "nie" };
     }
-    /** = metoda.typ_usa: „wzrostowa” (przychody na akcję ≥ progu) albo „stabilna” (≥ 5 % rocznie i wzrost w ≥ 80 % lat). */
-    function typUsa(sk, stab) { return sk[0] === "ok" ? "wzrostowa" : stab ? "stabilna" : null; }
-    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ progu (80) + warunki (cykl, ROIC, trwałość) + typ wzrostowa / stabilna + kapitalizacja; bez kursu i wypłat.
+    /** = metoda.typ_usa: etykieta „wzrostowa” (przychody na akcję ≥ progu) albo „stabilna”. */
+    function typUsa(sk) { return sk[0] === "ok" ? "wzrostowa" : "stabilna"; }
+    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ progu (80) + warunki jk.war (roic, stale, wzrost) + kapitalizacja; bez kursu i wypłat.
      *  Czerwone flagi nie odcinają: potwierdzona przez AI wyklucza z krótkiej listy. `war` = jk.war (obiekt) albo lista statusów z wiersza (jw). */
-    function werdyktUsa(sk, jp, war, stab, prog = JAKOSC_SPELNIA) {
+    function werdyktUsa(sk, jp, war, prog = JAKOSC_SPELNIA) {
         if (!jest(jp) || sk[2] !== "ok") return "odrzuc";
         const ws = Array.isArray(war) ? war : Object.values(war || {});
-        if (jp >= prog && !ws.includes("nie") && typUsa(sk, stab)) return "spelnia";
+        if (jp >= prog && !ws.includes("nie")) return "spelnia";
         return jp >= JAKOSC_OBSERWUJ ? "obserwuj" : "odrzuc";
     }
 
@@ -793,7 +790,7 @@
         const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
         const jk = jakosc(karta, spr, revC, ebitC, rynek);
-        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik, jk.war, jk.stab)
+        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik, jk.war)
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
@@ -856,7 +853,7 @@
             ...(o.jakosc ? { jk: JAKOSC_FILARY.map((f) => o.jakosc.filary[f]), jp: o.jakosc.wynik, jf: o.jakosc.flagi } : {}) };
     }
 
-    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_WARUNKI, JAKOSC_TRWALOSC_MIN, STABILNA_WZROST, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
+    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_WARUNKI, JAKOSC_STALE, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;

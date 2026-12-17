@@ -368,13 +368,12 @@ def test_spolka_finansowa_bufor_i_stabilny_zysk_zamiast_nd():
 
 def test_werdykt_usa_jakosc_bez_kursu_i_wyplat():
     ok = ["ok", "ok", "ok", "nie"]          # wypłaty „nie” nie blokują w USA
-    war = dict(cykl="ok", roic="ok", trwalosc="brak")   # brak danych nie blokuje
+    war = dict(roic="ok", stale="ok", wzrost="brak")   # brak danych nie blokuje
     assert M.werdykt_usa(ok, 85, war) == "spelnia"
     assert M.werdykt_usa(ok, 65, war) == "obserwuj"
-    assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, war) == "obserwuj"   # za wolny wzrost przychodów…
-    assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, war, stab=True) == "spelnia"   # …chyba że stabilna (≥ 5 %, regularnie)
-    assert M.typ_usa(["nie"], True) == "stabilna" and M.typ_usa(["ok"], False) == "wzrostowa" and M.typ_usa(["nie"], False) is None
-    for k in M.JAKOSC_WARUNKI:   # szczyt cyklu, ROIC < 8 %, słaba trwałość — nie jest jakościowa
+    assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, war) == "spelnia"   # bez progu tempa — wolniejszy wzrost to „stabilna”
+    assert M.typ_usa(["nie"]) == "stabilna" and M.typ_usa(["ok"]) == "wzrostowa"
+    for k in M.JAKOSC_WARUNKI:   # ROIC < 8 %, zwrot nietrwały, zysk lub przychody spadają — nie jest jakościowa
         assert M.werdykt_usa(ok, 95, dict(war, **{k: "nie"})) == "obserwuj"
     assert M.werdykt_usa(ok, 90, ["ok", "brak", "ok"]) == "spelnia"       # lista jw z wiersza skanera
     assert M.werdykt_usa(["ok", "ok", "nie", "ok"], 90, war) == "odrzuc"     # kapitalizacja
@@ -439,14 +438,9 @@ def test_flaga_beneish_tylko_bez_pokrycia_w_gotowce():
     assert wysokie > 0
 
 
-def test_warunki_jakosci_cykl_roic_trwalosc():
-    def karta(rev):
-        return {"m": {}, "hist": {"y": [[f"{2016 + i}-12-31", r] for i, r in enumerate(rev)]}}
-    spr = {"lata": [], "kontrole": []}
-    assert M.jakosc(karta([100, 110, 121, 133]), spr, 0.1, None)["cykl"] == "ok"
-    assert M.jakosc(karta([100, 150, 130, 120]), spr, 0.1, None)["cykl"] == "nie"   # 80 % szczytu
-    assert M.jakosc(karta([100, 101, 102, 103]), spr, 0.1, None)["cykl"] == "nie"   # CAGR 3 l < 5 %
-    assert M.jakosc(karta([100, 110, 121]), spr, 0.1, None)["cykl"] == "brak"
-    w = [dict(k="roic", v=0.07), dict(k="roe", v=0.12)]
-    assert M.warunki_jakosci("zw", w, {"trwalosc": 39}, "ok") == dict(cykl="ok", roic="nie", trwalosc="nie")
-    assert M.warunki_jakosci("fin", w, {"trwalosc": None}, "brak") == dict(cykl="brak", roic="ok", trwalosc="brak")
+def test_warunki_jakosci_roic_stale_wzrost():
+    w = [dict(k="roic", v=0.07), dict(k="lata_roic", v=0.9), dict(k="wzrost5", v=0.03), dict(k="ebit_ps", v=-0.01),
+         dict(k="roe", v=0.12), dict(k="lata_roe", v=0.7), dict(k="eps_ps", v=0.05)]
+    assert M.warunki_jakosci("zw", w) == dict(roic="nie", stale="ok", wzrost="nie")
+    assert M.warunki_jakosci("fin", w) == dict(roic="ok", stale="nie", wzrost="ok")
+    assert M.warunki_jakosci("zw", []) == dict(roic="brak", stale="brak", wzrost="brak")
