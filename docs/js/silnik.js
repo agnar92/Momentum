@@ -16,11 +16,24 @@
     // kolejne kontrole sprawozdań — progi nasze (jak w metoda.py)
     const ZYSKOWNE_LATA = [5, 4], MARZA_NETTO_FCF = [0.10, 0.05], NALEZNOSCI_PP = [0.05, 0.10], SBC_PRZYCH = [0.05, 0.10], POKRYCIE_ODSETEK = [8.0, 3.0],
         DLUG_NETTO_EBIT = [3.0, 5.0], DLUG_KROTKI = [0.25, 0.50], PRZEJECIA_PRZYCH = [0.10, 0.25], OHLSON = [0.10, 0.50], OHLSON_DEFLATOR = 6.0;
-    // jakość spółki USA (= metoda.JAKOSC): literatura (Quality Minus Junk, Novy-Marx, Sloan, Piotroski, Pontiff-Woodgate, Mauboussin); tylko USA
-    const JAKOSC = { gp_aktywa: [0.35, 0.20], roce: [0.15, 0.08], roe: [0.15, 0.10], marza_fcf: [0.15, 0.05], gotowka: [1.0, 0.8],
-        wzrost: [0.15, 0.07], wzrost_zysku: [0.12, 0.02], dlug: [0.15, 0.35], zmiennosc: [0.015, 0.04], emisja: [0.0, 0.02] };
-    const JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
-    const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob"];
+    // jakość spółki USA (= metoda.JAKOSC_WSK): [klucz, filar, kierunek: 1 więcej lepiej, -1 mniej lepiej, "s" status, 0 informacja]
+    const JAKOSC_FILARY = ["rentownosc", "trwalosc", "wzrost", "zyski", "bezpieczenstwo", "alokacja"];
+    const JAKOSC_WSK = {
+        zw: [["gpa", "rentownosc", 1], ["cfoa", "rentownosc", 1], ["roic", "rentownosc", 1], ["marza_op", "rentownosc", 1], ["marza_fcf", "rentownosc", 1],
+            ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["roic_przyr", "trwalosc", 1],
+            ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["ebit_ps", "wzrost", 1], ["fcf_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
+            ["przejecia", "wzrost", -1], ["reinwestycja", "wzrost", 1], ["rd", "wzrost", 1], ["odroczone", "wzrost", 1],
+            ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["sbc", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1],
+            ["dlug_ebitda", "bezpieczenstwo", -1], ["pokrycie", "bezpieczenstwo", 1], ["dlug_aktywa", "bezpieczenstwo", -1], ["ohlson", "bezpieczenstwo", -1],
+            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", -1],
+            ["akcje", "alokacja", -1], ["wyplaty", "alokacja", "s"], ["capex_da", "alokacja", 0]],
+        fin: [["roe", "rentownosc", 1], ["roa", "rentownosc", 1], ["lata_roe", "trwalosc", 1], ["stab_roe", "trwalosc", -1],
+            ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["eps_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
+            ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
+    };
+    const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 70, JAKOSC_OBSERWUJ = 50;
+    const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
+    const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy"];
 
     const jest = (x) => x !== null && x !== undefined;
     const dni = (a, b) => Math.round((Date.parse(a.slice(0, 10) + "T00:00:00Z") - Date.parse(b.slice(0, 10) + "T00:00:00Z")) / 864e5);   // a − b w dniach
@@ -243,58 +256,191 @@
         return { lata, rzis, kontrole, uwagi: kontrole.filter((c) => c.s === "nie").length };
     }
 
-    /** Ocena jakości USA (= metoda.jakosc): 10 kontroli w 4 filarach, wynik 0–100 (✓ 1, ◐ ½, ✕ / brak 0, „nd” poza maksimum). */
-    function jakosc(karta, spr, revC, rynek) {
-        if (rynek !== "USA") return null;
-        const m = karta.m || {}, finNd = finansowa(karta), lata = (spr || {}).lata || [], J = JAKOSC;
-        const c = Object.fromEntries(((spr || {}).kontrole || []).map((x) => [x.k, x]));
-        const y = {};
-        ((karta.hist || {}).y || []).forEach((r) => { if (r) y[r[0]] = r; });
-        const wyzej = (v, p) => !jest(v) ? "brak" : v >= p[0] ? "ok" : v >= p[1] ? "czesc" : "nie";
-        const nizej = (v, p) => !jest(v) ? "brak" : v <= p[0] ? "ok" : v <= p[1] ? "czesc" : "nie";
-        const x = lata.length ? ost(lata) : null, a = lata.length >= 6 ? lata[lata.length - 6] : null;
-        const gm = x ? kol(y[x.rok] || [], 11) : null;
-        const gpa = x && jest(gm) && x.przychody && x.aktywa ? x.przychody * gm / x.aktywa : null;
-        const sGpa = finNd || (x && !jest(gm)) ? "nd" : wyzej(gpa, J.gp_aktywa);
-        let kRoce;
-        if (finNd) {
-            const roe = x && jest(x.zysk) && x.kapital && x.kapital > 0 ? x.zysk / x.kapital : null;
-            kRoce = chk("roe", "ROE (zysk netto ÷ kapitał własny) co najmniej 15%", wyzej(roe, J.roe), roe, "spółka finansowa: ROE zamiast ROCE");
-        } else {
-            const rc = c.roce ? c.roce.v : null;
-            kRoce = chk("roce", "ROCE co najmniej 15% (wyraźnie ponad koszt kapitału)", wyzej(rc, J.roce), rc);
-        }
-        const mf = c.marza_fcf ? c.marza_fcf.v : null, got = c.zysk_gotowka || {};
-        const dz = a && x && jest(x.ebit) && jest(a.ebit) && a.aktywa ? (x.ebit - a.ebit) / a.aktywa : null;
-        const roa = lata.slice(-LATA).filter((r) => jest(r.zysk) && r.aktywa).map((r) => r.zysk / r.aktywa);
-        const zm = roa.length >= 4 ? pstdev(roa) : null;
-        const oh = c.ohlson || {};
-        const sh0 = a ? kol(y[a.rok] || [], 8) : null, sh1 = x ? kol(y[x.rok] || [], 8) : null;
-        const em = sh0 && sh1 && sh0 > 0 ? Math.pow(sh1 / sh0, 1 / LATA) - 1 : null;
-        const dk = c.dlug_kapital || {}, da = nz(m.debt_assets);
-        const f = (o, fil) => Object.assign(o, { f: fil });
-        const kontrole = [
-            f(chk("gp_aktywa", "Zysk brutto ÷ aktywa co najmniej 35%", sGpa, gpa, finNd ? "spółki finansowe: nie dotyczy" : sGpa === "nd" ? "spółka nie raportuje zysku brutto" : null), "rentownosc"),
-            f(kRoce, "rentownosc"),
-            f(chk("marza_fcf", "Marża FCF (5 lat) co najmniej 15%", finNd ? "nd" : wyzej(mf, J.marza_fcf), mf), "rentownosc"),
-            f(chk("gotowka", "Zysk potwierdzony gotówką (CFO ÷ zysk netto, 5 lat ≥ 1)", finNd ? "nd" : (got.s || "brak"), nz(got.v)), "rentownosc"),
-            f(chk("wzrost", "Przychody na akcję rosną ≥ 15% rocznie (podwojenie w 5 lat)", wyzej(revC, J.wzrost), revC), "wzrost"),
-            f(chk("wzrost_zysku", "Przyrost EBIT z 5 lat ÷ aktywa sprzed 5 lat co najmniej 12%", wyzej(dz, J.wzrost_zysku), dz), "wzrost"),
-            f(finNd ? chk("dlug", "Kapitał własny ÷ aktywa co najmniej 8% (bufor)", dk.s || "brak", nz(dk.v), "spółka finansowa: bufor kapitałowy zamiast długu")
-                : chk("dlug", "Dług ÷ aktywa do 15%", nizej(da, J.dlug), da), "bezpieczenstwo"),
-            f(chk("zmiennosc", "Stabilny zysk: odchylenie ROA z 5 lat do 1,5 pkt proc.", nizej(zm, J.zmiennosc), zm), "bezpieczenstwo"),
-            f(chk("ohlson", "Ryzyko bankructwa (Ohlson) poniżej 10%", oh.s || "brak", nz(oh.v)), "bezpieczenstwo"),
-            f(chk("emisja", "Liczba akcji nie rośnie (5 lat)", nizej(em, J.emisja), em), "emisja"),
-        ];
-        const pkt = { ok: 1, czesc: 0.5 }, mx = kontrole.filter((k) => k.s !== "nd").length;
-        return { wynik: mx ? kontrole.reduce((s0, k) => s0 + (pkt[k.s] || 0), 0) / mx * 100 : null, kontrole };
+    // ---------- ocena jakości USA v2 (= metoda.jakosc, ocen_jakosc, werdykt_usa): percentyle w uniwersum USA, 6 filarów, czerwone flagi ----------
+    let PROGI_J = null;   // progi percentyli z data/jakosc_progi.json (liczy metoda.przelicz)
+    const ustawProgiJakosci = (p) => { PROGI_J = p || null; };
+    const wczytajProgiJakosci = () => typeof fetch === "undefined" ? Promise.resolve(PROGI_J)
+        : fetch("data/jakosc_progi.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((p) => { if (p) PROGI_J = p; return PROGI_J; }).catch(() => PROGI_J);
+    const odch = (w) => { const s = srednia(w); return Math.sqrt(suma(w.map((v) => (v - s) ** 2)) / w.length); };
+    const srednia = (w) => suma(w) / w.length;
+    const obetnij = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+
+    function lataJakosci(karta) {
+        const hist = karta.hist || {}, fin = {};
+        (hist.fin || []).forEach((r) => { if (r) fin[r[0]] = Object.fromEntries(FIN_POLA.map((k, i) => [k, nz(r[i + 1])])); });
+        const q = (hist.q || []).filter((r) => r && r[0] && r.length > 5 && jest(r[5])).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+        return (hist.y || []).filter((r) => r && jest(r[1])).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map((r) => {
+            const f = fin[r[0]] || {};
+            const d = { rok: r[0], rev: r[1], ni: kol(r, 2), sbc: kol(r, 4), ebit: kol(r, 5), akcje: kol(r, 8), przej: kol(r, 10), gm: kol(r, 11), rd: kol(r, 14), sga: kol(r, 15), da: kol(r, 16) };
+            FIN_POLA.forEach((k) => { d[k] = nz(f[k]); });
+            ["ni", "sbc", "ebit", "akcje", "przej", "gm", "rd", "sga", "da"].forEach((k) => { d[k] = nz(d[k]); });
+            d.fcf = jest(d.ocf) && jest(d.capex) ? d.ocf - d.capex : nz(kol(r, 3));
+            let best = null;
+            q.forEach((x) => { const o = Math.abs(dni(x[0], r[0])); if (o <= 100 && (best === null || o < best[0])) best = [o, x]; });
+            d.dlug = best ? best[1][5] : null;
+            d.roic = null; d.ic = null;
+            if (jest(d.ebit) && jest(d.assets) && jest(d.lc)) {
+                const ic = d.assets - (d.cash || 0) - d.lc;
+                d.ic = ic;
+                d.roic = ic > 0 ? obetnij(d.ebit * (1 - PODATEK.USA) / ic, -1, 1) : d.ebit > 0 ? 1 : -1;
+            }
+            d.roe = jest(d.ni) && jest(d.eq) && d.eq > 0 ? d.ni / d.eq : null;
+            d.roa = jest(d.ni) && d.assets ? d.ni / d.assets : null;
+            return d;
+        });
     }
-    /** Werdykt USA (= metoda.werdykt_usa): jakość + wzrost, bez kursu i bez wypłat. */
-    function werdyktUsa(sk, reg, jp) {
-        const wz = sk.slice(0, 2).filter((s) => s === "ok").length;
-        if (jest(jp) && jp >= JAKOSC_SPELNIA && wz === 2 && sk[2] === "ok" && reg[0] === "ok" && reg[1] === "ok") return "spelnia";
-        if (jest(jp) && jp >= JAKOSC_OBSERWUJ && wz >= 1 && sk[2] === "ok" && !reg.includes("nie") && !reg.includes("brak")) return "obserwuj";
-        return "odrzuc";
+    function cagrNaAkcje(a, b, klucz, lata) {
+        if (!jest(a[klucz]) || !jest(b[klucz])) return null;
+        if (a.akcje && b.akcje && a.akcje > 0 && b.akcje > 0) return cagr(a[klucz] / a.akcje, b[klucz] / b.akcje, lata);
+        return cagr(a[klucz], b[klucz], lata);
+    }
+    function beneish(p, x) {
+        if (["rev", "nal", "assets", "aobr", "ppe", "zob"].some((k) => !jest(p[k]) || !jest(x[k])) || !jest(x.ni) || !jest(x.ocf)) return null;
+        if (p.rev <= 0 || x.rev <= 0 || p.nal <= 0 || p.assets <= 0 || x.assets <= 0) return null;
+        const dsri = (x.nal / x.rev) / (p.nal / p.rev);
+        const gmi = p.gm && x.gm && p.gm > 0 && x.gm > 0 ? p.gm / x.gm : 1;
+        const q0 = 1 - (p.aobr + p.ppe) / p.assets, q1 = 1 - (x.aobr + x.ppe) / x.assets;
+        const aqi = q0 > 0 ? q1 / q0 : 1, sgi = x.rev / p.rev;
+        let depi = 1;
+        if (p.da && x.da && p.da > 0 && x.da > 0 && p.ppe + p.da > 0 && x.ppe + x.da > 0) depi = (p.da / (p.da + p.ppe)) / (x.da / (x.da + x.ppe));
+        const sgai = p.sga && x.sga && p.sga > 0 && x.sga > 0 ? (x.sga / x.rev) / (p.sga / p.rev) : 1;
+        const lvgi = p.zob > 0 ? (x.zob / x.assets) / (p.zob / p.assets) : 1;
+        const tata = (x.ni - x.ocf) / x.assets;
+        return obetnij(-4.84 + 0.920 * dsri + 0.528 * gmi + 0.404 * aqi + 0.892 * sgi + 0.115 * depi - 0.172 * sgai + 4.679 * tata - 0.327 * lvgi, -10, 10);
+    }
+    function percentyl(v, b) {
+        const lo = b.filter((z) => z < v).length, hi = b.filter((z) => z <= v).length;
+        if (hi > lo) return 5 * (lo + hi - 1) / 2;
+        if (lo === 0) return 0;
+        if (lo === b.length) return 100;
+        return 5 * (lo - 1) + 5 * (v - b[lo - 1]) / (b[lo] - b[lo - 1]);
+    }
+    function jakosc(karta, spr, revC, ebitC, rynek, progi) {
+        if (rynek !== "USA") return null;
+        const m = karta.m || {}, grupa = finansowa(karta) ? "fin" : "zw", L = lataJakosci(karta);
+        const c = Object.fromEntries(((spr || {}).kontrole || []).map((x) => [x.k, x]));
+        const v = {}, n = L.length, x = n ? L[n - 1] : null, a = n >= 6 ? L[n - 6] : null, L5 = L.slice(-5), L10 = L.slice(-10);
+        const sr = (w, k) => w.length >= k ? srednia(w) : null, od = (w) => w.length >= 5 ? odch(w) : null;
+        v.wzrost5 = nz(revC);
+        if (n >= 8) { const i0 = n >= 11 ? n - 11 : 0; v.wzrost10 = cagrNaAkcje(L[i0], x, "rev", n - 1 - i0); } else v.wzrost10 = null;
+        const rv = L.slice(-11).map((r) => r.rev), pary = rv.slice(1).map((b, i) => [rv[i], b]);
+        v.regularnosc = pary.length >= 5 ? pary.filter(([p, q]) => q > p).length / pary.length : null;
+        const akc = a && a.akcje && x.akcje && a.akcje > 0 ? Math.pow(x.akcje / a.akcje, 1 / LATA) - 1 : null;
+        v.akcje = akc;
+        v.zm_roa = od(L10.filter((r) => jest(r.roa)).map((r) => r.roa));
+        const flagi = [];
+        if (jest(akc) && akc > FLAGA_EMISJA) flagi.push("emisja");
+        if (grupa === "fin") {
+            v.roe = sr(L.slice(-3).filter((r) => jest(r.roe)).map((r) => r.roe), 2);
+            v.roa = sr(L.slice(-3).filter((r) => jest(r.roa)).map((r) => r.roa), 2);
+            const roe10 = L10.filter((r) => jest(r.roe)).map((r) => r.roe);
+            v.lata_roe = roe10.length >= 5 ? roe10.filter((z) => z > JAKOSC_ROE_FIN).length / roe10.length : null;
+            v.stab_roe = od(roe10);
+            v.eps_ps = a ? cagrNaAkcje(a, x, "ni", LATA) : null;
+            v.bufor = x && jest(x.eq) && x.assets ? x.eq / x.assets : null;
+            const z = L10.filter((r) => jest(r.ni)).map((r) => r.ni), pz = z.slice(1).map((b, i) => [z[i], b]);
+            v.spadki = pz.length >= 4 ? pz.filter(([p, q]) => q <= 0 || (p > 0 && q < p * (1 - SPADEK_ZYSKU))).length / pz.length : null;
+            if (x && jest(x.ni) && x.ni <= 0) flagi.push("strata");
+            if (jest(v.bufor) && v.bufor < BUFOR_KAPITALU[1]) flagi.push("bufor");
+        } else {
+            v.gpa = x && jest(x.gm) && x.assets && x.assets > 0 ? x.rev * x.gm / x.assets : null;
+            v.cfoa = sr(L.slice(-3).filter((r) => jest(r.ocf) && r.assets && r.assets > 0).map((r) => r.ocf / r.assets), 2);
+            v.roic = sr(L.slice(-3).filter((r) => jest(r.roic)).map((r) => r.roic), 2);
+            let w = L5.filter((r) => jest(r.ebit) && r.rev > 0);
+            v.marza_op = w.length >= 3 ? suma(w.map((r) => r.ebit)) / suma(w.map((r) => r.rev)) : null;
+            w = L5.filter((r) => jest(r.fcf) && r.rev > 0);
+            v.marza_fcf = w.length >= 3 ? suma(w.map((r) => r.fcf)) / suma(w.map((r) => r.rev)) : null;
+            const r10 = L10.filter((r) => jest(r.roic)).map((r) => r.roic);
+            v.lata_roic = r10.length >= 5 ? r10.filter((z) => z > JAKOSC_KOSZT_KAPITALU).length / r10.length : null;
+            v.stab_gm = od(L10.filter((r) => jest(r.gm)).map((r) => r.gm));
+            v.stab_mop = od(L10.filter((r) => jest(r.ebit) && r.rev > 0).map((r) => r.ebit / r.rev));
+            v.roic_przyr = null;
+            if (a && jest(a.ic) && jest(x.ic)) {
+                const dn = (x.ebit - a.ebit) * (1 - PODATEK.USA), di = x.ic - a.ic;
+                v.roic_przyr = di > 0 ? obetnij(dn / di, -1, 1) : dn > 0 ? 1 : -1;
+            }
+            v.ebit_ps = nz(ebitC);
+            v.fcf_ps = a ? cagrNaAkcje(a, x, "fcf", LATA) : null;
+            w = L5.filter((r) => jest(r.przej) && r.rev > 0);
+            v.przejecia = w.length >= 3 ? suma(w.map((r) => r.przej)) / suma(w.map((r) => r.rev)) : null;
+            w = L5.filter((r) => jest(r.ebit) && jest(r.capex) && jest(r.da));
+            v.reinwestycja = null;
+            if (w.length >= 3 && jest(v.roic)) {
+                const nop = suma(w.map((r) => r.ebit)) * (1 - PODATEK.USA);
+                if (nop > 0) v.reinwestycja = obetnij((suma(w.map((r) => r.capex)) - suma(w.map((r) => r.da)) + suma(w.map((r) => r.przej || 0))) / nop, 0, 1) * v.roic;
+            }
+            v.rd = x && jest(x.rd) && x.rev > 0 ? x.rd / x.rev : null;
+            const a3 = n >= 4 ? L[n - 4] : null;
+            v.odroczone = a3 ? cagr(a3.odr, x.odr, 3) : null;
+            v.accruals = sr(L.slice(-3).filter((r) => jest(r.ni) && jest(r.ocf) && r.assets && r.assets > 0).map((r) => (r.ni - r.ocf) / r.assets), 2);
+            w = L5.filter((r) => jest(r.ocf) && jest(r.ni));
+            const sn = suma(w.map((r) => r.ni));
+            v.cfo_ni = w.length >= 3 && sn > 0 ? obetnij(suma(w.map((r) => r.ocf)) / sn, -1, 3) : null;
+            v.beneish = n >= 2 ? beneish(L[n - 2], x) : null;
+            v.sbc = x && jest(x.sbc) && x.rev > 0 ? x.sbc / x.rev : null;
+            v.naleznosci = nz((c.naleznosci || {}).v);
+            v.zapasy = null;
+            if (a3 && a3.zapasy && x.zapasy && a3.zapasy > 0 && x.zapasy > 0 && a3.rev > 0 && x.rev > 0) v.zapasy = Math.pow(x.zapasy / a3.zapasy, 1 / 3) - Math.pow(x.rev / a3.rev, 1 / 3);
+            v.dlug_ebitda = null;
+            const q = ((karta.hist || {}).q || []).filter((r) => r && r[0]).sort((p1, p2) => p1[0] < p2[0] ? -1 : p1[0] > p2[0] ? 1 : 0), ql = q.length ? q[q.length - 1] : null;
+            if (ql && ql.length > 5 && jest(ql[4]) && jest(ql[5])) {
+                const dn = ql[5] - ql[4];
+                let et = ql.length > 6 ? ttm(q, q.length - 1, 6) : null;
+                if (!jest(et) && x && jest(x.ebit)) et = x.ebit;
+                if (jest(et)) {
+                    const ebitda = et + ((x && x.da) || 0);
+                    v.dlug_ebitda = dn <= 0 ? (ebitda > 0 ? Math.max(dn / ebitda, -5) : 0) : (ebitda > 0 ? Math.min(dn / ebitda, 10) : 10);
+                }
+            }
+            v.pokrycie = nz(m.interest_coverage);
+            v.dlug_aktywa = nz(m.debt_assets);
+            v.ohlson = nz((c.ohlson || {}).v);
+            v.altman = null;
+            if (x && x.assets && x.assets > 0 && x.zob && x.zob > 0 && jest(x.aobr) && jest(x.lc) && jest(x.re) && jest(x.ebit) && m.mcap) {
+                const ta = x.assets;
+                v.altman = obetnij(1.2 * (x.aobr - x.lc) / ta + 1.4 * x.re / ta + 3.3 * x.ebit / ta + 0.6 * m.mcap / x.zob + x.rev / ta, -10, 20);
+            }
+            v.wnip = x && (jest(x.goodwill) || jest(x.wnip)) && x.assets ? ((x.goodwill || 0) + (x.wnip || 0)) / x.assets : null;
+            const wf = (c.wyplaty_fcf || {}).s;
+            v.wyplaty = wf in STATUS_PKT ? wf : null;
+            w = L5.filter((r) => jest(r.capex) && jest(r.da));
+            const sd = suma(w.map((r) => r.da));
+            v.capex_da = w.length >= 3 && sd > 0 ? suma(w.map((r) => r.capex)) / sd : null;
+            const f5 = L5.filter((r) => jest(r.fcf)).map((r) => r.fcf);
+            if (f5.length >= 3 && f5.filter((z) => z < 0).length >= 3) flagi.push("fcf_ujemny");
+            if (x && jest(x.ebit) && x.ebit <= 0) flagi.push("strata_op");
+            if (jest(v.ohlson) && v.ohlson >= FLAGA_OHLSON && (!jest(v.marza_fcf) || v.marza_fcf < MARZA_NETTO_FCF[1])) flagi.push("ohlson");
+            if (jest(v.beneish) && v.beneish > FLAGA_BENEISH) flagi.push("beneish");
+            if (jest(v.dlug_ebitda) && v.dlug_ebitda > FLAGA_DLUG) flagi.push("dlug");
+        }
+        const wsk = JAKOSC_WSK[grupa].map(([k, f]) => ({ k, f, v: jest(v[k]) ? v[k] : null, p: null }));
+        return ocenJakosc({ grupa, wsk, flagi }, progi === undefined ? PROGI_J : progi);
+    }
+    function ocenJakosc(jk, progi) {
+        const g = jk.grupa, pr = (progi || {})[g] || {}, kier = Object.fromEntries(JAKOSC_WSK[g].map(([k, , d]) => [k, d]));
+        const wsk = jk.wsk.map((w) => {
+            const d = kier[w.k];
+            let p = null;
+            if (jest(w.v)) {
+                if (d === "s") p = jest(STATUS_PKT[w.v]) ? STATUS_PKT[w.v] : null;
+                else if ((d === 1 || d === -1) && pr[w.k]) { p = percentyl(w.v, pr[w.k]); if (d === -1) p = 100 - p; }
+            }
+            return { k: w.k, f: w.f, v: w.v, p };
+        });
+        const filary = {};
+        JAKOSC_FILARY.forEach((f) => {
+            const n = JAKOSC_WSK[g].filter(([, f2, d]) => f2 === f && d !== 0).length, pk = wsk.filter((w) => w.f === f && jest(w.p)).map((w) => w.p);
+            filary[f] = n && pk.length >= Math.min(2, n) ? srednia(pk) : null;
+        });
+        const fs = Object.values(filary).filter(jest), komp = fs.length >= JAKOSC_MIN_FILAROW[g] ? srednia(fs) : null;
+        const wynik = jest(komp) && pr._kompozyt ? percentyl(komp, pr._kompozyt) : null;
+        return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi };
+    }
+    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ 70 + brak flag + wzrost przychodów na akcję ≥ progu + kapitalizacja; bez kursu i wypłat. */
+    function werdyktUsa(sk, jp, flagi) {
+        if (!jest(jp) || (flagi && flagi.length) || sk[2] !== "ok") return "odrzuc";
+        if (jp >= JAKOSC_SPELNIA && sk[0] === "ok") return "spelnia";
+        return jp >= JAKOSC_OBSERWUJ ? "obserwuj" : "odrzuc";
     }
 
     // ---------- skaner ----------
@@ -626,8 +772,8 @@
         ];
         const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
-        const jk = jakosc(karta, spr, revC, rynek);
-        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), reg, jk.wynik)
+        const jk = jakosc(karta, spr, revC, ebitC, rynek);
+        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik, jk.flagi)
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
@@ -687,10 +833,10 @@
             fz: ((o.sprawozdania || {}).kontrole || []).map((c) => c.s), wr: lata.map((r) => r.przychody), we: lata.map((r) => r.ebit),
             sm: o.smith.s === null ? null : +o.smith.s, rc: o.smith.roce === null ? null : +o.smith.roce,
             sw: ((o.szeroki || {}).kontrole || []).length ? o.szeroki.kontrole.map((c) => c.s) : null, sws: !o.szeroki || o.szeroki.s === null ? null : +o.szeroki.s,
-            ...(o.jakosc ? { jk: o.jakosc.kontrole.map((c) => c.s), jp: o.jakosc.wynik } : {}) };
+            ...(o.jakosc ? { jk: JAKOSC_FILARY.map((f) => o.jakosc.filary[f]), jp: o.jakosc.wynik, jf: o.jakosc.flagi } : {}) };
     }
 
-    const API = { PROGI, LATA, JAKOSC, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, jakosc, werdyktUsa, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
+    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, jakosc, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;

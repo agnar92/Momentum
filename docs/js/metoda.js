@@ -65,7 +65,7 @@
     // oznaczać problemów, ale warto sprawdzić”, s. 262); wycena odsiewa tylko „kosmicznie” drogie („za jakość trzeba płacić”, s. 223, 233, 248);
     // przychody rok po roku 5 z 5 („najlepiej”, s. 221) = punkt w rankingu, nie filtr.
     const KROTKA = [
-        { k: "spelnia", n: "Spełnia metodę", z: "GPW: skaner 4/4, regularny wzrost, kurs w długim trendzie (s. 221–228); USA: jakość ≥ 80, wzrost i regularny wzrost" },
+        { k: "spelnia", n: "Spełnia metodę", z: "GPW: skaner 4/4, regularny wzrost, kurs w długim trendzie (s. 221–228); USA: jakościowa — Jakość ≥ 70, bez czerwonych flag, przychody na akcję ≥ 10 % rocznie" },
         { k: "dzwignia", n: "Dźwignia operacyjna — marża operacyjna rośnie", z: "s. 222 i 242" },
         { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265); spółki finansowe: kapitał własny ÷ aktywa co najmniej 5 % (nasz próg)" },
         { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266); spółki finansowe: zysk netto bez straty i bez dwóch spadków o ponad 25 % r/r w 5 latach (nasz próg)" },
@@ -110,14 +110,51 @@
         return max > 0 ? Math.round(suma / max * PUNKTY_MAX * 10) / 10 : 0;
     }
 
-    // --- ocena jakości USA (metoda.jakosc): filary i źródła z literatury ---
+    // --- ocena jakości USA (metoda.jakosc): 6 filarów, wskaźniki (percentyl w USA) i źródła z literatury ---
     const JAKOSC_FILARY = {
-        rentownosc: { n: "Rentowność", z: "Novy-Marx (2013), Fama i French (2015), Asness, Frazzini, Pedersen — Quality Minus Junk (2019), Mauboussin — Measuring the Moat, Sloan (1996)" },
-        wzrost: { n: "Wzrost", z: "Quality Minus Junk: wzrost rentowności z 5 lat" },
-        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk: niski dług, stabilny zysk, Ohlson (1980)" },
-        emisja: { n: "Emisja akcji", z: "Pontiff i Woodgate (2008), McLean i in. (2009, 41 krajów)" },
+        rentownosc: { n: "Rentowność", z: "Novy-Marx 2013; Ball i in. 2016; Fama-French 2015; Quality Minus Junk" },
+        trwalosc: { n: "Trwałość przewagi", z: "Mauboussin „Measuring the Moat”; Morningstar (moat); Quality Minus Junk" },
+        wzrost: { n: "Wzrost", z: "Quality Minus Junk; Mohanram 2005 (G-score)" },
+        zyski: { n: "Jakość zysków", z: "Sloan 1996; Piotroski 2000; Beneish 1999" },
+        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk; Ohlson 1980; Altman 1968" },
+        alokacja: { n: "Alokacja kapitału", z: "Pontiff-Woodgate 2008; McLean i in. 2009" },
     };
-    const jakoscKlasa = (jp) => !ok(jp) ? "brak" : jp >= 80 ? "ok" : jp >= 50 ? "czesc" : "nie";
+    // f: format — p procent, g procent ze znakiem (zmiana), x mnożnik, n liczba, s status
+    const JAKOSC_WSK = {
+        gpa: { n: "Zysk brutto ÷ aktywa", f: "p" }, cfoa: { n: "Przepływy operacyjne ÷ aktywa (3 lata)", f: "p" },
+        roic: { n: "ROIC (3 lata)", f: "p" }, marza_op: { n: "Marża operacyjna (5 lat)", f: "p" }, marza_fcf: { n: "Marża FCF (5 lat)", f: "p" },
+        lata_roic: { n: "Lata z ROIC > 8 % (koszt kapitału)", f: "p" }, stab_gm: { n: "Zmienność marży brutto (10 lat)", f: "p" },
+        stab_mop: { n: "Zmienność marży operacyjnej (10 lat)", f: "p" }, roic_przyr: { n: "Przyrostowy ROIC (5 lat)", f: "g" },
+        wzrost5: { n: "Przychody na akcję (5 lat, rocznie)", f: "g" }, wzrost10: { n: "Przychody na akcję (10 lat, rocznie)", f: "g" },
+        ebit_ps: { n: "EBIT na akcję (5 lat, rocznie)", f: "g" }, fcf_ps: { n: "FCF na akcję (5 lat, rocznie)", f: "g" },
+        regularnosc: { n: "Lata wzrostu przychodów (10 lat)", f: "p" }, przejecia: { n: "Przejęcia ÷ przychody (5 lat)", f: "p" },
+        reinwestycja: { n: "Wzrost z reinwestycji (reinwestycja × ROIC)", f: "p" }, rd: { n: "R&D ÷ przychody", f: "p" },
+        odroczone: { n: "Przychody odroczone (3 lata, rocznie)", f: "g" },
+        accruals: { n: "Memoriał: (zysk − CFO) ÷ aktywa", f: "p" }, cfo_ni: { n: "CFO ÷ zysk netto (5 lat)", f: "x" },
+        beneish: { n: "Beneish M-score", f: "n" }, sbc: { n: "Programy akcyjne (SBC) ÷ przychody", f: "p" },
+        naleznosci: { n: "Należności vs przychody (pkt proc./rok)", f: "g" }, zapasy: { n: "Zapasy vs przychody (pkt proc./rok)", f: "g" },
+        dlug_ebitda: { n: "Dług netto ÷ EBITDA", f: "x" }, pokrycie: { n: "Pokrycie odsetek", f: "x" }, dlug_aktywa: { n: "Dług ÷ aktywa", f: "p" },
+        ohlson: { n: "Ryzyko bankructwa (Ohlson)", f: "p" }, altman: { n: "Altman Z", f: "n" }, zm_roa: { n: "Zmienność ROA (10 lat)", f: "p" },
+        wnip: { n: "Wartość firmy i niematerialne ÷ aktywa", f: "p" },
+        akcje: { n: "Zmiana liczby akcji (5 lat, rocznie)", f: "g" }, wyplaty: { n: "Skup i dywidendy z FCF", f: "s" }, capex_da: { n: "Capex ÷ amortyzacja (5 lat, informacja)", f: "x" },
+        roe: { n: "ROE (3 lata)", f: "p" }, roa: { n: "ROA (3 lata)", f: "p" }, lata_roe: { n: "Lata z ROE > 10 %", f: "p" }, stab_roe: { n: "Zmienność ROE (10 lat)", f: "p" },
+        eps_ps: { n: "Zysk na akcję (5 lat, rocznie)", f: "g" }, bufor: { n: "Kapitał własny ÷ aktywa", f: "p" }, spadki: { n: "Lata ze spadkiem zysku > 25 %", f: "p" },
+    };
+    const JAKOSC_FLAGI = {
+        fcf_ujemny: "Ujemny FCF w 3 z 5 lat", strata_op: "Strata operacyjna w ostatnim roku", emisja: "Akcji przybywa > 5 % rocznie",
+        ohlson: "Ryzyko bankructwa (Ohlson) ≥ 50 %", beneish: "Beneish > −1,78 (możliwa manipulacja zyskiem)", dlug: "Dług netto > 4 × EBITDA",
+        strata: "Strata netto w ostatnim roku", bufor: "Kapitał własny < 5 % aktywów",
+    };
+    const jakoscKlasa = (jp) => !ok(jp) ? "brak" : jp >= 70 ? "ok" : jp >= 50 ? "czesc" : "nie";
+    // wartość wskaźnika do wyświetlenia
+    function jakoscWart(k, v) {
+        const d = JAKOSC_WSK[k] || {};
+        if (!ok(v)) return "–";
+        if (d.f === "s") return { ok: "tak", czesc: "częściowo", nie: "nie (z długu)" }[v] || v;
+        if (d.f === "x") return num(v, 1) + "×";
+        if (d.f === "n") return num(v, 2);
+        return pct(v, 1, d.f === "g");
+    }
 
     // --- słowniki etykiet ---
     const WYCENA = {
@@ -146,6 +183,12 @@
         return `<span class="pill ${s.k}">${s.i ? `<i aria-hidden="true">${s.i}</i>` : ""}${esc(tekst || s.t)}</span>`;
     };
 
+    // USA (ocena jakości): „spełnia” = spółka jakościowa
+    const werdyktTekst = (wd, rynek) => rynek === "USA" && wd === "spelnia" ? "Jakościowa" : (WERDYKT[wd] || WERDYKT.odrzuc).t;
+    // filary jakości (USA) jako 6 pionowych pasków 0–100 + czerwone flagi
+    const filaryHTML = (jk, jf) => `<span class="filary" title="${Object.values(JAKOSC_FILARY).map((f, i) => f.n + ": " + (ok((jk || [])[i]) ? Math.round(jk[i]) : "–")).join(" · ")}">`
+        + Object.keys(JAKOSC_FILARY).map((_, i) => { const v = (jk || [])[i]; return `<i class="${!ok(v) ? "brak" : v >= 70 ? "ok" : v >= 40 ? "czesc" : "nie"}" style="height:${ok(v) ? Math.max(8, v) : 8}%"></i>`; }).join("")
+        + "</span>" + ((jf || []).length ? ` <span class="ostrz" title="${esc(jf.map((f) => JAKOSC_FLAGI[f] || f).join("; "))}">⚑ ${jf.length}</span>` : "");
     // werdykt policzony z liczb od AI (raport spoza listy albo braki uzupełnione z AI) → „Spełnia metodę*” z dopiskiem: niepotwierdzony,
     // dopóki nie sprawdzisz źródeł (audyt, grudzień 2026: AI ma odpowiadać na pytania, nie dostarczać liczb do werdyktu bez oznaczenia)
     const werdyktPill = (wd, zAI, tekst) => {
@@ -256,7 +299,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { JAKOSC_FILARY, jakoscKlasa, KROTKA_USA, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
+    const M = { JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, KROTKA_USA, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);

@@ -72,17 +72,10 @@ PRZYCH_ZR = {  # skąd przychody, gdy spółka nie raportuje linii „przychody 
     "bank": "przychody banku = wynik z tytułu odsetek + wynik z tytułu prowizji",
     "bank_usa": "przychody banku w USA = przychody netto po kosztach odsetek (RevenuesNetOfInterestExpense) albo wynik odsetkowy netto + przychody nieodsetkowe — bez samych prowizji",
 }
-# Jakość spółki USA — reguły z literatury, które powtarzają się w wielu rynkach i okresach (użytkownik, grudzień 2026: „spółki jakościowe …
-# wszystko co uda ci się znaleźć w literaturze i potwierdzić powtarzalnością reguł”; tylko USA, GPW bez zmian). Filary jak w Quality Minus Junk
-# (Asness, Frazzini, Pedersen): rentowność, wzrost rentowności, bezpieczeństwo, emisja akcji. Progi: „ok” ≈ górne 30 % spółek USA, „nie” ≈ dolne
-# 30 % (jak portfele QMJ), zaokrąglone; tam, gdzie literatura daje punkt odniesienia (koszt kapitału, podwojenie w 5 lat), progi go używają.
-JAKOSC = dict(gp_aktywa=(0.35, 0.20), roce=(0.15, 0.08), roe=(0.15, 0.10), marza_fcf=(0.15, 0.05), gotowka=(1.0, 0.8),
-              wzrost=(0.15, 0.07), wzrost_zysku=(0.12, 0.02), dlug=(0.15, 0.35), zmiennosc=(0.015, 0.04), emisja=(0.0, 0.02))
-JAKOSC_SPELNIA = 80      # werdykt USA „spełnia”: jakość ≥ 80 / 100 + wzrost + regularność
-JAKOSC_OBSERWUJ = 50
-
-
-FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob")   # kolumny hist.fin po dacie końca roku
+# kolumny hist.fin po dacie końca roku; od „ppe” (grudzień 2026, ocena jakości USA): PP&E netto, wartość firmy, wartości niematerialne,
+# zyski zatrzymane, przychody odroczone (krótkoterminowe), RPO, zapasy — puste końcowe kolumny są obcinane (GPW ich nie ma)
+FIN_POLA = ("ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy")
+FIN_PODST = 9
 
 
 def cagr(a, b, lata):
@@ -192,7 +185,10 @@ def wiersze_fin(lata, serie):
         if w["zob"] is None and w["assets"] is not None and w["eq"] is not None:
             w["zob"] = w["assets"] - w["eq"]
         if any(v is not None for v in w.values()):
-            out.append([e] + [None if w[k] is None else round(float(w[k]), 0) for k in FIN_POLA])
+            r = [e] + [None if w[k] is None else round(float(w[k]), 0) for k in FIN_POLA]
+            while len(r) > FIN_PODST + 1 and r[-1] is None:
+                r.pop()
+            out.append(r)
     return out
 
 
@@ -873,9 +869,9 @@ def domyslna_prognoza(m, lata, rynek):
     return zysk, zrodlo, wz, wz_zrodlo
 
 
-def ocena(karta, rynek, rynek_r1=None, indeksy=None):
+def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
     """Pełna ocena spółki według metody. `rynek_r1` = mediana zmiany kursu 12 m spółek z tego rynku (tylko informacyjnie),
-    `indeksy` = {nazwa: {d, c}} z momentum.indeksy — trend kursu porównujemy z indeksem spółki."""
+    `indeksy` = {nazwa: {d, c}} z momentum.indeksy — trend kursu porównujemy z indeksem spółki; `progi_j` = progi percentyli oceny jakości USA."""
     rynek = "GPW" if str(rynek).upper() == "GPW" else "USA"
     p = PROGI[rynek]
     m = karta.get("m") or {}
@@ -978,8 +974,8 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
     # Werdykt
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]
-    jk = jakosc(karta, spr, rev_c, rynek)
-    werdykt = werdykt_usa([c["s"] for c in skaner], reg, jk["wynik"]) if jk else (
+    jk = jakosc(karta, spr, rev_c, ebit_c, rynek, progi_j)
+    werdykt = werdykt_usa([c["s"] for c in skaner], jk["wynik"], jk["flagi"]) if jk else (
         "spelnia" if sk_ok == 4 and reg == ["ok", "ok"] and trend != "nie" else
         "obserwuj" if sk_ok >= 3 and "nie" not in reg and "brak" not in reg else "odrzuc")
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
@@ -990,81 +986,350 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None):
 
 
 
-def jakosc(karta, spr, rev_c, rynek="USA"):
-    """Ocena jakości (tylko USA): 10 kontroli w 4 filarach, ✓ 1 / ◐ ½ / ✕ i brak danych 0, „nd” poza maksimum; wynik 0–100.
-    Źródła: zysk brutto ÷ aktywa — Novy-Marx (2013); ROCE / ROE, marża FCF, gotówka vs zysk, wzrost zysku, dług, zmienność zysku, Ohlson,
-    emisja — Asness, Frazzini, Pedersen „Quality Minus Junk” (2019); ROCE powyżej kosztu kapitału — Mauboussin „Measuring the Moat”, Fundsmith;
-    gotówka vs zysk — Sloan (1996), Piotroski (2000); emisja akcji — Pontiff, Woodgate (2008), McLean i in. (2009, 41 krajów);
-    rentowność — Fama, French (2015, 2017: także poza USA)."""
+# ----- ocena jakości USA, wersja 2 (użytkownik, grudzień 2026: „super dokładna ocena spółki jakościowa … wszystko, co się da policzyć”) -----
+# Każdy wskaźnik → percentyl w uniwersum USA (rangi jak w „Quality Minus Junk”, Asness, Frazzini, Pedersen 2019), średnia w filarze,
+# średnia filarów (równe wagi) i jeszcze raz percentyl = Jakość 0–100 (≥ 70 ≈ górne 30 %). Progi percentyli (`progi_jakosci`) liczy
+# `przelicz` z wszystkich kart USA, osobno dla spółek finansowych, i zapisuje w data/jakosc_progi.json — silnik JS używa tych samych.
+# Źródła: rentowność — Novy-Marx 2013 (zysk brutto ÷ aktywa), Ball, Gerakos, Linnainmaa, Nikolaev 2016 (gotówkowa rentowność operacyjna),
+# Fama-French 2015/2017; trwałość — Mauboussin „Measuring the Moat”, Morningstar (zwrot ponad koszt kapitału przez lata), QMJ (stabilność);
+# wzrost — QMJ, Mohanram 2005 (G-score: R&D, stabilność); jakość zysków — Sloan 1996, Piotroski 2000, Beneish 1999; bezpieczeństwo — QMJ
+# (dźwignia, zmienność ROA, Ohlson), Altman 1968; alokacja — Pontiff-Woodgate 2008, McLean i in. 2009 (emisja akcji, 41 krajów).
+JAKOSC_FILARY = ("rentownosc", "trwalosc", "wzrost", "zyski", "bezpieczenstwo", "alokacja")
+# (klucz, filar, kierunek): 1 = więcej lepiej, -1 = mniej lepiej, "s" = status ok / częściowo / nie, 0 = informacja bez punktów
+JAKOSC_WSK = {
+    "zw": (("gpa", "rentownosc", 1), ("cfoa", "rentownosc", 1), ("roic", "rentownosc", 1), ("marza_op", "rentownosc", 1), ("marza_fcf", "rentownosc", 1),
+           ("lata_roic", "trwalosc", 1), ("stab_gm", "trwalosc", -1), ("stab_mop", "trwalosc", -1), ("roic_przyr", "trwalosc", 1),
+           ("wzrost5", "wzrost", 1), ("wzrost10", "wzrost", 1), ("ebit_ps", "wzrost", 1), ("fcf_ps", "wzrost", 1), ("regularnosc", "wzrost", 1),
+           ("przejecia", "wzrost", -1), ("reinwestycja", "wzrost", 1), ("rd", "wzrost", 1), ("odroczone", "wzrost", 1),
+           ("accruals", "zyski", -1), ("cfo_ni", "zyski", 1), ("beneish", "zyski", -1), ("sbc", "zyski", -1), ("naleznosci", "zyski", -1), ("zapasy", "zyski", -1),
+           ("dlug_ebitda", "bezpieczenstwo", -1), ("pokrycie", "bezpieczenstwo", 1), ("dlug_aktywa", "bezpieczenstwo", -1), ("ohlson", "bezpieczenstwo", -1),
+           ("altman", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("wnip", "bezpieczenstwo", -1),
+           ("akcje", "alokacja", -1), ("wyplaty", "alokacja", "s"), ("capex_da", "alokacja", 0)),
+    # banki, ubezpieczyciele, firmy płatnicze: marże, ROIC, dług i przepływy nic nie mówią — ROE / ROA, bufor kapitałowy, stabilność zysku
+    "fin": (("roe", "rentownosc", 1), ("roa", "rentownosc", 1), ("lata_roe", "trwalosc", 1), ("stab_roe", "trwalosc", -1),
+            ("wzrost5", "wzrost", 1), ("wzrost10", "wzrost", 1), ("eps_ps", "wzrost", 1), ("regularnosc", "wzrost", 1),
+            ("bufor", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("spadki", "bezpieczenstwo", -1), ("akcje", "alokacja", -1)),
+}
+JAKOSC_MIN_FILAROW = {"zw": 4, "fin": 3}   # bez tylu filarów z danymi nie ma oceny
+JAKOSC_KOSZT_KAPITALU = 0.08   # ROIC ponad koszt kapitału (Mauboussin, Morningstar: zyski ekonomiczne)
+JAKOSC_ROE_FIN = 0.10
+PLIK_PROGI_JAKOSCI = "jakosc_progi.json"
+JAKOSC_SPELNIA = 70      # „jakościowa”: Jakość ≥ 70 (≈ górne 30 % USA) + brak czerwonych flag + przychody na akcję ≥ progu wzrostu (10 %)
+JAKOSC_OBSERWUJ = 50
+# czerwone flagi (blokują „jakościową” bez względu na wynik)
+FLAGA_EMISJA = 0.05      # akcji +5 % rocznie
+FLAGA_OHLSON = 0.50
+FLAGA_BENEISH = -1.78    # Beneish (1999): M > −1,78 = możliwa manipulacja zyskiem
+FLAGA_DLUG = 4.0         # dług netto ÷ EBITDA
+STATUS_PKT = {"ok": 100.0, "czesc": 50.0, "nie": 0.0}
+
+
+def _suma(w):
+    t = 0.0
+    for v in w:
+        t += v
+    return t
+
+
+def _srednia(w):
+    return _suma(w) / len(w)
+
+
+def _odch(w):
+    """Odchylenie standardowe populacji, liczone jak w silniku JS (zgodność bit w bit)."""
+    s = _srednia(w)
+    return math.sqrt(_suma([(v - s) ** 2 for v in w]) / len(w))
+
+
+def _w(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
+
+
+def _dni(a, b):
+    from datetime import date
+    return (date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])).days
+
+
+def lata_jakosci(karta):
+    """Lata obrotowe (do 12) z hist.y, hist.fin i długiem z kwartałów (±100 dni) — dane do oceny jakości."""
+    hist = karta.get("hist") or {}
+    fin = {r[0]: dict(zip(FIN_POLA, r[1:])) for r in hist.get("fin") or [] if r}
+    q = sorted((r for r in hist.get("q") or [] if r and r[0] and len(r) > 5 and r[5] is not None), key=lambda r: r[0])
+    out = []
+    for r in sorted((r for r in hist.get("y") or [] if r and r[1] is not None), key=lambda r: r[0]):
+        f = fin.get(r[0]) or {}
+        d = dict(rok=r[0], rev=r[1], ni=_rok(r, 2), sbc=_rok(r, 4), ebit=_rok(r, 5), akcje=_rok(r, 8), przej=_rok(r, 10), gm=_rok(r, 11),
+                 rd=_rok(r, 14), sga=_rok(r, 15), da=_rok(r, 16))
+        for k in FIN_POLA:
+            d[k] = f.get(k)
+        d["fcf"] = d["ocf"] - d["capex"] if d["ocf"] is not None and d["capex"] is not None else _rok(r, 3)
+        best = None
+        for x in q:
+            o = abs(_dni(x[0], r[0]))
+            if o <= 100 and (best is None or o < best[0]):
+                best = (o, x)
+        d["dlug"] = best[1][5] if best else None
+        # ROIC = NOPAT ÷ kapitał zainwestowany (aktywa − gotówka − zobowiązania krótkoterminowe); ujemny kapitał przy zysku = bardzo wysoki zwrot
+        d["roic"] = None
+        if d["ebit"] is not None and d["assets"] is not None and d["lc"] is not None:
+            ic = d["assets"] - (d["cash"] or 0) - d["lc"]
+            d["ic"] = ic
+            d["roic"] = _w(d["ebit"] * (1 - PODATEK["USA"]) / ic, -1.0, 1.0) if ic > 0 else (1.0 if d["ebit"] > 0 else -1.0)
+        else:
+            d["ic"] = None
+        d["roe"] = d["ni"] / d["eq"] if d["ni"] is not None and d["eq"] is not None and d["eq"] > 0 else None
+        d["roa"] = d["ni"] / d["assets"] if d["ni"] is not None and d["assets"] else None
+        out.append(d)
+    return out
+
+
+def _cagr_na_akcje(a, b, klucz, lata):
+    if a[klucz] is None or b[klucz] is None:
+        return None
+    if a["akcje"] and b["akcje"] and a["akcje"] > 0 and b["akcje"] > 0:
+        return cagr(a[klucz] / a["akcje"], b[klucz] / b["akcje"], lata)
+    return cagr(a[klucz], b[klucz], lata)
+
+
+def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
+    """Ocena jakości (tylko USA): surowe wskaźniki w 6 filarach + czerwone flagi; z progami percentyli — punkty, filary i Jakość 0–100."""
     if rynek != "USA":
         return None
     m = karta.get("m") or {}
-    fin_nd = finansowa(karta)
-    lata = (spr or {}).get("lata") or []
+    grupa = "fin" if finansowa(karta) else "zw"
+    L = lata_jakosci(karta)
     c = {x["k"]: x for x in (spr or {}).get("kontrole", [])}
-    y = {r[0]: r for r in (karta.get("hist") or {}).get("y") or [] if r}
-    J = JAKOSC
+    v = {}
+    x = L[-1] if L else None
+    a = L[-6] if len(L) >= 6 else None
+    L5, L10 = L[-5:], L[-10:]
 
-    def wyzej(v, prog):
-        return "brak" if v is None else "ok" if v >= prog[0] else "czesc" if v >= prog[1] else "nie"
+    def sr(w, n):
+        return _srednia(w) if len(w) >= n else None
 
-    def nizej(v, prog):
-        return "brak" if v is None else "ok" if v <= prog[0] else "czesc" if v <= prog[1] else "nie"
+    def odch(w):
+        return _odch(w) if len(w) >= 5 else None
 
-    x = lata[-1] if lata else None
-    a = lata[-6] if len(lata) >= 6 else None
-    # rentowność
-    gm = _rok(y.get(x["rok"]) or [], 11) if x else None
-    gpa = x["przychody"] * gm / x["aktywa"] if x and gm is not None and x["przychody"] and x.get("aktywa") else None
-    s_gpa = "nd" if fin_nd or (x and gm is None) else wyzej(gpa, J["gp_aktywa"])
-    if fin_nd:
-        roe = x["zysk"] / x["kapital"] if x and x.get("zysk") is not None and x.get("kapital") and x["kapital"] > 0 else None
-        k_roce = _chk("roe", "ROE (zysk netto ÷ kapitał własny) co najmniej 15%", wyzej(roe, J["roe"]), roe, "spółka finansowa: ROE zamiast ROCE")
+    # wzrost (wspólny dla obu modeli)
+    v["wzrost5"] = rev_c
+    if len(L) >= 8:
+        s0 = L[-11] if len(L) >= 11 else L[0]
+        v["wzrost10"] = _cagr_na_akcje(s0, x, "rev", len(L) - 1 - L.index(s0))
     else:
-        rc = (c.get("roce") or {}).get("v")
-        k_roce = _chk("roce", "ROCE co najmniej 15% (wyraźnie ponad koszt kapitału)", wyzej(rc, J["roce"]), rc)
-    mf = (c.get("marza_fcf") or {}).get("v")
-    got = c.get("zysk_gotowka") or {}
-    # wzrost rentowności
-    dz = (x["ebit"] - a["ebit"]) / a["aktywa"] if a and x and x["ebit"] is not None and a["ebit"] is not None and a.get("aktywa") else None
-    # bezpieczeństwo
-    roa = [r["zysk"] / r["aktywa"] for r in lata[-LATA:] if r["zysk"] is not None and r.get("aktywa")]
-    zm = statistics.pstdev(roa) if len(roa) >= 4 else None
-    oh = c.get("ohlson") or {}
-    # emisja akcji (5 lat obrotowych, po splitach)
-    sh0 = _rok(y.get(a["rok"]) or [], 8) if a else None
-    sh1 = _rok(y.get(x["rok"]) or [], 8) if x else None
-    em = (sh1 / sh0) ** (1 / LATA) - 1 if sh0 and sh1 and sh0 > 0 else None
-    kontrole = [
-        dict(_chk("gp_aktywa", "Zysk brutto ÷ aktywa co najmniej 35%", s_gpa, gpa,
-                  "spółki finansowe: nie dotyczy" if fin_nd else "spółka nie raportuje zysku brutto" if s_gpa == "nd" else None), f="rentownosc"),
-        dict(k_roce, f="rentownosc"),
-        dict(_chk("marza_fcf", "Marża FCF (5 lat) co najmniej 15%", "nd" if fin_nd else wyzej(mf, J["marza_fcf"]), mf), f="rentownosc"),
-        dict(_chk("gotowka", "Zysk potwierdzony gotówką (CFO ÷ zysk netto, 5 lat ≥ 1)", "nd" if fin_nd else got.get("s", "brak"), got.get("v")), f="rentownosc"),
-        dict(_chk("wzrost", "Przychody na akcję rosną ≥ 15% rocznie (podwojenie w 5 lat)", wyzej(rev_c, J["wzrost"]), rev_c), f="wzrost"),
-        dict(_chk("wzrost_zysku", "Przyrost EBIT z 5 lat ÷ aktywa sprzed 5 lat co najmniej 12%", wyzej(dz, J["wzrost_zysku"]), dz), f="wzrost"),
-        dict(_chk("dlug", "Kapitał własny ÷ aktywa co najmniej 8% (bufor)", (c.get("dlug_kapital") or {}).get("s", "brak"), (c.get("dlug_kapital") or {}).get("v"),
-                  "spółka finansowa: bufor kapitałowy zamiast długu") if fin_nd else
-             _chk("dlug", "Dług ÷ aktywa do 15%", nizej(m.get("debt_assets"), J["dlug"]), m.get("debt_assets")), f="bezpieczenstwo"),
-        dict(_chk("zmiennosc", "Stabilny zysk: odchylenie ROA z 5 lat do 1,5 pkt proc.", nizej(zm, J["zmiennosc"]), zm), f="bezpieczenstwo"),
-        dict(_chk("ohlson", "Ryzyko bankructwa (Ohlson) poniżej 10%", oh.get("s", "brak"), oh.get("v")), f="bezpieczenstwo"),
-        dict(_chk("emisja", "Liczba akcji nie rośnie (5 lat)", nizej(em, J["emisja"]), em), f="emisja"),
-    ]
-    pkt = {"ok": 1.0, "czesc": 0.5}
-    mx = sum(1 for k in kontrole if k["s"] != "nd")
-    wynik = sum(pkt.get(k["s"], 0.0) for k in kontrole) / mx * 100 if mx else None
-    return dict(wynik=wynik, kontrole=kontrole)
+        v["wzrost10"] = None
+    rv = [r["rev"] for r in L[-11:]]
+    pary = list(zip(rv, rv[1:]))
+    v["regularnosc"] = sum(1 for p, n in pary if n > p) / len(pary) if len(pary) >= 5 else None
+    akc = (x["akcje"] / a["akcje"]) ** (1 / LATA) - 1 if a and a["akcje"] and x["akcje"] and a["akcje"] > 0 else None
+    v["akcje"] = akc
+    roa10 = [r["roa"] for r in L10 if r["roa"] is not None]
+    v["zm_roa"] = odch(roa10)
+    flagi = []
+    if akc is not None and akc > FLAGA_EMISJA:
+        flagi.append("emisja")
+
+    if grupa == "fin":
+        v["roe"] = sr([r["roe"] for r in L[-3:] if r["roe"] is not None], 2)
+        v["roa"] = sr([r["roa"] for r in L[-3:] if r["roa"] is not None], 2)
+        roe10 = [r["roe"] for r in L10 if r["roe"] is not None]
+        v["lata_roe"] = sum(1 for z in roe10 if z > JAKOSC_ROE_FIN) / len(roe10) if len(roe10) >= 5 else None
+        v["stab_roe"] = odch(roe10)
+        v["eps_ps"] = _cagr_na_akcje(a, x, "ni", LATA) if a else None
+        v["bufor"] = x["eq"] / x["assets"] if x and x["eq"] is not None and x["assets"] else None
+        z = [r["ni"] for r in L10 if r["ni"] is not None]
+        pz = list(zip(z, z[1:]))
+        v["spadki"] = sum(1 for p, n in pz if n <= 0 or (p > 0 and n < p * (1 - SPADEK_ZYSKU))) / len(pz) if len(pz) >= 4 else None
+        if x and x["ni"] is not None and x["ni"] <= 0:
+            flagi.append("strata")
+        if v["bufor"] is not None and v["bufor"] < BUFOR_KAPITALU[1]:
+            flagi.append("bufor")
+    else:
+        # A. rentowność
+        v["gpa"] = x["rev"] * x["gm"] / x["assets"] if x and x["gm"] is not None and x["assets"] and x["assets"] > 0 else None
+        v["cfoa"] = sr([r["ocf"] / r["assets"] for r in L[-3:] if r["ocf"] is not None and r["assets"] and r["assets"] > 0], 2)
+        v["roic"] = sr([r["roic"] for r in L[-3:] if r["roic"] is not None], 2)
+        w = [(r["ebit"], r["rev"]) for r in L5 if r["ebit"] is not None and r["rev"] > 0]
+        v["marza_op"] = _suma([e for e, _ in w]) / _suma([p for _, p in w]) if len(w) >= 3 else None
+        w = [(r["fcf"], r["rev"]) for r in L5 if r["fcf"] is not None and r["rev"] > 0]
+        v["marza_fcf"] = _suma([e for e, _ in w]) / _suma([p for _, p in w]) if len(w) >= 3 else None
+        # B. trwałość przewagi
+        r10 = [r["roic"] for r in L10 if r["roic"] is not None]
+        v["lata_roic"] = sum(1 for z in r10 if z > JAKOSC_KOSZT_KAPITALU) / len(r10) if len(r10) >= 5 else None
+        v["stab_gm"] = odch([r["gm"] for r in L10 if r["gm"] is not None])
+        v["stab_mop"] = odch([r["ebit"] / r["rev"] for r in L10 if r["ebit"] is not None and r["rev"] > 0])
+        v["roic_przyr"] = None
+        if a and a["ic"] is not None and x["ic"] is not None:
+            dn, di = (x["ebit"] - a["ebit"]) * (1 - PODATEK["USA"]), x["ic"] - a["ic"]
+            v["roic_przyr"] = _w(dn / di, -1.0, 1.0) if di > 0 else (1.0 if dn > 0 else -1.0)
+        # C. wzrost
+        v["ebit_ps"] = ebit_c
+        v["fcf_ps"] = _cagr_na_akcje(a, x, "fcf", LATA) if a else None
+        w = [(r["przej"], r["rev"]) for r in L5 if r["przej"] is not None and r["rev"] > 0]
+        v["przejecia"] = _suma([p for p, _ in w]) / _suma([q for _, q in w]) if len(w) >= 3 else None
+        w = [r for r in L5 if r["ebit"] is not None and r["capex"] is not None and r["da"] is not None]
+        v["reinwestycja"] = None
+        if len(w) >= 3 and v["roic"] is not None:
+            nop = _suma([r["ebit"] for r in w]) * (1 - PODATEK["USA"])
+            if nop > 0:
+                ri = (_suma([r["capex"] for r in w]) - _suma([r["da"] for r in w]) + _suma([r["przej"] or 0 for r in w])) / nop
+                v["reinwestycja"] = _w(ri, 0.0, 1.0) * v["roic"]
+        v["rd"] = x["rd"] / x["rev"] if x and x["rd"] is not None and x["rev"] > 0 else None
+        a3 = L[-4] if len(L) >= 4 else None
+        v["odroczone"] = cagr(a3["odr"], x["odr"], 3) if a3 else None
+        # D. jakość zysków
+        v["accruals"] = sr([(r["ni"] - r["ocf"]) / r["assets"] for r in L[-3:] if r["ni"] is not None and r["ocf"] is not None and r["assets"] and r["assets"] > 0], 2)
+        w = [(r["ocf"], r["ni"]) for r in L5 if r["ocf"] is not None and r["ni"] is not None]
+        sn = _suma([n for _, n in w])
+        v["cfo_ni"] = _w(_suma([o for o, _ in w]) / sn, -1.0, 3.0) if len(w) >= 3 and sn > 0 else None
+        v["beneish"] = beneish(L[-2], x) if len(L) >= 2 else None
+        v["sbc"] = x["sbc"] / x["rev"] if x and x["sbc"] is not None and x["rev"] > 0 else None
+        v["naleznosci"] = (c.get("naleznosci") or {}).get("v")
+        v["zapasy"] = None
+        if a3 and a3["zapasy"] and x["zapasy"] and a3["zapasy"] > 0 and x["zapasy"] > 0 and a3["rev"] > 0 and x["rev"] > 0:
+            v["zapasy"] = (x["zapasy"] / a3["zapasy"]) ** (1 / 3) - (x["rev"] / a3["rev"]) ** (1 / 3)
+        # E. bezpieczeństwo
+        v["dlug_ebitda"] = None
+        q = sorted((r for r in (karta.get("hist") or {}).get("q") or [] if r and r[0]), key=lambda r: r[0])
+        if q and len(q[-1]) > 5 and q[-1][4] is not None and q[-1][5] is not None:
+            dn = q[-1][5] - q[-1][4]
+            et = _ttm(q, len(q) - 1, 6) if len(q[-1]) > 6 else None
+            if et is None and x and x["ebit"] is not None:
+                et = x["ebit"]
+            if et is not None:
+                ebitda = et + ((x or {}).get("da") or 0)
+                if dn <= 0:
+                    v["dlug_ebitda"] = max(dn / ebitda, -5.0) if ebitda > 0 else 0.0
+                else:
+                    v["dlug_ebitda"] = min(dn / ebitda, 10.0) if ebitda > 0 else 10.0
+        v["pokrycie"] = m.get("interest_coverage")
+        v["dlug_aktywa"] = m.get("debt_assets")
+        v["ohlson"] = (c.get("ohlson") or {}).get("v")
+        v["altman"] = None
+        if x and x["assets"] and x["assets"] > 0 and x["zob"] and x["zob"] > 0 and None not in (x["aobr"], x["lc"], x["re"], x["ebit"]) and m.get("mcap"):
+            ta = x["assets"]
+            v["altman"] = _w(1.2 * (x["aobr"] - x["lc"]) / ta + 1.4 * x["re"] / ta + 3.3 * x["ebit"] / ta + 0.6 * m["mcap"] / x["zob"] + x["rev"] / ta, -10.0, 20.0)
+        v["wnip"] = ((x["goodwill"] or 0) + (x["wnip"] or 0)) / x["assets"] if x and (x["goodwill"] is not None or x["wnip"] is not None) and x["assets"] else None
+        # F. alokacja kapitału
+        v["wyplaty"] = (c.get("wyplaty_fcf") or {}).get("s") if (c.get("wyplaty_fcf") or {}).get("s") in STATUS_PKT else None
+        w = [r for r in L5 if r["capex"] is not None and r["da"] is not None]
+        sd = _suma([r["da"] for r in w])
+        v["capex_da"] = _suma([r["capex"] for r in w]) / sd if len(w) >= 3 and sd > 0 else None
+        # czerwone flagi
+        f5 = [r["fcf"] for r in L5 if r["fcf"] is not None]
+        if len(f5) >= 3 and sum(1 for z in f5 if z < 0) >= 3:
+            flagi.append("fcf_ujemny")
+        if x and x["ebit"] is not None and x["ebit"] <= 0:
+            flagi.append("strata_op")
+        # Ohlson ostro karze zobowiązania większe od aktywów — u spółek z wysoką marżą FCF to zwykle skutek skupu akcji (FICO, AZO), nie ryzyko upadłości
+        if v["ohlson"] is not None and v["ohlson"] >= FLAGA_OHLSON and (v["marza_fcf"] is None or v["marza_fcf"] < MARZA_NETTO_FCF[1]):
+            flagi.append("ohlson")
+        if v["beneish"] is not None and v["beneish"] > FLAGA_BENEISH:
+            flagi.append("beneish")
+        if v["dlug_ebitda"] is not None and v["dlug_ebitda"] > FLAGA_DLUG:
+            flagi.append("dlug")
+    wsk = [dict(k=k, f=f, v=v.get(k), p=None) for k, f, _ in JAKOSC_WSK[grupa]]
+    return ocen_jakosc(dict(grupa=grupa, wsk=wsk, flagi=flagi), progi)
 
 
-def werdykt_usa(sk, reg, jp):
-    """Werdykt USA (użytkownik, grudzień 2026): jakość + wzrost; bez kursu (to tylko dodatek) i bez wypłat (literatura mierzy emisję akcji, nie dywidendę).
-    sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty], reg = [regularność przychodów, EBIT], jp = wynik jakości 0–100."""
-    wz = sum(s == "ok" for s in sk[:2])
-    if jp is not None and jp >= JAKOSC_SPELNIA and wz == 2 and sk[2] == "ok" and reg == ["ok", "ok"]:
+def beneish(p, x):
+    """M-score Beneisha (1999, 8 zmiennych) z roku `x` i poprzedniego `p`; brak zysku brutto, SG&A lub amortyzacji = indeks 1 (neutralny)."""
+    pola = ("rev", "nal", "assets", "aobr", "ppe", "zob")
+    if any(p[k] is None or x[k] is None for k in pola) or x["ni"] is None or x["ocf"] is None:
+        return None
+    if p["rev"] <= 0 or x["rev"] <= 0 or p["nal"] <= 0 or p["assets"] <= 0 or x["assets"] <= 0:
+        return None
+    dsri = (x["nal"] / x["rev"]) / (p["nal"] / p["rev"])
+    gmi = p["gm"] / x["gm"] if p["gm"] and x["gm"] and p["gm"] > 0 and x["gm"] > 0 else 1.0
+    q0, q1 = 1 - (p["aobr"] + p["ppe"]) / p["assets"], 1 - (x["aobr"] + x["ppe"]) / x["assets"]
+    aqi = q1 / q0 if q0 > 0 else 1.0
+    sgi = x["rev"] / p["rev"]
+    depi = 1.0
+    if p["da"] and x["da"] and p["da"] > 0 and x["da"] > 0 and p["ppe"] + p["da"] > 0 and x["ppe"] + x["da"] > 0:
+        depi = (p["da"] / (p["da"] + p["ppe"])) / (x["da"] / (x["da"] + x["ppe"]))
+    sgai = (x["sga"] / x["rev"]) / (p["sga"] / p["rev"]) if p["sga"] and x["sga"] and p["sga"] > 0 and x["sga"] > 0 else 1.0
+    lvgi = (x["zob"] / x["assets"]) / (p["zob"] / p["assets"]) if p["zob"] > 0 else 1.0
+    tata = (x["ni"] - x["ocf"]) / x["assets"]
+    mm = -4.84 + 0.920 * dsri + 0.528 * gmi + 0.404 * aqi + 0.892 * sgi + 0.115 * depi - 0.172 * sgai + 4.679 * tata - 0.327 * lvgi
+    return _w(mm, -10.0, 10.0)
+
+
+def percentyl(v, b):
+    """Percentyl 0–100 wartości `v` wśród progów `b` (21 progów co 5 %): interpolacja liniowa, przy równych progach — środek przedziału."""
+    lo = sum(1 for z in b if z < v)
+    hi = sum(1 for z in b if z <= v)
+    if hi > lo:
+        return 5.0 * (lo + hi - 1) / 2
+    if lo == 0:
+        return 0.0
+    if lo == len(b):
+        return 100.0
+    return 5.0 * (lo - 1) + 5.0 * (v - b[lo - 1]) / (b[lo] - b[lo - 1])
+
+
+def ocen_jakosc(jk, progi):
+    """Punkty wskaźników (percentyl w kierunku „lepiej”), filary (średnia, ≥ 2 wskaźniki), kompozyt (średnia filarów) i Jakość (percentyl kompozytu)."""
+    g = jk["grupa"]
+    pr = (progi or {}).get(g) or {}
+    kier = {k: d for k, _, d in JAKOSC_WSK[g]}
+    wsk = []
+    for w in jk["wsk"]:
+        d, p = kier[w["k"]], None
+        if w["v"] is not None:
+            if d == "s":
+                p = STATUS_PKT.get(w["v"])
+            elif d in (1, -1) and w["k"] in pr:
+                p = percentyl(w["v"], pr[w["k"]])
+                p = p if d == 1 else 100.0 - p
+        wsk.append(dict(k=w["k"], f=w["f"], v=w["v"], p=p))
+    filary = {}
+    for f in JAKOSC_FILARY:
+        n = sum(1 for k, f2, d in JAKOSC_WSK[g] if f2 == f and d != 0)
+        pk = [w["p"] for w in wsk if w["f"] == f and w["p"] is not None]
+        filary[f] = _srednia(pk) if n and len(pk) >= min(2, n) else None
+    fs = [s for s in filary.values() if s is not None]
+    komp = _srednia(fs) if len(fs) >= JAKOSC_MIN_FILAROW[g] else None
+    wynik = percentyl(komp, pr["_kompozyt"]) if komp is not None and "_kompozyt" in pr else None
+    return dict(grupa=g, wsk=wsk, filary=filary, kompozyt=komp, wynik=wynik, flagi=jk["flagi"])
+
+
+def _kwantyle(w):
+    s = sorted(w)
+    n = len(s)
+    out = []
+    for i in range(21):
+        pos = i * (n - 1) / 20
+        lo = int(pos)
+        hi = min(lo + 1, n - 1)
+        out.append(round(s[lo] + (s[hi] - s[lo]) * (pos - lo), 6))
+    return out
+
+
+def progi_jakosci(lista_jk):
+    """Progi percentyli (co 5 %) każdego wskaźnika i kompozytu, osobno dla spółek finansowych; wskaźnik z < 20 spółkami — bez progów."""
+    out = {}
+    for g in JAKOSC_WSK:
+        grupa = [jk for jk in lista_jk if jk and jk["grupa"] == g]
+        pr = {}
+        for k, _, d in JAKOSC_WSK[g]:
+            if d in (1, -1):
+                w = [x["v"] for jk in grupa for x in jk["wsk"] if x["k"] == k and x["v"] is not None]
+                if len(w) >= 20:
+                    pr[k] = _kwantyle(w)
+        komp = [o["kompozyt"] for o in (ocen_jakosc(jk, {g: pr}) for jk in grupa) if o["kompozyt"] is not None]
+        if len(komp) >= 20:
+            pr["_kompozyt"] = _kwantyle(komp)
+        out[g] = pr
+    return out
+
+
+def werdykt_usa(sk, jp, flagi):
+    """Werdykt USA: „jakościowa” (spelnia) = Jakość ≥ 70 + brak czerwonych flag + przychody na akcję rosną ≥ progu + kapitalizacja;
+    „obserwuj” = Jakość ≥ 50 bez flag. Bez kursu (to tylko dodatek) i bez wypłat. sk = statusy skanera [przychody, ebit, kapitalizacja, wypłaty]."""
+    if jp is None or flagi or sk[2] != "ok":
+        return "odrzuc"
+    if jp >= JAKOSC_SPELNIA and sk[0] == "ok":
         return "spelnia"
-    if jp is not None and jp >= JAKOSC_OBSERWUJ and wz >= 1 and sk[2] == "ok" and "nie" not in reg and "brak" not in reg:
-        return "obserwuj"
-    return "odrzuc"
+    return "obserwuj" if jp >= JAKOSC_OBSERWUJ else "odrzuc"
 
 
 def _stawka_smith(rok, rynek):
@@ -1171,8 +1436,9 @@ def wiersz_listy(karta, o, rynek):
                 sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
                 sws=None if (o.get("szeroki") or {}).get("s") is None else int(o["szeroki"]["s"]),
                 kw=ostatni_kwartal(karta))
-    if o.get("jakosc"):
-        r.update(jk=[c["s"] for c in o["jakosc"]["kontrole"]], jp=o["jakosc"]["wynik"])
+    if o.get("jakosc"):   # USA: filary jakości (kolejność JAKOSC_FILARY), Jakość 0–100, czerwone flagi
+        j = o["jakosc"]
+        r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"])
     return r
 
 
@@ -1229,14 +1495,26 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
             ind.setdefault(r["t"], r["ind"])
     from momentum import indeksy as _ix
     idx = _ix.wczytaj(os.path.dirname(plik_listy) or ".")
-    rows = []
     for f, k in karty:
         if ind.get(k.get("t")):
             k["ind"] = ind[k["t"]]
-        o = ocena(k, rynek, rynek_r1, idx)
-        k["metoda"] = o
+        k["metoda"] = ocena(k, rynek, rynek_r1, idx)
         k.pop("strategia", None)
         (k.get("m") or {}).pop("strategia", None)
+    # USA, drugi przebieg: progi percentyli z całego uniwersum → punkty, Jakość 0–100 i werdykt (silnik JS dostaje te same progi z pliku)
+    surowe = [k["metoda"]["jakosc"] for _, k in karty if k["metoda"].get("jakosc")]
+    if surowe:
+        progi_j = progi_jakosci(surowe)
+        for _, k in karty:
+            o = k["metoda"]
+            if o.get("jakosc"):
+                o["jakosc"] = ocen_jakosc(o["jakosc"], progi_j)
+                o["werdykt"] = werdykt_usa([c["s"] for c in o["skaner"]], o["jakosc"]["wynik"], o["jakosc"]["flagi"])
+        with open(os.path.join(os.path.dirname(plik_listy) or ".", PLIK_PROGI_JAKOSCI), "w") as fh:
+            json.dump(progi_j, fh, ensure_ascii=False, separators=(",", ":"))
+    rows = []
+    for f, k in karty:
+        o = k["metoda"]
         with open(os.path.join(katalog_kart, f), "w") as fh:
             json.dump(_czysc(k), fh, ensure_ascii=False, separators=(",", ":"))
         rows.append(wiersz_listy(k, o, rynek))

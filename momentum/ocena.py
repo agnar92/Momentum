@@ -161,7 +161,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         if ca_ and rt and abs((F.D(list(ca_)[-1]) - F.D(rt[-1][0])).days) <= 200:
             m["capex_przych"] = list(ca_.values())[-1] / m["rev_ttm"]
     # bilans: ostatni znany i sprzed 5 lat
-    ch = {k: F.polacz(ex[k], F.chwilowe) for k in ("cash", "sti", "eq", "assets", "lc", "aobr", "nal", "zapasy", "zob", "pasywa", "skarb", "dlug_dl", "emerytury", "emer_zob", "goodwill") if ex.get(k)}
+    ch = {k: F.polacz(ex[k], F.chwilowe) for k in ("cash", "sti", "eq", "assets", "lc", "aobr", "nal", "zapasy", "zob", "pasywa", "skarb", "dlug_dl", "emerytury", "emer_zob", "goodwill", "ppe", "wnip", "re", "odr", "rpo") if ex.get(k)}
     if ch.get("eq"):
         e = list(ch["eq"])[-1]
         m["cash"] = (ch.get("cash", {}).get(e) or 0) + (ch.get("sti", {}).get(e) or 0)
@@ -348,7 +348,7 @@ def metryki(ex, fv, dzis=None, splity=()):
             else:
                 break
         m["dlug_rosnie_kw"] = n_
-    yr = {k: F.polacz(ex[k], F.roczne, k == "rev" and not ex.get("rev_bank")) for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek") if ex.get(k)}
+    yr = {k: F.polacz(ex[k], F.roczne, k == "rev" and not ex.get("rev_bank")) for k in ("rev", "ni", "ocf", "capex", "sbc", "op", "da", "skup", "dyw", "gp", "sga", "sm", "ga", "koszt", "odsetki", "przejecia", "przed_pod", "podatek", "rd") if ex.get(k)}
 
     shd = F.roczne(ex["sh_dil"]) if not sh and ex.get("sh_dil") else {}
     # zapas także wtedy, gdy dei ma tylko stare odczyty (V, MA: kilka klas akcji, jedna wartość dei z 2010 r.) — bez tego brak historii liczby akcji
@@ -405,6 +405,12 @@ def metryki(ex, fv, dzis=None, splity=()):
         if len(z) == 4 and 330 <= (F.D(max(z)) - F.D(min(z))).days + 91 <= 400:
             return sum(cx_q[d] for d in z)
         return 0.0 if ya and F.D(e) < F.D(min(ya)) else None
+    def sga_roku(e):
+        """SG&A roku: jedna linia albo suma sprzedaży i ogólnego zarządu (Beneish)."""
+        if yr.get("sga", {}).get(e) is not None:
+            return yr["sga"][e]
+        sm_, ga_ = yr.get("sm", {}).get(e), yr.get("ga", {}).get(e)
+        return sm_ + ga_ if sm_ is not None and ga_ is not None else None
     for e in list(yr.get("rev", {}))[-12:]:
         ocf, cx = yr.get("ocf", {}).get(e), capex_roku(e)
         sk, dv = yr.get("skup", {}).get(e), yr.get("dyw", {}).get(e)
@@ -418,7 +424,8 @@ def metryki(ex, fv, dzis=None, splity=()):
     cx_lata = {**(yr.get("capex") or {}), **{r[0]: c for r in hist["y"] if (yr.get("capex") or cx_q) and r[0] not in (yr.get("capex") or {})
                                              and (c := capex_roku(r[0])) is not None}}
     hist["fin"] = MT.wiersze_fin([r[0] for r in hist["y"]], {"ocf": yr.get("ocf") or {}, "capex": cx_lata,
-                                                            **{k: ch.get(k) or {} for k in ("assets", "eq", "aobr", "lc", "nal", "cash", "zob")}})
+                                                            **{k: ch.get(k) or {} for k in ("assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "wnip", "re", "odr", "rpo", "zapasy")},
+                                                            "goodwill": ch.get("goodwill") or {}})
     # splity spoza 5 lat notowań (np. NVDA 4:1 w 2021): skok liczby akcji ≈ całkowita wielokrotność rok do roku → przelicz wcześniejsze lata
     ak = [r[8] for r in hist["y"]]
     for k in range(len(ak) - 1, 0, -1):
@@ -522,6 +529,8 @@ def metryki(ex, fv, dzis=None, splity=()):
     eps_by_date, sales_ps_by_date = dict(eps_series), dict(sales_per_share)
     for row in hist["y"]:
         row.extend([_r(eps_by_date.get(row[0]), 6), _r(sales_ps_by_date.get(row[0]), 6)])
+        # kolumny 14–16 (grudzień 2026, ocena jakości USA): R&D, SG&A, amortyzacja (D&A)
+        row.extend([_r(yr.get("rd", {}).get(row[0]), 0), _r(sga_roku(row[0]), 0), _r(yr.get("da", {}).get(row[0]), 0)])
     m["rev_ps_cagr3"] = cagr_serie(sales_per_share, 3)
     m["eps_norm_cagr3"] = cagr_serie(eps_series, 3)
 

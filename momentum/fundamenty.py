@@ -15,7 +15,8 @@ TAGI = {
                     "RevenuesNetOfInterestExpense", "RegulatedAndUnregulatedOperatingRevenue", "OperatingLeaseLeaseIncome"]),
     "ni": ("USD", ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]),
     "op": ("USD", ["OperatingIncomeLoss"]),
-    "da": ("USD", ["DepreciationDepletionAndAmortization", "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "DepreciationAmortizationAndAccretionNet"]),
+    "da": ("USD", ["DepreciationDepletionAndAmortization", "DepreciationDepletionAndAmortizationPropertyPlantAndEquipment", "DepreciationAmortizationAndAccretionNet",
+                 "DepreciationAndAmortization", "DepreciationAmortizationAndOther", "Depreciation"]),
     "gp": ("USD", ["GrossProfit"]),
     "ocf": ("USD", ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"]),
     "capex": ("USD", ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
@@ -37,6 +38,9 @@ TAGI = {
     "ga": ("USD", ["GeneralAndAdministrativeExpense"]),
     "koszt": ("USD", ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"]),
     "przejecia": ("USD", ["PaymentsToAcquireBusinessesNetOfCashAcquired", "PaymentsToAcquireBusinessesGross"]),   # Lynch: „dyworsyfikacja”   # zysk brutto = przychody − koszt, gdy brak GrossProfit (NFLX, GOOGL)
+    # ocena jakości USA (grudzień 2026): intensywność R&D (Mohanram 2005)
+    "rd": ("USD", ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost",
+                 "ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost"]),
 }
 CHWILE = {
     "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"],
@@ -59,6 +63,12 @@ CHWILE = {
     "emerytury": ["DefinedBenefitPlanFundedStatusOfPlan"],
     "emer_zob": ["DefinedBenefitPensionPlanLiabilitiesNoncurrent", "PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent"],   # zobowiązanie (dodatnie)
     "goodwill": ["Goodwill"],
+    # ocena jakości USA (grudzień 2026): Beneish (PP&E), Altman (zyski zatrzymane), wartości niematerialne, przychody przyszłe
+    "ppe": ["PropertyPlantAndEquipmentNet", "PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"],
+    "wnip": ["IntangibleAssetsNetExcludingGoodwill", "FiniteLivedIntangibleAssetsNet"],
+    "re": ["RetainedEarningsAccumulatedDeficit"],
+    "odr": ["ContractWithCustomerLiabilityCurrent", "DeferredRevenueCurrent"],
+    "rpo": ["RevenueRemainingPerformanceObligation"],
 }
 # emitenci zagraniczni (20-F) raportujący w MSSF: te same klucze, tagi ifrs-full (tylko lata obrotowe; kwartałów 6-K nie ma w XBRL)
 TAGI_IFRS = {
@@ -81,6 +91,7 @@ TAGI_IFRS = {
     "ga": ["AdministrativeExpense"],
     "koszt": ["CostOfSales"],
     "przejecia": ["CashFlowsUsedInObtainingControlOfSubsidiariesOrOtherBusinessesClassifiedAsInvestingActivities"],
+    "rd": ["ResearchAndDevelopmentExpense"],
 }
 CHWILE_IFRS = {
     "cash": ["CashAndCashEquivalents"],
@@ -95,6 +106,10 @@ CHWILE_IFRS = {
     "skarb": ["TreasuryShares"],
     "dlug_dl": ["NoncurrentPortionOfNoncurrentBorrowings", "LongtermBorrowings"],
     "goodwill": ["Goodwill"],
+    "ppe": ["PropertyPlantAndEquipment"],
+    "wnip": ["IntangibleAssetsOtherThanGoodwill"],
+    "re": ["RetainedEarnings"],
+    "odr": ["CurrentContractLiabilities"],
 }
 DLUG = ["LongTermDebtNoncurrent", "LongTermDebtCurrent", "DebtCurrent", "ShortTermBorrowings", "CommercialPaper",
         "LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent", "LongTermDebt"]
@@ -402,7 +417,7 @@ def wyciag(facts):
                      if "start" in x and x["val"]]
     out["shares"] = akcje_bez_bledow([r for r in sh if r[1] and r[1] > 0], out["sh_dil"])
     out["sh_dil"] = rozwodnione_bez_bledow(out["sh_dil"], out["shares"])
-    out["v"] = 15
+    out["v"] = 16
     return out
 
 

@@ -12,7 +12,8 @@
     } catch { /* pusto */ }
     const zapisz = () => { try { localStorage.setItem(KEY, JSON.stringify(stan)); } catch { /* tryb prywatny */ } };
     const sciezka = (p) => p.market === "GPW" ? `data/gpw/spolki/${encodeURIComponent(p.t)}.json` : `data/spolki/${encodeURIComponent(p.t)}.json`;
-    const indeksy = fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
+    // progi percentyli oceny jakości USA — przed pierwszym przeliczeniem karty z AI (SILNIK.ocena)
+    const indeksy = Promise.all([fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).catch(() => ({})), SILNIK.wczytajProgiJakosci()]).then(([ix]) => ix);
     // spółka spoza naszej listy: karta z liczb przepisanych przez AI w zakładce Analiza (oznaczona „dane z AI”)
     const kartaAI = (p) => indeksy.then((ix) => {
         let odp = null;

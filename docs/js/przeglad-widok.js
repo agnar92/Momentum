@@ -90,6 +90,7 @@
     // ocena miękka (krok 5) z tego samego zapisu co karta spółki i skaner
     const miekkaHTML = (r) => {
         const w = miekkie()[id(r.p)];
+        AI.ustawRynek(r.p.market);
         return AI.znacznik(AI.stan(w, ostKw(r.k), pilnuj(r.p)), esc) + AI.znacznikRyzyk(AI.ryzykaWpisu(w), esc);
     };
 
@@ -218,6 +219,7 @@
         // spoza naszej listy → prompt prosi też o twarde liczby z raportów (pełny raport z AI)
         // analiza miękka już aktualna (np. zrobiona na karcie) → nie pytamy o nią drugi raz, tylko „co widzi rynek”
         // (użytkownik, grudzień 2026: „bez sensu analizować akcję, która już była przeanalizowana jak Allegro”)
+        AI.ustawRynek(p.market);
         const wm = miekkie()[id(p)], stM = AI.stan(wm, ostKw(r.k), pilnuj(p)), akt = stM.s === "ok", rz = AI.rozjazd(o, wTop(p)), kl = AI.kursy(wm);
         const tekst = PRZ.prompt(p, r.k, { nazwa, kurs: r.kurs, wynik: r.wynik, waga: r.waga }, AI.czescMiekka(rz, akt), r.k ? null : RAPORT.czescDane(p.market));
         const zr = (x) => x.zrodla && x.zrodla.length ? `<small class="mut ai-zr">Źródła: ${x.zrodla.map((z) => /^https?:\/\//.test(z) ? `<a href="${esc(z)}" target="_blank" rel="noopener">${esc(z)}</a>` : esc(z)).join(" · ")}</small>` : "";
@@ -402,6 +404,7 @@
         fetch("data/gpw.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { wiersze.GPW = d.rows || []; }).catch(() => {}),
         fetch("data/indeksy_usa.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { SKL = d || {}; }).catch(() => {}),
         fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { IX = d || {}; }).catch(() => {}),
+        SILNIK.wczytajProgiJakosci(),
     ]).finally(() => {
         render();
         // link z karty („co widzi rynek” → lista top 10): przewiń do sekcji po jej narysowaniu
