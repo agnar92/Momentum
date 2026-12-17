@@ -31,7 +31,7 @@
             ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["eps_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
             ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
     };
-    const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 70, JAKOSC_OBSERWUJ = 50;
+    const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
     const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_BENEISH_CFO = 0.8, FLAGA_BENEISH_AKR = 0.05, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy"];
 
@@ -438,11 +438,12 @@
         const wynik = jest(komp) && pr._kompozyt ? percentyl(komp, pr._kompozyt) : null;
         return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi };
     }
-    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ 70 + brak flag + wzrost przychodów na akcję ≥ progu + kapitalizacja; bez kursu i wypłat. */
+    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ progu (80) + wzrost przychodów na akcję ≥ progu + kapitalizacja; bez kursu i wypłat. */
     // czerwone flagi nie odcinają (= metoda.werdykt_usa): informacja + pytanie do AI; potwierdzona przez AI wyklucza z krótkiej listy
-    function werdyktUsa(sk, jp) {
+    // `prog` = próg Jakości z pola w skanerze (domyślnie JAKOSC_SPELNIA)
+    function werdyktUsa(sk, jp, prog = JAKOSC_SPELNIA) {
         if (!jest(jp) || sk[2] !== "ok") return "odrzuc";
-        if (jp >= JAKOSC_SPELNIA && sk[0] === "ok") return "spelnia";
+        if (jp >= prog && sk[0] === "ok") return "spelnia";
         return jp >= JAKOSC_OBSERWUJ ? "obserwuj" : "odrzuc";
     }
 

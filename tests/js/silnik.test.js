@@ -46,3 +46,11 @@ for (const [rynek, kat] of [["USA", "spolki"], ["GPW", "gpw/spolki"]]) {
         assert.deepStrictEqual(bledy.slice(0, 15), [], `${bledy.length} z ${n} kart różni się`);
     });
 }
+
+test("USA: próg Jakości z pola w skanerze (domyślnie 80)", () => {
+    const S = require("../../docs/js/silnik.js"), ok = ["ok", "ok", "ok", "ok"];
+    assert.equal(S.JAKOSC_SPELNIA, 80);
+    assert.equal(S.werdyktUsa(ok, 75), "obserwuj");
+    assert.equal(S.werdyktUsa(ok, 75, 70), "spelnia");
+    assert.equal(S.werdyktUsa(ok, 85, 90), "obserwuj");
+});
