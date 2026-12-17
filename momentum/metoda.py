@@ -1020,6 +1020,8 @@ JAKOSC_OBSERWUJ = 50
 FLAGA_EMISJA = 0.05      # akcji +5 % rocznie
 FLAGA_OHLSON = 0.50
 FLAGA_BENEISH = -1.78    # Beneish (1999): M > −1,78 = możliwa manipulacja zyskiem
+FLAGA_BENEISH_CFO = 0.8  # … ale flaga tylko gdy zysk nie ma pokrycia w gotówce: CFO ÷ zysk < 0,8 albo akruały ≥ 5 % aktywów
+FLAGA_BENEISH_AKR = 0.05
 FLAGA_DLUG = 4.0         # dług netto ÷ EBITDA
 STATUS_PKT = {"ok": 100.0, "czesc": 50.0, "nie": 0.0}
 
@@ -1223,7 +1225,9 @@ def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
         # Ohlson ostro karze zobowiązania większe od aktywów — u spółek z wysoką marżą FCF to zwykle skutek skupu akcji (FICO, AZO), nie ryzyko upadłości
         if v["ohlson"] is not None and v["ohlson"] >= FLAGA_OHLSON and (v["marza_fcf"] is None or v["marza_fcf"] < MARZA_NETTO_FCF[1]):
             flagi.append("ohlson")
-        if v["beneish"] is not None and v["beneish"] > FLAGA_BENEISH:
+        # M-score mocno nagradza wzrost sprzedaży (SGI) — szybko rosnące spółki z zyskiem w gotówce (NVDA, LRCX) to nie manipulacja
+        papierowy = (v["cfo_ni"] is not None and v["cfo_ni"] < FLAGA_BENEISH_CFO) or (v["accruals"] is not None and v["accruals"] >= FLAGA_BENEISH_AKR)
+        if v["beneish"] is not None and v["beneish"] > FLAGA_BENEISH and papierowy:
             flagi.append("beneish")
         if v["dlug_ebitda"] is not None and v["dlug_ebitda"] > FLAGA_DLUG:
             flagi.append("dlug")

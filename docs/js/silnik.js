@@ -32,7 +32,7 @@
             ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
     };
     const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 70, JAKOSC_OBSERWUJ = 50;
-    const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
+    const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_BENEISH_CFO = 0.8, FLAGA_BENEISH_AKR = 0.05, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy"];
 
     const jest = (x) => x !== null && x !== undefined;
@@ -410,7 +410,9 @@
             if (f5.length >= 3 && f5.filter((z) => z < 0).length >= 3) flagi.push("fcf_ujemny");
             if (x && jest(x.ebit) && x.ebit <= 0) flagi.push("strata_op");
             if (jest(v.ohlson) && v.ohlson >= FLAGA_OHLSON && (!jest(v.marza_fcf) || v.marza_fcf < MARZA_NETTO_FCF[1])) flagi.push("ohlson");
-            if (jest(v.beneish) && v.beneish > FLAGA_BENEISH) flagi.push("beneish");
+            // M-score nagradza wzrost sprzedaży — flaga tylko, gdy zysk nie ma pokrycia w gotówce (jak metoda.py)
+            const papierowy = (jest(v.cfo_ni) && v.cfo_ni < FLAGA_BENEISH_CFO) || (jest(v.accruals) && v.accruals >= FLAGA_BENEISH_AKR);
+            if (jest(v.beneish) && v.beneish > FLAGA_BENEISH && papierowy) flagi.push("beneish");
             if (jest(v.dlug_ebitda) && v.dlug_ebitda > FLAGA_DLUG) flagi.push("dlug");
         }
         const wsk = JAKOSC_WSK[grupa].map(([k, f]) => ({ k, f, v: jest(v[k]) ? v[k] : null, p: null }));
