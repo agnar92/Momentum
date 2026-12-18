@@ -46,7 +46,7 @@ test("krótka lista: mierzalne wytyczne z książki, te same warunki co w Python
     assert.strictEqual(M.krotka({ ...w, sz: ["nie", "ok"] }).dowozi, false);
     assert.strictEqual(M.krotka({ ...w, sz: ["ok", "nie"] }).bez_przewart, false);
     assert.strictEqual(M.krotka(w, "obserwuj").spelnia, false);
-    assert.deepStrictEqual(M.KROTKA.map((x) => x.k), ["spelnia", "dzwignia", "dlug", "plynnosc", "dowozi", "bez_przewart"]);
+    assert.deepStrictEqual(M.KROTKA.map((x) => x.k), ["spelnia", "dzwignia", "dlug", "plynnosc", "dowozi", "zwrot", "bez_przewart"]);
 });
 
 test("punkty: ✓ = 1, ◐ = ½, ✕ = 0, sygnał sprzedaży odejmuje punkt", () => {
@@ -107,4 +107,11 @@ test("skalaAkcji: ADR i klasy akcji — mnożnik do akcji notowanych, zwykła r�
     assert.equal(M.skalaAkcji(k(1e9, 10, 1.1e8)), 1);
     assert.equal(M.skalaAkcji(k(1e9, 200, 1e8)), 0.05);      // ADR = 20 akcji zwykłych
     assert.equal(M.skalaAkcji({ m: {}, hist: {} }), 1);
+});
+
+test("USA: krótka lista — oczekiwany zwrot ≥ progu, brak danych nie odsiewa", () => {
+    const w = { jk: [80, 80, 80, 80, 80, 80], wd: "spelnia", sz: ["ok", "ok"], oz: 0.09 };
+    assert.strictEqual(M.krotka(w).zwrot, false);
+    assert.strictEqual(M.krotka(w, null, 0.08).zwrot, true);
+    assert.strictEqual(M.krotka({ ...w, oz: null }).zwrot, true);
 });

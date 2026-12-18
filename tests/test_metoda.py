@@ -444,3 +444,16 @@ def test_warunki_jakosci_roic_stale_wzrost():
     assert M.warunki_jakosci("zw", w) == dict(roic="nie", stale="ok", wzrost="nie")
     assert M.warunki_jakosci("fin", w) == dict(roic="ok", stale="nie", wzrost="ok")
     assert M.warunki_jakosci("zw", []) == dict(roic="brak", stale="brak", wzrost="brak")
+
+
+def test_oczekiwany_zwrot_i_krotka_usa():
+    # FCF na akcję 1 → 1,1 → 1,21; kurs 20 → P/FCF ≈ 18, a historia notowań przy P/FCF ≈ 25 (mnożnik ma pole do wzrostu)
+    y = [[f"{2016 + i}-12-31", 100.0 * 1.1 ** i, None, 1.1 ** i] + [None] * 4 + [1.0] for i in range(9)]
+    d = [f"20{22 + i // 52}-{min((i % 52) // 4 + 1, 12):02d}-15" for i in range(5 * 52)]
+    k = {"m": {"mcap": 20.0, "price": 20.0}, "hist": {"y": y}, "ceny": {"d": d, "c": [25.0 * 1.1 ** (i / 52) for i in range(len(d))]}}
+    z = M.oczekiwany_zwrot(k, 0.1)
+    assert abs(z["g5"] - 0.1) < 1e-9 and abs(z["g"] - 0.07) < 1e-9          # 10 % wygasa do PKB: (10 % + 4 %) ÷ 2
+    assert 0 < z["zm"] <= M.ZWROT_MNOZNIK_MAX and abs(z["er"] - (z["fy"] + z["g"] + z["zm"])) < 1e-12
+    assert M.oczekiwany_zwrot(dict(k, m={"mcap": 20.0, "price": 20.0}), None) is None
+    w = dict(jk=[80] * 6, wd="spelnia", sz=["ok", "ok"])
+    assert M.krotka(dict(w, oz=0.12))["zwrot"] and not M.krotka(dict(w, oz=0.08))["zwrot"] and M.krotka(dict(w, oz=None))["zwrot"]

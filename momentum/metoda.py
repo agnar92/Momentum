@@ -975,12 +975,17 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]
     jk = jakosc(karta, spr, rev_c, ebit_c, rynek, progi_j)
+    zwrot = oczekiwany_zwrot(karta, rev_c) if jk else None
+    if jk:   # USA: przewartościowanie z oczekiwanego zwrotu zamiast reguły C/Z z książki
+        er = (zwrot or {}).get("er")
+        sprzedaz[1] = _chk("przewartosciowanie", "Oczekiwany zwrot niższy niż obligacje skarbowe USA (4 % rocznie)",
+                           "brak" if er is None else ("nie" if er < ZWROT_SPRZEDAZ else "ok"), er)
     werdykt = werdykt_usa([c["s"] for c in skaner], jk["wynik"], jk["war"]) if jk else (
         "spelnia" if sk_ok == 4 and reg == ["ok", "ok"] and trend != "nie" else
         "obserwuj" if sk_ok >= 3 and "nie" not in reg and "brak" not in reg else "odrzuc")
     return dict(rynek=rynek, progi=p, werdykt=werdykt, skaner=skaner, skaner_ok=sk_ok, historia=historia_chk,
                 wycena=w, sprzedaz=sprzedaz, sygnaly=sum(c["s"] == "nie" for c in sprzedaz),
-                sprawozdania=spr, jakosc=jk, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
+                sprawozdania=spr, jakosc=jk, zwrot=zwrot, smith=smith(spr["lata"], rynek), szeroki=szeroki(karta, spr, rynek), lata=lata, kwartaly=kw, kurs=k, rynek_r1=rynek_r1,
                 ruch=ruch(karta, k, kw))
 
 
@@ -1062,6 +1067,59 @@ def _w(v, lo, hi):
 def _dni(a, b):
     from datetime import date
     return (date.fromisoformat(a[:10]) - date.fromisoformat(b[:10])).days
+
+
+# ----- wycena USA: oczekiwany zwrot (użytkownik, grudzień 2026: „wybierać spółki z jakością, ale nie przepłacać”) -----
+# Bogle 1991, Grinold i Kroner 2002: roczny zwrot z akcji ≈ stopa wypłat (tu FCF) + wzrost + zmiana mnożnika; T. Smith (Fundsmith): stopa FCF + wzrost.
+# Mnożnik wyższy niż zwykle dla spółki z czasem spada (kompresja) — dlatego P/FCF wraca do mediany spółki.
+ZWROT_MIN = 0.10           # krótka lista: ≥ 10 %/rok — długoterminowy zwrot akcji USA (Siegel, „Stocks for the Long Run”); w skanerze do zmiany
+ZWROT_WZROST_MAX = 0.30    # wzrost przychodów (całkowitych, 5 l) obcięty do 0–30 % (jak WZROST_MAX)…
+ZWROT_WZROST_DLUGI = 0.04  # …i wygasa liniowo przez 10 lat do wzrostu nominalnego PKB USA ~4 % — średnio (g + 4 %) ÷ 2: tempo spółek wraca do średniej
+                           # (Chan, Karceski, Lakonishok 2003; Mauboussin, „The Base Rate Book” 2016). Wzrost całkowity, nie na akcję: skup akcji jest już w stopie FCF.
+ZWROT_MNOZNIK_MAX = 0.05   # zmiana mnożnika najwyżej ±5 % rocznie (nasze założenie)
+ZWROT_HORYZONT = 10        # P/FCF wraca do mediany spółki w 10 lat (horyzont Bogle'a)
+ZWROT_OPOZNIENIE = 60      # FCF roku obrotowego jest znany rynkowi ok. 60 dni po jego końcu
+ZWROT_MIN_TYG = 52         # mediana z co najmniej roku notowań
+ZWROT_SPRZEDAZ = 0.04      # sygnał sprzedaży USA: oczekiwany zwrot niższy niż rentowność 10-letnich obligacji USA (~4 %) — akcje obiecują mniej niż obligacje
+
+
+def skala_akcji(mc, cena, akcje):
+    """Mnożnik liczby akcji z raportu do dzisiejszego kursu (split po raporcie); ±20 % = ta sama skala (= metoda.js skalaAkcji)."""
+    k = mc / cena / akcje
+    return 1.0 if 0.8 < k < 1.25 else k
+
+
+def oczekiwany_zwrot(karta, rev_c):
+    """Oczekiwany roczny zwrot = stopa FCF (średni FCF na akcję z 3 lat ÷ kurs) + wzrost (przychody 5 l wygasające do PKB) + zmiana mnożnika
+    (P/FCF → mediana spółki z notowań, w 10 lat). `rev_c` tylko sprawdza, że jest historia przychodów."""
+    m = karta.get("m") or {}
+    mc, cena = m.get("mcap"), m.get("price")
+    L = [r for r in lata_jakosci(karta) if r["fcf"] is not None and r["akcje"] and r["akcje"] > 0]
+    if not mc or mc <= 0 or not cena or cena <= 0 or len(L) < 2 or rev_c is None:
+        return None
+    sk = skala_akcji(mc, cena, L[-1]["akcje"])
+    fps = [(r["rok"], r["fcf"] / (r["akcje"] * sk)) for r in L]
+
+    def sr3(i):
+        return _srednia([f for _, f in fps[max(0, i - 2): i + 1]])
+    teraz = sr3(len(fps) - 1)
+    if teraz <= 0:
+        return None
+    pf = cena / teraz
+    ce = karta.get("ceny") or {}
+    hist = []
+    for d, c in zip(ce.get("d") or [], ce.get("c") or []):
+        i = max((j for j, (rok, _) in enumerate(fps) if _dni(d, rok) >= ZWROT_OPOZNIENIE), default=None)
+        if i is not None and c and c > 0 and sr3(i) > 0:
+            hist.append(c / sr3(i))
+    med = statistics.median(hist) if len(hist) >= ZWROT_MIN_TYG else None
+    rv = [r["rev"] for r in lata_jakosci(karta)][-(LATA + 1):]
+    if len(rv) < 4 or rv[0] <= 0 or rv[-1] <= 0:
+        return None
+    g5 = _w((rv[-1] / rv[0]) ** (1 / (len(rv) - 1)) - 1, 0.0, ZWROT_WZROST_MAX)
+    g = (g5 + ZWROT_WZROST_DLUGI) / 2
+    zm = _w((med / pf) ** (1 / ZWROT_HORYZONT) - 1, -ZWROT_MNOZNIK_MAX, ZWROT_MNOZNIK_MAX) if med else 0.0
+    return dict(fy=1 / pf, pf=pf, g5=g5, g=g, med=med, tyg=len(hist), zm=zm, er=1 / pf + g + zm)
 
 
 def lata_jakosci(karta):
@@ -1440,10 +1498,6 @@ def smith(lata, rynek):
     return dict(s=sm, roce=c1, przychody=c2, ocf=c3, ocf_suma=sum_ocf, ebit_po_podatku=sum_ebit)
 
 
-
-
-
-
 def krotka(wiersz):
     """Warunki krótkiej listy dla wiersza listy (wd, h, fz, sz, sp): {klucz: bool}. „brak” i „nd” nie odsiewają;
     CFO (zysk w gotówce, CFO rośnie) to flagi do sprawdzenia przez AI, wycena odsiewa tylko przewartościowanie (użytkownik, grudzień 2026)."""
@@ -1451,8 +1505,8 @@ def krotka(wiersz):
     fz = list(fz) + [None] * 6
     sygn = not wiersz.get("sp")
     if isinstance(wiersz.get("jk"), list):   # USA: dług i bezpieczeństwo są już w ocenie jakości
-        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn,
-                    bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
+        oz = wiersz.get("oz")   # wycena USA: oczekiwany zwrot ≥ 10 %/rok zamiast reguły C/Z z książki; brak danych nie odsiewa
+        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn, zwrot=oz is None or oz >= ZWROT_MIN)
     return dict(spelnia=wiersz.get("wd") == "spelnia", dzwignia=len(h) > 2 and h[2] == "ok",
                 dlug=fz[3] != "nie", plynnosc=fz[4] != "nie",
                 dowozi=sz[0] != "nie" if sz else sygn, bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
@@ -1477,7 +1531,7 @@ def wiersz_listy(karta, o, rynek):
                 kw=ostatni_kwartal(karta))
     if o.get("jakosc"):   # USA: filary jakości (kolejność JAKOSC_FILARY), Jakość 0–100, czerwone flagi
         j = o["jakosc"]
-        r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"], jw=[j["war"][k] for k in JAKOSC_WARUNKI])
+        r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"], jw=[j["war"][k] for k in JAKOSC_WARUNKI], oz=(o.get("zwrot") or {}).get("er"))
     return r
 
 

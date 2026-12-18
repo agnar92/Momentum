@@ -65,7 +65,7 @@
         const w = M.wycena(r.mc, zysk, wz, r.cena);
         if (!w) return;
         Object.assign(r, { cz: w.cz, wz: w.wzrost, et: w.etykieta, wAI: true });
-        if (Array.isArray(r.w0.sz)) {
+        if (Array.isArray(r.w0.sz) && !Array.isArray(r.jk)) {   // USA: przewartościowanie z oczekiwanego zwrotu, nie z C/Z
             r.sz = r.w0.sz.slice(); r.sz[1] = w.wyprzedza_lat == null ? "brak" : w.wyprzedza_lat >= M.LATA_WYPRZEDZENIA ? "nie" : "ok";
             r.sp = r.sz.filter((x) => x === "nie").length;
         }
@@ -80,7 +80,7 @@
         r.wdU = Array.isArray(r.jk) ? SILNIK.werdyktUsa(r.skU, r.jp, r.jw, p.jakosc ?? SILNIK.JAKOSC_SPELNIA)   // USA: jakość ≥ progu + warunki + typ; flagi tylko informacja
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && r.h[3] !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
-        r.klW = M.krotka(r, r.wdU);
+        r.klW = M.krotka(r, r.wdU, p.zwrot);
         r.pk = M.punkty(r, r.skU, r.klW);
         r.st = r.cz > 0 && r.wz != null ? r.wz * 100 / r.cz : null;   // wzrost zysku ÷ C/Z — im wyżej, tym lepsza okazja (s. 246)
     }
@@ -102,15 +102,16 @@
             const jedn = w.proc ? "%" : w.mln ? "mln " + (wal === "USD" ? "USD" : "zł") : "lat";
             const nazwa = w.k === "lata_wyplat" && rynek === "USA" ? "Lata z dywidendą lub skupem" : w.n;
             return `<div class="warunek"><small>${esc(nazwa)}</small><div class="wej">≥ <input type="number" step="${w.proc ? 0.5 : 1}" min="0" data-w="${w.k}" value="${pokaz}" aria-label="${esc(nazwa)}"> <span class="jedn">${jedn}</span></div></div>`;
-        }).join("") + (rynek === "USA" ? `<div class="warunek"><small>Jakość (percentyl USA)</small><div class="wej">≥ <input type="number" step="1" min="0" max="100" data-w="jakosc" value="${p.jakosc}" aria-label="Próg jakości"> <span class="jedn">/ 100</span></div></div>` : "");
+        }).join("") + (rynek === "USA" ? `<div class="warunek"><small>Jakość (percentyl USA)</small><div class="wej">≥ <input type="number" step="1" min="0" max="100" data-w="jakosc" value="${p.jakosc}" aria-label="Próg jakości"> <span class="jedn">/ 100</span></div></div>
+            <div class="warunek"><small>Oczekiwany zwrot (krótka lista)</small><div class="wej">≥ <input type="number" step="0.5" min="0" data-w="zwrot" value="${+((p.zwrot ?? 0.10) * 100).toFixed(2)}" aria-label="Próg oczekiwanego zwrotu"> <span class="jedn">%</span></div></div>` : "");
         const zm = JSON.stringify(load(KEY_PROGI, {})[rynek] || {}) !== "{}";
         $("progi-opis").innerHTML = (rynek === "GPW"
             ? "Progi GPW dokładnie jak w książce (skaner MyFund, s. 226–228)."
-            : `USA: jakościowa = Jakość ≥ ${p.jakosc}, przychody na akcję ≥ progu, kapitalizacja ≥ progu. Czerwone flagi (⚑) wyjaśnia AI — potwierdzona wyklucza z krótkiej listy.`)
+            : `USA: jakościowa = Jakość ≥ ${p.jakosc} i warunki jakości; krótka lista wymaga oczekiwanego zwrotu ≥ ${num((p.zwrot ?? 0.10) * 100, 1)} % rocznie. Czerwone flagi (⚑) wyjaśnia AI — potwierdzona wyklucza z krótkiej listy.`)
             + (zm ? ' <button id="reset" class="male" style="padding:3px 10px">Przywróć domyślne progi</button>' : "");
         if ($("reset")) $("reset").onclick = () => { const all = load(KEY_PROGI, {}); delete all[rynek]; save(KEY_PROGI, all); start(); };
         $("warunki").querySelectorAll("input").forEach((inp) => inp.addEventListener("change", () => {
-            const w = WARUNKI.find((x) => x.k === inp.dataset.w) || { k: inp.dataset.w }, all = load(KEY_PROGI, {}), x = +inp.value;
+            const w = WARUNKI.find((x) => x.k === inp.dataset.w) || { k: inp.dataset.w, proc: inp.dataset.w === "zwrot" }, all = load(KEY_PROGI, {}), x = +inp.value;
             all[rynek] = Object.assign({}, all[rynek], { [w.k]: w.proc ? x / 100 : w.mln ? x * 1e6 : x });
             save(KEY_PROGI, all); rows.forEach(przelicz); oznacz(); warunkiHTML(); render();
         }));
@@ -136,7 +137,7 @@
             $("lejek").innerHTML = etap("k-0", "Wszystkie spółki", "cała lista", () => true, n)
                 + etap("k-j", `Jakość ≥ ${pj}`, `górne ~${100 - pj} % USA: rentowność, trwałość, wzrost, jakość zysków, bezpieczeństwo, alokacja`, jak, n)
                 + etap("k-3", "Jakościowa", "+ ROIC ≥ 8 % trwale (≥ 80 % lat) i zysk oraz przychody na akcję rosną", (r) => r.wdU === "spelnia", n)
-                + etap("k-4", "Krótka lista", "jakościowa, dowozi wyniki, wycena nie wyprzedza wartości o lata, bez czerwonej flagi potwierdzonej przez AI", (r) => r.kl, n)
+                + etap("k-4", "Krótka lista", "jakościowa, dowozi wyniki, oczekiwany zwrot ≥ progu, bez czerwonej flagi potwierdzonej przez AI", (r) => r.kl, n)
                 + etap("k-p", "Potwierdzona", "krótka lista + Twoja teza (analiza miękka)", (r) => r.kl && r.potw, n);
             return;
         }
@@ -164,7 +165,7 @@
     const ORD = { spelnia: 0, obserwuj: 1, odrzuc: 2 }, ORD_ET = { bardzo_tanio: 0, atrakcyjnie: 1, odpowiednio: 2, raczej_drogo: 3, drogo: 4 };
     function klucz(r, k) {
         if (k === "wd") return [ORD[r.wdU], -(r.rev ?? -9)];
-        if (k === "et") return [ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
+        if (k === "et") return Array.isArray(r.jk) ? [-(r.oz ?? -9)] : [ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
         // od najlepszej: najwięcej spełnionych warunków, przy remisie tańsza wycena, potem wzrost ÷ C/Z
         if (k === "pk") return [-r.pk, ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
         if (k === "st") return [r.st == null ? Infinity : -r.st];
@@ -230,7 +231,7 @@
               <td class="n" data-l="Kapitalizacja">${kom(r.skU[2], kwota(r.mc, wal))}</td>
               <td data-l="Historia"><span class="kropki" title="przychody · EBIT · dźwignia · kurs">${r.h.slice(0, Array.isArray(r.jk) ? 2 : 4).map((s) => `<i class="${s}"></i>`).join("")}</span></td>
               <td class="n" data-l="C/Z">${r.cz ? num(r.cz, 1) : "–"}</td>
-              <td data-l="Wycena">${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>${r.wAI ? '<br><span class="ai-zn" title="C/Z od prognozy zysku z rekomendacji zebranej przez AI na karcie spółki (krok 5) — tak liczy autor (s. 244–246)">prognoza z AI</span>' : ""}` : '<span class="mut">–</span>'}</td>
+              <td data-l="Wycena">${Array.isArray(r.jk) ? (M.ok(r.oz) ? `<b class="${r.oz >= (progi().zwrot ?? 0.10) ? "plus" : "minus"}" title="Oczekiwany roczny zwrot: stopa FCF + wzrost + zmiana mnożnika">${pct(r.oz, 1)}</b><br><small class="mut">oczekiwany zwrot</small>` : '<span class="mut">–</span>') : `${et ? pill(WYCENA, r.et, et.k2 || et.t) + `<br><small class="mut" title="Wzrost zysku (%) ÷ C/Z — 1 = wycena odpowiednia, im wyżej, tym taniej (s. 246)">wzrost ÷ C/Z ${num(r.st, 2)}</small>${r.wAI ? '<br><span class="ai-zn" title="C/Z od prognozy zysku z rekomendacji zebranej przez AI na karcie spółki (krok 5) — tak liczy autor (s. 244–246)">prognoza z AI</span>' : ""}` : '<span class="mut">–</span>'}`}</td>
               <td class="n" data-l="Sprzedaż">${r.sp ? `<span class="ostrz" title="Sygnały sprzedaży">⚠ ${r.sp}</span>` : '<span class="mut">–</span>'}</td>
               <td class="n ${M.ok(r.r6) ? (r.r6 >= 0 ? "plus" : "minus") : ""}" data-l="Kurs 6 m">${M.ok(r.r6) ? M.pct(r.r6, 0) : '<span class="mut">–</span>'}</td>
             </tr>`;

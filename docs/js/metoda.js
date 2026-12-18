@@ -7,7 +7,7 @@
 
     const PROGI = {
         GPW: { przychody: 0.07, ebit: 0.07, kapitalizacja: 300e6, lata_wyplat: 4, waluta: "PLN" },
-        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, jakosc: 80, waluta: "USD" },   // jakosc = próg „Jakościowa” (= JAKOSC_SPELNIA)
+        USA: { przychody: 0.10, ebit: 0.10, kapitalizacja: 2e9, lata_wyplat: 4, jakosc: 80, zwrot: 0.10, waluta: "USD" },   // jakosc = próg „Jakościowa” (= JAKOSC_SPELNIA); zwrot = oczekiwany zwrot krótkiej listy (= metoda.ZWROT_MIN)
     };
 
     // --- formatowanie (polskie przecinki) ---
@@ -70,6 +70,7 @@
         { k: "dlug", n: "Zobowiązania poniżej 2× kapitału własnego", z: "„dług dwa–trzy razy większy niż kapitał własny — spółka mocno finansuje swój rozwój długiem” (s. 265); spółki finansowe: kapitał własny ÷ aktywa co najmniej 5 % (nasz próg)" },
         { k: "plynnosc", n: "Płynność bieżąca powyżej 1", z: "aktywa obrotowe ÷ zobowiązania krótkoterminowe > 1 — „firma ma czym spłacić bieżące zobowiązania” (s. 266); spółki finansowe: zysk netto bez straty i bez dwóch spadków o ponad 25 % r/r w 5 latach (nasz próg)" },
         { k: "dowozi", n: "Wyniki dowożone (nie 3–4 słabsze kwartały)", z: "„od trzech czy czterech kwartałów nasza spółka zdecydowanie nie dowozi” (s. 236, 249–250)" },
+        { k: "zwrot", n: "Oczekiwany zwrot ≥ 10 % rocznie (USA)", z: "stopa FCF + wzrost wygasający do PKB + zmiana mnożnika do mediany spółki — Bogle; Grinold i Kroner 2002; T. Smith; 10 % = długoterminowy zwrot akcji USA (Siegel)" },
         { k: "bez_przewart", n: "Wycena nie wyprzedza wartości o lata", z: "„kosmicznie wysoka cena” — wycena o kilka lat przed wartością nawet w optymistycznym scenariuszu (s. 248, 250)" },
     ];
     function lataWzrostu(wart) {
@@ -81,10 +82,11 @@
     function rokPoRoku(r) { const [w, n] = lataWzrostu((r.wr || []).slice(-6)); return n >= 5 && w === n; }
     // r: wiersz listy (wd, h, fz, sz, sp) — zwraca { warunek: true/false }; „brak danych” i „nie dotyczy” nie odsiewają
     // USA: dług i bezpieczeństwo są w ocenie jakości (r.jk), krótka lista = spełnia (jakość + wzrost) + dowozi + bez przewartościowania
-    const KROTKA_USA = ["spelnia", "dowozi", "bez_przewart"];
-    function krotka(r, wd) {
+    // USA: wycena = oczekiwany zwrot (r.oz) ≥ progu (`prog` z pola w skanerze, domyślnie PROGI.USA.zwrot); brak danych nie odsiewa (= metoda.krotka)
+    const KROTKA_USA = ["spelnia", "dowozi", "zwrot"];
+    function krotka(r, wd, prog) {
         const fz = r.fz || [], sz = Array.isArray(r.sz) ? r.sz : null;
-        if (Array.isArray(r.jk)) return { spelnia: (wd || r.wd) === "spelnia", dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
+        if (Array.isArray(r.jk)) return { spelnia: (wd || r.wd) === "spelnia", dowozi: sz ? sz[0] !== "nie" : !r.sp, zwrot: !ok(r.oz) || r.oz >= (prog ?? PROGI.USA.zwrot) };
         return { spelnia: (wd || r.wd) === "spelnia", dzwignia: (r.h || [])[2] === "ok", dlug: fz[3] !== "nie", plynnosc: fz[4] !== "nie",
             dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
     }
