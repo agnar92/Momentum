@@ -456,6 +456,14 @@
         });
         return out;
     }
+    /** Siła tezy 0–1 (sekcje skanera): Twoje rozstrzygnięcia w kroku 5, a pytania jeszcze bez decyzji — propozycja AI. Liczone tylko z pytań, na które jest odpowiedź; null = brak. */
+    function silaTezy(wpis) {
+        const n = dane(wpis);
+        if (!n) return null;
+        let s = 0, ile = 0;
+        PYT_DECYZJE.forEach(([k]) => { const r = rozstrzygniecie(wpis, k) || (n.oceny[k] || {}).ocena; if (r in PUNKT) { s += PUNKT[r]; ile++; } });
+        return ile ? s / ile : null;
+    }
     const flagaPotwierdzona = (a, jf) => Object.values(flagiJakosci(a, jf)).includes("potwierdzona");
     /** Ocena miękka: 10 pytań kroku 5 + ROIC i ROE (PYT_WLASNE, tylko Twoja decyzja). Bez zapisu użytkownika: sama propozycja AI (tak = 1, częściowo = ½). Z zapisem `my` ({t, d}): liczą się
         TYLKO rozstrzygnięcia — Twoje ✓ = 1, ◐ = ½, ✕ i pewne „nie” AI = 0; pytania czekające na decyzję = 0 (użytkownik, grudzień 2026: optymizm modelu
@@ -1491,7 +1499,7 @@ ${koniecJSON("dane_finansowe")}`;
         return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
     }
 
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

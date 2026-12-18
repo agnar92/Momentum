@@ -162,6 +162,7 @@
         render();
     }
 
+    const SILA_TEZY = 0.75;   // mocna teza: ≥ 75 % punktów analizy miękkiej (Twoje ✓, a bez decyzji — propozycja AI)
     const ORD = { spelnia: 0, obserwuj: 1, odrzuc: 2 }, ORD_ET = { bardzo_tanio: 0, atrakcyjnie: 1, odpowiednio: 2, raczej_drogo: 3, drogo: 4 };
     function klucz(r, k) {
         if (k === "wd") return [ORD[r.wdU], -(r.rev ?? -9)];
@@ -236,6 +237,15 @@
               <td class="n ${M.ok(r.r6) ? (r.r6 >= 0 ? "plus" : "minus") : ""}" data-l="Kurs 6 m">${M.ok(r.r6) ? M.pct(r.r6, 0) : '<span class="mut">–</span>'}</td>
             </tr>`;
         };
+        // użytkownik, grudzień 2026: potwierdzone w trzech sekcjach — kandydaci (mocna teza + rozsądna wycena), świetne, ale drogie (czekamy na przecenę), reszta
+        const sekcja = (r, w) => {
+            const rz = AI.ryzykaWpisu(w), n = AI.dane(w), sug = AI.sugestia(n), sila = AI.silaTezy(w);
+            const mocna = r.wdU === "spelnia" && !rz.trwale.length && !(Array.isArray(r.jk) && AI.flagaPotwierdzona(n, r.jf))
+                && sila != null && sila >= SILA_TEZY && !(sug && sug.s === "slaba");
+            if (!mocna) return "reszta";
+            const tanio = Array.isArray(r.jk) ? M.ok(r.oz) && r.oz >= (progi().zwrot ?? 0.10) : ["bardzo_tanio", "atrakcyjnie", "odpowiednio"].includes(r.et);
+            return tanio && !r.sp ? "kup" : "drogie";
+        };
         // „do odświeżenia” po nowym kwartale tylko na krótkiej liście i w portfelu (audyt, grudzień 2026) — reszta zostaje potwierdzona
         const pf = new Set((load("fundamenta_portfel", { pozycje: [] }).pozycje || []).map((p) => (p.market || "USA") + ":" + p.t));
         const pilnuj = (r) => !!r.kl || (rynek === "GPW" && r.wdU === "spelnia") || pf.has(rynek + ":" + r.t);
@@ -257,7 +267,9 @@
         $("spoza").hidden = !spoza.length;
         $("lista-spoza").innerHTML = spoza.map((r) => wiersz(r, true)).join("");
         $("potw").hidden = !potw.length;
-        $("lista-ai").innerHTML = potw.map((r) => wiersz(r, true)).join("");
+        const grupy = { kup: [], drogie: [], reszta: [] };
+        potw.forEach((r) => grupy[sekcja(r, analizy[rynek + ":" + r.t])].push(r));
+        Object.entries(grupy).forEach(([g, l]) => { $("sek-" + g).hidden = !l.length; $("lista-" + g).innerHTML = l.map((r) => wiersz(r, true)).join(""); });
         porownanie(potw, analizy);
         prognozyListy();
         zbiorczyListy();
@@ -284,7 +296,7 @@
         document.querySelectorAll("th[data-sort]").forEach((th) => { th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.sort === sort.k ? (sort.d === 1 ? " ▼" : " ▲") : ""); });
         lejek();
         // kolejność spółek widocznych w tabelach (od góry) → strzałki ← → na karcie spółki
-        const wid = [...document.querySelectorAll("#lista-spoza tr[data-t], #lista-ai tr[data-t], #lista tr[data-t]")].map((tr) => tr.dataset.t);
+        const wid = [...document.querySelectorAll("#lista-spoza tr[data-t], #lista-kup tr[data-t], #lista-drogie tr[data-t], #lista-reszta tr[data-t], #lista tr[data-t]")].map((tr) => tr.dataset.t);
         save(KEY_NAW, { rynek, nazwa: szukam ? `wyniki wyszukiwania „${$("q").value.trim()}”` : (wOpt ? wOpt.textContent : "wszystkie spółki"), t: wid });
         zmiany(pf);
     }
@@ -557,7 +569,7 @@
         sort = sort.k === th.dataset.sort ? { k: sort.k, d: -sort.d } : { k: th.dataset.sort, d: 1 }; save(KEY_SORT, sort); render();
     }));
     const archiwizuj = (id, f) => { const all = load("fundamenta_analiza_v1", {}); all[id] = f(Object.assign({}, all[id])); save("fundamenta_analiza_v1", all); analizy = all; render(); };
-    ["lista", "lista-ai", "lista-spoza", "lista-arch"].forEach((el) => $(el).addEventListener("click", (e) => {
+    ["lista", "lista-kup", "lista-drogie", "lista-reszta", "lista-spoza", "lista-arch"].forEach((el) => $(el).addEventListener("click", (e) => {
         const a = e.target.closest("[data-arch]");
         if (a) { archiwizuj(a.dataset.arch, (w) => Object.assign(w, { archiwum: new Date().toISOString().slice(0, 10) })); return; }
         const p = e.target.closest("[data-przywroc]");
