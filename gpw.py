@@ -12,7 +12,7 @@ import time
 
 import requests
 
-from momentum import indeksy, metoda, ocena
+from momentum import indeksy, metoda, ocena, raporty
 
 INDEKSY = ("WIG20", "mWIG40", "sWIG80")
 SKLAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "gpw_sklad.json")
@@ -175,7 +175,7 @@ def pobierz(t, cache=None):
     p = os.path.join(cache, f"{t}.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400:
         d = json.load(open(p))
-        if d.get("v", 1) >= 3:
+        if d.get("v", 1) >= 4:   # v4: data najbliższego raportu (kalendarz raportów)
             return d
     import yfinance as yf
     tk = yf.Ticker(f"{t}.WA")
@@ -184,7 +184,8 @@ def pobierz(t, cache=None):
     h = tk.history(period="5y", interval="1wk", auto_adjust=True)
     d = dict(
         info={k: inf.get(k) for k in ("longName", "shortName", "sector", "industry", "marketCap", "currentPrice", "trailingPE", "dividendYield",
-                                       "sharesOutstanding", "currency", "financialCurrency", "website")},
+                                       "sharesOutstanding", "currency", "financialCurrency", "website",
+                                       "earningsTimestampStart", "earningsTimestamp", "isEarningsDateEstimate")},
         rev=_wiersz(f, ["Total Revenue", "Operating Revenue"]), ni=_wiersz(f, ["Net Income Common Stockholders", "Net Income"]),
         op=_wiersz(f, ["Operating Income", "EBIT"]), gp=_wiersz(f, ["Gross Profit"]), ebitda=_wiersz(f, ["EBITDA", "Normalized EBITDA"]), interest=_wiersz(f, ["Interest Expense Non Operating", "Interest Expense"]), norm=_wiersz(f, ["Normalized Income"]),
         eq=_wiersz(b, ["Stockholders Equity", "Common Stock Equity"]), assets=_wiersz(b, ["Total Assets"]), lc=_wiersz(b, ["Current Liabilities"]),
@@ -194,7 +195,7 @@ def pobierz(t, cache=None):
         q_rev=_wiersz(q, ["Total Revenue", "Operating Revenue"]), q_ni=_wiersz(q, ["Net Income Common Stockholders", "Net Income"]),
         akcje=_wiersz(b, ["Ordinary Shares Number", "Share Issued"]),
         dps=[[x.strftime("%Y-%m-%d"), float(v)] for x, v in tk.dividends.items()] if len(tk.dividends) else [],
-        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=3)
+        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=4)
     if p:
         json.dump(d, open(p, "w"))
     return d
@@ -503,6 +504,8 @@ def karty(rows, katalog, dane):
             hist["ltm"] = [tt["rev"][0], tt["rev"][1], (tt.get("op") or (None, None))[1],
                            abs((tt.get("skup") or (None, 0))[1] or 0),
                            abs((tt.get("dyw") or (None, 0))[1] or 0), m.get("shares")]
+        inf = d.get("info") or {}
+        m["raport"] = raporty.nastepny((inf.get("earningsTimestampStart"), inf.get("earningsTimestamp")), inf.get("isEarningsDateEstimate"), **raporty.okresy(hist), rynek="GPW")
         prices = d.get("ceny") or []
         price_series = ([x[0] for x in prices], [x[1] for x in prices])
         karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska",

@@ -15,11 +15,14 @@ tests/js/silnik.test.js porównuje oba na wszystkich kartach.
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import math
 import os
 import statistics
 import sys
+
+from momentum import raporty
 
 # Progi skanera. GPW = dokładnie jak w książce. USA: rynek o szybszym wzroście (użytkownik: GPW to „wolniejszy rynek”)
 # → wyższe progi wzrostu; kapitalizacja = próg uniwersum; zamiast samej dywidendy zwrot dla akcjonariuszy
@@ -1548,7 +1551,7 @@ def wiersz_listy(karta, o, rynek):
                 sm=None if o["smith"]["s"] is None else int(o["smith"]["s"]), rc=None if o["smith"]["roce"] is None else int(o["smith"]["roce"]),
                 sw=[c["s"] for c in (o.get("szeroki") or {}).get("kontrole", [])] or None,
                 sws=None if (o.get("szeroki") or {}).get("s") is None else int(o["szeroki"]["s"]),
-                kw=ostatni_kwartal(karta))
+                kw=ostatni_kwartal(karta), rd=(m.get("raport") or [None, None])[0], rs=(m.get("raport") or [None, None])[1])
     if o.get("jakosc"):   # USA: filary jakości (kolejność JAKOSC_FILARY), Jakość 0–100, czerwone flagi
         j = o["jakosc"]
         r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"], jw=[j["war"][k] for k in JAKOSC_WARUNKI], oz=(o.get("zwrot") or {}).get("er"))
@@ -1612,6 +1615,10 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
         if ind.get(k.get("t")):
             k["ind"] = ind[k["t"]]
         k["metoda"] = ocena(k, rynek, rynek_r1, idx)
+        m = k.get("m") or {}
+        r = m.get("raport")
+        if not r or r[1] == "termin" or r[0] < dt.date.today().isoformat():   # data z Yahoo minęła albo jej brak — ustawowy termin następnego raportu
+            m["raport"] = raporty.nastepny(None, None, **raporty.okresy(k.get("hist")), rynek=rynek)
         k.pop("strategia", None)
         (k.get("m") or {}).pop("strategia", None)
     # USA, drugi przebieg: progi percentyli z całego uniwersum → punkty, Jakość 0–100 i werdykt (silnik JS dostaje te same progi z pliku)

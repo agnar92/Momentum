@@ -989,6 +989,11 @@
         const i = n.t.indexOf(T);
         return i < 0 ? null : { i, ile: n.t.length, nazwa: n.nazwa || "lista ze skanera", prev: n.t[i - 1] || null, next: n.t[i + 1] || null };
     }
+    /** Następny raport okresowy (m.raport z danych): data + skąd (spółka, szacunek Yahoo, termin ustawowy) → link do kalendarza. */
+    const raportHTML = () => {
+        const r = (K.m || {}).raport, opis = { potw: "potwierdzony", szac: "szacunek", termin: "najpóźniej" };
+        return r && r[0] ? ` · <a href="kalendarz.html" title="Nowe liczby w Fundamenta w pierwszą sobotę po raporcie">następny raport ${esc(r[0])} (${opis[r[1]] || "?"})</a>` : "";
+    };
     const linkSpolki = (t) => "spolka.html?t=" + encodeURIComponent(t) + "&r=" + RYNEK.toLowerCase();
     function nawigacjaHTML() {
         const n = nawigacja();
@@ -1082,7 +1087,7 @@
           ${nawigacjaHTML()}
           <small class="mut">${RYNEK} · ${esc(K.sector || "")}${K.industry ? " · " + esc(K.industry) : ""}</small>
           <h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
-          <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}</div>
+          <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}${raportHTML()}</div>
           <div class="bok-wd">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, M.werdyktTekst(O.werdykt, USA_JK() ? "USA" : "GPW")).replace('class="pill', 'class="pill duza')}</div>
           <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a>${USA_JK() ? "" : `<a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a>`}<a href="#pods" id="sug-nag">${AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc)}</a></div>
           <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>

@@ -468,3 +468,20 @@ def test_beta_tygodniowa_do_sp500():
     assert 1.9 < b < 2.1
     assert M.beta({"d": d[:50], "c": s[:50]}, {"d": d, "c": m}) is None   # za krótka historia (< 2 lat)
     assert M.beta({"d": d, "c": s}, None) is None
+
+
+def test_raporty_najblizszy_termin():
+    import datetime as dt
+    from momentum import raporty as R
+    d = dt.date(2026, 12, 18)
+    ts = lambda s: int(dt.datetime.fromisoformat(s + "T12:00:00+00:00").timestamp())  # noqa: E731
+    assert R.nastepny((ts("2027-01-27"), ts("2026-10-28")), True, dzis=d) == ["2027-01-27", "szac"]          # Start = następny raport
+    assert R.nastepny((None, ts("2027-01-20")), False, dzis=d) == ["2027-01-20", "potw"]
+    # Yahoo zna tylko miniony raport → termin ustawowy: kwartał do 31.12 = koniec roku obrotowego → 10-K w 60 dni
+    assert R.nastepny((None, ts("2026-10-28")), True, "2026-09-30", "2025-12-31", "USA", d) == ["2027-03-01", "termin"]
+    assert R.nastepny(None, None, "2026-09-30", "2026-06-30", "USA", d) == ["2027-02-09", "termin"]           # 10-Q: 40 dni
+    assert R.nastepny(None, None, "2026-09-30", "2025-12-31", "GPW", d) == ["2027-04-30", "termin"]           # roczny: 4 miesiące
+    assert R.termin(dt.date(2027, 6, 30), 12, "GPW") == dt.date(2027, 9, 30)                                     # półroczny: 3 miesiące
+    assert R.termin(dt.date(2027, 3, 31), 12, "GPW") == dt.date(2027, 5, 30)                                     # kwartalny: 60 dni
+    assert R.okresy({"q": [["2026-09-30"], ["2028-03-31"]], "y": [["2025-12-31"]]}, d) == dict(ostatni_okres="2026-09-30", koniec_roku="2025-12-31")
+    assert R.nastepny(None, None, None, None, "USA", d) is None

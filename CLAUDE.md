@@ -8,6 +8,7 @@
 
 - `momentum/metoda.py` = `docs/js/metoda.js` + `docs/js/silnik.js` — **trzymać zsynchronizowane** (test `tests/js/silnik.test.js` przelicza każdą kartę w `docs/data` i porównuje z `k.metoda`).
 - `spolki.py` (USA: lista Nasdaq, SEC XBRL, yfinance) i `gpw.py` (biznesradar + yfinance) zapisują karty `docs/data/spolki/<T>.json`, `docs/data/gpw/spolki/<T>.json` oraz `lista.json` / `gpw.json`; `python -m momentum.metoda docs/data` przelicza metodę lokalnie bez pobierania.
+- Kalendarz raportów (`kalendarz.html`, `js/kalendarz.js`): `m.raport` = [data, „potw” | „szac” | „termin”] z `momentum/raporty.py` — najpierw Yahoo `earningsTimestampStart` (następny raport; `earningsTimestamp` to zwykle ostatni), inaczej termin ustawowy od ostatniego okresu w `hist` (USA 10-Q 40 dni / 10-K 60 dni; GPW kwartał 60 dni, półrocze 3 mies., rok 4 mies.); `metoda.przelicz` liczy termin od nowa. W wierszu listy `rd`, `rs`. Cache GPW v4.
 - Karta: `m` (metryki; pola, których nic nie czyta, są w `ocena.M_NIEUZYWANE` i nie trafiają do plików), `hist {q, y, fin, ltm}`, `ceny`, `metoda`.
 - Frontend: zwykły HTML/CSS/JS bez builda. Klucze localStorage zaczynają się od `fundamenta_`; ustawienia urządzenia dopisać do `KOPIA.USTAWIENIA`, nowe klucze danych — reguła scalania w `KOPIA.polacz`, klucze tylko-AI do `KLUCZE_AI`.
 - Tagi skryptów i stylów zostawić jako zwykłe `src="js/x.js"` (deploy dopisuje `?v=<commit>` przez sed).

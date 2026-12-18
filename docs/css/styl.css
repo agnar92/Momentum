@@ -689,3 +689,7 @@ body.stronice .str-dol { display: flex; align-items: center; justify-content: sp
 .filar-w .nr { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 800; font-size: 12px; }
 .filar-w .nr.dobry { background: var(--dobry-tlo); color: var(--dobry); } .filar-w .nr.uwaga { background: var(--uwaga-tlo); color: var(--uwaga); }
 .filar-w .nr.zly { background: var(--zly-tlo); color: var(--zly); } .filar-w .nr.brak { background: var(--brak-tlo); color: var(--brak); }
+
+/* kalendarz raportów */
+.kal-opcje { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 12px; }
+.kal-opcje label { font-size: 14px; color: var(--tekst2); display: inline-flex; align-items: center; gap: 6px; }
