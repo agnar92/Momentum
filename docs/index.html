@@ -72,16 +72,44 @@
   <div id="err" class="blad" hidden></div>
   <div id="zmiany" class="zmiany" hidden></div>
   <div id="potw" hidden>
-    <h3 style="margin:6px 0 0">✓ Potwierdzone przez AI — ranking: warunki metody + ocena miękka</h3>
-    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki z aktualną analizą miękką. „Razem” = warunki metody (z 28) + Twoja ocena miękka (z 16); przy remisie lepsza wycena.</p>
+    <h3 style="margin:6px 0 0">✓ Po analizie AI</h3>
+    <p class="mut male" style="max-width:100%;margin:4px 0 0">Mocna teza = spełnia metodę, ≥ 75 % punktów oceny miękkiej, bez ryzyka trwałego i potwierdzonej flagi. W sekcji kolejność: warunki + ocena miękka.</p>
+    <div id="sek-kup" hidden>
+    <h3 style="margin:14px 0 0">🟢 Kandydaci do budowania pozycji</h3>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Mocna teza i rozsądna wycena (USA: oczekiwany zwrot ≥ progu; GPW: co najmniej „odpowiednio”), bez sygnału sprzedaży.</p>
     <div class="tabela-wrap"><table class="mob-karty">
       <thead><tr>
         <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n th-pk">Warunki</th>
         <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n th-wyp">Lata wypłat</th><th class="n">Kapitalizacja</th>
         <th class="th-h">Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
       </tr></thead>
-      <tbody id="lista-ai"></tbody>
+      <tbody id="lista-kup"></tbody>
     </table></div>
+    </div>
+    <div id="sek-drogie" hidden>
+    <h3 style="margin:14px 0 0">⏳ Świetne, ale drogie — czekamy na przecenę</h3>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Mocna teza, ale rynek płaci już wysoką premię. Obserwuj i kupuj, gdy wycena wróci do progu.</p>
+    <div class="tabela-wrap"><table class="mob-karty">
+      <thead><tr>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n th-pk">Warunki</th>
+        <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n th-wyp">Lata wypłat</th><th class="n">Kapitalizacja</th>
+        <th class="th-h">Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
+      </tr></thead>
+      <tbody id="lista-drogie"></tbody>
+    </table></div>
+    </div>
+    <div id="sek-reszta" hidden>
+    <h3 style="margin:14px 0 0">🟡 Do przemyślenia</h3>
+    <p class="mut male" style="max-width:100%;margin:4px 0 8px">Słabsza teza, ryzyko trwałe, potwierdzona flaga, sugestia AI „raczej nie” albo spółka nie spełnia już metody.</p>
+    <div class="tabela-wrap"><table class="mob-karty">
+      <thead><tr>
+        <th></th><th>Spółka</th><th>Werdykt</th><th class="n">Razem</th><th class="n">Ocena miękka</th><th class="n th-pk">Warunki</th>
+        <th class="n">Przychody / akcję 5Y</th><th class="n">EBIT / akcję 5Y</th><th class="n th-wyp">Lata wypłat</th><th class="n">Kapitalizacja</th>
+        <th class="th-h">Historia</th><th class="n">C/Z</th><th>Wycena</th><th class="n">Sprzedaż</th><th class="n">Kurs 6 m</th>
+      </tr></thead>
+      <tbody id="lista-reszta"></tbody>
+    </table></div>
+    </div>
     <details id="porow" class="porow">
       <summary><b>Rekomendacja: w co inwestować z potwierdzonych</b> <span class="mut male">— z naszych liczb i korelacji kursów (tylko podpowiedź)</span> <span id="porow-stan"></span></summary>
       <p class="mut male" style="max-width:100%">Reguły bez AI: sygnał sprzedaży, ryzyko trwałe lub „drogo” → pomiń; reszta → inwestuj albo obserwuj (przy korelacji ≥ 0,7 z wyższą spółką → obserwuj). Tylko rekomendacja.</p>
@@ -106,7 +134,7 @@
       <tbody id="lista-arch"></tbody>
     </table></div>
   </details>
-  <h3 id="niepotw-h" style="margin:18px 0 8px" hidden>Niepotwierdzone — brak analizy miękkiej lub do odświeżenia</h3>
+  <h3 id="niepotw-h" style="margin:18px 0 8px" hidden>🔍 Do analizy AI — brak analizy miękkiej albo nowy raport</h3>
   <div id="spoza" hidden>
     <h3 style="margin:6px 0 0">Spoza listy — raporty z AI <span class="ai-zn">dane z AI</span></h3>
     <p class="mut male" style="max-width:100%;margin:4px 0 8px">Spółki spoza naszych danych — liczby z raportów przepisało AI, metodę liczy aplikacja. Nie wchodzą do lejka ani krótkiej listy.</p>

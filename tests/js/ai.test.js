@@ -607,3 +607,17 @@ test("USA: zbiorczy prompt skanera pyta o czerwone flagi spółek z listy", () =
     const a = AI.agreguj([{ n: AI.normalizuj(JSON.parse(r.spolki[0].miekka)), model: "X" }]);
     assert.deepEqual(AI.flagiJakosci(a, ["beneish"]), { beneish: "wyjasniona" });
 });
+
+test("silaTezy: Twoje decyzje, a bez nich propozycja AI (sekcje skanera)", () => {
+    AI.ustawRynek("USA");
+    const odp = (o) => JSON.stringify({ model: "Claude", oceny: Object.fromEntries(AI.PYT_AI.map(([k]) => [k, { ocena: o, pewnosc: "srednia" }])) });
+    let w = AI.dodajOdpowiedz(undefined, odp("tak"), "", "2026-09-30", "2026-12-18");
+    assert.strictEqual(AI.silaTezy(w), 1);
+    w = AI.dodajOdpowiedz(undefined, odp("czesciowo"), "", "2026-09-30", "2026-12-18");
+    assert.strictEqual(AI.silaTezy(w), 0.5);
+    const k = AI.PYT_AI[0][0];
+    w.d[k] = "ja"; w.t[k] = true;                                     // Twoja decyzja wygrywa z propozycją AI
+    assert.ok(AI.silaTezy(w) > 0.5);
+    assert.strictEqual(AI.silaTezy(undefined), null);
+    AI.ustawRynek("GPW");
+});
