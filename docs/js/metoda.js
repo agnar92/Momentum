@@ -112,17 +112,17 @@
 
     // --- ocena jakości USA (metoda.jakosc): 6 filarów, wskaźniki (percentyl w USA) i źródła z literatury ---
     const JAKOSC_FILARY = {
-        rentownosc: { n: "Rentowność", z: "Novy-Marx 2013; Ball i in. 2016; Fama-French 2015; Quality Minus Junk (Asness i in. 2019); Buffett — dobry zwrot z kapitału przy małym długu" },
-        trwalosc: { n: "Trwałość przewagi", z: "Fama-French 2000 (wysoka rentowność wraca do średniej — liczy się trwałość); Berkshire: „consistent earning power”; Fundsmith (T. Smith): stale wysoki zwrot z kapitału" },
+        rentownosc: { n: "Rentowność", z: "Novy-Marx 2013; Ball i in. 2016; Fama-French 2015; Quality Minus Junk (Asness i in. 2019); S&P 500 Quality i MSCI Quality (ROE); Buffett — dobry zwrot z kapitału przy małym długu; T. Smith „Investing for Growth” i AKO „Quality Investing” (ROCE, marża brutto)" },
+        trwalosc: { n: "Trwałość przewagi", z: "Fama-French 2000 (wysoka rentowność wraca do średniej — liczy się trwałość); Berkshire: „consistent earning power”; Fundsmith (T. Smith): stale wysoki zwrot z kapitału; Dorsey „The Little Book That Builds Wealth” (Morningstar: ROIC ponad koszt kapitału przez lata); MSCI Quality (zmienność zysku)" },
         wzrost: { n: "Wzrost", z: "Quality Minus Junk (wzrost zysku i rentowności); Chan, Karceski, Lakonishok 2003 — przeszłe tempo wzrostu przychodów się nie powtarza" },
-        zyski: { n: "Jakość zysków", z: "Sloan 1996; Beneish 1999; Thomas i Zhang 2002 (zapasy); Piotroski 2000" },
-        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk; Ohlson 1980; Altman 1968; Campbell, Hilscher, Szilagyi 2008" },
+        zyski: { n: "Jakość zysków", z: "Sloan 1996; Beneish 1999; Thomas i Zhang 2002 (zapasy); Piotroski 2000; S&P 500 Quality (memoriał); T. Smith (zysk zamieniany na gotówkę)" },
+        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk; Ohlson 1980; Altman 1968; Campbell, Hilscher, Szilagyi 2008; S&P 500 Quality i MSCI Quality (dźwignia, dług ÷ kapitał)" },
         alokacja: { n: "Alokacja kapitału", z: "Pontiff-Woodgate 2008; McLean i in. 2009 (emisja akcji, 41 krajów); Cooper, Gulen, Schill 2008 (wzrost aktywów, przejęcia)" },
     };
     // f: format — p procent, g procent ze znakiem (zmiana), x mnożnik, n liczba, s status
     const JAKOSC_WSK = {
         gpa: { n: "Zysk brutto ÷ aktywa", f: "p" }, cfoa: { n: "Przepływy operacyjne ÷ aktywa (3 lata)", f: "p" },
-        roic: { n: "ROIC (3 lata)", f: "p" }, marza_op: { n: "Marża operacyjna (5 lat)", f: "p" }, marza_fcf: { n: "Marża FCF (5 lat)", f: "p" },
+        roic: { n: "ROIC (3 lata)", f: "p" }, marza_op: { n: "Marża operacyjna (5 lat)", f: "p" }, marza_fcf: { n: "Marża FCF (5 lat)", f: "p" }, marza_brutto: { n: "Marża brutto (5 lat) — siła cenowa", f: "p" },
         lata_roic: { n: "Lata z ROIC > 8 % (koszt kapitału)", f: "p" }, stab_gm: { n: "Zmienność marży brutto (10 lat)", f: "p" },
         stab_mop: { n: "Zmienność marży operacyjnej (10 lat)", f: "p" }, roic_przyr: { n: "Przyrostowy ROIC (5 lat)", f: "g" },
         wzrost5: { n: "Przychody na akcję (5 lat, rocznie)", f: "g" }, wzrost10: { n: "Przychody na akcję (10 lat, rocznie; informacja)", f: "g" },

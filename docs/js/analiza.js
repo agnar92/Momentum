@@ -101,7 +101,8 @@
         return krokZ({ wynik: `${ok(J.wynik) ? num(J.wynik, 0) : "–"} / 100${J.flagi.length ? " · ⚑ " + J.flagi.length : ""}`, otwarty: true })("J", "kjak", "Jakość spółki", M.jakoscKlasa(J.wynik) === "ok" && O.werdykt !== "spelnia" ? "czesc" : M.jakoscKlasa(J.wynik), "",
             `<p class="mut male">Percentyl w USA (100 = najlepsza)${fin ? " · model dla spółek finansowych" : ""}. Jakościowa: ≥ ${SILNIK.JAKOSC_SPELNIA} i trzy warunki poniżej.${O.werdykt === "spelnia" ? ` Typ: ${SILNIK.typUsa((O.skaner || []).map((c) => c.s))}.` : ""}</p>
              <div class="filary-lista">${filary}</div>${warunki}${flagi}${uzupHTML()}
-             ${przyp("Źródła", Object.values(M.JAKOSC_FILARY).map((d) => `<b>${esc(d.n)}</b>: ${esc(d.z)}`).join("<br>"))}`);
+             ${przyp("Źródła", Object.values(M.JAKOSC_FILARY).map((d) => `<b>${esc(d.n)}</b>: ${esc(d.z)}`).join("<br>")
+                + "<br><b>Jakościowe ETF-y</b>: S&P 500 Quality (SPHQ: ROE, memoriał, dźwignia) i MSCI Quality (QUAL: ROE, dług ÷ kapitał, zmienność zysku) — wszystkie ich miary są w modelu.")}`);
     }
     function wykresFilaru(f, L, et, fin) {
         const xt = L.map((_, i) => i), fp = (x) => pct(x, 0, false), fk = (x) => kwota(x, WAL, 0);

@@ -996,12 +996,14 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
 # się nie powtarza); jakość zysków — Sloan 1996, Beneish 1999, Thomas i Zhang 2002; bezpieczeństwo — QMJ, Ohlson 1980, Altman 1968,
 # Campbell, Hilscher, Szilagyi 2008; alokacja — Pontiff-Woodgate 2008, McLean i in. 2009 (emisja akcji, 41 krajów), Cooper, Gulen, Schill 2008.
 # Punkty mają tylko wskaźniki z wieloletnich badań powtórzonych poza próbą (Hou, Xue, Zhang 2020: rentowność przetrwała replikację).
+# Te same miary stosują indeksy jakości (S&P 500 Quality: ROE, memoriał, dźwignia; MSCI Quality: ROE, dług ÷ kapitał, zmienność zysku)
+# i książki inwestorów z wynikami (Buffett, T. Smith „Investing for Growth”, AKO „Quality Investing”, Dorsey / Morningstar — moat).
 JAKOSC_FILARY = ("rentownosc", "trwalosc", "wzrost", "zyski", "bezpieczenstwo", "alokacja")
 # (klucz, filar, kierunek): 1 = więcej lepiej, -1 = mniej lepiej, "s" = status ok / częściowo / nie, 0 = informacja bez punktów
 JAKOSC_WSK = {
     # punktowane tylko wskaźniki z wieloletnich badań powtórzonych poza próbą; reszta (0) = informacja na karcie
     "zw": (("gpa", "rentownosc", 1), ("cfoa", "rentownosc", 1), ("roic", "rentownosc", 1), ("marza_op", "rentownosc", 1), ("marza_fcf", "rentownosc", 1),
-           ("lata_roic", "trwalosc", 1), ("stab_gm", "trwalosc", -1), ("stab_mop", "trwalosc", -1), ("regularnosc", "trwalosc", 1),
+           ("marza_brutto", "rentownosc", 1), ("lata_roic", "trwalosc", 1), ("stab_gm", "trwalosc", -1), ("stab_mop", "trwalosc", -1), ("regularnosc", "trwalosc", 1),
            ("ebit_ps", "wzrost", 1), ("fcf_ps", "wzrost", 1), ("roic_przyr", "wzrost", 1), ("wzrost5", "wzrost", 1),
            ("wzrost10", "wzrost", 0), ("reinwestycja", "wzrost", 0), ("rd", "wzrost", 0), ("odroczone", "wzrost", 0),
            ("accruals", "zyski", -1), ("cfo_ni", "zyski", 1), ("beneish", "zyski", -1), ("naleznosci", "zyski", -1), ("zapasy", "zyski", -1), ("sbc", "zyski", 0),
@@ -1164,6 +1166,9 @@ def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
         v["marza_op"] = _suma([e for e, _ in w]) / _suma([p for _, p in w]) if len(w) >= 3 else None
         w = [(r["fcf"], r["rev"]) for r in L5 if r["fcf"] is not None and r["rev"] > 0]
         v["marza_fcf"] = _suma([e for e, _ in w]) / _suma([p for _, p in w]) if len(w) >= 3 else None
+        # marża brutto (5 lat, ważona przychodami) — siła cenowa: Smith („Investing for Growth”), AKO „Quality Investing”
+        w = [(r["gm"] * r["rev"], r["rev"]) for r in L5 if r["gm"] is not None and r["rev"] > 0]
+        v["marza_brutto"] = _suma([e for e, _ in w]) / _suma([p for _, p in w]) if len(w) >= 3 else None
         # B. trwałość przewagi
         r10 = [r["roic"] for r in L10 if r["roic"] is not None]
         v["lata_roic"] = sum(1 for z in r10 if z > JAKOSC_KOSZT_KAPITALU) / len(r10) if len(r10) >= 5 else None

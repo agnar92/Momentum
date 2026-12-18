@@ -21,7 +21,7 @@
     const JAKOSC_WSK = {
         // punktowane tylko wskaźniki z wieloletnich badań; 0 = informacja (= metoda.JAKOSC_WSK)
         zw: [["gpa", "rentownosc", 1], ["cfoa", "rentownosc", 1], ["roic", "rentownosc", 1], ["marza_op", "rentownosc", 1], ["marza_fcf", "rentownosc", 1],
-            ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
+            ["marza_brutto", "rentownosc", 1], ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
             ["ebit_ps", "wzrost", 1], ["fcf_ps", "wzrost", 1], ["roic_przyr", "wzrost", 1], ["wzrost5", "wzrost", 1],
             ["wzrost10", "wzrost", 0], ["reinwestycja", "wzrost", 0], ["rd", "wzrost", 0], ["odroczone", "wzrost", 0],
             ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1], ["sbc", "zyski", 0],
@@ -353,6 +353,9 @@
             v.marza_op = w.length >= 3 ? suma(w.map((r) => r.ebit)) / suma(w.map((r) => r.rev)) : null;
             w = L5.filter((r) => jest(r.fcf) && r.rev > 0);
             v.marza_fcf = w.length >= 3 ? suma(w.map((r) => r.fcf)) / suma(w.map((r) => r.rev)) : null;
+            // marża brutto (5 lat, ważona przychodami) — siła cenowa (= metoda.py)
+            w = L5.filter((r) => jest(r.gm) && r.rev > 0);
+            v.marza_brutto = w.length >= 3 ? suma(w.map((r) => r.gm * r.rev)) / suma(w.map((r) => r.rev)) : null;
             const r10 = L10.filter((r) => jest(r.roic)).map((r) => r.roic);
             v.lata_roic = r10.length >= 5 ? r10.filter((z) => z > JAKOSC_KOSZT_KAPITALU).length / r10.length : null;
             v.stab_gm = od(L10.filter((r) => jest(r.gm)).map((r) => r.gm));
