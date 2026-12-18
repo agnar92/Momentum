@@ -454,10 +454,6 @@ dialog.kopia h3 { margin: 16px 0 6px; font-size: 1em; }
 /* porównanie potwierdzonych (sugestia AI) */
 .porow { margin: 10px 0 4px; }
 .porow > summary { cursor: pointer; padding: 6px 0; }
-.porow-k { border: 1px solid var(--linia); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
-.porow-k > summary { cursor: pointer; }
-.porow-s { margin: 8px 0; }
-.porow-s > div { margin-top: 2px; font-size: 13px; }
 .porow-l { margin: 2px 0 2px 18px; padding: 0; }
 
 /* telefon: długa wartość (np. „wypłaty … · FCF … · dług …”) pod opisem zamiast obok — wcześniej zjadała kolumnę opisu i tekst łamał się po literze;

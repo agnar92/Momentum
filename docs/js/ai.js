@@ -1214,12 +1214,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             obserwuj: obs.length ? obs.filter((d) => d === "obserwuj").length : null, modeli: obs.length, faza: (l.find((x) => x.faza) || {}).faza || null };
     }
 
-    /* Porównanie potwierdzonych — PROSTA rekomendacja (użytkownik, grudzień 2026: „miało sugerować co inwestować, a nie zwiększać opis … proste na
-       podstawie korelacji i danych jakie mamy … to tylko rekomendacja, a nie przymus”). Wcześniej prompt zbierał fakty spoza sprawozdań — to robi
-       teraz analiza miękka na karcie. Tu: nasze liczby + korelacja kursów → w co inwestować, w jakiej kolejności. Nie zmienia werdyktu, punktów ani
-       kolejności listy; nie proponuje liczby spółek, wielkości pozycji ani wyjść (to decyzje użytkownika). */
-    const REKOMENDACJA = { inwestuj: ["dobry", "inwestuj"], obserwuj: ["uwaga", "obserwuj"], pomin: ["brak", "pomiń na razie"] };
-    /** Korelacja tygodniowych stóp zwrotu (ostatnie `tygodni` tygodni, wspólne daty). `ceny` = {T: {d: [daty], c: [zamknięcia]}}.
+    /** Korelacja tygodniowych stóp zwrotu (skaner: kandydaci, których kursy chodzą razem) (ostatnie `tygodni` tygodni, wspólne daty). `ceny` = {T: {d: [daty], c: [zamknięcia]}}.
         Zwraca {pary: [[A, B, r]] malejąco, srednia: {T: średnia r z pozostałymi}, tygodni}. Para liczy się przy ≥ 26 wspólnych tygodniach. */
     function korelacje(ceny, tygodni = 104) {
         const zwroty = {};
@@ -1247,51 +1242,6 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         Object.keys(suma).forEach((t) => { srednia[t] = suma[t] / ile[t]; });
         return { pary, srednia, tygodni };
     }
-    function promptPotwierdzone(spolki, rynek, dzis, kor) {
-        const gpw = rynek === "GPW", r2 = (v) => Math.round(v * 100) / 100;
-        const wiersze = (spolki || []).map((s, i) => {
-            const f = (v, d) => (v == null || Number.isNaN(v) ? "brak" : d);
-            const ryz = s.ryz && (s.ryz.trwale.length || s.ryz.przejsciowe.length)
-                ? `; ryzyka z mojej analizy: ${[...s.ryz.trwale.map((x) => x + " (trwałe)"), ...s.ryz.przejsciowe.map((x) => x + " (przejściowe)")].join(", ")}` : "";
-            return `${i + 1}. ${s.t} — ${s.n} (${s.s || "sektor ?"}${s.ind ? ", " + s.ind : ""}): werdykt metody ${s.wd}; warunki metody ${s.pk}/${s.pkMax}; ` +
-                `moja ocena miękka ${s.ms}/${s.msMax}; ${s.et || "wycena: brak"}${s.cz ? `, C/Z ${Math.round(s.cz * 10) / 10}` : ""}${s.st != null ? `, wzrost ÷ C/Z ${r2(s.st)}` : ""}; ` +
-                `przychody/akcję 5 lat ${f(s.rev, Math.round(s.rev * 1000) / 10 + " %/rok")}, EBIT/akcję 5 lat ${f(s.ebit, Math.round(s.ebit * 1000) / 10 + " %/rok")}; ` +
-                `kurs 6 m ${f(s.r6, Math.round(s.r6 * 100) + " %")}, 12 m ${f(s.r1, Math.round(s.r1 * 100) + " %")}${s.sp ? `; sygnały sprzedaży z metody: ${s.sp}` : ""}${ryz}` +
-                (kor && kor.srednia[s.t] != null ? `; średnia korelacja z resztą listy ${r2(kor.srednia[s.t])}` : "");
-        }).join("\n");
-        const pary = kor && kor.pary.length ? kor.pary.filter((x) => x[2] >= 0.5).slice(0, 15) : [];
-        const korTxt = !kor || !kor.pary.length ? "brak danych o korelacji" : (pary.length
-            ? `pary najsilniej skorelowane (r ≥ 0,5): ${pary.map(([a, b, r]) => `${a}–${b} ${r2(r)}`).join(", ")}`
-            : "żadna para nie ma korelacji ≥ 0,5") + `; najniższa: ${(([a, b, r]) => `${a}–${b} ${r2(r)}`)(kor.pary[kor.pary.length - 1])}`;
-        return `Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
-
-Poniżej spółki, które przeszły moją metodę (5 lat sprawozdań, wycena, kurs) i moją analizę jakościową. Na podstawie TYLKO tych danych i korelacji kursów doradź krótko, w które z nich warto inwestować i w jakiej kolejności. Nie szukaj nowych informacji i nie opisuj spółek — liczby już mam.
-
-Jak oceniać:
-- lepsze: więcej spełnionych warunków metody, wyższa moja ocena miękka, tańsza wycena (wyższe „wzrost ÷ C/Z”), szybszy i równy wzrost przychodów i EBIT, brak sygnałów sprzedaży i ryzyk trwałych;
-- korelacja: spółki mocno skorelowane (r ≥ 0,7) zachowują się podobnie — z takiej pary zwykle wystarczy lepsza; niska korelacja = lepsza dywersyfikacja; uwzględnij też ten sam sektor;
-- dla każdej spółki: "inwestuj", "obserwuj" (dobra, ale coś czeka — np. droga wycena albo ryzyko) albo "pomin" — i jedno krótkie zdanie dlaczego.
-To tylko rekomendacja — decyzję podejmuję sam. NIE proponuj liczby spółek, wielkości pozycji, cen wejścia ani wyjścia.
-
-MOJE DANE:
-${wiersze}
-
-KORELACJA tygodniowych zmian kursu (${kor ? Math.round(kor.tygodni / 52) + " lata" : "–"}): ${korTxt}.
-
-CO MASZ MI ODDAĆ: ${ZASADY_JSON} Dokładnie ten format (wszystkie spółki z listy, ta sama pisownia tickerów):
-{
-  "typ": "rekomendacja_potwierdzonych",
-  "model": "nazwa i wersja modelu AI",
-  "data": "${dzis}",
-  "rekomendacja": [
-    {"ticker": "…", "miejsce": 1, "decyzja": "inwestuj | obserwuj | pomin", "dlaczego": "jedno krótkie zdanie"}
-  ],
-  "dywersyfikacja": "1–2 zdania: które spółki dublują się (korelacja, sektor) i co z tego wynika"
-}
-
-${koniecJSON()}`;
-    }
-
     /** Wspólny prompt prognoz dla kandydatów krótkiej listy (użytkownik, grudzień 2026: Finviz blokuje, analitykom nie ufać bez korekty).
         Pyta TYLKO o prognozę z rekomendacji skorygowaną o zarząd (s. 244–246) — bez cen docelowych i zaleceń. `spolki` = [{t, n, s, ind, mc, zysk, zysk_zr, wz, wz_zr}]
         (kwoty w jednostkach waluty), `rynek` = "USA" | "GPW". Odpowiedź → rozdzielPrognozy → ai_prog spółek. */
@@ -1428,19 +1378,6 @@ ${koniecJSON("dane_finansowe")}`;
         w.ai_prog = (w.ai_prog || []).filter((e) => e.model !== mk).concat([{ model: mk, data, kw: kw || "", ai: tekst }]);
         return w;
     }
-    /** Odczyt odpowiedzi → {model, data, kolejnosc [{ticker, miejsce, decyzja, dlaczego}], dywersyfikacja} albo null.
-        Czyta też stare odpowiedzi (pole "sugestia_kolejnosci"). */
-    function porownanie(tekst) {
-        const z = znajdzJSON(tekst, false, "rekomendacja") || znajdzJSON(tekst, false, "sugestia_kolejnosci");
-        const d = z && z.dane, l = d && (Array.isArray(d.rekomendacja) ? d.rekomendacja : d.sugestia_kolejnosci);
-        if (!Array.isArray(l)) return null;
-        const T = (x) => String(x || "").trim().toUpperCase(), txt = (x) => x == null ? "" : String(x);
-        const kolejnosc = l.filter((x) => x && x.ticker).map((x, i) => {
-            const dec = bezOgonkow(x.decyzja).replace(/\s.*$/, "");
-            return { ticker: T(x.ticker), miejsce: Number(x.miejsce) || i + 1, decyzja: REKOMENDACJA[dec] ? dec : "", dlaczego: txt(x.dlaczego) };
-        }).sort((a, b) => a.miejsce - b.miejsce);
-        return { model: txt(d.model).trim(), data: txt(d.data), kolejnosc, dywersyfikacja: txt(d.dywersyfikacja || d.uwagi) };
-    }
     /** Dowolna wartość z JSON-a AI → HTML (obiekt = lista „klucz: wartość”, tablica = punkty, linki klikalne, puste pomijane). */
     function wartoscHTML(v, esc) {
         if (v == null || v === "") return "";
@@ -1456,50 +1393,7 @@ ${koniecJSON("dane_finansowe")}`;
         if (jestLink(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`;
         return esc(s);
     }
-    /** Widok: prosta tabela — miejsce, spółka (obok nasza pozycja), rekomendacja, dlaczego; pod spodem zdanie o dywersyfikacji. */
-    function porownanieHTML(p, esc, nasze) {
-        if (!p) return "";
-        nasze = nasze || {};
-        const wiersze = p.kolejnosc.map((x) => `<tr>
-            <td class="n" data-l="#"><b>${esc(x.miejsce)}</b></td>
-            <td class="c-firma" data-l="Spółka"><b>${esc(x.ticker)}</b>${nasze[x.ticker] ? ` <small class="mut">u nas ${esc(nasze[x.ticker])}</small>` : ' <small class="mut">nie ma na liście</small>'}</td>
-            <td data-l="Rekomendacja">${x.decyzja ? `<span class="pill ${REKOMENDACJA[x.decyzja][0]}">${REKOMENDACJA[x.decyzja][1]}</span>` : "–"}</td>
-            <td class="c-szer" data-l="Dlaczego">${esc(x.dlaczego || "")}</td></tr>`).join("");
-        return `<p class="mut male">Rekomendacja ${esc(p.model || "AI")}${p.data ? " · " + esc(p.data) : ""} — tylko podpowiedź z naszych liczb i korelacji, nie przymus. Nie zmienia werdyktu, punktów ani kolejności listy.</p>
-          <div class="tabela-wrap"><table class="mob-karty"><thead><tr><th class="n">#</th><th>Spółka</th><th>Rekomendacja</th><th>Dlaczego</th></tr></thead><tbody>${wiersze}</tbody></table></div>
-          ${p.dywersyfikacja ? `<p class="male"><b>Dywersyfikacja:</b> ${esc(p.dywersyfikacja)}</p>` : ""}`;
-    }
-
-    /** Rekomendacja bez AI z naszych liczb (audyt, grudzień 2026; użytkownik: „daj mi alternatywę w postaci AI … fajnie to porównać”).
-        `spolki` w kolejności listy potwierdzonych (punkty metody + Twoja ocena miękka): {t, etK (klucz wyceny), sp (sygnały sprzedaży), ryz {trwale, przejsciowe}}.
-        Reguły (nasze, tylko podpowiedź): sygnał sprzedaży, ryzyko trwałe albo wycena „drogo” → pomiń na razie; wycena co najmniej „odpowiednio”
-        i bez ryzyka przejściowego → inwestuj, chyba że kurs chodzi jak wyżej postawiona spółka „inwestuj” (korelacja ≥ 0,7) → obserwuj; reszta → obserwuj. */
-    const WYCENA_DOBRA = ["bardzo_tanio", "atrakcyjnie", "odpowiednio", "raczej_drogo"];   // user, Dec 2026: progi za ostre, „nie mam w co zainwestować” → „raczej drogo” też przechodzi (książka: za jakość trzeba płacić)
-    const KOR_PROG = 0.7;
-    function rekomendacjaProsta(spolki, kor) {
-        const r = {};
-        ((kor && kor.pary) || []).forEach(([a, b, v]) => { r[a + "|" + b] = v; r[b + "|" + a] = v; });
-        const wybrane = [], NAZWY = { bardzo_tanio: "bardzo tanio", atrakcyjnie: "atrakcyjna wycena", odpowiednio: "wycena odpowiednia", raczej_drogo: "raczej drogo", drogo: "drogo" };
-        const kolejnosc = (spolki || []).map((x, i) => {
-            const ryz = x.ryz || { trwale: [], przejsciowe: [] }, wyc = NAZWY[x.etK] || "brak wyceny";
-            let decyzja, dlaczego;
-            if (x.sp) [decyzja, dlaczego] = ["pomin", `sygnał sprzedaży (krok 8: ${x.sp})`];
-            else if (ryz.trwale.length) [decyzja, dlaczego] = ["pomin", `ryzyko trwałe: ${ryz.trwale.join(", ")} — poczekaj na wyjaśnienie`];
-            else if (x.etK === "drogo") [decyzja, dlaczego] = ["pomin", "drogo — wzrost zysku najwyżej połowa C/Z"];
-            else if (!WYCENA_DOBRA.includes(x.etK)) [decyzja, dlaczego] = ["obserwuj", `${wyc} — poczekaj na lepszą cenę`];
-            else {
-                const podobna = wybrane.map((t) => [t, r[x.t + "|" + t]]).filter(([, v]) => v != null && v >= KOR_PROG).sort((a, b) => b[1] - a[1])[0];
-                if (podobna) [decyzja, dlaczego] = ["obserwuj", `${wyc}, ale kurs chodzi jak ${podobna[0]} (korelacja ${podobna[1].toFixed(2).replace(".", ",")}) — mniejsza dywersyfikacja`];
-                else { [decyzja, dlaczego] = ["inwestuj", `${wyc}, bez sygnałów sprzedaży i ryzyk trwałych${ryz.przejsciowe.length ? ` (ryzyko przejściowe do śledzenia: ${ryz.przejsciowe.join(", ")})` : ""}${i < 3 ? ", wysoko w rankingu" : ""}`]; wybrane.push(x.t); }
-            }
-            return { ticker: x.t, miejsce: i + 1, decyzja, dlaczego };
-        });
-        const sr = kor && kor.srednia ? wybrane.map((t) => kor.srednia[t]).filter((v) => v != null) : [];
-        const dyw = wybrane.length ? `Do inwestowania: ${wybrane.join(", ")}.${sr.length ? ` Średnia korelacja z pozostałymi potwierdzonymi ${(sr.reduce((a, b) => a + b, 0) / sr.length).toFixed(2).replace(".", ",")}.` : ""}` : "Żadna spółka nie spełnia teraz reguł „inwestuj”.";
-        return { model: "Reguły (bez AI)", data: null, kolejnosc, dywersyfikacja: dyw };
-    }
-
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, rekomendacjaProsta, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, REKOMENDACJA, korelacje, promptPotwierdzone, porownanie, porownanieHTML, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, korelacje, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

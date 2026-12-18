@@ -307,28 +307,13 @@ test("prompt dla listy momentum: dane, ranking, rozdzielenie na spółki, tylko 
     assert.equal(AI.rozdzielListe("brak json", ["A"]), null);
 });
 
-test("rekomendacja potwierdzonych: prosty prompt z korelacją, odczyt (też stary format) i widok", () => {
-    const sp = [{ t: "AAA", n: "Alfa", s: "Technology", wd: "spełnia", pk: 16, pkMax: 17, ms: 7, msMax: 10, et: "odpowiednio", cz: 20.4, st: 0.9, rev: 0.12, ebit: 0.15, r6: 0.1, r1: null,
-        ryz: { trwale: ["Odgórne zmiany regulacyjne"], przejsciowe: [] } }];
+test("korelacje: tygodniowe zwroty, pary malejąco, za krótka historia pomijana", () => {
     // korelacja: B = A × 2 (r = 1), C odwrotnie (r = −1), D za krótka historia
     const d = Array.from({ length: 60 }, (_, i) => `2025-${String(i).padStart(3, "0")}`), z = d.map((_, i) => (i % 3) - 1);
     const seria = (f) => { let c = 100; return { d, c: z.map((x) => (c *= 1 + f(x) * 0.01)) }; };
     const kor = AI.korelacje({ AAA: seria((x) => x), BBB: seria((x) => 2 * x), CCC: seria((x) => -x), DDD: { d: d.slice(0, 10), c: d.slice(0, 10).map((_, i) => 100 + i) } });
     assert.deepStrictEqual(kor.pary.map(([a, b, r]) => [a, b, Math.round(r * 100) / 100]), [["AAA", "BBB", 1], ["AAA", "CCC", -1], ["BBB", "CCC", -1]]);
     assert.ok(Math.abs(kor.srednia.AAA) < 1e-9 && kor.srednia.DDD === undefined);
-    const p = AI.promptPotwierdzone(sp, "USA", "2026-12-07", kor);
-    assert.ok(p.includes("AAA — Alfa") && p.includes("12 %/rok") && p.includes("12 m brak") && p.includes("(trwałe)") && p.includes("AAA–BBB 1"));
-    assert.ok(p.includes('"rekomendacja"') && p.includes("NIE proponuj liczby spółek") && p.includes("Nie szukaj nowych informacji") && !p.includes("dane_spoza_raportow"));
-    const odp = "Oto:\n```json\n" + JSON.stringify({ model: "M1", rekomendacja: [{ ticker: "bbb", miejsce: 2, decyzja: "pomiń", dlaczego: "dubluje AAA" }, { ticker: "aaa", miejsce: 1, decyzja: "inwestuj", dlaczego: "<b>" }],
-        dywersyfikacja: "AAA i BBB to to samo" }) + "\n```";
-    const w = AI.porownanie(odp);
-    assert.deepStrictEqual(w.kolejnosc.map((x) => [x.ticker, x.decyzja]), [["AAA", "inwestuj"], ["BBB", "pomin"]]);
-    const stary = AI.porownanie(JSON.stringify({ model: "S", sugestia_kolejnosci: [{ ticker: "x", miejsce: 1, dlaczego: "d" }], spolki: [] }));
-    assert.deepStrictEqual(stary.kolejnosc.map((x) => [x.ticker, x.decyzja]), [["X", ""]]);
-    assert.strictEqual(AI.porownanie('{"oceny": {}}'), null);
-    const esc = (x) => String(x).replace(/</g, "&lt;");
-    const h = AI.porownanieHTML(w, esc, { AAA: "#1" });
-    assert.ok(h.includes("&lt;b>") && h.includes("inwestuj") && h.includes("pomiń na razie") && h.includes("nie ma na liście") && h.includes("Dywersyfikacja"));
 });
 
 test("prompt z książki: prognoza z rekomendacji bez cen docelowych, flagi „dlaczego”, zapowiedzi zarządu → wycena i sprzedaż", () => {
@@ -337,7 +322,6 @@ test("prompt z książki: prognoza z rekomendacji bez cen docelowych, flagi „d
     assert.ok(p.includes('"prognoza_zysku"') && p.includes("przychody_nastepny_rok_mln") && p.includes("Bez cen docelowych"));
     assert.ok(p.includes("- Wolne przepływy pieniężne (FCF = CFO − CapEx) — niespełnione") && p.includes(AI.FLAGA_PRZEJECIA));
     assert.ok(p.includes('"dowozi_zapowiedzi"') && p.includes('"dane_alternatywne"') && !p.includes("cel_rynku"));
-    assert.ok(!AI.promptPotwierdzone([{ t: "A", n: "A" }], "GPW", "2026-12-07").includes("cel_sredni"));
     const j = (zysk, wzrost, dz) => JSON.stringify({ model: "M", oceny: {}, prognoza_zysku: { rok: "2027", przychody_nastepny_rok_mln: 900, zysk_netto_nastepny_rok_mln: zysk, wzrost_zysku_proc_rocznie: wzrost, zrodlo: "BM X, 2026-11", szanse: ["s"], zagrozenia: ["z"] },
         dowozi_zapowiedzi: { ocena: dz, kwartaly_ponizej: dz === "nie" ? 3 : 0, uzasadnienie: "u" },
         wyjasnienia_flag: [{ flaga: "FCF", wyjasnienie: "budowa fabryki", ocena: "do sprawdzenia", zrodla: ["https://a.pl"] }], dane_alternatywne: [{ co: "przetargi", obserwacja: "wygrane 3", data: "2026-10" }] });
@@ -416,25 +400,6 @@ test("fakty spoza raportów: w prompcie z książki, szablon i puste pola wypada
     assert.deepStrictEqual(jeden.fakty, [{ model: "A", f: { zarzad: { prezes: "Jan" } } }]);
     const dwa = AI.dane({ ai: z("A", "Jan"), ai_kw: "2026-09-30", ai_inne: [{ model: "B", kw: "2026-09-30", ai: z("B", "Anna") }] });
     assert.deepStrictEqual(dwa.fakty.map((x) => [x.model, x.f.zarzad.prezes]), [["A", "Jan"], ["B", "Anna"]]);
-});
-
-test("rekomendacjaProsta: reguły bez AI — sygnał / ryzyko trwałe / drogo → pomiń, dobra wycena → inwestuj, skorelowana → obserwuj", () => {
-    const brak = { trwale: [], przejsciowe: [] };
-    const sp = [
-        { t: "A", etK: "atrakcyjnie", sp: 0, ryz: brak },
-        { t: "B", etK: "odpowiednio", sp: 0, ryz: brak },              // kurs jak A → obserwuj
-        { t: "C", etK: "bardzo_tanio", sp: 1, ryz: brak },             // sygnał sprzedaży
-        { t: "D", etK: "atrakcyjnie", sp: 0, ryz: { trwale: ["regulacje"], przejsciowe: [] } },
-        { t: "E", etK: "raczej_drogo", sp: 0, ryz: brak },
-        { t: "F", etK: "drogo", sp: 0, ryz: brak },
-        { t: "G", etK: "atrakcyjnie", sp: 0, ryz: brak },              // słabo skorelowana z A → inwestuj
-    ];
-    const kor = { pary: [["A", "B", 0.82], ["A", "G", 0.3]], srednia: { A: 0.5, G: 0.3 } };
-    const w = AI.rekomendacjaProsta(sp, kor), d = Object.fromEntries(w.kolejnosc.map((x) => [x.ticker, x.decyzja]));
-    assert.deepEqual(d, { A: "inwestuj", B: "obserwuj", C: "pomin", D: "pomin", E: "inwestuj", F: "pomin", G: "inwestuj" });
-    assert.match(w.kolejnosc[1].dlaczego, /jak A \(korelacja 0,82\)/);
-    assert.match(w.dywersyfikacja, /A, E, G/);
-    assert.equal(AI.rekomendacjaProsta(sp.slice(0, 2), null).kolejnosc[1].decyzja, "inwestuj");   // bez korelacji nie wiemy, że są podobne
 });
 
 test("stan: „do odświeżenia” tylko gdy pilnujemy (krótka lista, portfel); inaczej starsza analiza zostaje aktualna", () => {
