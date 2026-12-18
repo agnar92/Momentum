@@ -368,12 +368,16 @@ def test_spolka_finansowa_bufor_i_stabilny_zysk_zamiast_nd():
 
 def test_werdykt_usa_jakosc_bez_kursu_i_wyplat():
     ok = ["ok", "ok", "ok", "nie"]          # wypłaty „nie” nie blokują w USA
-    assert M.werdykt_usa(ok, 85, []) == "spelnia"
-    assert M.werdykt_usa(ok, 65, []) == "obserwuj"
-    assert M.werdykt_usa(ok, 90, ["emisja"]) == "spelnia"           # czerwona flaga nie odcina — wyjaśnia ją AI
-    assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, []) == "obserwuj"   # za wolny wzrost przychodów
-    assert M.werdykt_usa(["ok", "ok", "nie", "ok"], 90, []) == "odrzuc"     # kapitalizacja
-    assert M.werdykt_usa(ok, None, []) == "odrzuc"
+    war = dict(roic="ok", stale="ok", wzrost="brak")   # brak danych nie blokuje
+    assert M.werdykt_usa(ok, 85, war) == "spelnia"
+    assert M.werdykt_usa(ok, 65, war) == "obserwuj"
+    assert M.werdykt_usa(["nie", "ok", "ok", "ok"], 90, war) == "spelnia"   # bez progu tempa — wolniejszy wzrost to „stabilna”
+    assert M.typ_usa(["nie"]) == "stabilna" and M.typ_usa(["ok"]) == "wzrostowa"
+    for k in M.JAKOSC_WARUNKI:   # ROIC < 8 %, zwrot nietrwały, zysk lub przychody spadają — nie jest jakościowa
+        assert M.werdykt_usa(ok, 95, dict(war, **{k: "nie"})) == "obserwuj"
+    assert M.werdykt_usa(ok, 90, ["ok", "brak", "ok"]) == "spelnia"       # lista jw z wiersza skanera
+    assert M.werdykt_usa(["ok", "ok", "nie", "ok"], 90, war) == "odrzuc"     # kapitalizacja
+    assert M.werdykt_usa(ok, None, war) == "odrzuc"
     assert M.jakosc({"m": {}, "hist": {}}, {"lata": [], "kontrole": []}, None, None, "GPW") is None
 
 
@@ -432,3 +436,35 @@ def test_flaga_beneish_tylko_bez_pokrycia_w_gotowce():
         else:
             assert "beneish" not in jk["flagi"], plik
     assert wysokie > 0
+
+
+def test_warunki_jakosci_roic_stale_wzrost():
+    w = [dict(k="roic", v=0.07), dict(k="lata_roic", v=0.9), dict(k="wzrost5", v=0.03), dict(k="ebit_ps", v=-0.01),
+         dict(k="roe", v=0.12), dict(k="lata_roe", v=0.7), dict(k="eps_ps", v=0.05)]
+    assert M.warunki_jakosci("zw", w) == dict(roic="nie", stale="ok", wzrost="nie")
+    assert M.warunki_jakosci("fin", w) == dict(roic="ok", stale="nie", wzrost="ok")
+    assert M.warunki_jakosci("zw", []) == dict(roic="brak", stale="brak", wzrost="brak")
+
+
+def test_oczekiwany_zwrot_i_krotka_usa():
+    # FCF na akcję 1 → 1,1 → 1,21; kurs 20 → P/FCF ≈ 18, a historia notowań przy P/FCF ≈ 25 (mnożnik ma pole do wzrostu)
+    y = [[f"{2016 + i}-12-31", 100.0 * 1.1 ** i, None, 1.1 ** i] + [None] * 4 + [1.0] for i in range(9)]
+    d = [f"20{22 + i // 52}-{min((i % 52) // 4 + 1, 12):02d}-15" for i in range(5 * 52)]
+    k = {"m": {"mcap": 20.0, "price": 20.0}, "hist": {"y": y}, "ceny": {"d": d, "c": [25.0 * 1.1 ** (i / 52) for i in range(len(d))]}}
+    z = M.oczekiwany_zwrot(k, 0.1)
+    assert abs(z["g5"] - 0.1) < 1e-9 and abs(z["g"] - 0.07) < 1e-9          # 10 % wygasa do PKB: (10 % + 4 %) ÷ 2
+    assert 0 < z["zm"] <= M.ZWROT_MNOZNIK_MAX and abs(z["er"] - (z["fy"] + z["g"] + z["zm"])) < 1e-12
+    assert M.oczekiwany_zwrot(dict(k, m={"mcap": 20.0, "price": 20.0}), None) is None
+    w = dict(jk=[80] * 6, wd="spelnia", sz=["ok", "ok"])
+    assert M.krotka(dict(w, oz=0.12))["zwrot"] and not M.krotka(dict(w, oz=0.08))["zwrot"] and M.krotka(dict(w, oz=None))["zwrot"]
+
+
+def test_beta_tygodniowa_do_sp500():
+    import math
+    d = [f"w{i:03d}" for i in range(150)]
+    m = [100 * math.exp(0.01 * math.sin(i)) for i in range(150)]
+    s = [50 * (m[i] / m[0]) ** 2 for i in range(150)]   # zwroty ≈ 2 × zwroty indeksu
+    b = M.beta({"d": d, "c": s}, {"d": d, "c": m})
+    assert 1.9 < b < 2.1
+    assert M.beta({"d": d[:50], "c": s[:50]}, {"d": d, "c": m}) is None   # za krótka historia (< 2 lat)
+    assert M.beta({"d": d, "c": s}, None) is None

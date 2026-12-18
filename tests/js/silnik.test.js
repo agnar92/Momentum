@@ -50,7 +50,11 @@ for (const [rynek, kat] of [["USA", "spolki"], ["GPW", "gpw/spolki"]]) {
 test("USA: próg Jakości z pola w skanerze (domyślnie 80)", () => {
     const S = require("../../docs/js/silnik.js"), ok = ["ok", "ok", "ok", "ok"];
     assert.equal(S.JAKOSC_SPELNIA, 80);
-    assert.equal(S.werdyktUsa(ok, 75), "obserwuj");
-    assert.equal(S.werdyktUsa(ok, 75, 70), "spelnia");
-    assert.equal(S.werdyktUsa(ok, 85, 90), "obserwuj");
+    const war = ["ok", "ok", "brak"];
+    assert.equal(S.werdyktUsa(ok, 75, war), "obserwuj");
+    assert.equal(S.werdyktUsa(ok, 75, war, 70), "spelnia");
+    assert.equal(S.werdyktUsa(ok, 85, war, 90), "obserwuj");
+    assert.equal(S.werdyktUsa(ok, 90, ["ok", "nie", "ok"]), "obserwuj");            // zwrot ponad koszt kapitału nietrwały
+    assert.equal(S.werdyktUsa(["nie", "ok", "ok", "ok"], 90, { roic: "ok" }), "spelnia");   // wolniejszy wzrost = stabilna
+    assert.equal(S.typUsa(["nie"]), "stabilna");
 });

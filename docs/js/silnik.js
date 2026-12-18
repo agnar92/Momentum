@@ -19,19 +19,22 @@
     // jakość spółki USA (= metoda.JAKOSC_WSK): [klucz, filar, kierunek: 1 więcej lepiej, -1 mniej lepiej, "s" status, 0 informacja]
     const JAKOSC_FILARY = ["rentownosc", "trwalosc", "wzrost", "zyski", "bezpieczenstwo", "alokacja"];
     const JAKOSC_WSK = {
+        // punktowane tylko wskaźniki z wieloletnich badań; 0 = informacja (= metoda.JAKOSC_WSK)
         zw: [["gpa", "rentownosc", 1], ["cfoa", "rentownosc", 1], ["roic", "rentownosc", 1], ["marza_op", "rentownosc", 1], ["marza_fcf", "rentownosc", 1],
-            ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["roic_przyr", "trwalosc", 1],
-            ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["ebit_ps", "wzrost", 1], ["fcf_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
-            ["przejecia", "wzrost", -1], ["reinwestycja", "wzrost", 1], ["rd", "wzrost", 1], ["odroczone", "wzrost", 1],
-            ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["sbc", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1],
+            ["marza_brutto", "rentownosc", 1], ["lata_roic", "trwalosc", 1], ["stab_gm", "trwalosc", -1], ["stab_mop", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
+            ["ebit_ps", "wzrost", 1], ["fcf_ps", "wzrost", 1], ["roic_przyr", "wzrost", 1], ["wzrost5", "wzrost", 1],
+            ["wzrost10", "wzrost", 0], ["reinwestycja", "wzrost", 0], ["rd", "wzrost", 0], ["odroczone", "wzrost", 0],
+            ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1], ["sbc", "zyski", 0],
             ["dlug_ebitda", "bezpieczenstwo", -1], ["pokrycie", "bezpieczenstwo", 1], ["dlug_aktywa", "bezpieczenstwo", -1], ["ohlson", "bezpieczenstwo", -1],
-            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", -1],
-            ["akcje", "alokacja", -1], ["wyplaty", "alokacja", "s"], ["capex_da", "alokacja", 0]],
-        fin: [["roe", "rentownosc", 1], ["roa", "rentownosc", 1], ["lata_roe", "trwalosc", 1], ["stab_roe", "trwalosc", -1],
-            ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 1], ["eps_ps", "wzrost", 1], ["regularnosc", "wzrost", 1],
-            ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
+            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["beta", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", 0],
+            ["akcje", "alokacja", -1], ["przejecia", "alokacja", -1], ["wyplaty", "alokacja", "s"], ["capex_da", "alokacja", 0]],
+        fin: [["roe", "rentownosc", 1], ["roa", "rentownosc", 1], ["lata_roe", "trwalosc", 1], ["stab_roe", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
+            ["eps_ps", "wzrost", 1], ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 0],
+            ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["beta", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
     };
     const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
+    // warunki „jakościowej” poza wynikiem (= metoda.py): zwrot ponad koszt kapitału, trwale (≥ 80 % lat), zysk i przychody na akcję rosną
+    const JAKOSC_STALE = 0.8, JAKOSC_WARUNKI = ["roic", "stale", "wzrost"];
     const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_BENEISH_CFO = 0.8, FLAGA_BENEISH_AKR = 0.05, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy"];
 
@@ -315,13 +318,14 @@
         if (lo === b.length) return 100;
         return 5 * (lo - 1) + 5 * (v - b[lo - 1]) / (b[lo] - b[lo - 1]);
     }
-    function jakosc(karta, spr, revC, ebitC, rynek, progi) {
+    function jakosc(karta, spr, revC, ebitC, rynek, progi, beta_ = null) {
         if (rynek !== "USA") return null;
         const m = karta.m || {}, grupa = finansowa(karta) ? "fin" : "zw", L = lataJakosci(karta);
         const c = Object.fromEntries(((spr || {}).kontrole || []).map((x) => [x.k, x]));
         const v = {}, n = L.length, x = n ? L[n - 1] : null, a = n >= 6 ? L[n - 6] : null, L5 = L.slice(-5), L10 = L.slice(-10);
         const sr = (w, k) => w.length >= k ? srednia(w) : null, od = (w) => w.length >= 5 ? odch(w) : null;
         v.wzrost5 = nz(revC);
+        v.beta = jest(beta_) ? beta_ : null;
         if (n >= 8) { const i0 = n >= 11 ? n - 11 : 0; v.wzrost10 = cagrNaAkcje(L[i0], x, "rev", n - 1 - i0); } else v.wzrost10 = null;
         const rv = L.slice(-11).map((r) => r.rev), pary = rv.slice(1).map((b, i) => [rv[i], b]);
         v.regularnosc = pary.length >= 5 ? pary.filter(([p, q]) => q > p).length / pary.length : null;
@@ -350,6 +354,9 @@
             v.marza_op = w.length >= 3 ? suma(w.map((r) => r.ebit)) / suma(w.map((r) => r.rev)) : null;
             w = L5.filter((r) => jest(r.fcf) && r.rev > 0);
             v.marza_fcf = w.length >= 3 ? suma(w.map((r) => r.fcf)) / suma(w.map((r) => r.rev)) : null;
+            // marża brutto (5 lat, ważona przychodami) — siła cenowa (= metoda.py)
+            w = L5.filter((r) => jest(r.gm) && r.rev > 0);
+            v.marza_brutto = w.length >= 3 ? suma(w.map((r) => r.gm * r.rev)) / suma(w.map((r) => r.rev)) : null;
             const r10 = L10.filter((r) => jest(r.roic)).map((r) => r.roic);
             v.lata_roic = r10.length >= 5 ? r10.filter((z) => z > JAKOSC_KOSZT_KAPITALU).length / r10.length : null;
             v.stab_gm = od(L10.filter((r) => jest(r.gm)).map((r) => r.gm));
@@ -436,14 +443,60 @@
         });
         const fs = Object.values(filary).filter(jest), komp = fs.length >= JAKOSC_MIN_FILAROW[g] ? srednia(fs) : null;
         const wynik = jest(komp) && pr._kompozyt ? percentyl(komp, pr._kompozyt) : null;
-        return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi };
+        return { grupa: g, wsk, filary, kompozyt: komp, wynik, flagi: jk.flagi, war: warunkiJakosci(g, wsk) };
     }
-    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ progu (80) + wzrost przychodów na akcję ≥ progu + kapitalizacja; bez kursu i wypłat. */
-    // czerwone flagi nie odcinają (= metoda.werdykt_usa): informacja + pytanie do AI; potwierdzona przez AI wyklucza z krótkiej listy
-    // `prog` = próg Jakości z pola w skanerze (domyślnie JAKOSC_SPELNIA)
-    function werdyktUsa(sk, jp, prog = JAKOSC_SPELNIA) {
+    /** = metoda.warunki_jakosci: roic (ROIC 3 l ≥ 8 %, finanse ROE ≥ 10 %), stale (tak w ≥ 80 % lat), wzrost (przychody i zysk na akcję 5 l > 0); brak danych nie blokuje. */
+    function warunkiJakosci(g, wsk) {
+        const v = Object.fromEntries(wsk.map((w) => [w.k, w.v])), fin = g === "fin";
+        const zw = v[fin ? "roe" : "roic"], lata = v[fin ? "lata_roe" : "lata_roic"], tempo = [v.wzrost5, v[fin ? "eps_ps" : "ebit_ps"]].filter(jest);
+        return { roic: !jest(zw) ? "brak" : zw >= (fin ? JAKOSC_ROE_FIN : JAKOSC_KOSZT_KAPITALU) ? "ok" : "nie",
+            stale: !jest(lata) ? "brak" : lata >= JAKOSC_STALE ? "ok" : "nie",
+            wzrost: !tempo.length ? "brak" : Math.min(...tempo) > 0 ? "ok" : "nie" };
+    }
+    // wycena USA: oczekiwany zwrot (= metoda.oczekiwany_zwrot) — Bogle, Grinold i Kroner: stopa FCF + wzrost + zmiana mnożnika
+    const ZWROT_MIN = 0.10, ZWROT_WZROST_MAX = 0.30, ZWROT_WZROST_DLUGI = 0.04, ZWROT_MNOZNIK_MAX = 0.05, ZWROT_HORYZONT = 10, ZWROT_OPOZNIENIE = 60, ZWROT_MIN_TYG = 52, ZWROT_SPRZEDAZ = 0.04;
+    // beta tygodniowa do S&P 500 (= metoda.beta) — Frazzini i Pedersen 2014, QMJ, „Buffett's Alpha”
+    const BETA_MIN_TYG = 104;
+    function beta(ceny, indeks) {
+        if (!ceny || !indeks) return null;
+        const ix = new Map((indeks.d || []).map((d, i) => [d, (indeks.c || [])[i]]));
+        const para = (ceny.d || []).map((d, i) => [(ceny.c || [])[i], ix.get(d)]).filter(([c, m]) => c && c > 0 && m && m > 0);
+        const rs = para.slice(1).map((b, i) => b[0] / para[i][0] - 1), rm = para.slice(1).map((b, i) => b[1] / para[i][1] - 1);
+        if (rs.length < BETA_MIN_TYG) return null;
+        const ms = srednia(rs), mm = srednia(rm), v = suma(rm.map((y) => (y - mm) ** 2));
+        return v > 0 ? suma(rs.map((x, i) => (x - ms) * (rm[i] - mm))) / v : null;
+    }
+    function oczekiwanyZwrot(karta, revC) {
+        const m = karta.m || {}, mc = m.mcap, cena = m.price;
+        const L = lataJakosci(karta).filter((r) => jest(r.fcf) && r.akcje && r.akcje > 0);
+        if (!mc || mc <= 0 || !cena || cena <= 0 || L.length < 2 || !jest(revC)) return null;
+        let sk = mc / cena / L[L.length - 1].akcje;
+        if (sk > 0.8 && sk < 1.25) sk = 1;
+        const fps = L.map((r) => [r.rok, r.fcf / (r.akcje * sk)]);
+        const sr3 = (i) => srednia(fps.slice(Math.max(0, i - 2), i + 1).map((x) => x[1]));
+        const teraz = sr3(fps.length - 1);
+        if (teraz <= 0) return null;
+        const pf = cena / teraz, ce = karta.ceny || {}, d = ce.d || [], c = ce.c || [], hist = [];
+        d.forEach((dz, n) => {
+            let i = null;
+            fps.forEach(([rok], j) => { if (dni(dz, rok) >= ZWROT_OPOZNIENIE) i = j; });
+            if (i !== null && c[n] && c[n] > 0 && sr3(i) > 0) hist.push(c[n] / sr3(i));
+        });
+        const med = hist.length >= ZWROT_MIN_TYG ? mediana(hist) : null;
+        const rv = lataJakosci(karta).map((r) => r.rev).slice(-(LATA + 1));
+        if (rv.length < 4 || rv[0] <= 0 || rv[rv.length - 1] <= 0) return null;
+        const g5 = obetnij(Math.pow(rv[rv.length - 1] / rv[0], 1 / (rv.length - 1)) - 1, 0, ZWROT_WZROST_MAX), g = (g5 + ZWROT_WZROST_DLUGI) / 2;
+        const zm = med ? obetnij(Math.pow(med / pf, 1 / ZWROT_HORYZONT) - 1, -ZWROT_MNOZNIK_MAX, ZWROT_MNOZNIK_MAX) : 0;
+        return { fy: 1 / pf, pf, g5, g, med, tyg: hist.length, zm, er: 1 / pf + g + zm };
+    }
+    /** = metoda.typ_usa: etykieta „wzrostowa” (przychody na akcję ≥ progu) albo „stabilna”. */
+    function typUsa(sk) { return sk[0] === "ok" ? "wzrostowa" : "stabilna"; }
+    /** Werdykt USA (= metoda.werdykt_usa): Jakość ≥ progu (80) + warunki jk.war (roic, stale, wzrost) + kapitalizacja; bez kursu i wypłat.
+     *  Czerwone flagi nie odcinają: potwierdzona przez AI wyklucza z krótkiej listy. `war` = jk.war (obiekt) albo lista statusów z wiersza (jw). */
+    function werdyktUsa(sk, jp, war, prog = JAKOSC_SPELNIA) {
         if (!jest(jp) || sk[2] !== "ok") return "odrzuc";
-        if (jp >= prog && sk[0] === "ok") return "spelnia";
+        const ws = Array.isArray(war) ? war : Object.values(war || {});
+        if (jp >= prog && !ws.includes("nie")) return "spelnia";
         return jp >= JAKOSC_OBSERWUJ ? "obserwuj" : "odrzuc";
     }
 
@@ -776,12 +829,17 @@
         ];
         const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
-        const jk = jakosc(karta, spr, revC, ebitC, rynek);
-        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik)
+        const jk = jakosc(karta, spr, revC, ebitC, rynek, undefined, rynek === "USA" ? beta(karta.ceny, (indeksy || {})["S&P 500"]) : null);
+        const zwrot = jk ? oczekiwanyZwrot(karta, revC) : null;
+        if (jk) {   // USA: przewartościowanie z oczekiwanego zwrotu (= metoda.py)
+            const er = zwrot ? zwrot.er : null;
+            sprzedaz[1] = chk("przewartosciowanie", "Oczekiwany zwrot niższy niż obligacje skarbowe USA (4 % rocznie)", !jest(er) ? "brak" : er < ZWROT_SPRZEDAZ ? "nie" : "ok", er);
+        }
+        const werdykt = jk ? werdyktUsa(skaner.map((c) => c.s), jk.wynik, jk.war)
             : skOk === 4 && reg[0] === "ok" && reg[1] === "ok" && trend !== "nie" ? "spelnia"
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         return { rynek, progi: p, werdykt, skaner, skaner_ok: skOk, historia: historiaChk, wycena: w, sprzedaz, sygnaly: sprzedaz.filter((c) => c.s === "nie").length,
-            sprawozdania: spr, jakosc: jk, smith: smith(spr.lata, rynek), szeroki: szeroki(karta, spr, rynek), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
+            sprawozdania: spr, jakosc: jk, zwrot, smith: smith(spr.lata, rynek), szeroki: szeroki(karta, spr, rynek), lata, kwartaly: kw, kurs: k, rynek_r1: jest(rynekR1) ? rynekR1 : null,
             ruch: ruch(karta, k, kw) };
     }
 
@@ -840,7 +898,7 @@
             ...(o.jakosc ? { jk: JAKOSC_FILARY.map((f) => o.jakosc.filary[f]), jp: o.jakosc.wynik, jf: o.jakosc.flagi } : {}) };
     }
 
-    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, jakosc, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
+    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_WARUNKI, JAKOSC_STALE, ZWROT_MIN, ZWROT_SPRZEDAZ, oczekiwanyZwrot, beta, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;
