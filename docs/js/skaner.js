@@ -270,7 +270,7 @@
         const grupy = { kup: [], drogie: [], reszta: [] };
         potw.forEach((r) => grupy[sekcja(r, analizy[rynek + ":" + r.t])].push(r));
         Object.entries(grupy).forEach(([g, l]) => { $("sek-" + g).hidden = !l.length; $("lista-" + g).innerHTML = l.map((r) => wiersz(r, true)).join(""); });
-        porownanie(potw, analizy);
+        korelacjaKup(grupy.kup);
         prognozyListy();
         zbiorczyListy();
         v = v.filter((r) => !r.potw && (szukam || !r.arch));
@@ -502,66 +502,27 @@
         $("zb-wynik").innerHTML = `Zapisano: analiza miękka ${ile}, uzupełnione liczby ${ileD} (${esc(model)}).${w.brak.length ? ` Bez odpowiedzi: ${esc(w.brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""} Decyzje w kroku 5 zatwierdzasz na karcie.`;
     });
 
-    // rekomendacja dla potwierdzonych (użytkownik, grudzień 2026: „proste na podstawie korelacji i danych jakie mamy … tylko rekomendacja, a nie
-    // przymus”) — nasze liczby + korelacja tygodniowych zmian kursu (2 lata, z cen w kartach) → jeden prompt; odpowiedź na rynek w
-    // fundamenta_porownanie_v1 {USA: {tekst, tickery, zapisano}}. Nie zmienia werdyktu, punktów ani kolejności listy.
-    const KEY_POROW = "fundamenta_porownanie_v1";
+    // kandydaci do budowania pozycji: pary, których kursy chodzą razem (korelacja tygodniowa 2 lata ≥ 0,7) — kupując obie, stawiasz jeden zakład
     const cenyKart = {};          // "USA:T" → Promise<{d, c} | null>
-    let potwTeraz = [];
-    function cenyPotw(potw) {
-        return Promise.all(potw.map((r) => {
+    let kupTeraz = [];
+    function cenyKup(l) {
+        return Promise.all(l.map((r) => {
             const k = rynek + ":" + r.t;
             if (!cenyKart[k]) cenyKart[k] = fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(r.t) + ".json")
                 .then((x) => x.ok ? x.json() : null).then((j) => j && j.ceny ? j.ceny : null).catch(() => null);
             return cenyKart[k].then((c) => [r.t, c]);
-        })).then((l) => Object.fromEntries(l.filter(([, c]) => c)));
+        })).then((l2) => Object.fromEntries(l2.filter(([, c]) => c)));
     }
-    function porownanie(potw, analizy) {
-        potwTeraz = potw;
-        const spolki = potw.map((r) => ({ t: r.t, n: r.n, s: r.s, ind: r.ind, wd: M.werdyktTekst(r.wdU, rynek), pk: r.pk, pkMax: M.PUNKTY_MAX, ms: r.ms.suma, msMax: r.ms.max,
-            et: r.et && WYCENA[r.et] ? WYCENA[r.et].t : "", cz: r.cz, st: r.st, rev: r.rev, ebit: r.ebit, r6: r.r6, r1: r.r1, sp: r.sp, ryz: AI.ryzykaWpisu(analizy[rynek + ":" + r.t]) }));
-        const dzis = new Date().toISOString().slice(0, 10);
-        $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, dzis);
-        // rekomendacja z reguł (bez AI) — najpierw bez korelacji, po wczytaniu cen z korelacją
-        const doReguly = potw.map((r) => ({ t: r.t, etK: r.et, sp: r.sp, ryz: AI.ryzykaWpisu(analizy[rynek + ":" + r.t]) }));
-        const nasze = {};
-        potw.forEach((r, i) => { nasze[r.t.toUpperCase()] = `#${i + 1}`; });
-        const reguly = (kor) => { $("porow-reguly").innerHTML = potw.length ? AI.porownanieHTML(AI.rekomendacjaProsta(doReguly, kor), esc, nasze) : '<p class="mut">Brak potwierdzonych spółek.</p>'; };
-        reguly(null);
-        $("porow-kor").textContent = potw.length > 1 ? "Liczę korelację kursów…" : "";
-        if (potw.length > 1) cenyPotw(potw).then((ceny) => {
-            if (potwTeraz !== potw) return;          // lista zmieniła się w międzyczasie
-            const kor = AI.korelacje(ceny);
-            $("porow-prompt").textContent = AI.promptPotwierdzone(spolki, rynek, dzis, kor);
-            reguly(kor);
-            const mocne = kor.pary.filter((x) => x[2] >= 0.7);
-            $("porow-kor").innerHTML = kor.pary.length ? `Korelacja kursów (2 lata): ${mocne.length ? `mocno skorelowane pary — ${mocne.slice(0, 8).map(([a, b, r]) => `<b>${esc(a)}–${esc(b)}</b> ${num(r, 2)}`).join(", ")}` : "żadna para nie ma korelacji ≥ 0,7"}.` : "";
+    function korelacjaKup(l) {
+        kupTeraz = l;
+        $("kup-kor").textContent = "";
+        if (l.length < 2) return;
+        cenyKup(l).then((ceny) => {
+            if (kupTeraz !== l) return;          // lista zmieniła się w międzyczasie
+            const mocne = AI.korelacje(ceny).pary.filter((x) => x[2] >= 0.7);
+            $("kup-kor").innerHTML = mocne.length ? `⚠ Kursy chodzą razem (korelacja 2 lata ≥ 0,7): ${mocne.slice(0, 8).map(([a, b, r]) => `<b>${esc(a)}–${esc(b)}</b> ${num(r, 2)}`).join(", ")} — kupując obie, stawiasz jeden zakład.` : "";
         });
-        const zap = load(KEY_POROW, {})[rynek];
-        const p = zap ? AI.porownanie(zap.tekst) : null;
-        const teraz = potw.map((r) => r.t).sort().join(","), zmiana = zap && zap.tickery !== teraz;
-        $("porow-stan").innerHTML = p ? `<span class="ai-zn">${esc(p.model || "AI")}${p.data ? " · " + esc(p.data) : ""}</span>${zmiana ? ' <small class="ostrz">lista się zmieniła — odśwież</small>' : ""}` : "";
-        $("porow-wynik").innerHTML = p ? (zmiana ? '<p class="uwagi">Lista potwierdzonych zmieniła się od zapisu tej odpowiedzi — skopiuj prompt ponownie, gdy chcesz porównać aktualny skład.</p>' : "") + AI.porownanieHTML(p, esc, nasze) : "";
-        $("porow-usun").hidden = !zap;
     }
-    $("porow-kopiuj").addEventListener("click", () => {
-        const b = $("porow-kopiuj"), t = $("porow-prompt").textContent;
-        const zaznacz = () => { const r = document.createRange(); r.selectNodeContents($("porow-prompt")); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = "Zaznaczono — skopiuj"; };
-        (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
-    });
-    $("porow-zapisz").addEventListener("click", () => {
-        const t = $("porow-odp").value;
-        const ok = AI.porownanie(t);
-        $("porow-blad").hidden = !!ok;
-        if (!ok) { $("porow-blad").textContent = "Nie znalazłem JSON-a z polem „rekomendacja”. Dopisz w rozmowie z AI: „zwróć tylko JSON w formacie z promptu”."; return; }
-        const w = load(KEY_POROW, {});
-        w[rynek] = { tekst: t, tickery: potwTeraz.map((r) => r.t).sort().join(","), zapisano: new Date().toISOString().slice(0, 10) };
-        save(KEY_POROW, w); $("porow-odp").value = ""; render();
-    });
-    $("porow-usun").addEventListener("click", () => {
-        if (!window.confirm("Usunąć zapisaną odpowiedź porównania?")) return;
-        const w = load(KEY_POROW, {}); delete w[rynek]; save(KEY_POROW, w); render();
-    });
     document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.addEventListener("click", () => {
         rynek = b.dataset.r; adres(); start();
     }));

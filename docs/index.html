@@ -85,6 +85,7 @@
       </tr></thead>
       <tbody id="lista-kup"></tbody>
     </table></div>
+    <p class="male" id="kup-kor"></p>
     </div>
     <div id="sek-drogie" hidden>
     <h3 style="margin:14px 0 0">⏳ Świetne, ale drogie — czekamy na przecenę</h3>
@@ -110,21 +111,6 @@
       <tbody id="lista-reszta"></tbody>
     </table></div>
     </div>
-    <details id="porow" class="porow">
-      <summary><b>Rekomendacja: w co inwestować z potwierdzonych</b> <span class="mut male">— z naszych liczb i korelacji kursów (tylko podpowiedź)</span> <span id="porow-stan"></span></summary>
-      <p class="mut male" style="max-width:100%">Reguły bez AI: sygnał sprzedaży, ryzyko trwałe lub „drogo” → pomiń; reszta → inwestuj albo obserwuj (przy korelacji ≥ 0,7 z wyższą spółką → obserwuj). Tylko rekomendacja.</p>
-      <p class="male" id="porow-kor"></p>
-      <div id="porow-reguly"></div>
-      <details class="porow-ai">
-        <summary><b>Alternatywa: zapytaj AI</b> <span class="mut male">— do porównania z regułami</span></summary>
-        <p class="mut male" style="max-width:100%">Krótki prompt z tymi samymi liczbami; AI odpowiada: inwestuj / obserwuj / pomiń.</p>
-        <div class="prompt-box"><pre id="porow-prompt"></pre><button class="glowny" id="porow-kopiuj">Kopiuj prompt</button></div>
-        <label class="male" for="porow-odp">Wklej odpowiedź AI (JSON):</label>
-        <textarea id="porow-odp" rows="5" style="width:100%"></textarea>
-        <p><button id="porow-zapisz">Zapisz odpowiedź</button> <button id="porow-usun">Usuń</button> <span id="porow-blad" class="uwagi" hidden></span></p>
-        <div id="porow-wynik"></div>
-      </details>
-    </details>
   </div>
   <details id="archiwum" class="porow" hidden>
     <summary><b>🗄 Archiwum analiz</b> <span class="mut male" id="arch-ile"></span></summary>
