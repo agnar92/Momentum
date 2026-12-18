@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Fundamenta"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>Kalendarz raportów · Fundamenta</title>
+<script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
+<link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png"></head>
+<body class="szeroki">
+<header class="gora"><div class="w">
+  <a class="logo" href="index.html">Funda<span>menta</span></a>
+  <nav><a href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a href="momentum.html">Momentum</a><a class="akt" href="kalendarz.html">Kalendarz</a></nav>
+</div></header>
+<main class="main">
+<section class="karta">
+  <h1>Kalendarz raportów</h1>
+  <p class="mut" style="max-width:100%">Kiedy Twoje spółki publikują wyniki. Nowe liczby trafiają do Fundamenta w pierwszą sobotę po raporcie — wtedy odśwież analizę AI.</p>
+  <div class="kal-opcje">
+    <label>Okres <select id="zakres"><option value="4">4 tygodnie</option><option value="8" selected>8 tygodni</option><option value="13">kwartał</option><option value="26">pół roku</option></select></label>
+    <label class="kal-cb"><input type="checkbox" id="tylko-moje" checked> Bez samej krótkiej listy</label>
+    <button id="ics" class="glowny" disabled>📅 Do kalendarza (.ics)</button>
+  </div>
+  <p class="mut male"><span id="ile"></span> <span id="aktualne"></span></p>
+</section>
+<section class="karta">
+  <h2>Do odświeżenia teraz</h2>
+  <p class="mut male">Od zapisu analizy AI przyszedł nowy raport kwartalny.</p>
+  <div id="odswiez"><p class="mut">Wczytywanie…</p></div>
+</section>
+<section class="karta">
+  <h2>Najbliższe raporty</h2>
+  <p class="mut male">„Potwierdzona” = data od spółki, „szacunek” = prognoza Yahoo, „najpóźniej” = termin ustawowy (USA 40 / 60 dni, GPW 60 dni, 3 lub 4 mies.).</p>
+  <div id="najblizsze"><p class="mut">Wczytywanie…</p></div>
+  <p class="mut male" id="bez-daty"></p>
+</section>
+<div class="stopka">Daty orientacyjne — spółka może przesunąć publikację. Śledzone: portfel, obserwowane, spółki z analizą AI i krótka lista.</div>
+</main>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/kalendarz.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script>
+</body></html>

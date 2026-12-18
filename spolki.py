@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, indeksy, metoda, ocena, skladniki
+from momentum import fundamenty, indeksy, metoda, ocena, raporty, skladniki
 
 OUT = os.path.join("docs", "data")
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -220,7 +220,8 @@ def nasdaq_lista():
 YF_SEKTORY = {"Financial Services": "Financial"}   # nazwy sektorów jak na dotychczasowych kartach, poza tym jednym
 
 
-PROFIL_POLA = ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice", "marketCap")
+PROFIL_POLA = ("sector", "industry", "country", "website", "longName", "forwardPE", "currentPrice", "marketCap",
+               "earningsTimestampStart", "earningsTimestamp", "isEarningsDateEstimate")   # najbliższy raport (Start) i ostatni (kalendarz raportów)
 
 
 def profil_yf(tickers, cache=None, log=print, watki=8, proby=3, pauza=60, pobierz=None):
@@ -231,7 +232,8 @@ def profil_yf(tickers, cache=None, log=print, watki=8, proby=3, pauza=60, pobier
         import yfinance as yf
         pobierz = lambda t: yf.Ticker(t).info or {}  # noqa: E731
     # bez klucza marketCap = profil sprzed kontroli kapitalizacji (popraw_kapitalizacje) — pobieramy ponownie
-    pelny = lambda d: bool(d) and "marketCap" in d and any(d.get(k) for k in ("sector", "forwardPE", "longName"))  # noqa: E731
+    # bez klucza earningsTimestampStart = profil sprzed kalendarza raportów (grudzień 2026) — też pobieramy ponownie
+    pelny = lambda d: bool(d) and "marketCap" in d and "earningsTimestampStart" in d and any(d.get(k) for k in ("sector", "forwardPE", "longName"))  # noqa: E731
     out, lock = {}, threading.Lock()
 
     def runda(zad, n, odstep):
@@ -315,6 +317,8 @@ def dolacz_profil(fv, info, nowe=()):
         if i.get("forwardPE") and i["forwardPE"] > 0 and i.get("currentPrice"):
             r["forwardPE"] = i["forwardPE"] * r["price"] / i["currentPrice"]   # C/Z przeliczone na cenę z listy (potem aktualizuj_ceny)
             r["fpe_data"] = dt.date.today().isoformat()
+        if i.get("earningsTimestampStart") or i.get("earningsTimestamp"):
+            r["raport_yf"] = ((i.get("earningsTimestampStart"), i.get("earningsTimestamp")), i.get("isEarningsDateEstimate"))
         if i.get("marketCap") and i.get("currentPrice") and r.get("price"):
             r["mc_yf"] = i["marketCap"] / 1e6 * r["price"] / i["currentPrice"]   # do kontroli kapitalizacji z Nasdaq (popraw_kapitalizacje)
 
@@ -370,6 +374,7 @@ def buduj(fv, ex, px, top=None, kandydaci=None, log=print):
         m, hist = ocena.metryki(ex.get(t) or {}, r, splity=(px.get(t) or (None, None, []))[2] if px.get(t) and len(px[t]) > 2 else [])
         m["cyclical"] = ocena.cykl_spadki((hist or {}).get("y")) >= 2
         m["dividend_years"] = m.get("dywidenda_lata")
+        m["raport"] = raporty.nastepny(*(r.get("raport_yf") or (None, None)), **raporty.okresy(hist), rynek="USA")
         rows.append(dict(t=t, n=r.get("company", t), sector=r.get("sector"),
                          industry=r.get("industry"), country=r.get("country"), www=r.get("www"),
                          m=m, hist=hist, ceny=px.get(t),
