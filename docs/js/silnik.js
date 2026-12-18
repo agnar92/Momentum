@@ -26,11 +26,11 @@
             ["wzrost10", "wzrost", 0], ["reinwestycja", "wzrost", 0], ["rd", "wzrost", 0], ["odroczone", "wzrost", 0],
             ["accruals", "zyski", -1], ["cfo_ni", "zyski", 1], ["beneish", "zyski", -1], ["naleznosci", "zyski", -1], ["zapasy", "zyski", -1], ["sbc", "zyski", 0],
             ["dlug_ebitda", "bezpieczenstwo", -1], ["pokrycie", "bezpieczenstwo", 1], ["dlug_aktywa", "bezpieczenstwo", -1], ["ohlson", "bezpieczenstwo", -1],
-            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", 0],
+            ["altman", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["beta", "bezpieczenstwo", -1], ["wnip", "bezpieczenstwo", 0],
             ["akcje", "alokacja", -1], ["przejecia", "alokacja", -1], ["wyplaty", "alokacja", "s"], ["capex_da", "alokacja", 0]],
         fin: [["roe", "rentownosc", 1], ["roa", "rentownosc", 1], ["lata_roe", "trwalosc", 1], ["stab_roe", "trwalosc", -1], ["regularnosc", "trwalosc", 1],
             ["eps_ps", "wzrost", 1], ["wzrost5", "wzrost", 1], ["wzrost10", "wzrost", 0],
-            ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
+            ["bufor", "bezpieczenstwo", 1], ["zm_roa", "bezpieczenstwo", -1], ["beta", "bezpieczenstwo", -1], ["spadki", "bezpieczenstwo", -1], ["akcje", "alokacja", -1]],
     };
     const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
     // warunki „jakościowej” poza wynikiem (= metoda.py): zwrot ponad koszt kapitału, trwale (≥ 80 % lat), zysk i przychody na akcję rosną
@@ -318,13 +318,14 @@
         if (lo === b.length) return 100;
         return 5 * (lo - 1) + 5 * (v - b[lo - 1]) / (b[lo] - b[lo - 1]);
     }
-    function jakosc(karta, spr, revC, ebitC, rynek, progi) {
+    function jakosc(karta, spr, revC, ebitC, rynek, progi, beta_ = null) {
         if (rynek !== "USA") return null;
         const m = karta.m || {}, grupa = finansowa(karta) ? "fin" : "zw", L = lataJakosci(karta);
         const c = Object.fromEntries(((spr || {}).kontrole || []).map((x) => [x.k, x]));
         const v = {}, n = L.length, x = n ? L[n - 1] : null, a = n >= 6 ? L[n - 6] : null, L5 = L.slice(-5), L10 = L.slice(-10);
         const sr = (w, k) => w.length >= k ? srednia(w) : null, od = (w) => w.length >= 5 ? odch(w) : null;
         v.wzrost5 = nz(revC);
+        v.beta = jest(beta_) ? beta_ : null;
         if (n >= 8) { const i0 = n >= 11 ? n - 11 : 0; v.wzrost10 = cagrNaAkcje(L[i0], x, "rev", n - 1 - i0); } else v.wzrost10 = null;
         const rv = L.slice(-11).map((r) => r.rev), pary = rv.slice(1).map((b, i) => [rv[i], b]);
         v.regularnosc = pary.length >= 5 ? pary.filter(([p, q]) => q > p).length / pary.length : null;
@@ -454,6 +455,17 @@
     }
     // wycena USA: oczekiwany zwrot (= metoda.oczekiwany_zwrot) — Bogle, Grinold i Kroner: stopa FCF + wzrost + zmiana mnożnika
     const ZWROT_MIN = 0.10, ZWROT_WZROST_MAX = 0.30, ZWROT_WZROST_DLUGI = 0.04, ZWROT_MNOZNIK_MAX = 0.05, ZWROT_HORYZONT = 10, ZWROT_OPOZNIENIE = 60, ZWROT_MIN_TYG = 52, ZWROT_SPRZEDAZ = 0.04;
+    // beta tygodniowa do S&P 500 (= metoda.beta) — Frazzini i Pedersen 2014, QMJ, „Buffett's Alpha”
+    const BETA_MIN_TYG = 104;
+    function beta(ceny, indeks) {
+        if (!ceny || !indeks) return null;
+        const ix = new Map((indeks.d || []).map((d, i) => [d, (indeks.c || [])[i]]));
+        const para = (ceny.d || []).map((d, i) => [(ceny.c || [])[i], ix.get(d)]).filter(([c, m]) => c && c > 0 && m && m > 0);
+        const rs = para.slice(1).map((b, i) => b[0] / para[i][0] - 1), rm = para.slice(1).map((b, i) => b[1] / para[i][1] - 1);
+        if (rs.length < BETA_MIN_TYG) return null;
+        const ms = srednia(rs), mm = srednia(rm), v = suma(rm.map((y) => (y - mm) ** 2));
+        return v > 0 ? suma(rs.map((x, i) => (x - ms) * (rm[i] - mm))) / v : null;
+    }
     function oczekiwanyZwrot(karta, revC) {
         const m = karta.m || {}, mc = m.mcap, cena = m.price;
         const L = lataJakosci(karta).filter((r) => jest(r.fcf) && r.akcje && r.akcje > 0);
@@ -817,7 +829,7 @@
         ];
         const spr = sprawozdania(karta, rynek);
         const skOk = skaner.filter((c) => c.s === "ok").length, reg = [historiaChk[0].s, historiaChk[1].s];
-        const jk = jakosc(karta, spr, revC, ebitC, rynek);
+        const jk = jakosc(karta, spr, revC, ebitC, rynek, undefined, rynek === "USA" ? beta(karta.ceny, (indeksy || {})["S&P 500"]) : null);
         const zwrot = jk ? oczekiwanyZwrot(karta, revC) : null;
         if (jk) {   // USA: przewartościowanie z oczekiwanego zwrotu (= metoda.py)
             const er = zwrot ? zwrot.er : null;
@@ -886,7 +898,7 @@
             ...(o.jakosc ? { jk: JAKOSC_FILARY.map((f) => o.jakosc.filary[f]), jp: o.jakosc.wynik, jf: o.jakosc.flagi } : {}) };
     }
 
-    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_WARUNKI, JAKOSC_STALE, ZWROT_MIN, ZWROT_SPRZEDAZ, oczekiwanyZwrot, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
+    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_WARUNKI, JAKOSC_STALE, ZWROT_MIN, ZWROT_SPRZEDAZ, oczekiwanyZwrot, beta, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;

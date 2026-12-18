@@ -457,3 +457,14 @@ def test_oczekiwany_zwrot_i_krotka_usa():
     assert M.oczekiwany_zwrot(dict(k, m={"mcap": 20.0, "price": 20.0}), None) is None
     w = dict(jk=[80] * 6, wd="spelnia", sz=["ok", "ok"])
     assert M.krotka(dict(w, oz=0.12))["zwrot"] and not M.krotka(dict(w, oz=0.08))["zwrot"] and M.krotka(dict(w, oz=None))["zwrot"]
+
+
+def test_beta_tygodniowa_do_sp500():
+    import math
+    d = [f"w{i:03d}" for i in range(150)]
+    m = [100 * math.exp(0.01 * math.sin(i)) for i in range(150)]
+    s = [50 * (m[i] / m[0]) ** 2 for i in range(150)]   # zwroty ≈ 2 × zwroty indeksu
+    b = M.beta({"d": d, "c": s}, {"d": d, "c": m})
+    assert 1.9 < b < 2.1
+    assert M.beta({"d": d[:50], "c": s[:50]}, {"d": d, "c": m}) is None   # za krótka historia (< 2 lat)
+    assert M.beta({"d": d, "c": s}, None) is None

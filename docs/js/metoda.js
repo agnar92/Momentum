@@ -118,7 +118,7 @@
         trwalosc: { n: "Trwałość przewagi", z: "Fama-French 2000 (wysoka rentowność wraca do średniej — liczy się trwałość); Berkshire: „consistent earning power”; Fundsmith (T. Smith): stale wysoki zwrot z kapitału; Dorsey „The Little Book That Builds Wealth” (Morningstar: ROIC ponad koszt kapitału przez lata); MSCI Quality (zmienność zysku)" },
         wzrost: { n: "Wzrost", z: "Quality Minus Junk (wzrost zysku i rentowności); Chan, Karceski, Lakonishok 2003 — przeszłe tempo wzrostu przychodów się nie powtarza" },
         zyski: { n: "Jakość zysków", z: "Sloan 1996; Beneish 1999; Thomas i Zhang 2002 (zapasy); Piotroski 2000; S&P 500 Quality (memoriał); T. Smith (zysk zamieniany na gotówkę)" },
-        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk; Ohlson 1980; Altman 1968; Campbell, Hilscher, Szilagyi 2008; S&P 500 Quality i MSCI Quality (dźwignia, dług ÷ kapitał)" },
+        bezpieczenstwo: { n: "Bezpieczeństwo", z: "Quality Minus Junk; Ohlson 1980; Altman 1968; Campbell, Hilscher, Szilagyi 2008; Frazzini i Pedersen 2014 „Betting Against Beta” (niska beta); S&P 500 Quality i MSCI Quality (dźwignia, dług ÷ kapitał)" },
         alokacja: { n: "Alokacja kapitału", z: "Pontiff-Woodgate 2008; McLean i in. 2009 (emisja akcji, 41 krajów); Cooper, Gulen, Schill 2008 (wzrost aktywów, przejęcia)" },
     };
     // f: format — p procent, g procent ze znakiem (zmiana), x mnożnik, n liczba, s status
@@ -136,7 +136,7 @@
         beneish: { n: "Beneish M-score", f: "n" }, sbc: { n: "Programy akcyjne (SBC) ÷ przychody (informacja)", f: "p" },
         naleznosci: { n: "Należności vs przychody (pkt proc./rok)", f: "g" }, zapasy: { n: "Zapasy vs przychody (pkt proc./rok)", f: "g" },
         dlug_ebitda: { n: "Dług netto ÷ EBITDA", f: "x" }, pokrycie: { n: "Pokrycie odsetek", f: "x" }, dlug_aktywa: { n: "Dług ÷ aktywa", f: "p" },
-        ohlson: { n: "Ryzyko bankructwa (Ohlson)", f: "p" }, altman: { n: "Altman Z", f: "n" }, zm_roa: { n: "Zmienność ROA (10 lat)", f: "p" },
+        ohlson: { n: "Ryzyko bankructwa (Ohlson)", f: "p" }, altman: { n: "Altman Z", f: "n" }, zm_roa: { n: "Zmienność ROA (10 lat)", f: "p" }, beta: { n: "Beta do S&P 500 (5 lat, tygodniowo)", f: "n" },
         wnip: { n: "Wartość firmy i niematerialne ÷ aktywa (informacja)", f: "p" },
         akcje: { n: "Zmiana liczby akcji (5 lat, rocznie)", f: "g" }, wyplaty: { n: "Skup i dywidendy z FCF", f: "s" }, capex_da: { n: "Capex ÷ amortyzacja (5 lat, informacja)", f: "x" },
         roe: { n: "ROE (3 lata)", f: "p" }, roa: { n: "ROA (3 lata)", f: "p" }, lata_roe: { n: "Lata z ROE > 10 %", f: "p" }, stab_roe: { n: "Zmienność ROE (10 lat)", f: "p" },

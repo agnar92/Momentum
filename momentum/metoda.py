@@ -974,7 +974,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
     # Werdykt
     sk_ok = sum(c["s"] == "ok" for c in skaner)
     reg = [historia_chk[0]["s"], historia_chk[1]["s"]]
-    jk = jakosc(karta, spr, rev_c, ebit_c, rynek, progi_j)
+    jk = jakosc(karta, spr, rev_c, ebit_c, rynek, progi_j, beta(karta.get("ceny"), (indeksy or {}).get("S&P 500")) if rynek == "USA" else None)
     zwrot = oczekiwany_zwrot(karta, rev_c) if jk else None
     if jk:   # USA: przewartościowanie z oczekiwanego zwrotu zamiast reguły C/Z z książki
         er = (zwrot or {}).get("er")
@@ -999,7 +999,7 @@ def ocena(karta, rynek, rynek_r1=None, indeksy=None, progi_j=None):
 # Fama-French 2015/2017, QMJ; trwałość — Fama-French 2000 (rentowność wraca do średniej), Berkshire („consistent earning power”),
 # Fundsmith (stale wysoki zwrot z kapitału); wzrost — QMJ (wzrost zysku i rentowności), Chan, Karceski, Lakonishok 2003 (tempo przychodów
 # się nie powtarza); jakość zysków — Sloan 1996, Beneish 1999, Thomas i Zhang 2002; bezpieczeństwo — QMJ, Ohlson 1980, Altman 1968,
-# Campbell, Hilscher, Szilagyi 2008; alokacja — Pontiff-Woodgate 2008, McLean i in. 2009 (emisja akcji, 41 krajów), Cooper, Gulen, Schill 2008.
+# Campbell, Hilscher, Szilagyi 2008, Frazzini i Pedersen 2014 (niska beta); alokacja — Pontiff-Woodgate 2008, McLean i in. 2009 (emisja akcji, 41 krajów), Cooper, Gulen, Schill 2008.
 # Punkty mają tylko wskaźniki z wieloletnich badań powtórzonych poza próbą (Hou, Xue, Zhang 2020: rentowność przetrwała replikację).
 # Te same miary stosują indeksy jakości (S&P 500 Quality: ROE, memoriał, dźwignia; MSCI Quality: ROE, dług ÷ kapitał, zmienność zysku)
 # i książki inwestorów z wynikami (Buffett, T. Smith „Investing for Growth”, AKO „Quality Investing”, Dorsey / Morningstar — moat).
@@ -1013,12 +1013,12 @@ JAKOSC_WSK = {
            ("wzrost10", "wzrost", 0), ("reinwestycja", "wzrost", 0), ("rd", "wzrost", 0), ("odroczone", "wzrost", 0),
            ("accruals", "zyski", -1), ("cfo_ni", "zyski", 1), ("beneish", "zyski", -1), ("naleznosci", "zyski", -1), ("zapasy", "zyski", -1), ("sbc", "zyski", 0),
            ("dlug_ebitda", "bezpieczenstwo", -1), ("pokrycie", "bezpieczenstwo", 1), ("dlug_aktywa", "bezpieczenstwo", -1), ("ohlson", "bezpieczenstwo", -1),
-           ("altman", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("wnip", "bezpieczenstwo", 0),
+           ("altman", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("beta", "bezpieczenstwo", -1), ("wnip", "bezpieczenstwo", 0),
            ("akcje", "alokacja", -1), ("przejecia", "alokacja", -1), ("wyplaty", "alokacja", "s"), ("capex_da", "alokacja", 0)),
     # banki, ubezpieczyciele, firmy płatnicze: marże, ROIC, dług i przepływy nic nie mówią — ROE / ROA, bufor kapitałowy, stabilność zysku
     "fin": (("roe", "rentownosc", 1), ("roa", "rentownosc", 1), ("lata_roe", "trwalosc", 1), ("stab_roe", "trwalosc", -1), ("regularnosc", "trwalosc", 1),
             ("eps_ps", "wzrost", 1), ("wzrost5", "wzrost", 1), ("wzrost10", "wzrost", 0),
-            ("bufor", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("spadki", "bezpieczenstwo", -1), ("akcje", "alokacja", -1)),
+            ("bufor", "bezpieczenstwo", 1), ("zm_roa", "bezpieczenstwo", -1), ("beta", "bezpieczenstwo", -1), ("spadki", "bezpieczenstwo", -1), ("akcje", "alokacja", -1)),
 }
 JAKOSC_MIN_FILAROW = {"zw": 4, "fin": 3}   # bez tylu filarów z danymi nie ma oceny
 JAKOSC_KOSZT_KAPITALU = 0.08   # ROIC ponad koszt kapitału (Mauboussin, Morningstar: zyski ekonomiczne)
@@ -1087,6 +1087,25 @@ def skala_akcji(mc, cena, akcje):
     """Mnożnik liczby akcji z raportu do dzisiejszego kursu (split po raporcie); ±20 % = ta sama skala (= metoda.js skalaAkcji)."""
     k = mc / cena / akcje
     return 1.0 if 0.8 < k < 1.25 else k
+
+
+BETA_MIN_TYG = 104   # beta z co najmniej 2 lat tygodniowych zwrotów (do 5 lat notowań)
+
+
+def beta(ceny, indeks):
+    """Beta = kowariancja tygodniowych zwrotów spółki i S&P 500 ÷ wariancja indeksu (te same tygodnie). Niska beta = bezpieczeństwo:
+    Frazzini i Pedersen 2014 („Betting Against Beta”, 20 rynków), Quality Minus Junk (Asness i in. 2019), „Buffett's Alpha” (2018)."""
+    if not ceny or not indeks:
+        return None
+    ix = dict(zip(indeks.get("d") or [], indeks.get("c") or []))
+    para = [(c, ix[d]) for d, c in zip(ceny.get("d") or [], ceny.get("c") or []) if d in ix and c and c > 0 and ix[d] and ix[d] > 0]
+    rs = [b[0] / a[0] - 1 for a, b in zip(para, para[1:])]
+    rm = [b[1] / a[1] - 1 for a, b in zip(para, para[1:])]
+    if len(rs) < BETA_MIN_TYG:
+        return None
+    ms, mm = _srednia(rs), _srednia(rm)
+    var = _suma([(y - mm) ** 2 for y in rm])
+    return _suma([(x - ms) * (y - mm) for x, y in zip(rs, rm)]) / var if var > 0 else None
 
 
 def oczekiwany_zwrot(karta, rev_c):
@@ -1163,7 +1182,7 @@ def _cagr_na_akcje(a, b, klucz, lata):
     return cagr(a[klucz], b[klucz], lata)
 
 
-def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
+def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None, beta_=None):
     """Ocena jakości (tylko USA): surowe wskaźniki w 6 filarach + czerwone flagi; z progami percentyli — punkty, filary i Jakość 0–100."""
     if rynek != "USA":
         return None
@@ -1184,6 +1203,7 @@ def jakosc(karta, spr, rev_c, ebit_c, rynek="USA", progi=None):
 
     # wzrost (wspólny dla obu modeli)
     v["wzrost5"] = rev_c
+    v["beta"] = beta_
     if len(L) >= 8:
         s0 = L[-11] if len(L) >= 11 else L[0]
         v["wzrost10"] = _cagr_na_akcje(s0, x, "rev", len(L) - 1 - L.index(s0))
