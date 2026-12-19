@@ -1639,6 +1639,15 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
             json.dump(_czysc(k), fh, ensure_ascii=False, separators=(",", ":"))
         rows.append(wiersz_listy(k, o, rynek))
     rows.sort(key=lambda r: -(r.get("mc") or 0))
+    # korelacja kursów (2 lata, tygodniowo) między spółkami spełniającymi metodę lub do obserwacji: pary ≥ 0,7 → „kr” w wierszu (tylko informacja)
+    from momentum import korelacje
+    licz = {r["t"] for r in rows if r.get("wd") != "odrzuc"}
+    kr = korelacje.pary({k.get("t"): k.get("ceny") for _, k in karty if k.get("t") in licz})
+    nazwa = {r["t"]: r.get("n") for r in rows}
+    for r in rows:
+        inne = [p for p in kr.get(r["t"]) or [] if nazwa.get(p[0]) != r.get("n")]   # bez drugiej klasy akcji tej samej firmy (GOOG / GOOGL)
+        if inne:
+            r["kr"] = inne
     kl = oznacz_krotka(rows)
     out = dict(generated_at=stara.get("generated_at") or next((k.get("generated_at") for _, k in karty if k.get("generated_at")), None),
                rynek=rynek, progi=PROGI[rynek], rynek_r1=rynek_r1, n=len(rows), rows=rows)

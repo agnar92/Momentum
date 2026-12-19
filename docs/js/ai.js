@@ -1214,34 +1214,6 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             obserwuj: obs.length ? obs.filter((d) => d === "obserwuj").length : null, modeli: obs.length, faza: (l.find((x) => x.faza) || {}).faza || null };
     }
 
-    /** Korelacja tygodniowych stóp zwrotu (skaner: kandydaci, których kursy chodzą razem) (ostatnie `tygodni` tygodni, wspólne daty). `ceny` = {T: {d: [daty], c: [zamknięcia]}}.
-        Zwraca {pary: [[A, B, r]] malejąco, srednia: {T: średnia r z pozostałymi}, tygodni}. Para liczy się przy ≥ 26 wspólnych tygodniach. */
-    function korelacje(ceny, tygodni = 104) {
-        const zwroty = {};
-        Object.entries(ceny || {}).forEach(([t, k]) => {
-            if (!k || !k.d || !k.c || k.c.length < 3) return;
-            const n = k.c.length, od = Math.max(1, n - tygodni), m = new Map();
-            for (let i = od; i < n; i++) if (k.c[i] > 0 && k.c[i - 1] > 0) m.set(k.d[i], k.c[i] / k.c[i - 1] - 1);
-            zwroty[t] = m;
-        });
-        const T = Object.keys(zwroty), pary = [], suma = {}, ile = {};
-        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
-            const a = zwroty[T[i]], b = zwroty[T[j]], x = [], y = [];
-            a.forEach((v, d) => { if (b.has(d)) { x.push(v); y.push(b.get(d)); } });
-            if (x.length < 26) continue;
-            const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
-            let sxy = 0, sxx = 0, syy = 0;
-            x.forEach((v, k) => { sxy += (v - mx) * (y[k] - my); sxx += (v - mx) ** 2; syy += (y[k] - my) ** 2; });
-            if (!sxx || !syy) continue;
-            const r = sxy / Math.sqrt(sxx * syy);
-            pary.push([T[i], T[j], r]);
-            [T[i], T[j]].forEach((t) => { suma[t] = (suma[t] || 0) + r; ile[t] = (ile[t] || 0) + 1; });
-        }
-        pary.sort((p, q) => q[2] - p[2]);
-        const srednia = {};
-        Object.keys(suma).forEach((t) => { srednia[t] = suma[t] / ile[t]; });
-        return { pary, srednia, tygodni };
-    }
     /** Wspólny prompt prognoz dla kandydatów krótkiej listy (użytkownik, grudzień 2026: Finviz blokuje, analitykom nie ufać bez korekty).
         Pyta TYLKO o prognozę z rekomendacji skorygowaną o zarząd (s. 244–246) — bez cen docelowych i zaleceń. `spolki` = [{t, n, s, ind, mc, zysk, zysk_zr, wz, wz_zr}]
         (kwoty w jednostkach waluty), `rynek` = "USA" | "GPW". Odpowiedź → rozdzielPrognozy → ai_prog spółek. */
@@ -1393,7 +1365,7 @@ ${koniecJSON("dane_finansowe")}`;
         if (jestLink(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`;
         return esc(s);
     }
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, korelacje, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);
