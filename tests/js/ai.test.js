@@ -307,15 +307,6 @@ test("prompt dla listy momentum: dane, ranking, rozdzielenie na spółki, tylko 
     assert.equal(AI.rozdzielListe("brak json", ["A"]), null);
 });
 
-test("korelacje: tygodniowe zwroty, pary malejąco, za krótka historia pomijana", () => {
-    // korelacja: B = A × 2 (r = 1), C odwrotnie (r = −1), D za krótka historia
-    const d = Array.from({ length: 60 }, (_, i) => `2025-${String(i).padStart(3, "0")}`), z = d.map((_, i) => (i % 3) - 1);
-    const seria = (f) => { let c = 100; return { d, c: z.map((x) => (c *= 1 + f(x) * 0.01)) }; };
-    const kor = AI.korelacje({ AAA: seria((x) => x), BBB: seria((x) => 2 * x), CCC: seria((x) => -x), DDD: { d: d.slice(0, 10), c: d.slice(0, 10).map((_, i) => 100 + i) } });
-    assert.deepStrictEqual(kor.pary.map(([a, b, r]) => [a, b, Math.round(r * 100) / 100]), [["AAA", "BBB", 1], ["AAA", "CCC", -1], ["BBB", "CCC", -1]]);
-    assert.ok(Math.abs(kor.srednia.AAA) < 1e-9 && kor.srednia.DDD === undefined);
-});
-
 test("prompt z książki: prognoza z rekomendacji bez cen docelowych, flagi „dlaczego”, zapowiedzi zarządu → wycena i sprzedaż", () => {
     const AI = require("../../docs/js/ai.js");
     const p = AI.prompt("X.", null, ["Wolne przepływy pieniężne (FCF = CFO − CapEx) — niespełnione"]);

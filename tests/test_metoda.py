@@ -485,3 +485,18 @@ def test_raporty_najblizszy_termin():
     assert R.termin(dt.date(2027, 3, 31), 12, "GPW") == dt.date(2027, 5, 30)                                     # kwartalny: 60 dni
     assert R.okresy({"q": [["2026-09-30"], ["2028-03-31"]], "y": [["2025-12-31"]]}, d) == dict(ostatni_okres="2026-09-30", koniec_roku="2025-12-31")
     assert R.nastepny(None, None, None, None, "USA", d) is None
+
+
+def test_korelacje_pary():
+    from momentum import korelacje
+    d = [f"2025-{i:03d}" for i in range(60)]
+    z = [(i % 3) - 1 for i in range(60)]
+
+    def seria(f):
+        c, out = 100.0, []
+        for x in z:
+            c *= 1 + f(x) * 0.01
+            out.append(c)
+        return {"d": d, "c": out}
+    p = korelacje.pary({"A": seria(lambda x: x), "B": seria(lambda x: 2 * x), "C": seria(lambda x: -x), "D": {"d": d[:10], "c": list(range(1, 11))}})
+    assert p == {"A": [["B", 1.0]], "B": [["A", 1.0]]}       # C odwrotnie (−1), D za krótka historia

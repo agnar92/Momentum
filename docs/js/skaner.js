@@ -216,11 +216,18 @@
         const analizy = load("fundamenta_analiza_v1", {});
         // użytkownik, grudzień 2026: „zrób dwie osobne listy: potwierdzone po AI i niepotwierdzone … wybrać najlepsze z sumarycznych punktów
         // fundamentalnych + AI” → potwierdzone = aktualna analiza miękka (z tego kwartału); ranking = warunki metody + ocena miękka (AI + Twoje decyzje)
+        // kursy chodzą razem (kr z danych: korelacja tygodniowa 2 lata ≥ 0,7) — spółka z portfela na czerwono: kupując drugą, stawiasz ten sam zakład
+        const korelacja = (r) => {
+            if (!Array.isArray(r.kr) || !r.kr.length) return "";
+            const zPf = r.kr.filter(([t]) => pf.has(rynek + ":" + t)), pierwsza = (zPf[0] || r.kr[0]);
+            const tyt = `Kurs chodzi razem z: ${r.kr.map(([t, v]) => `${t} ${num(v, 2)}${pf.has(rynek + ":" + t) ? " (w portfelu)" : ""}`).join(", ")} — korelacja tygodniowa z 2 lat. Kupując obie, stawiasz jeden zakład.`;
+            return ` <span class="${zPf.length ? "ryz-zn trwale" : "ai-zn"}" title="${esc(tyt)}">↔ ${esc(pierwsza[0])} ${num(pierwsza[1], 2)}${zPf.length ? " w portfelu" : ""}${r.kr.length > 1 ? ` +${r.kr.length - 1}` : ""}</span>`;
+        };
         const wiersz = (r, potw) => {
             const w = { t: M.werdyktTekst(r.wdU, rynek) }, et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
-              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Smith: ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku. Nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Smith: ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku. Nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ' <span class="znacznik-kl" title="Krótka lista: spełnia metodę, przychody rosły 5 z 5 lat, rośnie marża, wycena co najmniej odpowiednia, bez sygnału sprzedaży">krótka lista</span>' : ""}${korelacja(r)}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU === "spelnia" && Array.isArray(r.jk) && r.skU[0] !== "ok" ? ' <span class="ai-zn" title="Przychody na akcję rosną wolniej niż 10 % rocznie">stabilna</span>' : ""}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: ${rynek === "USA" ? "pytania o tezę" : "pytania kroku 5"} — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
@@ -270,7 +277,6 @@
         const grupy = { kup: [], drogie: [], reszta: [] };
         potw.forEach((r) => grupy[sekcja(r, analizy[rynek + ":" + r.t])].push(r));
         Object.entries(grupy).forEach(([g, l]) => { $("sek-" + g).hidden = !l.length; $("lista-" + g).innerHTML = l.map((r) => wiersz(r, true)).join(""); });
-        korelacjaKup(grupy.kup);
         prognozyListy();
         zbiorczyListy();
         v = v.filter((r) => !r.potw && (szukam || !r.arch));
@@ -502,27 +508,6 @@
         $("zb-wynik").innerHTML = `Zapisano: analiza miękka ${ile}, uzupełnione liczby ${ileD} (${esc(model)}).${w.brak.length ? ` Bez odpowiedzi: ${esc(w.brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""} Decyzje w kroku 5 zatwierdzasz na karcie.`;
     });
 
-    // kandydaci do budowania pozycji: pary, których kursy chodzą razem (korelacja tygodniowa 2 lata ≥ 0,7) — kupując obie, stawiasz jeden zakład
-    const cenyKart = {};          // "USA:T" → Promise<{d, c} | null>
-    let kupTeraz = [];
-    function cenyKup(l) {
-        return Promise.all(l.map((r) => {
-            const k = rynek + ":" + r.t;
-            if (!cenyKart[k]) cenyKart[k] = fetch((rynek === "GPW" ? "data/gpw/spolki/" : "data/spolki/") + encodeURIComponent(r.t) + ".json")
-                .then((x) => x.ok ? x.json() : null).then((j) => j && j.ceny ? j.ceny : null).catch(() => null);
-            return cenyKart[k].then((c) => [r.t, c]);
-        })).then((l2) => Object.fromEntries(l2.filter(([, c]) => c)));
-    }
-    function korelacjaKup(l) {
-        kupTeraz = l;
-        $("kup-kor").textContent = "";
-        if (l.length < 2) return;
-        cenyKup(l).then((ceny) => {
-            if (kupTeraz !== l) return;          // lista zmieniła się w międzyczasie
-            const mocne = AI.korelacje(ceny).pary.filter((x) => x[2] >= 0.7);
-            $("kup-kor").innerHTML = mocne.length ? `⚠ Kursy chodzą razem (korelacja 2 lata ≥ 0,7): ${mocne.slice(0, 8).map(([a, b, r]) => `<b>${esc(a)}–${esc(b)}</b> ${num(r, 2)}`).join(", ")} — kupując obie, stawiasz jeden zakład.` : "";
-        });
-    }
     document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.addEventListener("click", () => {
         rynek = b.dataset.r; adres(); start();
     }));
