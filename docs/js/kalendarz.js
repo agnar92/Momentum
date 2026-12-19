@@ -11,7 +11,7 @@
     const iso = (d) => d.toISOString().slice(0, 10);
     const data = (s) => new Date(s + "T12:00:00Z");
     const dzis = iso(new Date());
-    const krotko = (s) => { const d = data(s); return `${DNI[d.getUTCDay()]} ${d.getUTCDate()} ${MIES[d.getUTCMonth()]}`; };
+    const krotko = (s) => { const d = data(s); return `${DNI[d.getUTCDay()]} ${d.getUTCDate()} ${MIES[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
     /** Pierwsza sobota po dniu raportu — wtedy workflow danych pobiera nowe liczby. */
     const sobota = (s) => { const d = data(s); d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7 || 7)); return iso(d); };
     /** Poniedziałek tygodnia (nagłówek grupy). */
