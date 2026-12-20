@@ -695,12 +695,13 @@
     // USA: oczekiwany zwrot (metoda.oczekiwany_zwrot) — rozbicie na składniki
     function zwrotHTML() {
         const Z = O.zwrot, prog = M.PROGI.USA.zwrot;
-        if (!Z) return '<p class="mut">Brak danych: FCF z 3 lat ujemny albo za krótka historia.</p>';
+        if (!Z) return '<p class="mut">Brak danych: średni FCF (spółki finansowe: zysk) z 3 lat ujemny albo za krótka historia.</p>';
+        const zysk = Z.baza === "ni", B = zysk ? "zysk" : "FCF", PB = zysk ? "C/Z" : "P/FCF";
         const zn = (x) => `<b class="${x >= 0 ? "plus" : "minus"}">${x >= 0 ? "+" : ""}${pct(x, 1, false)}</b>`;
         return `<table class="tab-mala"><tbody>
-            <tr><td>Stopa FCF <small class="mut">średni FCF na akcję z 3 lat ÷ kurs (P/FCF ${num(Z.pf, 0)})</small></td><td class="n">${zn(Z.fy)}</td></tr>
+            <tr><td>Stopa ${zysk ? "zysku" : "FCF"} <small class="mut">średni ${B} na akcję z 3 lat ÷ kurs (${PB} ${num(Z.pf, 0)})${zysk ? " — spółka finansowa: FCF miesza kredyty i depozyty" : ""}${Z.stale_akcje ? " — brak liczby akcji w raportach, przyjęta dzisiejsza" : ""}</small></td><td class="n">${zn(Z.fy)}</td></tr>
             <tr><td>Wzrost <small class="mut">przychody ${pct(Z.g5, 1, false)} rocznie przez 5 lat, wygasają do ~4 % (PKB) w 10 lat</small></td><td class="n">${zn(Z.g)}</td></tr>
-            <tr><td>Zmiana mnożnika <small class="mut">${ok(Z.med) ? `P/FCF ${num(Z.pf, 0)} → mediana spółki ${num(Z.med, 0)} (${Z.tyg} tyg.) w 10 lat, maks. ±5 %` : "za krótka historia — bez zmiany"}</small></td><td class="n">${zn(Z.zm)}</td></tr>
+            <tr><td>Zmiana mnożnika <small class="mut">${ok(Z.med) ? `${PB} ${num(Z.pf, 0)} → mediana spółki ${num(Z.med, 0)} (${Z.tyg} tyg.) w 10 lat, maks. ±5 %` : "za krótka historia — bez zmiany"}</small></td><td class="n">${zn(Z.zm)}</td></tr>
             <tr><td><b>Oczekiwany zwrot rocznie</b></td><td class="n"><b class="${Z.er >= prog ? "plus" : "minus"}">${pct(Z.er, 1, false)}</b></td></tr></tbody></table>
           <p class="male mut">Krótka lista: ≥ ${num(prog * 100, 0)} % (długoterminowy zwrot akcji USA). Sygnał sprzedaży: &lt; 4 % (mniej niż obligacje USA).</p>`;
     }
@@ -946,7 +947,7 @@
             if (sk0.s === "ok" && ok(sk0.v)) za.push(`Przychody na akcję ${pct(sk0.v, 1)} rocznie przez 5 lat`);
             const WARP = { roic: J.grupa === "fin" ? "ROE poniżej 10 %" : "ROIC poniżej kosztu kapitału (8 %)", stale: "Zwrot ponad koszt kapitału nie jest trwały (< 80 % lat)", wzrost: "Zysk lub przychody na akcję spadają (5 lat)" };
             Object.entries(J.war || {}).filter(([, st]) => st === "nie").forEach(([k]) => przeciw.unshift(WARP[k]));
-            if (Z && Z.er >= pZ) za.push(`Wycena: oczekiwany zwrot ${pct(Z.er, 1)} rocznie (stopa FCF ${pct(Z.fy, 1)} + wzrost + mnożnik)`);
+            if (Z && Z.er >= pZ) za.push(`Wycena: oczekiwany zwrot ${pct(Z.er, 1)} rocznie (stopa ${Z.baza === "ni" ? "zysku" : "FCF"} ${pct(Z.fy, 1)} + wzrost + mnożnik)`);
             return { za: za.slice(0, ZP_MAX), przeciw: przeciw.slice(0, ZP_MAX), wiecejZa: Math.max(0, za.length - ZP_MAX), wiecejPrzeciw: Math.max(0, przeciw.length - ZP_MAX) };
         }
         // przeciw: sygnały sprzedaży, ryzyka trwałe, droga wycena, niespełnione warunki, Twoje „nie”

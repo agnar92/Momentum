@@ -87,6 +87,18 @@ def _bez_przyszlosci(e, tx, dzis=None):
     return None
 
 
+def _nastepny_okres(daty, dzis=None):
+    """Koniec okresu po ostatniej kolumnie (krok = odstęp dwóch ostatnich: kwartał albo rok); None, gdy wypada w przyszłości lub brak danych.
+    PKO (grudzień 2026): kwartały 2026 w nagłówku jako „(mar 28)…”, bez „2026/Q1” w opisie."""
+    if len(daty) < 2:
+        return None
+    a, b = dt.date.fromisoformat(daty[-2]), dt.date.fromisoformat(daty[-1])
+    krok = round(((b.year - a.year) * 12 + b.month - a.month) / 3) * 3 or 3
+    m = b.month + krok
+    k = _koniec(b.year + (m - 1) // 12, next(x for x, n in MIES.items() if n == (m - 1) % 12 + 1))
+    return k if dt.date.fromisoformat(k) <= (dzis or dt.date.today()) and k not in daty else None   # okres w raporcie musiał się już skończyć
+
+
 BR_KWARTALY = ("IncomeRevenues", "IncomeEBIT", "IncomeShareholderNetProfit", "IncomeNetProfit",
                "IncomeNetIntrestIncome", "IncomeNetFeeExpense", "IncomeBeforTaxProfit")
 # bank (biznesradar nie ma linii „przychody”): przychody = wynik z tytułu odsetek + wynik z tytułu prowizji (użytkownik, grudzień 2026:
@@ -120,7 +132,9 @@ def br_tabela(h, pola):
         tx = re.sub(r"<[^>]+>|\s+", " ", th).strip()
         mm = re.search(r"\((\w{3}) (\d{2})\)", tx)
         e = _koniec(2000 + int(mm.group(2)), mm.group(1)) if mm else None
-        e = _bez_przyszlosci(e, tx)
+        e0, e = e, _bez_przyszlosci(e, tx)
+        if e0 and not e and not tx.startswith("O4K"):
+            e = _nastepny_okres([k for k in kol if k and not k.startswith("ttm:")])   # nagłówek bez „rrrr/Qn”: kolejny okres po poprzedniej kolumnie
         kol.append(("ttm:" + e if tx.startswith("O4K") else e) if e else ("ttm:?" if tx.startswith("O4K") else None))
     daty = [k for k in kol if k and not k.startswith("ttm:")]
     kol = [("ttm:" + max(daty) if daty else None) if k == "ttm:?" else k for k in kol]
