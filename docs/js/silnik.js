@@ -468,11 +468,15 @@
     }
     function oczekiwanyZwrot(karta, revC) {
         const m = karta.m || {}, mc = m.mcap, cena = m.price;
-        const L = lataJakosci(karta).filter((r) => jest(r.fcf) && r.akcje && r.akcje > 0);
-        if (!mc || mc <= 0 || !cena || cena <= 0 || L.length < 2 || !jest(revC)) return null;
-        let sk = mc / cena / L[L.length - 1].akcje;
+        const baza = finansowa(karta) ? "ni" : "fcf";   // = metoda.py: spółki finansowe wyceniamy z zysku netto (FCF mieszają kredyty, depozyty i rezerwy)
+        if (!mc || mc <= 0 || !cena || cena <= 0) return null;   // = metoda.py: wzrost 5 l (revC) nie jest wymagany
+        let L = lataJakosci(karta).filter((r) => jest(r[baza]) && r.akcje && r.akcje > 0);
+        const staleAkcje = L.length < 2;   // = metoda.py: brak liczby akcji w raportach → dzisiejsza (kapitalizacja ÷ kurs) dla wszystkich lat
+        if (staleAkcje) L = lataJakosci(karta).filter((r) => jest(r[baza])).map((r) => Object.assign({}, r, { akcje: mc / cena }));
+        if (L.length < 2) return null;
+        let sk = staleAkcje ? 1 : mc / cena / L[L.length - 1].akcje;
         if (sk > 0.8 && sk < 1.25) sk = 1;
-        const fps = L.map((r) => [r.rok, r.fcf / (r.akcje * sk)]);
+        const fps = L.map((r) => [r.rok, r[baza] / (r.akcje * sk)]);
         const sr3 = (i) => srednia(fps.slice(Math.max(0, i - 2), i + 1).map((x) => x[1]));
         const teraz = sr3(fps.length - 1);
         if (teraz <= 0) return null;
@@ -487,7 +491,7 @@
         if (rv.length < 4 || rv[0] <= 0 || rv[rv.length - 1] <= 0) return null;
         const g5 = obetnij(Math.pow(rv[rv.length - 1] / rv[0], 1 / (rv.length - 1)) - 1, 0, ZWROT_WZROST_MAX), g = (g5 + ZWROT_WZROST_DLUGI) / 2;
         const zm = med ? obetnij(Math.pow(med / pf, 1 / ZWROT_HORYZONT) - 1, -ZWROT_MNOZNIK_MAX, ZWROT_MNOZNIK_MAX) : 0;
-        return { fy: 1 / pf, pf, g5, g, med, tyg: hist.length, zm, er: 1 / pf + g + zm };
+        return { fy: 1 / pf, pf, g5, g, med, tyg: hist.length, zm, er: 1 / pf + g + zm, baza, stale_akcje: staleAkcje };
     }
     /** = metoda.typ_usa: etykieta „wzrostowa” (przychody na akcję ≥ progu) albo „stabilna”. */
     function typUsa(sk) { return sk[0] === "ok" ? "wzrostowa" : "stabilna"; }

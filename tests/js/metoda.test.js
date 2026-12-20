@@ -109,9 +109,9 @@ test("skalaAkcji: ADR i klasy akcji — mnożnik do akcji notowanych, zwykła r�
     assert.equal(M.skalaAkcji({ m: {}, hist: {} }), 1);
 });
 
-test("USA: krótka lista — oczekiwany zwrot ≥ progu, brak danych nie odsiewa", () => {
+test("USA: krótka lista — oczekiwany zwrot ≥ progu, bez wyceny nie wchodzi", () => {
     const w = { jk: [80, 80, 80, 80, 80, 80], wd: "spelnia", sz: ["ok", "ok"], oz: 0.09 };
     assert.strictEqual(M.krotka(w).zwrot, false);
     assert.strictEqual(M.krotka(w, null, 0.08).zwrot, true);
-    assert.strictEqual(M.krotka({ ...w, oz: null }).zwrot, true);
+    assert.strictEqual(M.krotka({ ...w, oz: null }).zwrot, false);
 });

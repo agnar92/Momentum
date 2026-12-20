@@ -1112,15 +1112,23 @@ def beta(ceny, indeks):
 
 
 def oczekiwany_zwrot(karta, rev_c):
-    """Oczekiwany roczny zwrot = stopa FCF (średni FCF na akcję z 3 lat ÷ kurs) + wzrost (przychody 5 l wygasające do PKB) + zmiana mnożnika
+    """Oczekiwany roczny zwrot = stopa FCF (średni FCF na akcję z 3 lat ÷ kurs; spółki finansowe: zysk netto) + wzrost (przychody 5 l wygasające do PKB) + zmiana mnożnika
     (P/FCF → mediana spółki z notowań, w 10 lat). `rev_c` tylko sprawdza, że jest historia przychodów."""
     m = karta.get("m") or {}
     mc, cena = m.get("mcap"), m.get("price")
-    L = [r for r in lata_jakosci(karta) if r["fcf"] is not None and r["akcje"] and r["akcje"] > 0]
-    if not mc or mc <= 0 or not cena or cena <= 0 or len(L) < 2 or rev_c is None:
+    # spółki finansowe: zysk netto zamiast FCF — przepływy banku, pożyczkodawcy i ubezpieczyciela mieszają kredyty, depozyty i rezerwy
+    # (FCF pożyczkodawców bywa 2–5× zysku, banków ujemny), dlatego ich wycenia się z zysków (P/E), nie z P/FCF
+    baza = "ni" if finansowa(karta) else "fcf"
+    if not mc or mc <= 0 or not cena or cena <= 0:   # rev_c (wzrost 5 l) nie jest wymagany: wydzielone i nowe spółki mają 4–5 lat raportów
         return None
-    sk = skala_akcji(mc, cena, L[-1]["akcje"])
-    fps = [(r["rok"], r["fcf"] / (r["akcje"] * sk)) for r in L]
+    L = [r for r in lata_jakosci(karta) if r[baza] is not None and r["akcje"] and r["akcje"] > 0]
+    stale_akcje = len(L) < 2   # kilka klas akcji albo spółka zagraniczna (20-F): brak liczby akcji w raportach → dzisiejsza (kapitalizacja ÷ kurs) dla wszystkich lat
+    if stale_akcje:
+        L = [dict(r, akcje=mc / cena) for r in lata_jakosci(karta) if r[baza] is not None]
+    if len(L) < 2:
+        return None
+    sk = 1 if stale_akcje else skala_akcji(mc, cena, L[-1]["akcje"])
+    fps = [(r["rok"], r[baza] / (r["akcje"] * sk)) for r in L]
 
     def sr3(i):
         return _srednia([f for _, f in fps[max(0, i - 2): i + 1]])
@@ -1141,7 +1149,7 @@ def oczekiwany_zwrot(karta, rev_c):
     g5 = _w((rv[-1] / rv[0]) ** (1 / (len(rv) - 1)) - 1, 0.0, ZWROT_WZROST_MAX)
     g = (g5 + ZWROT_WZROST_DLUGI) / 2
     zm = _w((med / pf) ** (1 / ZWROT_HORYZONT) - 1, -ZWROT_MNOZNIK_MAX, ZWROT_MNOZNIK_MAX) if med else 0.0
-    return dict(fy=1 / pf, pf=pf, g5=g5, g=g, med=med, tyg=len(hist), zm=zm, er=1 / pf + g + zm)
+    return dict(fy=1 / pf, pf=pf, g5=g5, g=g, med=med, tyg=len(hist), zm=zm, er=1 / pf + g + zm, baza=baza, stale_akcje=stale_akcje)
 
 
 def lata_jakosci(karta):
@@ -1528,8 +1536,8 @@ def krotka(wiersz):
     fz = list(fz) + [None] * 6
     sygn = not wiersz.get("sp")
     if isinstance(wiersz.get("jk"), list):   # USA: dług i bezpieczeństwo są już w ocenie jakości
-        oz = wiersz.get("oz")   # wycena USA: oczekiwany zwrot ≥ 10 %/rok zamiast reguły C/Z z książki; brak danych nie odsiewa
-        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn, zwrot=oz is None or oz >= ZWROT_MIN)
+        oz = wiersz.get("oz")   # wycena USA: oczekiwany zwrot ≥ 10 %/rok zamiast reguły C/Z z książki; bez wyceny (ujemny FCF, < 4 lat raportów) nie wchodzi
+        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn, zwrot=oz is not None and oz >= ZWROT_MIN)
     return dict(spelnia=wiersz.get("wd") == "spelnia", dzwignia=len(h) > 2 and h[2] == "ok",
                 dlug=fz[3] != "nie", plynnosc=fz[4] != "nie",
                 dowozi=sz[0] != "nie" if sz else sygn, bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
@@ -1560,7 +1568,8 @@ def wiersz_listy(karta, o, rynek):
 
 def ostatni_kwartal(karta):
     """Koniec ostatniego kwartału w danych — po nowym raporcie kwartalnym (konferencji zarządu) analiza miękka wygasa."""
-    q = [r[0] for r in ((karta.get("hist") or {}).get("q") or []) if r and r[0]]
+    jutro = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+    q = [r[0] for r in ((karta.get("hist") or {}).get("q") or []) if r and r[0] and r[0] < jutro]   # data z przyszłości = błąd źródła
     return max(q) if q else None
 
 

@@ -82,11 +82,11 @@
     function rokPoRoku(r) { const [w, n] = lataWzrostu((r.wr || []).slice(-6)); return n >= 5 && w === n; }
     // r: wiersz listy (wd, h, fz, sz, sp) — zwraca { warunek: true/false }; „brak danych” i „nie dotyczy” nie odsiewają
     // USA: dług i bezpieczeństwo są w ocenie jakości (r.jk), krótka lista = spełnia (jakość + wzrost) + dowozi + bez przewartościowania
-    // USA: wycena = oczekiwany zwrot (r.oz) ≥ progu (`prog` z pola w skanerze, domyślnie PROGI.USA.zwrot); brak danych nie odsiewa (= metoda.krotka)
+    // USA: wycena = oczekiwany zwrot (r.oz) ≥ progu (`prog` z pola w skanerze, domyślnie PROGI.USA.zwrot); bez wyceny (ujemny FCF, < 4 lat raportów) nie wchodzi (= metoda.krotka)
     const KROTKA_USA = ["spelnia", "dowozi", "zwrot"];
     function krotka(r, wd, prog) {
         const fz = r.fz || [], sz = Array.isArray(r.sz) ? r.sz : null;
-        if (Array.isArray(r.jk)) return { spelnia: (wd || r.wd) === "spelnia", dowozi: sz ? sz[0] !== "nie" : !r.sp, zwrot: !ok(r.oz) || r.oz >= (prog ?? PROGI.USA.zwrot) };
+        if (Array.isArray(r.jk)) return { spelnia: (wd || r.wd) === "spelnia", dowozi: sz ? sz[0] !== "nie" : !r.sp, zwrot: ok(r.oz) && r.oz >= (prog ?? PROGI.USA.zwrot) };   // = metoda.krotka: bez wyceny nie wchodzi
         return { spelnia: (wd || r.wd) === "spelnia", dzwignia: (r.h || [])[2] === "ok", dlug: fz[3] !== "nie", plynnosc: fz[4] !== "nie",
             dowozi: sz ? sz[0] !== "nie" : !r.sp, bez_przewart: sz ? sz[1] !== "nie" : !r.sp };
     }

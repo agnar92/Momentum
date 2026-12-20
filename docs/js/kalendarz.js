@@ -39,7 +39,7 @@
         const [kl, opis] = STATUS[w.rs] || ["brak", "brak daty"];
         return `<tr><td class="firma"><a href="${link(w)}"><b>${esc(w.n)}</b></a><small>${esc(w.t)} · ${w.rynek}</small></td>
           <td>${w.rd ? (zDniem ? krotko(w.rd) : w.rd) : "–"} <span class="pill ${kl}" title="${w.rs === "termin" ? "ustawowy termin publikacji — spółka zwykle raportuje wcześniej" : w.rs === "szac" ? "data szacowana przez Yahoo" : "data ogłoszona przez spółkę"}">${opis}</span></td>
-          <td class="mut male">${w.rd ? "dane od " + krotko(sobota(w.rd)) : ""}</td>
+          <td class="mut male"${w.rynek === "USA" ? ' title="Liczby z formularza 10-Q / 10-K w SEC — spółka składa go w dniu wyników albo do ok. 2 tygodni później"' : ""}>${w.rd ? (w.rynek === "USA" ? "najwcześniej " : "dane od ") + krotko(sobota(w.rd)) : ""}</td>
           <td class="male">${esc(w.powody.join(", "))}${w.st.s !== "brak" ? "<br>" + AI.znacznik(w.st, esc) : ""}</td></tr>`;
     };
     const tabela = (l, zDniem) => `<table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Raport</th><th>Dane w Fundamenta</th><th>Dlaczego śledzona</th></tr></thead><tbody>${l.map((w) => wierszHTML(w, zDniem)).join("")}</tbody></table>`;
@@ -68,7 +68,7 @@
         const ev = l.map((w) => ["BEGIN:VEVENT", `UID:${d(w.rd)}-${w.rynek}-${w.t}@fundamenta`, `DTSTAMP:${d(dzis)}T000000Z`,
             `DTSTART;VALUE=DATE:${d(w.rd)}`, `DTEND;VALUE=DATE:${d(plus1(w.rd))}`,
             `SUMMARY:${tekst(`Raport ${w.t} (${STATUS[w.rs] ? STATUS[w.rs][1] : "?"})`)}`,
-            `DESCRIPTION:${tekst(`${w.n} · ${w.powody.join(", ")}. Dane w Fundamenta od ${sobota(w.rd)} — potem odśwież analizę AI.`)}`, "END:VEVENT"].join("\r\n"));
+            `DESCRIPTION:${tekst(`${w.n} · ${w.powody.join(", ")}. Dane w Fundamenta ${w.rynek === "USA" ? "najwcześniej" : "od"} ${sobota(w.rd)} — potem odśwież analizę AI.`)}`, "END:VEVENT"].join("\r\n"));
         const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Fundamenta//Kalendarz raportow//PL", ...ev, "END:VCALENDAR"].join("\r\n") + "\r\n";
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
