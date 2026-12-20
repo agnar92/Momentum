@@ -454,9 +454,10 @@ def test_oczekiwany_zwrot_i_krotka_usa():
     z = M.oczekiwany_zwrot(k, 0.1)
     assert abs(z["g5"] - 0.1) < 1e-9 and abs(z["g"] - 0.07) < 1e-9          # 10 % wygasa do PKB: (10 % + 4 %) ÷ 2
     assert 0 < z["zm"] <= M.ZWROT_MNOZNIK_MAX and abs(z["er"] - (z["fy"] + z["g"] + z["zm"])) < 1e-12
-    assert M.oczekiwany_zwrot(dict(k, m={"mcap": 20.0, "price": 20.0}), None) is None
+    assert M.oczekiwany_zwrot(k, None)["er"] == z["er"]                          # bez 5 lat wzrostu (wydzielona spółka) też liczymy
+    assert M.oczekiwany_zwrot(dict(k, hist={"y": y[-3:]}), None) is None          # za krótka historia (3 lata)
     w = dict(jk=[80] * 6, wd="spelnia", sz=["ok", "ok"])
-    assert M.krotka(dict(w, oz=0.12))["zwrot"] and not M.krotka(dict(w, oz=0.08))["zwrot"] and M.krotka(dict(w, oz=None))["zwrot"]
+    assert M.krotka(dict(w, oz=0.12))["zwrot"] and not M.krotka(dict(w, oz=0.08))["zwrot"] and not M.krotka(dict(w, oz=None))["zwrot"]
 
 
 def test_beta_tygodniowa_do_sp500():

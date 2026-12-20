@@ -469,7 +469,7 @@
     function oczekiwanyZwrot(karta, revC) {
         const m = karta.m || {}, mc = m.mcap, cena = m.price;
         const baza = finansowa(karta) ? "ni" : "fcf";   // = metoda.py: spółki finansowe wyceniamy z zysku netto (FCF mieszają kredyty, depozyty i rezerwy)
-        if (!mc || mc <= 0 || !cena || cena <= 0 || !jest(revC)) return null;
+        if (!mc || mc <= 0 || !cena || cena <= 0) return null;   // = metoda.py: wzrost 5 l (revC) nie jest wymagany
         let L = lataJakosci(karta).filter((r) => jest(r[baza]) && r.akcje && r.akcje > 0);
         const staleAkcje = L.length < 2;   // = metoda.py: brak liczby akcji w raportach → dzisiejsza (kapitalizacja ÷ kurs) dla wszystkich lat
         if (staleAkcje) L = lataJakosci(karta).filter((r) => jest(r[baza])).map((r) => Object.assign({}, r, { akcje: mc / cena }));

@@ -1119,7 +1119,7 @@ def oczekiwany_zwrot(karta, rev_c):
     # spółki finansowe: zysk netto zamiast FCF — przepływy banku, pożyczkodawcy i ubezpieczyciela mieszają kredyty, depozyty i rezerwy
     # (FCF pożyczkodawców bywa 2–5× zysku, banków ujemny), dlatego ich wycenia się z zysków (P/E), nie z P/FCF
     baza = "ni" if finansowa(karta) else "fcf"
-    if not mc or mc <= 0 or not cena or cena <= 0 or rev_c is None:
+    if not mc or mc <= 0 or not cena or cena <= 0:   # rev_c (wzrost 5 l) nie jest wymagany: wydzielone i nowe spółki mają 4–5 lat raportów
         return None
     L = [r for r in lata_jakosci(karta) if r[baza] is not None and r["akcje"] and r["akcje"] > 0]
     stale_akcje = len(L) < 2   # kilka klas akcji albo spółka zagraniczna (20-F): brak liczby akcji w raportach → dzisiejsza (kapitalizacja ÷ kurs) dla wszystkich lat
@@ -1536,8 +1536,8 @@ def krotka(wiersz):
     fz = list(fz) + [None] * 6
     sygn = not wiersz.get("sp")
     if isinstance(wiersz.get("jk"), list):   # USA: dług i bezpieczeństwo są już w ocenie jakości
-        oz = wiersz.get("oz")   # wycena USA: oczekiwany zwrot ≥ 10 %/rok zamiast reguły C/Z z książki; brak danych nie odsiewa
-        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn, zwrot=oz is None or oz >= ZWROT_MIN)
+        oz = wiersz.get("oz")   # wycena USA: oczekiwany zwrot ≥ 10 %/rok zamiast reguły C/Z z książki; bez wyceny (ujemny FCF, < 4 lat raportów) nie wchodzi
+        return dict(spelnia=wiersz.get("wd") == "spelnia", dowozi=sz[0] != "nie" if sz else sygn, zwrot=oz is not None and oz >= ZWROT_MIN)
     return dict(spelnia=wiersz.get("wd") == "spelnia", dzwignia=len(h) > 2 and h[2] == "ok",
                 dlug=fz[3] != "nie", plynnosc=fz[4] != "nie",
                 dowozi=sz[0] != "nie" if sz else sygn, bez_przewart=sz[1] != "nie" if sz and len(sz) > 1 else sygn)
