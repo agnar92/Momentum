@@ -1146,7 +1146,8 @@ def oczekiwany_zwrot(karta, rev_c):
     rv = [r["rev"] for r in lata_jakosci(karta)][-(LATA + 1):]
     if len(rv) < 4 or rv[0] <= 0 or rv[-1] <= 0:
         return None
-    g5 = _w((rv[-1] / rv[0]) ** (1 / (len(rv) - 1)) - 1, 0.0, ZWROT_WZROST_MAX)
+    # niższy z CAGR 5 l i 3 l: 5 lat od 2020–2021 (dołek pandemii) zawyżało wzrost spółek turystycznych i surowcowych (BKNG 32 % vs 16 %)
+    g5 = _w(min((rv[-1] / rv[0]) ** (1 / (len(rv) - 1)), (rv[-1] / rv[-4]) ** (1 / 3)) - 1, 0.0, ZWROT_WZROST_MAX)
     g = (g5 + ZWROT_WZROST_DLUGI) / 2
     zm = _w((med / pf) ** (1 / ZWROT_HORYZONT) - 1, -ZWROT_MNOZNIK_MAX, ZWROT_MNOZNIK_MAX) if med else 0.0
     return dict(fy=1 / pf, pf=pf, g5=g5, g=g, med=med, tyg=len(hist), zm=zm, er=1 / pf + g + zm, baza=baza, stale_akcje=stale_akcje)

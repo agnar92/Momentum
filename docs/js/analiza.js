@@ -700,7 +700,7 @@
         const zn = (x) => `<b class="${x >= 0 ? "plus" : "minus"}">${x >= 0 ? "+" : ""}${pct(x, 1, false)}</b>`;
         return `<table class="tab-mala"><tbody>
             <tr><td>Stopa ${zysk ? "zysku" : "FCF"} <small class="mut">średni ${B} na akcję z 3 lat ÷ kurs (${PB} ${num(Z.pf, 0)})${zysk ? " — spółka finansowa: FCF miesza kredyty i depozyty" : ""}${Z.stale_akcje ? " — brak liczby akcji w raportach, przyjęta dzisiejsza" : ""}</small></td><td class="n">${zn(Z.fy)}</td></tr>
-            <tr><td>Wzrost <small class="mut">przychody ${pct(Z.g5, 1, false)} rocznie przez 5 lat, wygasają do ~4 % (PKB) w 10 lat</small></td><td class="n">${zn(Z.g)}</td></tr>
+            <tr><td>Wzrost <small class="mut">przychody ${pct(Z.g5, 1, false)} rocznie (niższy z 5 i 3 lat), wygasają do ~4 % (PKB) w 10 lat</small></td><td class="n">${zn(Z.g)}</td></tr>
             <tr><td>Zmiana mnożnika <small class="mut">${ok(Z.med) ? `${PB} ${num(Z.pf, 0)} → mediana spółki ${num(Z.med, 0)} (${Z.tyg} tyg.) w 10 lat, maks. ±5 %` : "za krótka historia — bez zmiany"}</small></td><td class="n">${zn(Z.zm)}</td></tr>
             <tr><td><b>Oczekiwany zwrot rocznie</b></td><td class="n"><b class="${Z.er >= prog ? "plus" : "minus"}">${pct(Z.er, 1, false)}</b></td></tr></tbody></table>
           <p class="male mut">Krótka lista: ≥ ${num(prog * 100, 0)} % (długoterminowy zwrot akcji USA). Sygnał sprzedaży: &lt; 4 % (mniej niż obligacje USA).</p>`;
