@@ -7,6 +7,8 @@
     const PREFIX = "fundamenta_";
     // ustawienia tego urządzenia — przy łączeniu zostają lokalne, przy „zastąp wszystko” przychodzą z pliku
     const USTAWIENIA = new Set(["fundamenta_motyw", "fundamenta_rynek", "fundamenta_filtr_wd", "fundamenta_filtr_wd_v2", "fundamenta_filtr_dod", "fundamenta_sort_v4", "fundamenta_progi_v4", "fundamenta_przeglad_mom_v1", "fundamenta_filtry_panel", "fundamenta_nawigacja_v1", "fundamenta_migawka_v1", "fundamenta_objasnienia"]);
+    // token i ID gista do synchronizacji — tylko na tym urządzeniu, nigdy w pliku kopii ani w gist
+    const KEY_GIST = "fundamenta_gist", PLIK_GIST = "fundamenta-dane.json";
     const obiekt = (x) => x && typeof x === "object" && !Array.isArray(x);
     const czas = (e) => `${(e && e.kw) || ""}|${(e && e.data) || ""}`;   // kwartał danych, potem data odpowiedzi
 
@@ -15,7 +17,7 @@
         const klucze = {}, surowe = [];
         for (let i = 0; i < st.length; i++) {
             const k = st.key(i);
-            if (!k || !k.startsWith(PREFIX)) continue;
+            if (!k || !k.startsWith(PREFIX) || k === KEY_GIST) continue;
             const v = st.getItem(k);
             try { klucze[k] = JSON.parse(v); } catch { klucze[k] = v; surowe.push(k); }   // np. motyw zapisany jako zwykły tekst
         }
@@ -172,7 +174,12 @@
         return n;
     }
 
-    const API = { zeruj, zbierz, polacz, polaczWpis, polaczOdp, wczytaj, opis, importuj, USTAWIENIA };
+    /** Co wysłać do gista: dane z gista połączone z tym urządzeniem — przy konflikcie wygrywa to urządzenie, nic z gista nie ginie. */
+    function doWyslania(lokalne, zdalne) {
+        const z = obiekt(zdalne) ? zdalne : {};
+        return Object.assign({}, z, polacz(z, lokalne));
+    }
+    const API = { doWyslania, KEY_GIST, zeruj, zbierz, polacz, polaczWpis, polaczOdp, wczytaj, opis, importuj, USTAWIENIA };
     if (typeof module !== "undefined" && module.exports) { module.exports = API; return; }
     root.KOPIA = API;
 
@@ -187,7 +194,7 @@
     const mozeUdostepnic = !!(navigator.canShare && navigator.canShare({ files: [new File(["{}"], "x.json", { type: "application/json" })] }));
     dlg.innerHTML = `<form method="dialog" class="kopia-x"><button aria-label="Zamknij">✕</button></form>
       <h2>Twoje dane na innym urządzeniu</h2>
-      <p class="male">Odpowiedzi AI, Twoje decyzje, portfel i obserwowane są zapisane tylko w tej przeglądarce. Żeby mieć je na telefonie (albo na komputerze), zapisz plik tutaj i wczytaj go na drugim urządzeniu. Plik przenieś jak wolisz: Google Drive, mail do siebie, komunikator. Nic nie jest wysyłane na serwer.</p>
+      <p class="male">Odpowiedzi AI, Twoje decyzje, portfel i obserwowane są zapisane tylko w tej przeglądarce. Żeby mieć je na telefonie (albo na komputerze), zapisz plik tutaj i wczytaj go na drugim urządzeniu. Plik przenieś jak wolisz: Google Drive, mail do siebie, komunikator. Plik nie jest nigdzie wysyłany (chyba że użyjesz gista poniżej).</p>
       <h3>1. Na tym urządzeniu</h3>
       <p><button class="glowny" id="kopia-eksport" type="button">Zapisz plik z danymi</button>${mozeUdostepnic ? ' <button id="kopia-udostepnij" type="button">Udostępnij…</button>' : ""}</p>
       <h3>2. Na drugim urządzeniu</h3>
@@ -195,6 +202,11 @@
          <label class="male"><input type="radio" name="kopia-tryb" value="zastap"> zastąp wszystko danymi z pliku</label></p>
       <p><button class="glowny" id="kopia-import" type="button">Wczytaj plik…</button><input type="file" id="kopia-plik" accept="application/json,.json" hidden></p>
       <p class="male mut">Łączenie: spółki, pozycje i odpowiedzi AI z obu urządzeń zostają; ta sama spółka i ten sam model — nowsza odpowiedź wygrywa; przy różnych decyzjach ✓ / ✕ wygrywa plik, notatki i tezy się łączą. Ustawienia (motyw, filtry, progi) zostają z tego urządzenia.</p>
+      <h3>Albo przez tajny GitHub Gist</h3>
+      <p class="male">Wyślij tutaj, pobierz na telefonie. Gist nie jest wyszukiwalny, ale otworzy go każdy, kto zna link. Token (uprawnienie tylko „Gists”) zostaje w tej przeglądarce, nie trafia do pliku ani gista.</p>
+      <p><label class="male">Token GitHub <input id="gist-token" type="password" autocomplete="off" placeholder="github_pat_… albo ghp_…" style="width:240px"></label>
+         <a class="male" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">utwórz token</a></p>
+      <p><button class="glowny" id="gist-wyslij" type="button">Wyślij do gista</button> <button class="glowny" id="gist-pobierz" type="button">Pobierz z gista</button> <span class="male mut" id="gist-stan"></span></p>
       <h3>3. Reset</h3>
       <p class="male">Po większych zmianach w aplikacji stare odpowiedzi AI mogą nie pasować do nowych pytań. Wyczyść je i zapytaj AI od nowa.</p>
       <p><button id="kopia-reset-ai" type="button">Wyczyść odpowiedzi AI</button> <span class="male mut">zostają: Twoje decyzje ✓ / ✕, notatki, wycena, portfel, obserwowane</span></p>
@@ -232,6 +244,62 @@
         info("Aplikacja zresetowana — odświeżam stronę…");
         setTimeout(() => location.reload(), 1200);
     });
+    // ---------- synchronizacja przez tajny gist (użytkownik, grudzień 2026: „wypchnąć jsona … żebym mógł pobrać te dane na telefon”) ----------
+    const gistUst = () => { try { return JSON.parse(localStorage.getItem(KEY_GIST)) || {}; } catch { return {}; } };
+    const gistZapisz = (u) => { try { localStorage.setItem(KEY_GIST, JSON.stringify(Object.assign(gistUst(), u))); } catch { /* tryb prywatny */ } };
+    const tok = dlg.querySelector("#gist-token"), gStan = dlg.querySelector("#gist-stan");
+    const pokazStan = () => { const u = gistUst(); tok.value = u.token || ""; gStan.textContent = u.wyslano ? `ostatnio: ${u.wyslano}` : ""; };
+    b.addEventListener("click", pokazStan);
+    tok.addEventListener("change", () => gistZapisz({ token: tok.value.trim(), id: "" }));
+    const gh = (sciezka, opcje = {}) => fetch("https://api.github.com" + sciezka, Object.assign({}, opcje, {
+        headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + gistUst().token, "Content-Type": "application/json" } }))
+        .then((r) => {
+            if (r.status === 401) throw new Error("Token nieprawidłowy albo wygasł.");
+            if (r.status === 403 || r.status === 404) throw new Error("Brak dostępu — token potrzebuje uprawnienia „Gists” (odczyt i zapis).");
+            if (!r.ok) throw new Error("GitHub odpowiedział " + r.status + ".");
+            return r.json();
+        });
+    // gist z naszym plikiem: zapamiętane ID albo szukanie na liście gistów użytkownika
+    const znajdzGist = () => {
+        const id = gistUst().id;
+        if (id) return gh("/gists/" + id).catch(() => null).then((g) => g || szukaj());
+        return szukaj();
+    };
+    const szukaj = () => gh("/gists?per_page=100").then((l) => {
+        const g = (l || []).find((x) => x.files && x.files[PLIK_GIST]);
+        return g ? gh("/gists/" + g.id) : null;
+    });
+    const trescGista = (g) => {
+        const f = g && g.files && g.files[PLIK_GIST];
+        if (!f) return Promise.resolve(null);
+        return (f.truncated ? fetch(f.raw_url).then((r) => r.text()) : Promise.resolve(f.content)).then(wczytaj);
+    };
+    const zajety = (t) => { dlg.querySelectorAll("#gist-wyslij, #gist-pobierz").forEach((x) => { x.disabled = !!t; }); if (t) info(t); };
+    dlg.querySelector("#gist-wyslij").addEventListener("click", () => {
+        if (!gistUst().token) { info("Wpisz token GitHub.", true); return; }
+        zajety("Wysyłam…");
+        znajdzGist().then((g) => trescGista(g).then((zd) => {
+            const d = zbierz(localStorage);
+            d.klucze = doWyslania(d.klucze, zd && zd.klucze);
+            const pola = { description: "Fundamenta — dane z przeglądarki", files: { [PLIK_GIST]: { content: JSON.stringify(d) } } };
+            return (g ? gh("/gists/" + g.id, { method: "PATCH", body: JSON.stringify(pola) }) : gh("/gists", { method: "POST", body: JSON.stringify(Object.assign({ public: false }, pola)) }))
+                .then((w) => { const kiedy = new Date().toLocaleString("pl-PL"); gistZapisz({ id: w.id, wyslano: kiedy }); info(`Wysłano (${opis(d.klucze)}).`); pokazStan(); });
+        })).catch((e) => info(e.message, true)).finally(() => zajety(""));
+    });
+    dlg.querySelector("#gist-pobierz").addEventListener("click", () => {
+        if (!gistUst().token) { info("Wpisz token GitHub.", true); return; }
+        zajety("Pobieram…");
+        znajdzGist().then((g) => trescGista(g).then((d) => {
+            if (!d) { info("Nie znalazłem gista z danymi — najpierw wyślij je z drugiego urządzenia.", true); return; }
+            gistZapisz({ id: g.id });
+            const tryb = dlg.querySelector('input[name="kopia-tryb"]:checked').value;
+            if (!window.confirm(`Gist z ${String(d.utworzono || "").slice(0, 16).replace("T", " ")}: ${opis(d.klucze)}.\n\n${tryb === "zastap" ? "ZASTĄPIĆ wszystkie dane na tym urządzeniu?" : "Połączyć z danymi na tym urządzeniu?"}`)) return;
+            importuj(localStorage, d, tryb);
+            info("Pobrano dane — odświeżam stronę…");
+            setTimeout(() => location.reload(), 800);
+        })).catch((e) => info(e.message, true)).finally(() => zajety(""));
+    });
+
     const ud = dlg.querySelector("#kopia-udostepnij");
     if (ud) ud.addEventListener("click", () => {
         const p = plik();
