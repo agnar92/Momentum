@@ -205,7 +205,8 @@
       <h3>Albo przez tajny GitHub Gist</h3>
       <p class="male">Wyślij tutaj, pobierz na telefonie. Gist nie jest wyszukiwalny, ale otworzy go każdy, kto zna link. Token (uprawnienie tylko „Gists”) zostaje w tej przeglądarce, nie trafia do pliku ani gista.</p>
       <p><label class="male">Token GitHub <input id="gist-token" type="password" autocomplete="off" placeholder="github_pat_… albo ghp_…" style="width:240px"></label>
-         <a class="male" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">utwórz token</a></p>
+         <a class="male" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">utwórz token</a>
+         <button id="gist-link" type="button">Kopiuj link na telefon</button></p>
       <p><button class="glowny" id="gist-wyslij" type="button">Wyślij do gista</button> <button class="glowny" id="gist-pobierz" type="button">Pobierz z gista</button> <span class="male mut" id="gist-stan"></span></p>
       <h3>3. Reset</h3>
       <p class="male">Po większych zmianach w aplikacji stare odpowiedzi AI mogą nie pasować do nowych pytań. Wyczyść je i zapytaj AI od nowa.</p>
@@ -251,6 +252,19 @@
     const pokazStan = () => { const u = gistUst(); tok.value = u.token || ""; gStan.textContent = u.wyslano ? `ostatnio: ${u.wyslano}` : ""; };
     b.addEventListener("click", pokazStan);
     tok.addEventListener("change", () => gistZapisz({ token: tok.value.trim(), id: "" }));
+    // token na telefon bez przepisywania: link z tokenem po # (nie trafia na serwer); otwarcie linku zapisuje token i czyści adres
+    dlg.querySelector("#gist-link").addEventListener("click", () => {
+        const t = gistUst().token;
+        if (!t) { info("Najpierw wpisz token.", true); return; }
+        const link = location.origin + location.pathname + "#gist=" + encodeURIComponent(t);
+        navigator.clipboard.writeText(link).then(() => info("Skopiowano link — wyślij go sobie i otwórz na telefonie. Link zawiera token, usuń potem wiadomość."), () => info("Nie udało się skopiować: " + link, true));
+    });
+    const zLinku = /^#gist=(.+)$/.exec(location.hash);
+    if (zLinku) {
+        gistZapisz({ token: decodeURIComponent(zLinku[1]), id: "" });
+        history.replaceState(null, "", location.pathname + location.search);
+        pokazStan(); info("Token zapisany na tym urządzeniu — kliknij „Pobierz z gista”."); dlg.showModal();
+    }
     const gh = (sciezka, opcje = {}) => fetch("https://api.github.com" + sciezka, Object.assign({}, opcje, {
         headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + gistUst().token, "Content-Type": "application/json" } }))
         .then((r) => {

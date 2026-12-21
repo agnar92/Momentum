@@ -34,7 +34,7 @@
     };
     const JAKOSC_MIN_FILAROW = { zw: 4, fin: 3 }, JAKOSC_KOSZT_KAPITALU = 0.08, JAKOSC_ROE_FIN = 0.10, JAKOSC_SPELNIA = 80, JAKOSC_OBSERWUJ = 50;
     // warunki „jakościowej” poza wynikiem (= metoda.py): zwrot ponad koszt kapitału, trwale (≥ 80 % lat), zysk i przychody na akcję rosną
-    const JAKOSC_STALE = 0.8, JAKOSC_WARUNKI = ["roic", "stale", "wzrost"];
+    const JAKOSC_STALE = 0.8;
     const FLAGA_EMISJA = 0.05, FLAGA_OHLSON = 0.50, FLAGA_BENEISH = -1.78, FLAGA_BENEISH_CFO = 0.8, FLAGA_BENEISH_AKR = 0.05, FLAGA_DLUG = 4.0, STATUS_PKT = { ok: 100, czesc: 50, nie: 0 };
     const FIN_POLA = ["ocf", "capex", "assets", "eq", "aobr", "lc", "nal", "cash", "zob", "ppe", "goodwill", "wnip", "re", "odr", "rpo", "zapasy"];
 
@@ -903,7 +903,7 @@
             ...(o.jakosc ? { jk: JAKOSC_FILARY.map((f) => o.jakosc.filary[f]), jp: o.jakosc.wynik, jf: o.jakosc.flagi } : {}) };
     }
 
-    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_WARUNKI, JAKOSC_STALE, ZWROT_MIN, ZWROT_SPRZEDAZ, oczekiwanyZwrot, beta, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
+    const API = { PROGI, LATA, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_SPELNIA, JAKOSC_OBSERWUJ, JAKOSC_STALE, ZWROT_MIN, ZWROT_SPRZEDAZ, oczekiwanyZwrot, beta, jakosc, typUsa, ocenJakosc, lataJakosci, percentyl, werdyktUsa, ustawProgiJakosci, wczytajProgiJakosci, ZM_ODSTAJE, SPADEK_SIGMA, SPADEK_TYG, cagr, historia, sprawozdania, skanerCagr, lataWyplat, zmiennosc, stanRynku, kurs, trendKursu, ruch, akcjeRr, RUCH_WCZESNA, RUCH_PARABOLA, RUCH_NAD_SMA40, RUCH_EMISJA,
         kwartaly, domyslnaPrognoza, powodBraku, EBIT_ZR, PRZYCH_ZR, ocena, wierszListy, indeksSpolki, _dni: dni };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.SILNIK = API;

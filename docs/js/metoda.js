@@ -83,7 +83,6 @@
     // r: wiersz listy (wd, h, fz, sz, sp) — zwraca { warunek: true/false }; „brak danych” i „nie dotyczy” nie odsiewają
     // USA: dług i bezpieczeństwo są w ocenie jakości (r.jk), krótka lista = spełnia (jakość + wzrost) + dowozi + bez przewartościowania
     // USA: wycena = oczekiwany zwrot (r.oz) ≥ progu (`prog` z pola w skanerze, domyślnie PROGI.USA.zwrot); bez wyceny (ujemny FCF, < 4 lat raportów) nie wchodzi (= metoda.krotka)
-    const KROTKA_USA = ["spelnia", "dowozi", "zwrot"];
     function krotka(r, wd, prog) {
         const fz = r.fz || [], sz = Array.isArray(r.sz) ? r.sz : null;
         if (Array.isArray(r.jk)) return { spelnia: (wd || r.wd) === "spelnia", dowozi: sz ? sz[0] !== "nie" : !r.sp, zwrot: ok(r.oz) && r.oz >= (prog ?? PROGI.USA.zwrot) };   // = metoda.krotka: bez wyceny nie wchodzi
@@ -308,7 +307,7 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { flagiJakosciTekst, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, KROTKA_USA, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
+    const M = { flagiJakosciTekst, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
