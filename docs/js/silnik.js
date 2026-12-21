@@ -489,7 +489,8 @@
         const med = hist.length >= ZWROT_MIN_TYG ? mediana(hist) : null;
         const rv = lataJakosci(karta).map((r) => r.rev).slice(-(LATA + 1));
         if (rv.length < 4 || rv[0] <= 0 || rv[rv.length - 1] <= 0) return null;
-        const g5 = obetnij(Math.pow(rv[rv.length - 1] / rv[0], 1 / (rv.length - 1)) - 1, 0, ZWROT_WZROST_MAX), g = (g5 + ZWROT_WZROST_DLUGI) / 2;
+        // = metoda.py: niższy z CAGR 5 l i 3 l (dołek pandemii w bazie 5 l zawyżał wzrost)
+        const g5 = obetnij(Math.min(Math.pow(rv[rv.length - 1] / rv[0], 1 / (rv.length - 1)), Math.pow(rv[rv.length - 1] / rv[rv.length - 4], 1 / 3)) - 1, 0, ZWROT_WZROST_MAX), g = (g5 + ZWROT_WZROST_DLUGI) / 2;
         const zm = med ? obetnij(Math.pow(med / pf, 1 / ZWROT_HORYZONT) - 1, -ZWROT_MNOZNIK_MAX, ZWROT_MNOZNIK_MAX) : 0;
         return { fy: 1 / pf, pf, g5, g, med, tyg: hist.length, zm, er: 1 / pf + g + zm, baza, stale_akcje: staleAkcje };
     }

@@ -15,7 +15,7 @@ import time
 
 import requests
 
-from momentum import fundamenty, indeksy, metoda, ocena, raporty, skladniki
+from momentum import cem5, fundamenty, indeksy, metoda, ocena, raporty, skladniki
 
 OUT = os.path.join("docs", "data")
 HEADERS = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
@@ -455,6 +455,10 @@ def main(argv=None):
     indeksy.pobierz(a.out)
     skladniki.pobierz(a.out)
     metoda.przelicz(os.path.join(a.out, "spolki"), os.path.join(a.out, "lista.json"), "USA")
+    try:   # strategia CEM5 (strona Momentum); błąd nie zatrzymuje danych spółek
+        cem5.zbuduj(a.out)
+    except Exception as e:  # noqa: BLE001
+        print(f"CEM5: błąd — {e}")
     print(f"Zapisano {len(rows)} spółek USA dla strategii; z danymi SEC {sum(1 for v in ex.values() if v.get('rev'))}, z cenami {len(px)}.")
     return 0
 

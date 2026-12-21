@@ -155,6 +155,28 @@ def br_tabela(h, pola):
     return out
 
 
+def napraw_daty_br(d, dzis=None):
+    """Tabele biznesradar {pole: {koniec okresu: wartość}}: daty z przyszłości → kolejne okresy po ostatniej poprawnej (jak `_nastepny_okres`);
+    „ttm:<data z przyszłości>” → „ttm:<ostatni poprawny okres>”. Nie da się ustalić okresu → wartość pominięta."""
+    dzis = dzis or dt.date.today()
+    gr = (dzis + dt.timedelta(days=31)).isoformat()
+    for pole, w in list(d.items()):
+        if not isinstance(w, dict) or not any(k > gr if not k.startswith("ttm:") else k[4:] > gr for k in w):
+            continue
+        daty = sorted(k for k in w if not k.startswith("ttm:") and k <= gr)
+        nowe = {k: v for k, v in w.items() if not k.startswith("ttm:") and k <= gr}
+        for k in sorted(k for k in w if not k.startswith("ttm:") and k > gr):
+            e = _nastepny_okres(daty, dzis)
+            if e:
+                nowe[e] = w[k]
+                daty.append(e)
+        for k, v in w.items():
+            if k.startswith("ttm:"):
+                nowe["ttm:" + (k[4:] if k[4:] <= gr else (max(daty) if daty else "?"))] = v
+        d[pole] = nowe
+    return d
+
+
 def pobierz_br(t, slug, cache=None):
     """Roczne sprawozdania z biznesradar.pl (rachunek zysków, przepływy, bilans) — dłuższa historia niż yfinance (od 2007)."""
     p = os.path.join(cache, f"{t}.br.json") if cache else None
@@ -163,7 +185,7 @@ def pobierz_br(t, slug, cache=None):
         # v6: kwartały z EBIT (sygnał sprzedaży s. 236 / 259–260, skaner z 4 kwartałów jak MyFund); v7: pola banków — pobieramy ponownie
         # tylko spółki bez linii przychodów (banki), reszta ma w v6 wszystko
         if d.get("_v", 1) >= 7 or (d.get("_v", 1) >= 6 and d.get("IncomeRevenues")):
-            return d
+            return napraw_daty_br(d)   # pamięć podręczna sprzed poprawki dat (PKO 2026 jako 2028)
     out = {"_v": 7}
     for strona, pola in BR_STRONY.items():
         try:
