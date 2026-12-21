@@ -540,7 +540,7 @@
             const o = a && a.oceny[k];
             if (WLASNE.has(k)) { const v = [...zwroty().map((x) => x[k])].reverse().find(ok); return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : my.t[k] ? "zaakceptowane przez Ciebie" : "nie akceptujesz"}${ok(v) ? " · ostatni rok " + pct(v, 1, false) : ""}</small></div>
                 <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`; }
-            return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
+            return `<div class="check">${ik(my.t[k] === 0.5 ? "czesc" : my.t[k] ? "ok" : "nie")}<div class="opis">${esc(n)}<small>${d[k] === "auto" ? "przyjęte automatycznie — AI, pewność wysoka" : d[k] === "zb" ? `przyjęta sugestia AI${my.t[k] === 0.5 ? " (½)" : ""} — sprawdź` : my.t[k] === 0.5 ? "Twoja decyzja: częściowo (½)" : "Twoja decyzja"}${o && o.uzasadnienie ? " · " + esc(o.uzasadnienie) : ""}</small></div>
                 <div class="wart"><button class="link" data-cofnij="${k}">zmień</button></div></div>`;
         }).join("");
         // bez analizy miękkiej, ale z odpowiedziami „co widzi rynek” (np. z promptu dla listy momentum) — pokaż je
@@ -594,7 +594,7 @@
             reszta = { gora: reszta, dol: teza + segmenty + fakty + (ryz ? `<h3 style="margin-top:14px">Ryzyka (krok 6)</h3>${ryz}` : "") + prognoza + flagi + swot + obietnice + kpi + alt };
         }
         return `${blad}<div class="ai-wynik">${reszta.gora || ""}
-            ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt na górze karty."}</p><div class="ai-siatka">${czeka}</div>` : ""}
+            ${czeka ? `<h3 style="margin-top:12px">Do Twojej decyzji</h3><p class="mut male">${a ? "AI nie było pewne albo to pytanie o Twoje zrozumienie biznesu — przeczytaj i zdecyduj." : "Bez odpowiedzi AI — zdecyduj sam albo uruchom prompt na górze karty."}</p>${a && AI.PYT_AI.some(([k]) => !d[k] && a.oceny[k] && a.oceny[k].ocena in AI.PUNKT) ? '<p><button id="ai-przyjmij">Przyjmij sugestie AI</button> <span class="mut male">— zmienisz potem dowolne pytanie przyciskiem „zmień”.</span></p>' : ""}<div class="ai-siatka">${czeka}</div>` : ""}
             ${przyjete ? `<h3 style="margin-top:14px">Rozstrzygnięte</h3>${przyjete}` : ""}${reszta.dol || ""}</div>`;
     }
 
@@ -1301,6 +1301,7 @@
         $("ai-wynik").addEventListener("click", (e) => {
             const dec = e.target.closest("[data-dec]"), cof = e.target.closest("[data-cofnij]"), r = e.target.closest("[data-ai-ryz]");
             const my = moje(); my.d = my.d || {}; my.rd = my.rd || {};
+            if (e.target.id === "ai-przyjmij") { const all = load(KEY, {}); all[ID] = AI.przyjmijSugestie(my).wpis; save(KEY, all); odswiez4(); return; }
             if (dec) { const [k, v] = dec.dataset.dec.split(":"); my.t[k] = v === "tak" ? true : v === "czesc" ? 0.5 : false; my.d[k] = "ja"; zapiszMoje({ t: my.t, d: my.d }); }
             else if (cof) { delete my.d[cof.dataset.cofnij]; my.t[cof.dataset.cofnij] = false; zapiszMoje({ t: my.t, d: my.d }); }
             else if (r) { const [k, v] = r.dataset.aiRyz.split(":"); my.r[k] = v; my.rd[k] = "ja"; zapiszMoje({ r: my.r, rd: my.rd }); }

@@ -421,7 +421,7 @@
         Dawne automatyczne „tak” (przed zmianą reguły) = czeka. */
     function rozstrzygniecie(my, k) {
         const t = (my && my.t) || {}, d = (my && my.d) || {};
-        if (d[k] === "ja") return t[k] === 0.5 ? "czesciowo" : t[k] ? "tak" : "nie";
+        if (d[k] === "ja" || d[k] === "zb") return t[k] === 0.5 ? "czesciowo" : t[k] ? "tak" : "nie";
         if (d[k] === "auto") return t[k] ? "" : "nie";
         return "";
     }
@@ -434,6 +434,7 @@
         PYT_AI.forEach(([k]) => {
             if (d[k] === "ja") return;
             const o = n.oceny[k];
+            if (d[k] === "zb") { if (o && o.ocena in PUNKT) t[k] = wartoscSugestii(o.ocena); return; }   // przyjęte zbiorczo idzie za nową propozycją AI
             if (pewna(k, o)) { t[k] = o.ocena === "tak"; d[k] = "auto"; } else if (d[k] === "auto") { delete d[k]; t[k] = false; }
         });
         RYZ_AI.forEach(([k]) => {
@@ -442,6 +443,23 @@
             if (pewneRyzyko(o)) { r[k] = o.ocena; rd[k] = "auto"; } else if (rd[k] === "auto") { delete rd[k]; delete r[k]; }
         });
         return { t, d, r, rd };
+    }
+
+    const wartoscSugestii = (v) => v === "czesciowo" ? 0.5 : v === "tak";
+    /** Zbiorcza akceptacja (użytkownik, grudzień 2026: „akceptacja analizy miękkiej zbiorcza według sugestii AI, przejrzę później te, które mnie
+        interesują, i zmienię sam”): pytania bez decyzji, na które AI odpowiedziało tak / częściowo / nie, przyjmują propozycję AI (d = "zb").
+        Twoich decyzji nie rusza; ROIC i ROE (bez odpowiedzi AI) dalej czekają. Zwraca {wpis, n} — n = liczba przyjętych pytań. */
+    function przyjmijSugestie(wpis) {
+        const n = wpis && wpis.ai ? dane(wpis) : null;
+        if (!n) return { wpis, n: 0 };
+        const w = Object.assign({}, wpis), t = Object.assign({}, w.t), d = Object.assign({}, w.d);
+        let ile = 0;
+        PYT_AI.forEach(([k]) => {
+            const o = n.oceny[k];
+            if (rozstrzygniecie(w, k) || !o || !(o.ocena in PUNKT)) return;
+            t[k] = wartoscSugestii(o.ocena); d[k] = "zb"; ile++;
+        });
+        return { wpis: Object.assign(w, { t, d }), n: ile };
     }
 
     // USA: jak AI ma rozstrzygać czerwone flagi oceny jakości (karta i zbiorczy prompt skanera)
@@ -1365,7 +1383,7 @@ ${koniecJSON("dane_finansowe")}`;
         if (jestLink(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`;
         return esc(s);
     }
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, przyjmijSugestie, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

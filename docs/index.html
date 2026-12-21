@@ -48,12 +48,13 @@
   </details>
   <details id="zbiorczy" class="porow">
     <summary><b id="zb-tyt">Analiza miękka i brakujące dane dla krótkiej listy</b> <span class="mut male">— jeden prompt na paczkę spółek</span> <span id="zb-stan"></span></summary>
-    <p class="mut male" style="max-width:100%">Jeden prompt na paczkę 5 spółek: analiza miękka z karty i brakujące liczby z raportów. Nic nie jest zatwierdzane za Ciebie, werdykt się nie zmienia.</p>
+    <p class="mut male" style="max-width:100%">Jeden prompt na paczkę 5 spółek: analiza miękka z karty i brakujące liczby z raportów. Werdykt się nie zmienia.</p>
     <p><label class="male"><input id="zb-pomin" type="checkbox" checked> pomiń spółki z aktualną analizą miękką i kompletnymi danymi</label> <label class="male">Paczka <select id="zb-paczka"></select></label> <span class="mut male" id="zb-ile"></span></p>
     <div class="prompt-box"><pre id="zb-prompt"></pre><button class="glowny" id="zb-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="zb-odp">Wklej odpowiedź AI (JSON):</label>
     <textarea id="zb-odp" rows="5" style="width:100%"></textarea>
     <p><label class="male">Model <input id="zb-model" type="text" placeholder="np. Claude" style="width:200px"></label> <button id="zb-zapisz">Zapisz analizy i dane</button> <span id="zb-wynik" class="male"></span></p>
+    <p><button id="zb-przyjmij">Przyjmij sugestie AI we wszystkich spółkach</button> <span id="zb-przyjete" class="male mut">Pytania bez Twojej decyzji dostają odpowiedź AI; Twoich decyzji nie zmienia. Na karcie każdą zmienisz przyciskiem „zmień”.</span></p>
   </details>
 </section>
 <section class="karta">
