@@ -577,3 +577,22 @@ test("silaTezy: Twoje decyzje, a bez nich propozycja AI (sekcje skanera)", () =>
     assert.strictEqual(AI.silaTezy(undefined), null);
     AI.ustawRynek("GPW");
 });
+
+test("przyjmijSugestie: pytania bez decyzji dostają odpowiedź AI (d = zb), Twoich decyzji i „nie wiem” nie rusza", () => {
+    const w = { ai: tekst, t: { monopol: false }, d: { monopol: "ja" }, r: {}, rd: {} };
+    const { wpis, n } = AI.przyjmijSugestie(w);
+    assert.strictEqual(n, 2);                                              // rynek (tak) i fosa (nie); monopol — Twoja decyzja, zarzad — „nie wiem”
+    assert.strictEqual(AI.rozstrzygniecie(wpis, "rynek"), "tak");
+    assert.strictEqual(AI.rozstrzygniecie(wpis, "fosa"), "nie");
+    assert.strictEqual(AI.rozstrzygniecie(wpis, "monopol"), "nie");
+    assert.strictEqual(AI.rozstrzygniecie(wpis, "zarzad"), "");
+    assert.strictEqual(wpis.d.rynek, "zb");
+    assert.strictEqual(AI.przyjmijSugestie(wpis).n, 0);                    // drugi raz nic
+    // nowa odpowiedź AI zmienia przyjęte zbiorczo, ale nie Twoje
+    const n2 = AI.normalizuj(Object.assign({}, JSON_AI, { oceny: Object.assign({}, JSON_AI.oceny, { rynek: { ocena: "częściowo" }, monopol: { ocena: "tak" } }) }));
+    const z = AI.zastosuj(n2, wpis);
+    assert.strictEqual(z.t.rynek, 0.5);
+    assert.strictEqual(z.t.monopol, false);
+    assert.strictEqual(AI.przyjmijSugestie({ t: {}, d: {} }).n, 0);       // bez analizy AI
+    assert.strictEqual(Object.keys(AI.resetuj(wpis, false).d).includes("rynek"), false);
+});

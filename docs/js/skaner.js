@@ -509,6 +509,19 @@
         $("zb-wynik").innerHTML = `Zapisano: analiza miękka ${ile}, uzupełnione liczby ${ileD} (${esc(model)}).${w.brak.length ? ` Bez odpowiedzi: ${esc(w.brak.join(", "))}.` : ""}${w.obce.length ? ` Pominięte spoza listy: ${esc(w.obce.join(", "))}.` : ""} Decyzje w kroku 5 zatwierdzasz na karcie.`;
     });
 
+    // zbiorcza akceptacja sugestii AI w kroku 5 (użytkownik, grudzień 2026: „przejrzę później te, które mnie interesują, i zmienię sam”)
+    $("zb-przyjmij").addEventListener("click", () => {
+        const all = load("fundamenta_analiza_v1", {});
+        let sp = 0, pyt = 0;
+        Object.keys(all).filter((id) => id.startsWith(rynek + ":")).forEach((id) => {
+            const x = AI.przyjmijSugestie(all[id]);
+            if (x.n) { all[id] = x.wpis; sp++; pyt += x.n; }
+        });
+        save("fundamenta_analiza_v1", all); analizy = all;
+        rows.forEach(przelicz); oznacz(); render();
+        $("zb-przyjete").textContent = pyt ? `Przyjęto odpowiedzi AI: ${pyt} (spółek: ${sp}, ${rynek}).` : "Brak pytań czekających na decyzję z odpowiedzią AI.";
+    });
+
     document.querySelectorAll(".przelacznik [data-r]").forEach((b) => b.addEventListener("click", () => {
         rynek = b.dataset.r; adres(); start();
     }));

@@ -158,7 +158,7 @@
                     ["d", "rd"].forEach((dk) => {
                         if (!obiekt(w[dk])) return;
                         Object.keys(w[dk]).forEach((q) => {
-                            if (w[dk][q] !== "auto") return;
+                            if (w[dk][q] !== "auto" && w[dk][q] !== "zb") return;   // przyjęte z AI (automatycznie lub zbiorczo) znikają razem z AI
                             delete w[dk][q];
                             const tk = dk === "d" ? "t" : "r";
                             if (obiekt(w[tk])) delete w[tk][q];
