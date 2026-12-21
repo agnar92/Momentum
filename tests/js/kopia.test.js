@@ -75,3 +75,16 @@ test("reset: „ai” kasuje odpowiedzi AI i automatyczne decyzje, zostawia decy
     K.zeruj(b, "wszystko");
     assert.deepEqual([...b.m.keys()], ["inny"]);
 });
+
+test("gist: token nie trafia do kopii, wysyłka łączy z gistem (wygrywa to urządzenie)", () => {
+    const m = { fundamenta_gist: JSON.stringify({ token: "x" }), fundamenta_portfel: JSON.stringify({ pozycje: [{ t: "A" }] }) };
+    const st = { get length() { return Object.keys(m).length; }, key: (i) => Object.keys(m)[i], getItem: (k) => m[k] ?? null };
+    const z = K.zbierz(st);
+    assert.strictEqual("fundamenta_gist" in z.klucze, false);
+    const lok = { fundamenta_analiza_v1: { "USA:A": { t: { teza: true }, d: { teza: "ja" } } } };
+    const zd = { fundamenta_analiza_v1: { "USA:A": { t: { teza: false }, d: { teza: "ja" } }, "USA:B": { t: {}, d: {} } }, fundamenta_obserwowane_v3: ["X"] };
+    const w = K.doWyslania(lok, zd);
+    assert.strictEqual(w.fundamenta_analiza_v1["USA:A"].t.teza, true);
+    assert.ok(w.fundamenta_analiza_v1["USA:B"]);
+    assert.deepStrictEqual(w.fundamenta_obserwowane_v3, ["X"]);
+});
