@@ -1,7 +1,7 @@
 """Etap 156: momentum + pullback tygodniowy do SMA 10/20/40/50 na 100 największych (zamiennik). Protokół: etap 156."""
 import numpy as np, pandas as pd
 rng = np.random.default_rng(156)
-W = pd.read_parquet('tyg_top100.parquet'); W['Date'] = pd.to_datetime(W.Date)
+W = pd.read_parquet('tyg_top100.parquet'); W['Date'] = pd.to_datetime(W.Date); W['Date'] = W.Date - pd.to_timedelta(W.Date.dt.dayofweek, unit='D'); W = W.drop_duplicates(['t', 'Date'])
 W = W[W.Date < W.Date.max()]  # ostatni tydzień niepełny
 U = pd.read_parquet('uniwersum.parquet'); U = U[U.k10 & (U.wyk == 'OK')].copy(); U['r2'] = U.groupby('rok')['kap'].rank(ascending=False, method='first'); U = U[U.r2 <= 100]
 lista = {int(y): set(g.t) for y, g in U.groupby('rok')}
