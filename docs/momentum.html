@@ -10,7 +10,19 @@
 <main class="main">
 <section class="karta">
   <h1>Momentum: co widzi rynek?</h1>
-  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Najmocniej rosnące spółki z ostatnich 6 miesięcy i jeden prompt AI dla listy. Nie zmienia werdyktu.</p>
+  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Strategia CEM5 i najmocniej rosnące spółki z ostatnich 6 miesięcy z promptem AI. Nie zmienia werdyktu.</p>
+</section>
+<section class="karta">
+  <h2>CEM5: portfel 5 spółek, sygnały na koniec miesiąca</h2>
+  <p class="mut male" style="max-width:100%">Sprzedaj, gdy zamknięcie miesiąca &lt; SMA10. Kupuj tylko przy SPY &gt; SMA12: spółki z R6 &gt; 30 % i zamknięciem nad SMA10, od najwyższego R6, do 5 pozycji po 1/5 portfela.</p>
+  <div id="cem5"><p class="mut">Wczytywanie…</p></div>
+  <details class="male" style="margin-top:12px"><summary>Wyniki testu historycznego i zastrzeżenia</summary>
+    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:520px"><thead><tr><th>I 2012 – IX 2026</th><th>CAGR</th><th>Maks. obsunięcie</th><th>Sharpe</th></tr></thead><tbody>
+      <tr><td>CEM5</td><td>29,0 %</td><td>−36,4 %</td><td>1,10</td></tr>
+      <tr><td>SPY</td><td>14,5 %</td><td>−23,9 %</td><td>1,00</td></tr></tbody></table></div>
+    <p class="mut" style="max-width:100%">2012–18: 17,4 % rocznie, 2019–26: 40,1 %. Całe obsunięcie to jeden epizod (X 2021 – IV 2022).</p>
+    <p class="mut" style="max-width:100%">Przeżywalność: w danych tylko spółki notowane do dziś (ok. 170 z ~205 tickerów), co zawyża wynik. 5 pozycji = duża zależność od kilku spółek. Symulacja na zamknięciach miesiąca, bez poślizgu i podatków. Informacyjnie, nie porada inwestycyjna.</p>
+  </details>
 </section>
 <section class="karta">
   <h2>USA: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
@@ -31,5 +43,5 @@
 <section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Momentum to Twoja strategia, nie metoda z książki — nie zmienia werdyktu i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/cem5.js"></script><script src="js/cem5-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>
