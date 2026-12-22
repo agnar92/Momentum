@@ -473,7 +473,7 @@
         let L = lataJakosci(karta).filter((r) => jest(r[baza]) && r.akcje && r.akcje > 0);
         const staleAkcje = L.length < 2;   // = metoda.py: brak liczby akcji w raportach → dzisiejsza (kapitalizacja ÷ kurs) dla wszystkich lat
         if (staleAkcje) L = lataJakosci(karta).filter((r) => jest(r[baza])).map((r) => Object.assign({}, r, { akcje: mc / cena }));
-        if (L.length < 2) return null;
+        if (L.length < 2 || !jest(ost(lataJakosci(karta))[baza])) return null;   // = metoda.py: brak FCF za ostatni rok
         let sk = staleAkcje ? 1 : mc / cena / L[L.length - 1].akcje;
         if (sk > 0.8 && sk < 1.25) sk = 1;
         const fps = L.map((r) => [r.rok, r[baza] / (r.akcje * sk)]);

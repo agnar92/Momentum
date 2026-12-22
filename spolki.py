@@ -77,7 +77,7 @@ def sec_wyciagi(tickers, cache=None, log=print, watki=4, mapa=None):
                 t = zad.pop()
             p = os.path.join(cache, f"{t}.json") if cache else None
             ex = json.load(open(p)) if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 8 * 86400 else None
-            if ex is None or ex.get("v", 1) < 16:    # v16: R&D, PP&E, wartości niematerialne, zyski zatrzymane, przychody odroczone, RPO (ocena jakości USA); v15: capex z noty o segmentach (URI), II kw. z 9 mies.; v14: średnia rozwodniona w tysiącach / milionach nie psuje akcji (MCD, NMR); v13: przychody banków (bez „Revenues” brutto), kasy oszczędnościowe, poprzednik bez agentów (audyt 12.2026)
+            if ex is None or ex.get("v", 1) < 17:    # v17: dług / odsetki / capex pod innymi nazwami (brak = brak, nie 0); v16: R&D, PP&E, wartości niematerialne, zyski zatrzymane, przychody odroczone, RPO (ocena jakości USA); v15: capex z noty o segmentach (URI), II kw. z 9 mies.; v14: średnia rozwodniona w tysiącach / milionach nie psuje akcji (MCD, NMR); v13: przychody banków (bez „Revenues” brutto), kasy oszczędnościowe, poprzednik bez agentów (audyt 12.2026)
                 d = sec_get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{mapa[t]:010d}.json")
                 if d and "facts" in d:
                     d["facts"] = z_poprzednikiem(d["facts"], mapa[t], t, log)

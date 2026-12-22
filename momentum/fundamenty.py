@@ -27,7 +27,8 @@ TAGI = {
     "dyw": ("USD", ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends"]),
     # do zysku znormalizowanego (bez zysków z inwestycji i innych pozycji nieoperacyjnych)
     "nonop": ("USD", ["NonoperatingIncomeExpense"]),
-    "odsetki": ("USD", ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"]),
+    "odsetki": ("USD", ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense",
+                        "InterestExpenseOperating", "InterestPaidNet", "InterestPaid"]),   # ostatnie dwa: odsetki zapłacone (CAT, WM, MELI)
     "przed_pod": ("USD", ["IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
                           "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"]),
     "podatek": ("USD", ["IncomeTaxExpenseBenefit"]),
@@ -44,7 +45,7 @@ TAGI = {
 }
 CHWILE = {
     "cash": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "Cash"],
-    "sti": ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"],
+    "sti": ["ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent", "DebtSecuritiesCurrent"],
     "eq": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
     "assets": ["Assets"],
     "lc": ["LiabilitiesCurrent"],
@@ -78,7 +79,8 @@ TAGI_IFRS = {
     "da": ["DepreciationAndAmortisationExpense", "DepreciationDepletionAndAmortisationExpense", "DepreciationAmortisationAndImpairmentExpense"],
     "gp": ["GrossProfit"],
     "ocf": ["CashFlowsFromUsedInOperatingActivities"],
-    "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"],
+    "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment",
+              "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"],
     "sbc": ["AdjustmentsForSharebasedPayments"],
     "skup": ["PaymentsToAcquireOrRedeemEntitysShares"],
     "emisja": ["ProceedsFromIssuingShares"],
@@ -112,7 +114,35 @@ CHWILE_IFRS = {
     "odr": ["CurrentContractLiabilities"],
 }
 DLUG = ["LongTermDebtNoncurrent", "LongTermDebtCurrent", "DebtCurrent", "ShortTermBorrowings", "CommercialPaper",
-        "LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent", "LongTermDebt"]
+        "LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent", "LongTermDebt",
+        "DebtLongtermAndShorttermCombinedAmount"]
+# dług raportowany tylko w podziale na instrumenty (REIT-y, ubezpieczyciele): sumy wewnątrz grupy, bierzemy największą grupę (grupy się pokrywają)
+DLUG_GRUPY = [("NotesPayable", "LoansPayable", "LineOfCredit"),
+              ("SecuredDebt", "UnsecuredDebt", "OtherLongTermDebt", "LineOfCredit"),
+              ("SecuredDebt", "SeniorNotes", "SeniorLongTermNotes", "OtherBorrowings", "ConvertibleDebt", "LineOfCredit"),
+              ("ConvertibleDebtNoncurrent",), ("ConvertibleLongTermNotesPayable",)]
+DLUG += sorted({t for g in DLUG_GRUPY for t in g})
+# capex spółek nieruchomościowych, gdy brak zwykłego tagu: zakupy (te same kwoty pod różnymi nazwami -> największa) + budowa + ulepszenia
+NIERUCHOMOSCI = [("PaymentsToAcquireRealEstate", "PaymentsToAcquireCommercialRealEstate", "PaymentsToAcquireRealEstateHeldForInvestment",
+                  "PaymentsToAcquireAndDevelopRealEstate", "PaymentsToAcquireRealEstateAndRealEstateJointVentures"),
+                 ("PaymentsToDevelopRealEstateAssets",), ("PaymentsForCapitalImprovements",), ("PaymentsForTenantImprovements",),
+                 # ropa i gaz (FANG, SM): tak samo jak nieruchomości — własne nazwy zamiast zwykłego capexu
+                 ("PaymentsToAcquireOilAndGasPropertyAndEquipment", "PaymentsToExploreAndDevelopOilAndGasProperties"), ("PaymentsToAcquireOilAndGasProperty",)]
+
+
+CAPEX_OGOLNE = ("PaymentsToAcquireOtherProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsToAcquireMachineryAndEquipment",
+                "PaymentsForConstructionInProcess", "PaymentsToAcquireWaterAndWasteWaterSystems")
+
+
+def capex_nieruchomosci(g, cur):
+    okresy = {}
+    for nr, grupa in enumerate(NIERUCHOMOSCI):
+        for t in grupa:
+            for x in sorted((g.get(t) or {}).get("units", {}).get(cur, []), key=lambda x: x["filed"]):
+                if "start" in x:
+                    okresy.setdefault((x["start"], x["end"]), {}).setdefault(nr, {}).setdefault(t, (x["val"], x["filed"]))
+    return [[s, e, sum(max(v for v, _ in c.values()) for c in o.values()), min(f for c in o.values() for _, f in c.values())]
+            for (s, e), o in okresy.items()]
 
 
 
@@ -390,6 +420,12 @@ def wyciag(facts):
             rows = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get(unit, []) if "start" in x]
             if rows:
                 d[t] = rows
+        if k == "capex":                    # zapasy po zwykłych tagach: `polacz` bierze je tylko dla dat bez zwykłego capexu
+            if rows := capex_nieruchomosci(g, cur):
+                d["_nieruchomosci"] = rows
+            for t in CAPEX_OGOLNE:          # VZ, ROP, ADP; po nieruchomościach, bo u REIT-ów bywają drobną częścią
+                if rows := [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get(cur, []) if "start" in x]:
+                    d[t] = rows
         if d:
             out[k] = d
     bank = przychody_banku(g, cur) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)
@@ -410,14 +446,14 @@ def wyciag(facts):
         rows = [[x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get(cur, []) if "start" not in x]
         if rows:
             dl[t] = rows
-    out["debt"] = dl
+    out["debt"] = dl if dlug_t else None      # MSSF: tagów długu nie czytamy = dług nieznany, nie zero
     sh = [[x["end"], x["val"], x["filed"]] for x in facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])]
     # zapas dla spółek z kilkoma klasami akcji (META, PLTR: brak dei): średnia rozwodniona liczba akcji z rachunku zysków
     out["sh_dil"] = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get("WeightedAverageNumberOfDilutedSharesOutstanding") or {}).get("units", {}).get("shares", [])
                      if "start" in x and x["val"]]
     out["shares"] = akcje_bez_bledow([r for r in sh if r[1] and r[1] > 0], out["sh_dil"])
     out["sh_dil"] = rozwodnione_bez_bledow(out["sh_dil"], out["shares"])
-    out["v"] = 16
+    out["v"] = 17
     return out
 
 
@@ -430,6 +466,9 @@ def przelicz(ex, kurs):
     out.update(waluta="USD", waluta_zrodlo=ex.get("waluta"), kurs=kurs)
     for k, d in ex.items():
         if k in bez:
+            continue
+        if d is None:
+            out[k] = None
             continue
         out[k] = {t: [r[:-2] + [r[-2] * kurs, r[-1]] for r in rows] for t, rows in d.items()}
     return out
@@ -470,7 +509,10 @@ def polacz(d, fn, najwieksza=False):
 
 
 def dlug(d, end):
-    """Dług na dzień `end`: suma części długoterminowej i bieżącej (bez podwójnego liczenia), zapas: LongTermDebt."""
+    """Dług na dzień `end`: część długoterminowa + bieżąca (bez podwójnego liczenia), zapas: LongTermDebt, suma łączna, instrumenty.
+    None = nieznany (spółka miała dług długoterminowy w ostatnich 2 latach, a na `end` go nie podała); 0 = nie ma długu."""
+    if d is None:
+        return None
     w = {t: chwilowe(rows).get(end) for t, rows in d.items()}
     nc = w.get("LongTermDebtNoncurrent") or w.get("LongTermDebtAndCapitalLeaseObligations")
     cur = w.get("LongTermDebtCurrent") or w.get("DebtCurrent") or w.get("LongTermDebtAndCapitalLeaseObligationsCurrent")
@@ -479,7 +521,16 @@ def dlug(d, end):
         return nc + (cur or 0) + st
     if w.get("LongTermDebt") is not None:
         return w["LongTermDebt"] + st
-    return (cur or 0) + st if (cur or st) else 0.0
+    if w.get("DebtLongtermAndShorttermCombinedAmount") is not None:
+        return w["DebtLongtermAndShorttermCombinedAmount"]
+    grupy = [sum(w.get(t) or 0 for t in g) for g in DLUG_GRUPY if any(w.get(t) is not None for t in g)]
+    if grupy:
+        return max(grupy) + st
+    krotkie = ("DebtCurrent", "ShortTermBorrowings", "CommercialPaper", "LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "LineOfCredit")
+    for t, rows in d.items():
+        if t not in krotkie and any(v and 0 < (D(end) - D(e)).days <= 730 for e, v, _ in rows):
+            return None
+    return (cur or 0) + st
 
 
 def dlug_krotki(d, end):
