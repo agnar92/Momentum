@@ -20,7 +20,6 @@ TAGI = {
     "gp": ("USD", ["GrossProfit"]),
     "ocf": ("USD", ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"]),
     "capex": ("USD", ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
-                       "PaymentsToAcquireOtherProductiveAssets",
                        "SegmentExpenditureAdditionToLongLivedAssets"]),   # ostatni zapas: URI od 2025 tylko w nocie o segmentach
     "sbc": ("USD", ["ShareBasedCompensation", "AllocatedShareBasedCompensationExpense"]),
     "skup": ("USD", ["PaymentsForRepurchaseOfCommonStock"]),
@@ -80,7 +79,8 @@ TAGI_IFRS = {
     "da": ["DepreciationAndAmortisationExpense", "DepreciationDepletionAndAmortisationExpense", "DepreciationAmortisationAndImpairmentExpense"],
     "gp": ["GrossProfit"],
     "ocf": ["CashFlowsFromUsedInOperatingActivities"],
-    "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment"],
+    "capex": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "PurchaseOfPropertyPlantAndEquipment",
+              "PurchaseOfPropertyPlantAndEquipmentIntangibleAssetsOtherThanGoodwillInvestmentPropertyAndOtherNoncurrentAssets"],
     "sbc": ["AdjustmentsForSharebasedPayments"],
     "skup": ["PaymentsToAcquireOrRedeemEntitysShares"],
     "emisja": ["ProceedsFromIssuingShares"],
@@ -125,7 +125,13 @@ DLUG += sorted({t for g in DLUG_GRUPY for t in g})
 # capex spółek nieruchomościowych, gdy brak zwykłego tagu: zakupy (te same kwoty pod różnymi nazwami -> największa) + budowa + ulepszenia
 NIERUCHOMOSCI = [("PaymentsToAcquireRealEstate", "PaymentsToAcquireCommercialRealEstate", "PaymentsToAcquireRealEstateHeldForInvestment",
                   "PaymentsToAcquireAndDevelopRealEstate", "PaymentsToAcquireRealEstateAndRealEstateJointVentures"),
-                 ("PaymentsToDevelopRealEstateAssets",), ("PaymentsForCapitalImprovements",), ("PaymentsForTenantImprovements",)]
+                 ("PaymentsToDevelopRealEstateAssets",), ("PaymentsForCapitalImprovements",), ("PaymentsForTenantImprovements",),
+                 # ropa i gaz (FANG, SM): tak samo jak nieruchomości — własne nazwy zamiast zwykłego capexu
+                 ("PaymentsToAcquireOilAndGasPropertyAndEquipment", "PaymentsToExploreAndDevelopOilAndGasProperties"), ("PaymentsToAcquireOilAndGasProperty",)]
+
+
+CAPEX_OGOLNE = ("PaymentsToAcquireOtherProductiveAssets", "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PaymentsToAcquireMachineryAndEquipment",
+                "PaymentsForConstructionInProcess", "PaymentsToAcquireWaterAndWasteWaterSystems")
 
 
 def capex_nieruchomosci(g, cur):
@@ -414,8 +420,12 @@ def wyciag(facts):
             rows = [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get(unit, []) if "start" in x]
             if rows:
                 d[t] = rows
-        if k == "capex" and (rows := capex_nieruchomosci(g, cur)):
-            d["_nieruchomosci"] = rows      # po zwykłych tagach: `polacz` bierze je tylko dla dat bez zwykłego capexu
+        if k == "capex":                    # zapasy po zwykłych tagach: `polacz` bierze je tylko dla dat bez zwykłego capexu
+            if rows := capex_nieruchomosci(g, cur):
+                d["_nieruchomosci"] = rows
+            for t in CAPEX_OGOLNE:          # VZ, ROP, ADP; po nieruchomościach, bo u REIT-ów bywają drobną częścią
+                if rows := [[x["start"], x["end"], x["val"], x["filed"]] for x in (g.get(t) or {}).get("units", {}).get(cur, []) if "start" in x]:
+                    d[t] = rows
         if d:
             out[k] = d
     bank = przychody_banku(g, cur) if g is facts.get("us-gaap") else przychody_banku_ifrs(g, cur)

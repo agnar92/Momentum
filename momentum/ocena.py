@@ -180,7 +180,7 @@ def metryki(ex, fv, dzis=None, splity=()):
         m["equity"] = ch["eq"][e]
         e3 = F.wartosc_lata_temu(list(ch["eq"].items()), e, 3)       # etap 79: szybki wzrost kapitału (emisje, przejęcia) = gorzej
         m["kapital_3l"] = (m["equity"] / e3) ** (1 / 3) - 1 if e3 and e3 > 0 and m["equity"] > 0 else None
-        m["net_cash"] = m["cash"] - m["debt"] if m["cash"] is not None else None
+        m["net_cash"] = m["cash"] - m["debt"] if m["cash"] is not None and m["debt"] is not None else None
         if m["debt"] and m["debt"] > 0:
             m["dlug_krotki"] = F.dlug_krotki(ex.get("debt", {}), e) / m["debt"]     # Lynch: udział długu wymagalnego szybko
         a, lc = ch.get("assets", {}).get(e), ch.get("lc", {}).get(e)

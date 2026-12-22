@@ -447,3 +447,29 @@ def test_wycena_bez_fcf_z_ostatniego_roku():
     assert MT.oczekiwany_zwrot(karta, None) is None        # FCF za 2025 nieznany: nie wyceniamy po starym
     lata[-1][3] = 100
     assert MT.oczekiwany_zwrot(karta, None) is not None
+
+
+def test_metryki_przy_nieznanym_dlugu():
+    f = _fakty(Revenues=1000, NetIncomeLoss=100, OperatingIncomeLoss=200, NetCashProvidedByUsedInOperatingActivities=300)
+    f["us-gaap"]["CashAndCashEquivalentsAtCarryingValue"] = f["us-gaap"]["StockholdersEquity"]
+    f["us-gaap"]["LongTermDebtNoncurrent"] = {"units": {"USD": [{"end": "2024-12-31", "val": 400, "filed": "2025-02-15"}]}}
+    m, _ = _metryki(f)
+    assert m["debt"] is None and m.get("net_cash") is None and m.get("net_debt_ebitda") is None
+
+
+def test_capex_ogolne_tagi_po_nieruchomosciach():
+    baza = dict(Revenues=1000, NetIncomeLoss=100, NetCashProvidedByUsedInOperatingActivities=300)
+    _, hist = _metryki(_fakty(**baza, PaymentsToAcquireOtherPropertyPlantAndEquipment=53))
+    assert hist["y"][-1][3] == 247
+    _, hist = _metryki(_fakty(**baza, PaymentsToAcquireOtherPropertyPlantAndEquipment=1, PaymentsToAcquireRealEstate=200))
+    assert hist["y"][-1][3] == 100
+
+
+def test_capex_naftowy_i_brak_akcji_w_ostatnim_roku():
+    baza = dict(Revenues=1000, NetIncomeLoss=100, NetCashProvidedByUsedInOperatingActivities=300)
+    _, hist = _metryki(_fakty(**baza, PaymentsToAcquireOilAndGasPropertyAndEquipment=120, PaymentsToAcquireOilAndGasProperty=30))
+    assert hist["y"][-1][3] == 150
+    from momentum import metoda as MT
+    lata = [[f"{y}-12-31", 1000, 100, 100, 0, 200, 0, 0, 100 if y < 2025 else None] for y in range(2020, 2026)]
+    karta = {"m": {"mcap": 2000, "price": 20}, "sector": "Technology", "hist": {"y": lata}}
+    assert MT.oczekiwany_zwrot(karta, None) is not None    # FCF jest, brakuje tylko liczby akcji
