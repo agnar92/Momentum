@@ -2248,3 +2248,11 @@ Użytkownik: „tak, przetestuj Conservative Formula, G-score i gross profitabil
 - **G-score** (Mohanram 2005), 8 punktów względem mediany branży (SIC 2 cyfry, min. 5 spółek, inaczej całe uniwersum): ROA, CFO ÷ aktywa, CFO > zysk, zmienność ROA i zmienność wzrostu sprzedaży (niższa; dane roczne z 5 lat, min. 3 — oryginał: kwartalne), R&D, capex i reklama ÷ aktywa (brak danych = 0). Rocznie w styczniu, top 10, remisy wg kapitalizacji.
 - **Gross profitability** (Novy-Marx 2013): (przychody − koszt sprzedaży) ÷ aktywa; rocznie w styczniu, top 10; brak zysku brutto = poza rankingiem.
 Kryterium: CAGR i Sharpe top 10 > SPY w obu połowach (2012–18, 2019–26). Opisowo: top 50, porównanie z CEM10. Ograniczenia: duże spółki, XBRL od 2009, brak próby przed 2012.
+
+## Etap 172: Conservative Formula razem z momentum i CEM10 (zapisane 2026-12-22 PRZED uruchomieniem)
+Użytkownik: „przetestuj Conservative Formula z momentum i CEM10 razem”. Tylko sprawdzenie. „Razem” rozumiem na trzy sposoby (CF ma już momentum 12−1 w środku):
+- **A. Dwa portfele obok siebie:** CF top 10 + CEM10 w proporcji 50 / 50 (opisowo 25 / 75 i 75 / 25), wyrównywane co miesiąc.
+- **B. CEM10 na spokojnej połowie:** reguły CEM10 bez zmian (6 mies. > 30 %, cena > SMA10, SPY > SMA12, 10 miejsc), ale kandydaci tylko z połowy uniwersum o niższej zmienności 36 mies. (pierwszy krok CF).
+- **C. CEM10 z rankingiem CF:** jak B, kolejność zakupów wg wyniku CF (wypłata netto + momentum 12−1) zamiast zwrotu 6 mies.
+- **D. CF z ochroną CEM10:** wybór CF top 10 (co kwartał); spółka trzymana tylko, gdy cena > SMA10 i SPY > SMA12, inaczej jej część w gotówce (sprawdzane co miesiąc).
+Uniwersa 100 i 500 największych, II 2012 – XI 2026, koszt 0,1 %, odniesienia CF, CEM10, SPY. Kontrola 2007–11 tylko dla B i CEM10 (lista wg obrotu; CF wymaga liczby akcji od 2010). Kryterium: CAGR i Sharpe > SPY w obu połowach; dodatkowo porównanie z CEM10 (CAGR, obsunięcie, Sharpe). ~16 wariantów. Nic na stronie.
