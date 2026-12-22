@@ -82,7 +82,7 @@ for N in Nlist:
             qr = np.array([[Qm.at[m.year, t] if (m.year in Qm.index and t in Qm.columns) else np.nan for t in tk] for m in months]) if 'qr' not in globals() else qr
             ranks[f'S5_Q_K{K}'] = ('Q', K)
         for sel, (arr, K) in ranks.items():
-            rank = qr if isinstance(arr, str) else (None if arr is None else np.array([arr[i] for i in mi]))
+            rank = qr if isinstance(arr, str) else (None if arr is None else np.array([arr[i - 1] for i in mi]))
             r, exv = simulate(sv, M, rank, K)
             a, x1, x2 = stats(r), stats(r[h1]), stats(r[h2]); st = {s: stats(r[yrs >= s])[0] for s in range(2012, 2021)}
             rows.append(dict(N=N, sygnal=name, rodzina=name.split('(')[0], dobor=sel, CAGR=a[0], DD=a[1], Sharpe=a[2], wrynku=exv.mean() * 100, C1=x1[0], C2=x2[0], S1=x1[2], S2=x2[2],

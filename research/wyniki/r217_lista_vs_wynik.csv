@@ -1,0 +1,13 @@
+lista,strategia,CAGR,DD,Sharpe
+"A: obrót dolarowy, wszystkie sektory (jak etap 167)",Keltner K10,11.9,-16.42,0.89
+"A: obrót dolarowy, wszystkie sektory (jak etap 167)",Keltner bez doboru,17.49,-24.12,1.0
+"A: obrót dolarowy, wszystkie sektory (jak etap 167)",CEM10,22.48,-37.24,0.81
+"A: obrót dolarowy, wszystkie sektory (jak etap 167)",Koszyk,9.57,-41.29,0.62
+"B: obrót dolarowy, tylko spółki 10-K bez wykluczonych sektorów",Keltner K10,17.68,-26.21,1.0
+"B: obrót dolarowy, tylko spółki 10-K bez wykluczonych sektorów",Keltner bez doboru,18.94,-26.08,1.08
+"B: obrót dolarowy, tylko spółki 10-K bez wykluczonych sektorów",CEM10,22.5,-34.8,0.85
+"B: obrót dolarowy, tylko spółki 10-K bez wykluczonych sektorów",Koszyk,14.73,-39.79,0.92
+"C: kapitalizacja z SEC, bez wykluczonych sektorów (jak etap 165)",Keltner K10,17.07,-28.94,1.0
+"C: kapitalizacja z SEC, bez wykluczonych sektorów (jak etap 165)",Keltner bez doboru,18.44,-26.53,1.17
+"C: kapitalizacja z SEC, bez wykluczonych sektorów (jak etap 165)",CEM10,18.18,-34.21,0.8
+"C: kapitalizacja z SEC, bez wykluczonych sektorów (jak etap 165)",Koszyk,15.96,-27.06,1.14
