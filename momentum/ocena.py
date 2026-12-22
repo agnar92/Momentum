@@ -257,8 +257,8 @@ def metryki(ex, fv, dzis=None, splity=()):
         m["skup_netto_mc"] = ((skup or 0) - (emis or 0)) / m["mcap"]
     m["fcf_aktywa"] = m["fcf_ttm"] / m["aktywa"] if m.get("fcf_ttm") is not None and m.get("aktywa") else None
     # ROIC (jak w badaniu, etap 87): zysk operacyjny 12 mies. × 0,79 (po podatku) ÷ (kapitał + dług − gotówka); zapas: Finviz (ROI)
-    if ot and m.get("equity") is not None:
-        ic = m["equity"] + (m.get("debt") or 0) - (m.get("cash") or 0)
+    if ot and m.get("equity") is not None and m.get("debt") is not None:
+        ic = m["equity"] + m["debt"] - (m.get("cash") or 0)
         if ic > 0:
             m["roic_fv"], m["roic"] = m.get("roic"), ot[-1][1] * 0.79 / ic
     # stabilność zysku (etap 87: wysoki ROIC = zysk w każdym roku i mniejsze wahania): lata z dodatnim zyskiem z 5 i zmienność zysku
@@ -390,21 +390,23 @@ def metryki(ex, fv, dzis=None, splity=()):
             if F.D(d) > F.D(d0) and ratio > 0:
                 v0 *= ratio
         return v0
+    for e, r in (yr.get("rev") or {}).items():       # zysk brutto = przychody − koszt, gdy brak GrossProfit (GOOGL, V, COST)
+        k_ = (yr.get("koszt") or {}).get(e)
+        if e not in (yr.get("gp") or {}) and k_ and k_ > 0 and r:
+            yr.setdefault("gp", {})[e] = r - k_
     # Lata obrotowe: przychody, zysk, FCF, SBC, zysk operacyjny, skup, dywidendy,
     # akcje, rozwodnione akcje, wydatki na przejęcia i marża brutto (indeksy 0–11).
     cx_q = F.polacz(ex["capex"], F.kwartalne) if ex.get("capex") else {}
 
     def capex_roku(e):
-        """Capex roku obrotowego; brak tagu rocznego -> suma 4 kwartałów kończących się w jego końcu; spółka bez capex w ogóle -> 0; inaczej None."""
+        """Capex roku obrotowego; brak tagu rocznego -> suma 4 kwartałów kończących się w jego końcu; inaczej None (brak danych to nie capex 0)."""
         ya = yr.get("capex") or {}
         if e in ya:
             return ya[e]
-        if not ya and not cx_q:
-            return 0.0
         z = [d for d in cx_q if -20 <= (F.D(e) - F.D(d)).days <= 300]
         if len(z) == 4 and 330 <= (F.D(max(z)) - F.D(min(z))).days + 91 <= 400:
             return sum(cx_q[d] for d in z)
-        return 0.0 if ya and F.D(e) < F.D(min(ya)) else None
+        return None
     def sga_roku(e):
         """SG&A roku: jedna linia albo suma sprzedaży i ogólnego zarządu (Beneish)."""
         if yr.get("sga", {}).get(e) is not None:
@@ -485,12 +487,12 @@ def metryki(ex, fv, dzis=None, splity=()):
         assets_y = bliska_mapa(ch.get("assets"), e)
         if debt_y is not None and assets_y is not None and assets_y > 0:
             debt_asset_ratios.append((e, debt_y / assets_y))
-        invested_y = equity_y + (debt_y or 0.0) - cash_y - short_investments if equity_y is not None else None
+        invested_y = equity_y + debt_y - cash_y - short_investments if equity_y is not None and debt_y is not None else None
         invested_prev = None
-        if previous_year is not None:
+        if previous_year is not None and invested_y is not None:
             previous_date = previous_point[0] if previous_point else None
             if previous_date:
-                debt_prev = F.dlug(ex.get("debt", {}), previous_date) if ex.get("debt") else 0.0
+                debt_prev = (F.dlug(ex.get("debt", {}), previous_date) or 0.0) if ex.get("debt") else 0.0
                 cash_prev = bliska_mapa(ch.get("cash"), previous_date) or 0.0
                 sti_prev = bliska_mapa(ch.get("sti"), previous_date) or 0.0
                 invested_prev = previous_year + debt_prev - cash_prev - sti_prev
@@ -579,8 +581,8 @@ def metryki(ex, fv, dzis=None, splity=()):
         da_ttm = list(yr["da"].values())[-1]
     if m.get("op_ttm") is not None and da_ttm is not None:
         m["ebitda_ttm"] = m["op_ttm"] + abs(da_ttm)
-    if m.get("ebitda_ttm") and m["ebitda_ttm"] > 0:
-        net_debt = (m.get("debt") or 0) - (m.get("cash") or 0)
+    if m.get("ebitda_ttm") and m["ebitda_ttm"] > 0 and m.get("debt") is not None:
+        net_debt = m["debt"] - (m.get("cash") or 0)
         m["net_debt_ebitda"] = net_debt / m["ebitda_ttm"]
         if m.get("mcap") and m.get("debt") is not None and m.get("cash") is not None:
             m["ev_ebitda"] = (m["mcap"] + net_debt) / m["ebitda_ttm"]
@@ -597,7 +599,13 @@ def metryki(ex, fv, dzis=None, splity=()):
     m["eps_positive"] = 1.0 if latest_eps is not None and latest_eps > 0 else (0.0 if latest_eps is not None else None)
     if m.get("op_ttm") is not None:
         interest_ttm = abs(m.get("odsetki_ttm") or 0.0)
-        m["interest_coverage"] = min(50.0, max(0.0, m["op_ttm"]) / interest_ttm) if interest_ttm > 0 else (50.0 if m["op_ttm"] > 0 else 0.0)
+        if not interest_ttm and ex.get("odsetki") and rt:    # tylko raport roczny (CAT, WM): ostatni rok sprzed ≤ 400 dni
+            ya = F.polacz(ex["odsetki"], F.roczne)
+            if ya and (F.D(rt[-1][0]) - F.D(list(ya)[-1])).days <= 400:
+                interest_ttm = abs(list(ya.values())[-1])
+        # 50 („nie ma czym się martwić”) tylko dla spółki bez długu; dług bez znanych odsetek = brak danych
+        m["interest_coverage"] = (min(50.0, max(0.0, m["op_ttm"]) / interest_ttm) if interest_ttm > 0 else 0.0 if m["op_ttm"] <= 0
+                                  else 50.0 if m.get("debt") == 0 else None)
     pe_basis = m.get("pe_norm") if m.get("pe_norm") is not None and m["pe_norm"] > 0 else m.get("pe")
     m["pe_norm_score"] = pe_basis if pe_basis is not None and pe_basis > 0 else None
     m["peg_h"] = pe_basis / (100 * peg_growth) if pe_basis and pe_basis > 0 and peg_growth and peg_growth > 0 else None

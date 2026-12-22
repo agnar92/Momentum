@@ -379,3 +379,71 @@ def test_akcje_wzorzec_mediana_rozwodnionych():
     sh = [["2010-09-30", 796e6, "x"]]
     dil = [["2010-07-01", "2010-09-30", 6e6, "b"], ["2010-07-01", "2010-09-30", 800e6, "a"]]
     assert F.akcje_bez_bledow(sh, dil)[0][1] == 796e6
+
+
+def _st(v, e="2026-09-30"):
+    return [[e, v, "2026-11-01"]]
+
+
+def test_dlug_pod_innymi_nazwami():
+    assert F.dlug({"NotesPayable": _st(26), "LoansPayable": _st(3), "CommercialPaper": _st(1)}, "2026-09-30") == 30
+    assert F.dlug({"DebtLongtermAndShorttermCombinedAmount": _st(8), "ShortTermBorrowings": _st(1)}, "2026-09-30") == 8
+    assert F.dlug({"SecuredDebt": _st(4), "SeniorNotes": _st(9), "UnsecuredDebt": _st(1)}, "2026-09-30") == 13
+
+
+def test_dlug_nieznany_to_nie_zero():
+    d = {"LongTermDebtNoncurrent": _st(30, "2025-12-31"), "CommercialPaper": _st(5)}
+    assert F.dlug(d, "2026-06-30") is None                 # CAT: w kwartale brak tagu, choć dług był
+    assert F.dlug(d, "2026-09-30") is None                 # same papiery komercyjne to nie cały dług
+    assert F.dlug(None, "2026-09-30") is None              # MSSF: tagów długu nie czytamy
+    assert F.dlug({}, "2026-09-30") == 0                   # spółka nigdy nie raportowała długu
+    assert F.dlug(d, "2028-12-31") == 0                    # spłacony dawno temu
+
+
+def _rok(y, v):
+    return {"start": f"{y}-01-01", "end": f"{y}-12-31", "val": v, "filed": f"{y + 1}-02-15"}
+
+
+def _fakty(**tagi):
+    g = {k: {"units": {"USD": [_rok(y, v) for y in range(2020, 2026)]}} for k, v in tagi.items()}
+    g["StockholdersEquity"] = {"units": {"USD": [{"end": f"{y}-12-31", "val": 500, "filed": f"{y + 1}-02-15"} for y in range(2020, 2026)]}}
+    return {"us-gaap": g}
+
+
+def _metryki(facts):
+    return O.metryki(F.wyciag(facts), {}, dzis=dt.date(2026, 6, 1))
+
+
+def test_capex_nieruchomosci_i_brak_capex():
+    baza = dict(Revenues=1000, NetIncomeLoss=100, NetCashProvidedByUsedInOperatingActivities=300)
+    _, hist = _metryki(_fakty(**baza))
+    assert hist["y"][-1][3] is None                        # brak capexu w raportach to nie capex 0
+    _, hist = _metryki(_fakty(**baza, PaymentsToAcquireRealEstate=150, PaymentsToAcquireCommercialRealEstate=150,
+                              PaymentsToDevelopRealEstateAssets=40, PaymentsForCapitalImprovements=10, PaymentsForTenantImprovements=5))
+    assert hist["y"][-1][3] == 300 - (150 + 40 + 15)
+    _, hist = _metryki(_fakty(**baza, PaymentsToAcquireOtherProductiveAssets=120))
+    assert hist["y"][-1][3] == 180
+
+
+def test_pokrycie_odsetek_bez_tagu():
+    baza = dict(Revenues=1000, NetIncomeLoss=100, OperatingIncomeLoss=200)
+    f = _fakty(**baza)
+    assert _metryki(f)[0]["interest_coverage"] == 50       # nigdy nie było długu
+    f["us-gaap"]["LongTermDebtNoncurrent"] = {"units": {"USD": [{"end": "2025-12-31", "val": 400, "filed": "2026-02-15"}]}}
+    assert _metryki(f)[0].get("interest_coverage") is None  # jest dług, nie ma odsetek = brak danych
+    f["us-gaap"]["InterestPaidNet"] = {"units": {"USD": [_rok(2025, 25)]}}
+    assert _metryki(f)[0]["interest_coverage"] == 8
+
+
+def test_zysk_brutto_z_kosztu():
+    _, hist = _metryki(_fakty(Revenues=1000, NetIncomeLoss=100, CostOfRevenue=400))
+    assert hist["y"][-1][11] == 0.6
+
+
+def test_wycena_bez_fcf_z_ostatniego_roku():
+    from momentum import metoda as MT
+    lata = [[f"{y}-12-31", 1000 + y - 2020, 100, 100 if y < 2025 else None, 0, 200, 0, 0, 100] for y in range(2020, 2026)]
+    karta = {"m": {"mcap": 2000, "price": 20}, "sector": "Technology", "hist": {"y": lata}}
+    assert MT.oczekiwany_zwrot(karta, None) is None        # FCF za 2025 nieznany: nie wyceniamy po starym
+    lata[-1][3] = 100
+    assert MT.oczekiwany_zwrot(karta, None) is not None

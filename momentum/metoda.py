@@ -1125,7 +1125,7 @@ def oczekiwany_zwrot(karta, rev_c):
     stale_akcje = len(L) < 2   # kilka klas akcji albo spółka zagraniczna (20-F): brak liczby akcji w raportach → dzisiejsza (kapitalizacja ÷ kurs) dla wszystkich lat
     if stale_akcje:
         L = [dict(r, akcje=mc / cena) for r in lata_jakosci(karta) if r[baza] is not None]
-    if len(L) < 2:
+    if len(L) < 2 or L[-1]["rok"] != lata_jakosci(karta)[-1]["rok"]:     # brak FCF za ostatni rok: nie wyceniamy po starym
         return None
     sk = 1 if stale_akcje else skala_akcji(mc, cena, L[-1]["akcje"])
     fps = [(r["rok"], r[baza] / (r["akcje"] * sk)) for r in L]
