@@ -2267,3 +2267,12 @@ Dane: top 500 spółek 10-K bez wykluczonych sektorów (`uniwersum.parquet`), fa
 - Testy grupowe (liczby z wklejonego tekstu): górna 1/5 po marży FCF i pula vs reszta, nadwyżka mediany po 36 / 60 m; 1000 losowych koszyków 20 spółek z górnej 1/5 — jak często biją średnią po 1 / 2 / 3 latach.
 Ocena: „działa”, jeśli CAGR i Sharpe > SPY w obu połowach (II 2012 – XII 2018, I 2019 – XI 2026). Nic na stronie.
 Poprawka danych po pierwszym uruchomieniu (2026-12-23, zasady bez zmian): brakowało capex części spółek (inne tagi SEC, np. Eli Lilly, NVIDIA od 2022) → `d101_sec_capex.py` pobiera wszystkie tagi capex. NVIDIA za lata obrotowe 2013–2021 nadal bez capex (własny tag spółki), więc do 2023 nie może wejść do koszyka.
+
+## Etap 174: które wskaźniki fundamentalne (i ich zestawy) dają więcej niż S&P 500 (zapisane 2026-12-23 PRZED uruchomieniem)
+Użytkownik: „sprawdź wszystkie wskaźniki fundamentalne lub ich zestaw, które dają lepszy wynik niż samo sp500 … co tak naprawdę pomaga w wyborze spółek”. Tylko sprawdzenie.
+**Dane:** uniwersum PIT top 500 (bez wykluczonych sektorów) UZUPEŁNIONE o duże spółki, których brakowało (Alphabet, Visa, Disney, Avago/Broadcom, Celgene, Red Hat … ręczna mapa CIK, liczba akcji = średnia rozwodniona); nowe pełne pobranie SEC companyfacts (10-K, lata obrotowe, fakty złożone do 31 I). Ceny ze spółkami wycofanymi. SPY z dywidendami.
+**Wskaźniki (~65, kierunek ustalony z góry):** marże, zwroty na kapitale, efektywność kosztów, wzrost 1/3/5 lat, stabilność, dług i płynność, wypłaty i liczba akcji, wycena, wielkość, F-score; dla porównania momentum 12−1 i niska zmienność.
+**Budowa portfela (wybór co styczeń, trzymanie rok, koszt 0,1 % obrotu):** K1 = 20 najlepszych z 500 równo; K2 = 20 najlepszych ze 100 największych równo; K3 = najlepsze 100 z 500 ważone kapitalizacją (najbliższe budowie S&P 500).
+**Zestawy:** wszystkie pary i trójki (średnia percentyli), K1 i K2.
+**Podział:** odkrywanie = starty I 2012 – I 2018, sprawdzian = starty I 2019 – I 2026 (do XI 2026).
+**Ocena:** wskaźnik „pomaga”, jeśli CAGR > SPY w obu okresach w co najmniej 2 z 3 budów; siła = t-statystyka miesięcznej nadwyżki. Punkt odniesienia dla przypadku: 2000 losowych koszyków w każdej budowie (jak często bije SPY w obu okresach). Zestawy: 50 najlepszych z odkrywania (wg t nadwyżki) → średni wynik w sprawdzianie vs losowe i vs SPY; to samo w odwrotną stronę. Wyróżnione zestawy: test bez największego zwycięzcy i z przeglądem w IV / VII / X. Tysiące prób → najlepszy wynik zawsze częściowo przypadkowy. Nic na stronie.
