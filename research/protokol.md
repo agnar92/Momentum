@@ -2284,3 +2284,6 @@ User: „sprawdź kwartalnie ROIC rebalansing i do tego nisko dług i wysokie ma
 - Warianty: A ROIC; B ROIC + niski dług; C ROIC + marża; **D ROIC + dług + marża (główny, średnia rang percentylowych)**; E progi: D/E ≤ 0,5 i marża operacyjna ≥ 15 %, z tego 20 o najwyższym ROIC. Każdy: raz w roku (koniec I) i co kwartał (główny termin: koniec II / V / VIII / XI, po sezonie wyników; pierwszy zakup koniec I 2012).
 - Pytanie 1: czy kwartalnie lepiej niż rocznie (ten sam wariant, te same dane)? Pytanie 2: czy D lepsze niż A? „Tak” = wyższy CAGR w obu okresach (do I 2019 / od II 2019) i t różnicy ≥ 2; „bije SPY” = CAGR > SPY w obu okresach.
 - Odporność: pozostałe terminy kwartalne (I/IV/VII/X, III/VI/IX/XII), N 10 / 30, ze 100 największych, marża netto i FCF zamiast operacyjnej, neutralnie sektorowo, bez 3 największych zwycięzców, bufor (sprzedaż dopiero poza 40. miejscem).
+
+## Etap 176 — ROIC ze 100 największych (zapisane przed uruchomieniem)
+User: „A weź ROIC i top 100 po kapitalizacji”. Check only. Dane i silnik z etapu 175 (poprawiony ROIC), 100 największych co styczeń, 20 o najwyższym ROIC po równo, raz w roku (główny) i co kwartał; odporność: 10 / 30 spółek, bez 3 największych zwycięzców; porównanie: cała setka po równo i SPY.
