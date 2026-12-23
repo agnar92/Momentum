@@ -2287,3 +2287,22 @@ User: „sprawdź kwartalnie ROIC rebalansing i do tego nisko dług i wysokie ma
 
 ## Etap 176 — ROIC ze 100 największych (zapisane przed uruchomieniem)
 User: „A weź ROIC i top 100 po kapitalizacji”. Check only. Dane i silnik z etapu 175 (poprawiony ROIC), 100 największych co styczeń, 20 o najwyższym ROIC po równo, raz w roku (główny) i co kwartał; odporność: 10 / 30 spółek, bez 3 największych zwycięzców; porównanie: cała setka po równo i SPY.
+
+## Etap 177 — fundamenty od nowa: najpierw kontrola danych, potem testy (zapisane 2026-12-23 PRZED uruchomieniem)
+Użytkownik: „No to badałeś i nagle wychodzi że ROIC nie działa. To jak ty badałeś te fundamenty. Zrób to porządnie”. Tylko sprawdzenie, nic na stronie. Pytanie: które wskaźniki fundamentalne pomagają wybierać spółki (w obrębie ~500 największych) i zarabiać więcej niż S&P 500.
+
+**B. Jedna ekstrakcja.** Surowe SEC companyfacts → jeden kod dla danych rocznych i kwartalnych (10-K, 10-Q i korekty), punkt w czasie wg daty złożenia (najnowsza wartość znana w dniu decyzji). Strumienie = ostatnie 12 miesięcy, bilans = ostatni raport (≤ 480 dni). Dług = długoterminowy (część długa + bieżąca) + krótkoterminowe pożyczki i papiery, bez leasingu operacyjnego i bez podwójnego liczenia; brak tagów długu przy kosztach odsetek > 0,3 % aktywów = brak danych, nie zero.
+
+**A. Kontrola danych (przed testami; progi ustalone z góry).**
+1. Zewnętrzna: roczne sprawozdania z yfinance (ok. 2022–2026), wszystkie spółki z uniwersum 2023–2026 jeszcze notowane. Zgodność = różnica ≤ 5 % (przychody, zysk netto, aktywa, kapitał, przepływy operacyjne), ≤ 10 % (capex, gotówka z inwestycjami krótkoterminowymi, zysk operacyjny, zysk brutto), dług: różnica ≤ większa z (15 % długu, 2 % aktywów). Próg zaliczenia: ≥ 95 % zgodnych spółko-lat (pierwsza grupa), ≥ 90 % (pozostałe); pokrycie (my mamy wartość, gdy yfinance ma) ≥ 90 %.
+2. Wewnętrzna (wszystkie lata od 2009 — jedyna dla lat sprzed 2022): aktywa ≥ gotówka i ≥ aktywa obrotowe, zobowiązania + kapitał ≈ aktywa (±5 %), zysk brutto = przychody − koszt; naruszenia < 2 % obserwacji. Skoki: dług znika przy trwających odsetkach, pole, które było, znika, zmiana > 10× rok do roku (błąd jednostek) → przejrzane i oznaczone jako brak.
+3. Lista spółek: 2026 wobec `docs/data/lista.json` (≥ 95 % spółek z USA z pierwszej setki, ≥ 90 % z 500), obecni członkowie S&P 500 (dodani przed danym rokiem, pierwsze 100 wg kapitalizacji) obecni w danym roczniku; skoki kapitalizacji bez ruchu ceny (> 1,5× lub < 0,67× ponad zmianę ceny) sprawdzone; duże obroty bez przypisanego CIK wypisane i przypisane.
+Pole, które nie przejdzie po poprawkach, wypada z testu razem ze wskaźnikami, które go używają. Ograniczenie z góry: dla 2009–2021 nie ma niezależnego źródła (EODHD fundamenty niedostępne).
+
+**C. Test.**
+- Uniwersum: 500 największych ze stycznia roku Y (bez wykluczonych sektorów), decyzje na koniec I / IV / VII / X 2012–2026, zwroty miesięczne II 2012 – XI 2026, ceny ze spółkami wycofanymi (po zniknięciu gotówka).
+- Sygnał = średnia rang percentylowych z 4 ostatnich przeglądów (odpowiednik 4 terminów przeglądu i trzymania 12 miesięcy); przed 2012 przeglądy z I 2011 – X 2011 liczone na uniwersum 2012.
+- Miara główna: co miesiąc regresja przekrojowa (Fama–MacBeth) zwrotu na rangę cechy z kontrolą sektora (zmienne zero-jedynkowe) i wielkości (ranga log kapitalizacji); t Newey–West (3 opóźnienia). Współczynnik = różnica zwrotu między najlepszą a najgorszą spółką, % rocznie. Dodatkowo bez kontroli sektora, kwintyle (równe wagi i wg kapitalizacji) i top 20.
+- Cechy i kierunek ustalone z góry (lista w `d117`), w tym ROIC w dwóch definicjach (kapitał + dług − gotówka oraz kapitał + dług). Zestawy tylko te, z góry: jakość (SG&A ÷ zysk brutto, marża FCF, marża netto, zysk brutto ÷ aktywa); ROIC + wypłaty + mniej akcji (uwaga: wybrany na starych danych 2012–18); ROIC + niski dług + marża (175); wycena (E/P, FCF/P, EBIT/EV); wszystko razem. Żadnego przeszukiwania par i trójek.
+- Wybór 2012 – I 2019, sprawdzian II 2019 – XI 2026. „Pomaga” = w wyborze przechodzi poprawkę Benjaminiego–Hochberga (FDR 5 %, jednostronnie, po wszystkich cechach i zestawach, wersja sektor + wielkość) ORAZ w sprawdzianie ten sam znak i t ≥ 1,65. „Bije S&P 500” = osobno: portfel top 20 lub górny kwintyl ma CAGR > SPY w obu okresach (to nie jest to samo, co „pomaga”).
+- Uczciwie: oba okresy były już oglądane w etapach 130–176, więc sprawdzian nie jest dziewiczy; 7 lat daje mało mocy (brak przejścia ≠ dowód, że cecha nie działa).
