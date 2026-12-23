@@ -2256,3 +2256,14 @@ Użytkownik: „przetestuj Conservative Formula z momentum i CEM10 razem”. Tyl
 - **C. CEM10 z rankingiem CF:** jak B, kolejność zakupów wg wyniku CF (wypłata netto + momentum 12−1) zamiast zwrotu 6 mies.
 - **D. CF z ochroną CEM10:** wybór CF top 10 (co kwartał); spółka trzymana tylko, gdy cena > SMA10 i SPY > SMA12, inaczej jej część w gotówce (sprawdzane co miesiąc).
 Uniwersa 100 i 500 największych, II 2012 – XI 2026, koszt 0,1 %, odniesienia CF, CEM10, SPY. Kontrola 2007–11 tylko dla B i CEM10 (lista wg obrotu; CF wymaga liczby akcji od 2010). Kryterium: CAGR i Sharpe > SPY w obu połowach; dodatkowo porównanie z CEM10 (CAGR, obsunięcie, Sharpe). ~16 wariantów. Nic na stronie.
+
+## Etap 173: koszyk „marża FCF, mały dług, wzrost” ze sprzedażą po dwóch słabych latach (zapisane 2026-12-23 PRZED uruchomieniem)
+Użytkownik wkleił zestaw zasad („Sprawdź to na naszych danych i zrób krzywą kapitału”). Tylko sprawdzenie.
+Dane: top 500 spółek 10-K bez wykluczonych sektorów (`uniwersum.parquet`), fakty SEC złożone do 31 I roku Y, ceny `ceny_m.parquet` (ze spółkami wycofanymi; po zniknięciu ceny pieniądze w gotówce do następnego przeglądu). II 2012 – XI 2026, równe wagi przy zakupie, koszt 0,1 % obrotu, gotówka 0 %.
+- **Wejście:** zysk netto > 0; marża FCF (OCF − capex) / przychody ≥ 10 %; gotówka ≥ dług albo dług / kapitał ≤ 0,5 (dług = długo- i krótkoterminowy, brak tagu = 0); przychody CAGR 3 lata ≥ 5 %.
+- **Wybór:** N spółek o najwyższej marży FCF; limit sektora 25 % (sektory wg SIC: technologia, zdrowie, dobra podstawowe, komunikacja i media, dobra uznaniowe, przemysł i reszta).
+- **Sprzedaż (B, zasada użytkownika):** w styczniu, gdy przychody lub zysk netto spadły r/r w obu ostatnich latach obrotowych (albo brak danych); wolne miejsca uzupełniane z listy, bez wyrównywania wag. Wariant A: co styczeń wybór od nowa.
+- Warianty: N 15 / 20 / 25 × limit tak / nie × A / B (12). Główny: N = 20, limit, B. Dodatkowo bez NVDA. Odniesienia: cała pula spełniająca wejście, wszystkie 500 (równe wagi), SPY.
+- Testy grupowe (liczby z wklejonego tekstu): górna 1/5 po marży FCF i pula vs reszta, nadwyżka mediany po 36 / 60 m; 1000 losowych koszyków 20 spółek z górnej 1/5 — jak często biją średnią po 1 / 2 / 3 latach.
+Ocena: „działa”, jeśli CAGR i Sharpe > SPY w obu połowach (II 2012 – XII 2018, I 2019 – XI 2026). Nic na stronie.
+Poprawka danych po pierwszym uruchomieniu (2026-12-23, zasady bez zmian): brakowało capex części spółek (inne tagi SEC, np. Eli Lilly, NVIDIA od 2022) → `d101_sec_capex.py` pobiera wszystkie tagi capex. NVIDIA za lata obrotowe 2013–2021 nadal bez capex (własny tag spółki), więc do 2023 nie może wejść do koszyka.
