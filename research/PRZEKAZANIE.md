@@ -1,3 +1,10 @@
+# Przekazanie (etap 177 WYKONANY)
+
+Wyniki: `wyniki/r227_etap177.md`. Panel: `python3 dane/d119_panel.py` (ok. 5 min, nie jest w repo). Test: `dane/d124_test.py`, kontrole `dane/d125_kontrola_testu.py`.
+Otwarte: przeliczyć reguły ze strony (🏰 Buffett, Siła) na nowych danych — decyzja użytkownika.
+
+---
+## Poprzednie przekazanie
 # Przekazanie do nowej sesji (etap 177 — badanie fundamentów od nowa)
 
 ## Prośba usera (dosłownie)

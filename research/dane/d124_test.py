@@ -19,7 +19,7 @@ def cechy(W):
         for c in [c for c in W.columns if c[-1] == str(i) and c[:-1] not in ('', )]: W.loc[zle, c] = np.nan
     g = lambda k, i=0: W[f'{k}{i}'].astype(float); n0 = lambda x: x.fillna(0)
     div = lambda a, b: a / b.where(b > 0)
-    kap = W.kap; rv, ni, eb, oc, ak, eq, cx = g('rev'), g('ni'), g('ebit'), g('ocf'), g('akt'), g('eq'), g('capex').abs(); cx = cx.where(g('capex').notna(), 0.0 * oc)
+    kap = W.kap; rv, ni, eb, oc, ak, eq, cx = g('rev'), g('ni'), g('ebit'), g('ocf'), g('akt'), g('eq'), g('capex').abs()
     dl = g('dlug'); got = g('got'); fcf = oc - cx; tax = (g('pod') / g('przed').where(g('przed') > 0)).clip(0, .35).fillna(.21); gp = g('gp'); zob = g('zob').fillna(ak - eq)
     F = W[['rok', 'D', 't', 'kap']].copy()
     F['roic'] = div(eb * (1 - tax), eq + dl - n0(got)); F['roic_bez_got'] = div(eb * (1 - tax), eq + dl); F['roe'] = div(ni, eq); F['roa'] = div(ni, ak); F['roce'] = div(eb, ak - g('zkr'))
@@ -48,7 +48,15 @@ ZESTAWY = {'Z jakość (bez zysku brutto)': ['marza_fcf', 'marza_netto'], 'Z ROI
 INFO_Z = {'Z jakość pełna (z zyskiem brutto)': ['sga_gp', 'marza_fcf', 'marza_netto', 'gp_aktywa']}
 def sygnaly():
     """{nazwa: tabela (dzień decyzji × spółka) rang 0..1, kierunek już uwzględniony}; uniwersum = lista danego roku z ceną w miesiącu decyzji."""
-    F = cechy(W); F = F.drop_duplicates(['D', 't']); F['ym'] = F.D.dt.to_period('M')
+    # kapitalizacja w dniu decyzji = styczniowa x zmiana ceny od stycznia
+    kj = {(x.rok, x.t): x.kap for x in U.itertuples()}
+    def kap_D(r):
+        j = pd.Period(f'{r.rok}-01', 'M'); m = r.D.to_period('M')
+        if r.t not in A.columns or (r.rok, r.t) not in kj or m not in A.index: return np.nan
+        q = A.at[m, r.t] / A.at[j, r.t]
+        return kj[r.rok, r.t] * q if q == q and r.D.year >= 2012 else kj[r.rok, r.t]
+    V = W.assign(kap=[kap_D(r) for r in W[['rok', 'D', 't']].itertuples()])
+    F = cechy(V); F = F.drop_duplicates(['D', 't']); F['ym'] = F.D.dt.to_period('M')
     M_ = A.where(A > 0); mom = (M_.shift(1) / M_.shift(12) - 1); vol = R.rolling(36, min_periods=24).std()
     for n, T in (('momentum_12_1', mom), ('zmiennosc', vol)):
         s = T.stack().rename(n); F = F.join(s, on=['ym', 't'])
