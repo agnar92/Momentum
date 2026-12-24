@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Fundamenta</title>
+<script>
+// zakładka „Analiza” rozdzielona (grudzień 2026): momentum → momentum.html, analiza pozycji → portfel.html, spółki spoza listy → skaner
+var h = location.hash, t = /^#prz-mom/.test(h) ? "momentum.html" : "portfel.html";
+location.replace(t + h);
+</script></head><body><p><a href="portfel.html">Portfel</a> · <a href="momentum.html">Momentum</a></p></body></html>

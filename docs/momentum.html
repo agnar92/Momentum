@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Fundamenta"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>Momentum · Fundamenta</title>
+<script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
+<link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png"></head>
+<body class="szeroki">
+<header class="gora"><div class="w">
+  <a class="logo" href="index.html">Funda<span>menta</span></a>
+  <nav><a href="index.html">Skaner</a><a href="portfel.html">Portfel</a><a class="akt" href="momentum.html">Momentum</a><a href="kalendarz.html">Kalendarz</a></nav>
+</div></header>
+<main class="main">
+<section class="karta">
+  <h1>Momentum: co widzi rynek?</h1>
+  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Strategia CEM5 i najmocniej rosnące spółki z ostatnich 6 miesięcy z promptem AI. Nie zmienia werdyktu.</p>
+</section>
+<section class="karta">
+  <h2>CEM5: portfel 5 spółek, sygnały na koniec miesiąca</h2>
+  <p class="mut male" style="max-width:100%">Sprzedaj, gdy zamknięcie miesiąca &lt; SMA10. Kupuj tylko przy SPY &gt; SMA12: spółki z R6 &gt; 30 % i zamknięciem nad SMA10, od najwyższego R6, do 5 pozycji po 1/5 portfela.</p>
+  <div id="cem5"><p class="mut">Wczytywanie…</p></div>
+  <details class="male" style="margin-top:12px"><summary>Wyniki testu historycznego i zastrzeżenia</summary>
+    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:520px"><thead><tr><th>I 2012 – IX 2026</th><th>CAGR</th><th>Maks. obsunięcie</th><th>Sharpe</th></tr></thead><tbody>
+      <tr><td>CEM5</td><td>29,0 %</td><td>−36,4 %</td><td>1,10</td></tr>
+      <tr><td>SPY</td><td>14,5 %</td><td>−23,9 %</td><td>1,00</td></tr></tbody></table></div>
+    <p class="mut" style="max-width:100%">2012–18: 17,4 % rocznie, 2019–26: 40,1 %. Całe obsunięcie to jeden epizod (X 2021 – IV 2022).</p>
+    <p class="mut" style="max-width:100%">Przeżywalność: w danych tylko spółki notowane do dziś (ok. 170 z ~205 tickerów), co zawyża wynik. 5 pozycji = duża zależność od kilku spółek. Symulacja na zamknięciach miesiąca, bez poślizgu i podatków. Informacyjnie, nie porada inwestycyjna.</p>
+  </details>
+</section>
+<section class="karta">
+  <h2>USA: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
+  <p class="mut male" style="max-width:100%">USA: składniki S&P 500 / Nasdaq-100, zwrot 3 m &gt; 0 i 12 m &gt; +20 %; GPW: cała lista. Prompt pyta, co stoi za wzrostem i czy fundamenty nadążą.</p>
+  <label class="male"><input type="checkbox" id="prz-mom-slabe"> tylko spółki, których metoda nie przepuszcza (odrzuć)</label>
+  <label class="male" style="margin-left:14px">USA — tylko składniki indeksu <select id="prz-mom-ind"><option value="oba">S&amp;P 500 lub Nasdaq-100</option><option value="sp500">S&amp;P 500</option><option value="nasdaq100">Nasdaq-100</option></select></label>
+  <p class="male mut" style="max-width:100%">USA: lista tylko ze składników wybranego indeksu, z dodatnim zwrotem z 3 miesięcy i zwrotem z 12 miesięcy powyżej +20 %; kolejność według zwrotu z 6 miesięcy.</p>
+  <label class="male" style="margin-left:14px"><input type="checkbox" id="prz-mom-pozna"> bez spółek w późnej fazie ruchu (kurs ≥ +200% od dołka, daleko nad średnią, emisja akcji…)</label>
+  <p class="male mut" style="max-width:100%">„Ruch”: faza (wczesna / środkowa / późna), czy fundamenty dołączają, kurs vs SMA10, zmiana liczby akcji.</p>
+  <h3 style="margin-top:14px">USA</h3>
+  <div id="prz-mom-usa" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
+</section>
+<section class="karta">
+  <h2>GPW: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
+  <p class="mut male" style="max-width:100%">To samo dla WIG20 + mWIG40 + sWIG80 — osobna lista, bo polski rynek rośnie wolniej i na wspólnej liście spółki z GPW by się nie zmieściły. Opcje „tylko odrzucone” i „bez późnej fazy” z sekcji powyżej działają też tutaj.</p>
+  <div id="prz-mom-gpw" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
+</section>
+<section class="karta" id="prz-szczegoly" hidden></section>
+<div class="stopka">Momentum to Twoja strategia, nie metoda z książki — nie zmienia werdyktu i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
+</main>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/cem5.js"></script><script src="js/cem5-widok.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+</body></html>

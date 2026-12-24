@@ -28,6 +28,11 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
+      # Przeglądarki i GitHub Pages trzymają pliki do ~10 min — nowy analiza.js ze starym ai.js dawał „AI.ryzykaWpisu is not a function”.
+      # Każde wdrożenie dopisuje do skryptów i stylów wersję (commit), więc strona zawsze ładuje komplet z jednej wersji.
+      - name: Wersja plików JS i CSS
+        run: sed -i -E "s#(src=\"js/[^\"?]+\.js|href=\"css/[^\"?]+\.css)\"#\1?v=${GITHUB_SHA::8}\"#g" docs/*.html
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:

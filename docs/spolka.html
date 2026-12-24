@@ -1,31 +1,16 @@
 <!doctype html>
-<html lang="pl">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spółka · Fundamenta</title>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f6f4f0" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Fundamenta"><link rel="apple-touch-icon" href="icons/icon-192.png"><title>Analiza spółki · Fundamenta</title>
 <script>try{var m=localStorage.getItem("fundamenta_motyw");if(m)document.documentElement.dataset.motyw=m}catch(e){}</script>
-<link rel="stylesheet" href="css/styl.css">
-<link rel="icon" href="icons/icon-192.png">
-</head>
-<body>
+<link rel="stylesheet" href="css/styl.css"><link rel="icon" href="icons/icon-192.png"></head>
+<body class="szeroki">
 <header class="gora"><div class="w">
   <a class="logo" href="index.html">Funda<span>menta</span></a>
-  <nav><a href="index.html">Spółki</a><a href="gpw.html">GPW</a><a href="porownaj.html">Porównaj</a><a href="portfel.html">Portfel</a><a href="metoda.html">Metoda</a></nav>
-  <div class="szukaj"><input id="q" type="text" placeholder="Ticker, np. NVDA" list="tickery" autocomplete="off"><datalist id="tickery"></datalist></div>
+  <nav><a href="index.html" id="nav-skaner">Skaner</a><a href="portfel.html">Portfel</a><a href="momentum.html">Momentum</a><a href="kalendarz.html">Kalendarz</a></nav>
+  <div class="szukaj"><a id="wroc" href="index.html">← Wróć do skanera</a></div>
 </div></header>
-<main class="main">
-  <div id="err" class="blad" hidden></div>
-  <section class="karta ciemna" id="top"></section>
-  <section class="karta" id="werdykt"></section>
-  <section class="karta" id="cena"></section>
-  <section class="karta" id="buffett"></section>
-  <section class="karta" id="lynch"></section>
-  <section class="karta" id="wycena"></section>
-  <div class="stopka">Informacyjnie, nie rekomendacja: zestawienie reguł Buffetta i Lyncha z danych. Wycena DCF i PEG to model — zmieniaj założenia, żeby zobaczyć, co musi się wydarzyć, by cena była uczciwa. <a href="metoda.html">Jak liczymy</a></div>
+<main class="main" id="analiza">
+  <div id="blad" class="blad" hidden></div>
+  <section class="karta"><p class="mut">Wczytywanie analizy…</p></section>
 </main>
-<div id="tip" class="tooltip" hidden></div>
-<script src="js/wspolne.js"></script>
-<script src="js/wykresy.js"></script>
-<script src="js/spolka.js"></script>
-</body>
-</html>
+<script src="js/metoda.js"></script><script src="js/wykres.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/analiza.js"></script><script src="js/theme.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+</body></html>
