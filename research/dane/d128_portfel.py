@@ -71,3 +71,8 @@ for n, (r, l) in P.items():
     ax[0].plot(x, v, label=f'{n}: {o["CAGR"]:.1f} % rocznie, spadek {o["DD"]:.0f} %'.replace('.', ','), **st); ax[1].plot(x, h, **st)
 ax[0].set_yscale('log'); ax[0].yaxis.set_major_locator(FixedLocator([1, 1.5, 2, 3, 4, 5, 6, 8, 10])); ax[0].yaxis.set_minor_locator(FixedLocator([])); ax[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}×'))
 ax[0].legend(fontsize=9); ax[0].set_title(f'USA: wybór jak w aplikacji, po równo, przegląd co kwartał ({MS[0]} – {MS[-1]})'); ax[1].set_title('Spadek od szczytu, %'); [a.grid(alpha=.3) for a in ax]; plt.tight_layout(); plt.savefig('../wyniki/r228_krzywe.png', dpi=130)
+# niepewność różnic (miesięczne nadwyżki, t)
+for n, (r, _) in P.items():
+    if n[0] not in 'ABCD': continue
+    for b in ('1000 spółek po równo', 'S&P 500 (SPY)'):
+        e = r - P[b][0]; print(f'{n[:30]:30s} vs {b[:22]:22s} {e.mean() * 1200:+.1f} pp/rok, t {e.mean() / e.std(ddof=1) * len(e) ** .5:+.2f}')
