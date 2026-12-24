@@ -2313,3 +2313,11 @@ Pole, które nie przejdzie po poprawkach, wypada z testu razem ze wskaźnikami, 
 - Kontrola A3: stara lista (`uniwersum174`) pomijała m.in. UnitedHealth, Elevance, Cigna, Waste Management, Republic Services, Corning, Kimberly-Clark (sektory wg SIC) i Hershey / Constellation (kilka klas akcji) → nowa lista `uniwersum177` (`d121`): sektory jak na stronie (lista.json / GICS), dla pozostałych SIC z wyjątkami (6324, 4953, 4955); liczba akcji z okładki / średniej rozwodnionej; Hershey, Constellation, Alphabet, Visa wpisane ręcznie (przybliżenie).
 - Ceny: błędy serii skorygowanej usuwane w `d123` (ON, MA: błąd skali ceny 10×).
 - Lista cech i ich definicje: `d124_test.py` (zapisane przed uruchomieniem).
+
+## Etap 178 — kafelek „Spełnia metodę” na danych historycznych USA (zapisane 2026-12-24 PRZED wynikami)
+Użytkownik: „sprawdź, jak wybieram spółki GPW. Spełnia metodę — kafelek. I sprawdź wybieranie tych spółek na USA, daj krzywą kapitału”. Tylko sprawdzenie, nic na stronie.
+- Kod aplikacji (`momentum/metoda.ocena` z main), karty budowane co kwartał (koniec I / IV / VII / X) tylko z faktów SEC złożonych do tego dnia; uniwersum: 1000 największych spółek 10-K ze wszystkich sektorów (`uniwersum178`; aplikacja: wszystkie ≥ 2 mld USD); trend z tygodniowych kursów yfinance, bez kursów (spółki wycofane) warunek trendu nie odrzuca — jak w aplikacji.
+- Warianty z góry: A kafelek „Spełnia metodę” z progami GPW (7 %, 7 %, 4 lata dywidendy) — główny; B ta sama reguła z progami USA z aplikacji (10 %, 10 %, dywidenda lub skup); C obecny kafelek USA „Jakościowa”; D „Krótka lista” USA (bez oceny AI); A z regułą sprzedaży metody (kup, gdy wchodzi do kafelka; trzymaj, dopóki zero sygnałów sprzedaży).
+- Portfel po równo wszystkich spółek z kafelka, przegląd co kwartał, koszt 0,1 %, po ostatnim notowaniu gotówka. Porównanie: SPY, wszystkie 1000 (równo i wg kapitalizacji). Start: pierwszy kwartał, w którym A ma ≥ 10 spółek (wcześniej brak 5–6 lat danych XBRL).
+- Ocena: „działa”, jeśli CAGR > SPY w obu połowach okresu. Podane też obsunięcie, liczba spółek i porównanie z 1000 po równo.
+- Kontrola: stan z X 2026 porównany z werdyktami w `docs/data/lista.json`.

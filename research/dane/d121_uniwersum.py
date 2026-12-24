@@ -1,5 +1,7 @@
 """Etap 177: lista 500 od nowa -> uniwersum177.parquet. Sektory jak na stronie (lista.json / GICS), inaczej SIC z wyjątkami; liczba akcji z czystych faktów (okładka dei vs średnia rozwodniona)."""
-import json, sys, numpy as np, pandas as pd
+import json, os, sys, numpy as np, pandas as pd
+SZEROKA = os.environ.get('SZEROKA') == '1'   # etap 178: 1000 największych, wszystkie sektory -> uniwersum178
+FAKTY = 'sec_akcje178.parquet' if SZEROKA else 'sec_czyste177.parquet'
 import d102_sec_wszystko as Q
 A = pd.read_parquet('uniwersum.parquet'); P = pd.read_parquet('ceny_m.parquet'); P['ym'] = pd.to_datetime(P.data).dt.to_period('M'); MAPA = json.load(open('mapa_cik.json')); SIC = json.load(open('sic_cache.json'))
 L = json.load(open('../../docs/data/lista.json')); L = L.get('rows') or L['spolki']; S500 = pd.read_csv('sp500_obecny.csv'); WYKL = ['Financials', 'Materials', 'Energy', 'Utilities', 'Real Estate']
@@ -16,6 +18,7 @@ for t, c in MAPA.items(): CIK_T.setdefault(t, int(c))
 for t, l in Q.DOD.items():
     if l: CIK_T[t] = l[0]
 def sektor_ok(t, c, sic):
+    if SZEROKA: return True
     if t in TAK: return True
     try: s = int(sic)
     except Exception: return True
@@ -29,11 +32,11 @@ def kandydaci():
     rows = []
     for y in range(2012, 2027):
         b = P[P.ym == pd.Period(f'{y}-01', 'M')].drop_duplicates('t'); a = A[A.rok == y].set_index('t'); r = a.kap.rank(ascending=False)
-        duze = set(b.assign(o=b.close * b.vol).nlargest(900, 'o').t)
+        duze = set(b.assign(o=b.close * b.vol).nlargest(1800 if SZEROKA else 900, 'o').t)
         for x in b.itertuples():
             c = CIK_T.get(x.t)
             if c is None or x.t in ZLE or not x.close > 0: continue
-            if (x.t in a.index and r[x.t] <= 900) or x.t in Q.DOD or x.t in TAK and x.t in duze: rows.append((y, x.t, int(c), x.close, x.vol * x.close, a.akcje.get(x.t, np.nan)))
+            if (x.t in a.index and r[x.t] <= (1800 if SZEROKA else 900)) or x.t in Q.DOD or x.t in TAK and x.t in duze: rows.append((y, x.t, int(c), x.close, x.vol * x.close, a.akcje.get(x.t, np.nan)))
     return pd.DataFrame(rows, columns=['rok', 't', 'cik', 'cena', 'obrot', 'akcje_stare'])
 if __name__ == '__main__':
     K = kandydaci()
@@ -52,8 +55,8 @@ if __name__ == '__main__':
         with cf.ThreadPoolExecutor(5) as ex:
             for c, v in ex.map(sic, brak_sic): SIC[str(c)] = v; SICN[int(c)] = v[0]; K10[int(c)] = v[2]
         json.dump(SIC, open('sic_cache.json', 'w'))
-    F = pd.read_parquet('sec_czyste177.parquet'); F = F[F.k.isin(['dei', 'wad'])]; G = {c: g for c, g in F.groupby('cik')}; SP = pd.read_parquet('splity.parquet'); SP['data'] = pd.to_datetime(SP.data); SPL = {t: g for t, g in SP.groupby('t')}
-    BIL = {c: g[['end', 'filed']] for c, g in pd.read_parquet('sec_czyste177.parquet', columns=['cik', 'k', 'end', 'filed']).query("k=='akt'").groupby('cik')}
+    F = pd.read_parquet(FAKTY); F = F[F.k.isin(['dei', 'wad'])]; G = {c: g for c, g in F.groupby('cik')}; SP = pd.read_parquet('splity.parquet'); SP['data'] = pd.to_datetime(SP.data); SPL = {t: g for t, g in SP.groupby('t')}
+    BIL = {c: g[['end', 'filed']] for c, g in pd.read_parquet(FAKTY, columns=['cik', 'k', 'end', 'filed']).query("k=='akt'").groupby('cik')}
     out = []
     for r in K.itertuples():
         D = pd.Timestamp(r.rok, 1, 31); cs = Q.DOD.get(r.t) or [r.cik]; g = [G[c] for c in cs if c in G]
@@ -82,5 +85,5 @@ if __name__ == '__main__':
     U = pd.DataFrame(out, columns=['rok', 't', 'cik', 'cena', 'akcje', 'kap', 'obrot', 'sic', 'zrodlo', 'dei', 'wad'])
     U = U[(U.kap < 6e12) & (U.kap > 5e8) & (U.obrot >= .005 * U.kap)]   # błędne liczby akcji: ogromna kapitalizacja przy znikomym obrocie
     U = U.sort_values(['rok', 'cik', 'obrot'], ascending=[True, True, False]).drop_duplicates(['rok', 'cik']).drop_duplicates(['rok', 't'])
-    U['r2'] = U.groupby('rok').kap.rank(ascending=False, method='first'); U['sic'] = pd.to_numeric(U.sic, errors='coerce'); U = U[U.r2 <= 500]
-    U.to_parquet('uniwersum177.parquet', index=False); print(U.groupby('rok').size().to_dict()); print(U.zrodlo.value_counts().to_dict())
+    U['r2'] = U.groupby('rok').kap.rank(ascending=False, method='first'); U['sic'] = pd.to_numeric(U.sic, errors='coerce'); U = U[U.r2 <= (1000 if SZEROKA else 500)]
+    U.to_parquet('uniwersum178.parquet' if SZEROKA else 'uniwersum177.parquet', index=False); print(U.groupby('rok').size().to_dict()); print(U.zrodlo.value_counts().to_dict())
