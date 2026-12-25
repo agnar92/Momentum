@@ -2375,3 +2375,12 @@ Użytkownik: „zwiększyć prawdopodobieństwo wybrania zwycięskich koni z fen
 
 ### Dopisek do etapu 182 (po obejrzeniu wyników)
 Przebieg 2 uczenia (`d155`, cel wprost: szansa na konia), część E (`d157`, bufor rankingu) i część F (`d158`, skąd wzięła się przewaga nad SPY — po uwadze użytkownika) powstały PO obejrzeniu wcześniejszych wyników; traktować jako opis, nie potwierdzenie.
+
+## Etap 183: dlaczego SPMO bije SPY, skoro mój portfel momentum prawie nie (pytanie użytkownika)
+Zapisane przed uruchomieniem replik (po obejrzeniu rocznych stóp SPMO / SPY / MTUM z Yahoo). Tylko opis, bez zmian na stronie.
+1. **Fakty:** SPMO, MTUM vs SPY od startu SPMO (koniec X 2015): CAGR, spadek, Sharpe, t (Newey–West 6), rok po roku, bez 3 najlepszych miesięcy, stan na koniec 2023.
+2. **Długa historia tej samej zasady:** dane Kennetha Frencha: największe spółki (górna 1/5 wg kapitalizacji) × górna 1/5 momentum 12−1, ważone kapitalizacją, vs rynek; 1927–2026, 1963–, dekady, 2008–16, 2017–; bez kosztów.
+3. **Replika SPMO** na naszych danych PIT od III 2012: 500 największych; wynik = zwrot 12 mies. bez ostatniego ÷ odchylenie (miesięczne, w indeksie dzienne); z obcięte ±3; score = 1+z albo 1/(1−z); 100 spółek z buforem 80/120; waga = kapitalizacja × score, limit min(9 %, 3 × waga rynkowa); dane z końca II i VIII, zmiana na koniec III i IX; koszt 0,1 %. Kontrola: korelacja i CAGR vs prawdziwe SPMO.
+4. **Rozkład różnicy:** zmieniam po jednej cesze: wagi równe; 20 spółek; 1000 spółek; co miesiąc; momentum średnia 3/6/9/12 bez dzielenia przez zmienność. Potem wszystkie razem.
+Rozstrzygam: czy różnicę robi waga (duże spółki), liczba spółek, okres (SPMO istnieje dopiero od X 2015) czy sposób liczenia.
+Dopisek po obejrzeniu punktów 1–4: (5) mój portfel z etapu 182 w okresie SPMO; (6) replika z innymi parami miesięcy wymiany (6 możliwości); (7) wkład spółek w replice.
