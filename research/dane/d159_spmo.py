@@ -25,7 +25,7 @@ def replika(U=500, N=100, waga='kap', typ='spmo', mies=(2, 8), lag=1, od='2012-0
     for m in MR:
         k = m - 1; g = zm.get(k) or (None if start else max([z for z in zm.values() if z + lag <= k], default=None)); kosz = 0.
         if g is not None:
-            i = IDX.get_loc(g); j0 = IDX.get_loc(pd.Period(f'{g.year - 1}-12', 'M')); L = MAJ[g.year]; kap = np.array([KAP.get((g.year, TK[t]), np.nan) for t in L]) * np.exp(CUM[i, L] - CUM[j0, L]); ok = np.isfinite(kap) & np.isfinite(Gx[i, L]); L, kap = L[ok], kap[ok]; o = np.argsort(-kap)[:U]; L, kap = L[o], kap[o]; s = wynik(i, L, typ); q = np.argsort(-np.nan_to_num(s, nan=-1), kind='stable')
+            i = IDX.get_loc(g); j0 = IDX.get_loc(pd.Period(f'{g.year}-01', 'M')); L = MAJ[g.year]; kap = np.array([KAP.get((g.year, TK[t]), np.nan) for t in L]) * np.exp(CUM[i, L] - CUM[j0, L]); ok = np.isfinite(kap) & np.isfinite(Gx[i, L]); L, kap = L[ok], kap[ok]; o = np.argsort(-kap)[:U]; L, kap = L[o], kap[o]; s = wynik(i, L, typ); q = np.argsort(-np.nan_to_num(s, nan=-1), kind='stable')
             wyb = list(q[:int(.8 * N)]); wyb += [a for a in q[int(.8 * N):int(1.2 * N)] if L[a] in trzyma][:N - len(wyb)]; wyb += [a for a in q if a not in set(wyb)][:N - len(wyb)]; wyb = np.array(wyb); v = kap[wyb] * s[wyb] if waga == 'kap' else np.ones(len(wyb)); v = v / v.sum()
             if waga == 'kap':
                 lim = np.minimum(kapmax, 3 * kap[wyb] / kap.sum()); lim = lim / min(1, lim.sum())
