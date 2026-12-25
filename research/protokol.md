@@ -2384,3 +2384,8 @@ Zapisane przed uruchomieniem replik (po obejrzeniu rocznych stóp SPMO / SPY / M
 4. **Rozkład różnicy:** zmieniam po jednej cesze: wagi równe; 20 spółek; 1000 spółek; co miesiąc; momentum średnia 3/6/9/12 bez dzielenia przez zmienność. Potem wszystkie razem.
 Rozstrzygam: czy różnicę robi waga (duże spółki), liczba spółek, okres (SPMO istnieje dopiero od X 2015) czy sposób liczenia.
 Dopisek po obejrzeniu punktów 1–4: (5) mój portfel z etapu 182 w okresie SPMO; (6) replika z innymi parami miesięcy wymiany (6 możliwości); (7) wkład spółek w replice.
+
+## Etap 184: ETF-y stylów (value, growth, quality, dywidendy, niska zmienność, momentum, małe, równe wagi, skup akcji) — który najlepszy (pytanie użytkownika)
+Zapisane przed pobraniem. Tylko opis. Yahoo, kursy z dywidendami, dzienne → koniec miesiąca, do XI 2026; opłaty funduszy są w kursie, bez podatku.
+Z każdego stylu 1–5 najstarszych / największych funduszy akcji USA (lista w `d161`). Porównanie WYŁĄCZNIE we wspólnych oknach: od najstarszych (2000), od 2007/08, od 2013, od startu SPMO; dodatkowo pełne życie każdego vs SPY z tych samych miesięcy, t (Newey–West), spadek, Sharpe, odsetek okien 10-letnich lepszych od SPY, dekady. Najdłuższa historia stylów: Kenneth French, największe spółki, od 1963 vs rynek (bez kosztów).
+Ograniczenia z góry: zamkniętych funduszy nie ma w Yahoo (przeżywalność), część zmieniała indeks (SPHQ, XMMO, VIG), wybór najlepszego z ~35 zawyża wynik.
