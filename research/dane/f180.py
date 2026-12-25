@@ -5,8 +5,13 @@ _b = {b: np.where(BRV == b)[0] for b in set(BRV) if b > 0}
 SMA200 = SPY.rolling(200).mean(); LSP = np.log(SPY).values
 LIS = {y: set(g.t.str.replace('.', '-')) for y, g in pd.read_parquet('uniwersum178.parquet').groupby('rok')}
 _byy = {}
+_fc = {}
+def _fund5(t, k):   # stan rodziny z dokładnością do 5 sesji wstecz (szybciej, bez zaglądania w przyszłość)
+    q = (t, k // 5)
+    if q not in _fc: _fc[q] = fund(t, k // 5 * 5)
+    return _fc[q]
 def rodz_yy(l, k):
-    f = [x for x in (fund(z, k) for z in l) if x is not None]; return (np.nanmedian([x.yy for x in f]), np.nanmedian([x.acc for x in f])) if len(f) >= 4 else (np.nan, np.nan)
+    f = [x for x in (_fund5(z, k) for z in l) if x is not None]; return (np.nanmedian([x.yy for x in f]), np.nanmedian([x.acc for x in f])) if len(f) >= 4 else (np.nan, np.nan)
 def branza_yy(b, k):
     """Mediana przychodów r/r i przyspieszenia spółek z branży (znane na sesję k)."""
     q = (b, k // 21)
