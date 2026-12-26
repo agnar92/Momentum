@@ -2428,3 +2428,6 @@ Siatka: 5 / 10 / 20 pierwszych × wymiana co 1 / 3 mies. + „trzymaj, dopóki p
 
 ## Etap 190: sortowanie po 6 miesiącach × beta (prośba użytkownika)
 Zapisane przed uruchomieniem. Spółki ≥ 10 mld USD, sort malejąco po 6 mies., bez innych filtrów. Beta (60 mies. do SPY, min. 24; brak bety = osobno wykluczane poza „bez limitu”): bez limitu; < 2; < 1,5; < 1,2; < 1; < 0,8; > 1; > 1,2; > 1,5; > 2; 0,5–1,5; 1–2. Ustawienia: 5 / 10 / 20 spółek × (co miesiąc; co kwartał z 3 możliwymi startami) = 12; podaję medianę. Podokresy, 2008–2011 osobno, placebo: 60 losowych pul tej samej wielkości. Lista dzisiejsza dla każdego progu.
+
+## Etap 191: momentum 6…12 i 6−1…12−1 × beta z 5 / 3 / 1 roku (prośba użytkownika)
+Zapisane przed uruchomieniem. Spółki ≥ 10 mld USD, 12 ustawień jak w etapie 190 (mediana). Momentum J = 6…12 mies., z ostatnim miesiącem i bez („J−1” = od J miesięcy temu do miesiąca temu). Beta z miesięcznych stóp 60 / 36 / 12 mies. (min. 24 / 24 / 12). Limity: brak, < 2, < 1,5, < 1,2, < 1 → 14 × 13 = 182 kombinacje. Nie wybieram najlepszej komórki: oceniam wiersze i kolumny (mediany), oraz trwałość: korelacja rang komórek II 2012–VI 2019 vs VII 2019–XI 2026 i wynik 10 najlepszych z pierwszej połowy w drugiej. 2008–2011 osobno. Stabilność bety: korelacja bety z beta następnych 12 mies.
