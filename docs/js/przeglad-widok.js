@@ -19,21 +19,11 @@
     const strona = { pf: !!$("prz-lista"), obs: !!$("prz-obs"), mom: !!$("prz-mom-usa") };
     const na = (el, ev, f) => { const e = $(el); if (e) e.addEventListener(ev, f); };
     const MOM_N = 10, KEY_MOM = "fundamenta_przeglad_mom_v1";
-    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false, zakres: "duze" };
+    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false };
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
-    // USA, domyślnie (użytkownik, grudzień 2026, po testach w research, etapy 189–192): spółki ≥ 10 mld USD z betą 5 l < 2, sortowanie po 6 msc, bez innych warunków.
-    // Na wybór w polu — wcześniejsza lista (użytkownik, grudzień 2026: „sam elementy z indeksu nasdaq100 lub sp500, daj mi przełączyć … zwrot z 3 msc dodatni, 12 msc > 20 %, sortowanie po 6 msc”):
-    // tylko składniki wybranego indeksu (docs/data/indeksy_usa.json), zwrot 3 m > 0 i 12 m > +20 %, bez warunku bety; GPW bez zmian
-    let SKL = {};
-    const MOM_R12 = 0.2;
-    const mcOk = (rynek, w) => {
-        if (rynek !== "USA") return true;
-        if (mom.zakres === "duze") return PRZ.duzaUSA(w);
-        const w1 = (SKL.sp500 || []).includes(w.t), w2 = (SKL.nasdaq100 || []).includes(w.t);
-        const wInd = mom.zakres === "sp500" ? w1 : mom.zakres === "nasdaq100" ? w2 : (w1 || w2);
-        return wInd && ok(w.m3) && w.m3 > 0 && ok(w.r1) && w.r1 > MOM_R12;
-    };
+    // USA (użytkownik, grudzień 2026, po testach w research, etapy 189–192): spółki ≥ 10 mld USD z betą 5 l < 2, sortowanie po 6 msc, bez innych warunków; GPW cała lista
+    const mcOk = (rynek, w) => rynek !== "USA" || PRZ.duzaUSA(w);
     const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && mcOk(rynek, w) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
@@ -169,7 +159,6 @@
         momWsz = wsz;
         $("prz-mom-slabe").checked = !!mom.slabe;
         $("prz-mom-pozna").checked = !!mom.bezPoznej;
-        if ($("prz-mom-ind")) $("prz-mom-ind").value = mom.zakres || "duze";
         ["USA", "GPW"].forEach((rk) => { $("prz-mom-" + rk.toLowerCase()).innerHTML = momTabela(wsz, rk); });
     }
     // twarde dane ruchu (metoda.ruch): faza, fundamenty, SMA10 i liczba akcji — z karty, jeśli wczytana, inaczej z wiersza listy
@@ -346,7 +335,6 @@
     na("prz-mom-usa", "click", listaKlik);
     na("prz-mom-gpw", "click", listaKlik);
     na("prz-mom-slabe", "change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
-    na("prz-mom-ind", "change", (e) => { mom.zakres = e.target.value; zapiszMom(); render(); });
     na("prz-mom-pozna", "change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
     na("prz-obs-form", "submit", (e) => {
         e.preventDefault();
@@ -404,7 +392,6 @@
     Promise.all([
         fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; wiersze.USA = d.rows || []; }).catch(() => {}),
         fetch("data/gpw.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { wiersze.GPW = d.rows || []; }).catch(() => {}),
-        fetch("data/indeksy_usa.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { SKL = d || {}; }).catch(() => {}),
         fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { IX = d || {}; }).catch(() => {}),
         SILNIK.wczytajProgiJakosci(),
     ]).finally(() => {
