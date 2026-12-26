@@ -2399,3 +2399,12 @@ Zapisane przed uruchomieniem. Tylko opis, bez zmian na stronie.
 **Odporność:** rok po roku, 2012–16 / 2017–23 / 2024–26, bez 3 najlepszych miesięcy, bez NVDA, wymiana w innych kwartałach (III, VI, IX).
 **Dalej wstecz:** przed 2012 nie mam raportów, więc: prawdziwe IVW od 2000 i duże drogie spółki Frencha od 1926.
 Poprawka przed uruchomieniem etapu 185: lista 1000 spółek i ich kapitalizacja są z końca STYCZNIA, więc wymiana co roku na koniec stycznia (indeks: trzeci piątek grudnia; raporty dostępne w obu dniach są prawie te same). Pierwsza inwestycja II 2012. Ten sam szczegół w replice SPMO (etap 183: kapitalizacja przeliczana od grudnia zamiast stycznia) do poprawienia i sprawdzenia.
+
+## Etap 186: GARP (wzrost po rozsądnej cenie) — pytanie użytkownika
+Zapisane przed uruchomieniem. Tylko opis, bez zmian na stronie. Ta sama lista 500 największych, raporty złożone do dnia D, koszt 0,1 %, jak w etapie 185. II 2012 – XI 2026.
+1. **Prawdziwe fundusze:** SPGP (zasady GARP dopiero od VI 2019; wcześniej ten sam ticker miał inny indeks), GARP iShares (od 2020) vs SPY, IVW, QQQ w tych samych miesiącach.
+2. **Replika S&P 500 GARP:** wzrost = średnia z (zysk na akcję 3 l rocznie, przychody na akcję 3 l rocznie); 150 najwyższych; z nich 75 o najlepszej średniej z (dług ÷ kapitał własny odwrotnie, ROE, zysk ÷ kurs); waga = wynik wzrostu, limit 5 %; wymiana 2 razy w roku (koniec I i VI). Kontrola vs SPGP od VII 2019.
+3. **PEG (Lynch):** C/Z ÷ wzrost zysku na akcję 3 l (%), tylko zysk > 0 i wzrost 5–50 %: 20 i 50 najniższych; wszystkie z PEG < 1; po równo i wg wielkości.
+4. **Czy cena pomaga wśród rosnących:** siatka 3 × 3 (wzrost × zysk ÷ kurs), zwrot następnych 12 mies. po równo ponad średnią z 500, oraz portfel „górna 1/3 wzrostu i górna 1/3 taniości”; to samo ze wzrostem samych przychodów.
+5. **Odporność:** 3 podokresy, bez 3 najlepszych miesięcy, inne miesiące wymiany, 500 losowań o tej samej liczbie spółek.
+6. **Dalej wstecz (przybliżenie):** French od 1963, duże spółki: tanie × rentowne, tanie × szybko rosnące aktywa.
