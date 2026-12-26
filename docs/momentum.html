@@ -26,10 +26,17 @@
 </section>
 <section class="karta">
   <h2>USA: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
-  <p class="mut male" style="max-width:100%">USA: składniki S&P 500 / Nasdaq-100, zwrot 3 m &gt; 0 i 12 m &gt; +20 %; GPW: cała lista. Prompt pyta, co stoi za wzrostem i czy fundamenty nadążą.</p>
+  <p class="mut male" style="max-width:100%">Spółki od 10 mld USD z betą poniżej 2, od najwyższego zwrotu z 6 miesięcy. Prompt pyta, co stoi za wzrostem i czy fundamenty nadążą.</p>
   <label class="male"><input type="checkbox" id="prz-mom-slabe"> tylko spółki, których metoda nie przepuszcza (odrzuć)</label>
-  <label class="male" style="margin-left:14px">USA — tylko składniki indeksu <select id="prz-mom-ind"><option value="oba">S&amp;P 500 lub Nasdaq-100</option><option value="sp500">S&amp;P 500</option><option value="nasdaq100">Nasdaq-100</option></select></label>
-  <p class="male mut" style="max-width:100%">USA: lista tylko ze składników wybranego indeksu, z dodatnim zwrotem z 3 miesięcy i zwrotem z 12 miesięcy powyżej +20 %; kolejność według zwrotu z 6 miesięcy.</p>
+  <label class="male" style="margin-left:14px">USA — lista z <select id="prz-mom-ind"><option value="duze">spółek ≥ 10 mld USD, beta &lt; 2</option><option value="oba">S&amp;P 500 lub Nasdaq-100</option><option value="sp500">S&amp;P 500</option><option value="nasdaq100">Nasdaq-100</option></select></label>
+  <p class="male mut" style="max-width:100%">Beta do S&amp;P 500 z 5 lat, miesięcznie; spółki notowane krócej niż 2 lata odpadają. Po wyborze indeksu działa poprzednia lista: jego składniki, zwrot 3 m &gt; 0 i 12 m &gt; +20 %, bez warunku bety.</p>
+  <details class="male"><summary>Wyniki testu historycznego i zastrzeżenia</summary>
+    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:560px"><thead><tr><th>II 2012 – XI 2026</th><th>CAGR</th><th>Maks. obsunięcie</th></tr></thead><tbody>
+      <tr><td>10 pierwszych, beta &lt; 2</td><td>23,1 %</td><td>−39 %</td></tr>
+      <tr><td>20 pierwszych, beta &lt; 2</td><td>18,2 %</td><td>−30 %</td></tr>
+      <tr><td>SPY</td><td>14,2 %</td><td>−24 %</td></tr></tbody></table></div>
+    <p class="mut" style="max-width:100%">Mediana wymiany co miesiąc i co kwartał, ze spółkami wycofanymi, koszt 0,1 %, bez podatku. Przewaga nad SPY nie jest pewna statystycznie i pochodzi głównie z lat 2012–16 i 2024–26; w 2017–23 była bliska zera. W latach 2008–11 ten sposób przegrywał z SPY, ze spadkiem ponad 60 %. Informacyjnie, nie porada inwestycyjna.</p>
+  </details>
   <label class="male" style="margin-left:14px"><input type="checkbox" id="prz-mom-pozna"> bez spółek w późnej fazie ruchu (kurs ≥ +200% od dołka, daleko nad średnią, emisja akcji…)</label>
   <p class="male mut" style="max-width:100%">„Ruch”: faza (wczesna / środkowa / późna), czy fundamenty dołączają, kurs vs SMA10, zmiana liczby akcji.</p>
   <h3 style="margin-top:14px">USA</h3>

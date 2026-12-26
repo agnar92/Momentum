@@ -19,17 +19,19 @@
     const strona = { pf: !!$("prz-lista"), obs: !!$("prz-obs"), mom: !!$("prz-mom-usa") };
     const na = (el, ev, f) => { const e = $(el); if (e) e.addEventListener(ev, f); };
     const MOM_N = 10, KEY_MOM = "fundamenta_przeglad_mom_v1";
-    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false, indeks: "oba" };
+    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false, zakres: "duze" };
     try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
     const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
-    // USA (użytkownik, grudzień 2026: „sam elementy z indeksu nasdaq100 lub sp500, daj mi przełączyć … zwrot z 3 msc dodatni, 12 msc > 20 %, sortowanie po 6 msc”):
-    // tylko składniki wybranego indeksu (docs/data/indeksy_usa.json), zwrot 3 m > 0 i 12 m > +20 %; GPW bez zmian
+    // USA, domyślnie (użytkownik, grudzień 2026, po testach w research, etapy 189–192): spółki ≥ 10 mld USD z betą 5 l < 2, sortowanie po 6 msc, bez innych warunków.
+    // Na wybór w polu — wcześniejsza lista (użytkownik, grudzień 2026: „sam elementy z indeksu nasdaq100 lub sp500, daj mi przełączyć … zwrot z 3 msc dodatni, 12 msc > 20 %, sortowanie po 6 msc”):
+    // tylko składniki wybranego indeksu (docs/data/indeksy_usa.json), zwrot 3 m > 0 i 12 m > +20 %, bez warunku bety; GPW bez zmian
     let SKL = {};
     const MOM_R12 = 0.2;
     const mcOk = (rynek, w) => {
         if (rynek !== "USA") return true;
+        if (mom.zakres === "duze") return PRZ.duzaUSA(w);
         const w1 = (SKL.sp500 || []).includes(w.t), w2 = (SKL.nasdaq100 || []).includes(w.t);
-        const wInd = mom.indeks === "sp500" ? w1 : mom.indeks === "nasdaq100" ? w2 : (w1 || w2);
+        const wInd = mom.zakres === "sp500" ? w1 : mom.zakres === "nasdaq100" ? w2 : (w1 || w2);
         return wInd && ok(w.m3) && w.m3 > 0 && ok(w.r1) && w.r1 > MOM_R12;
     };
     const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && mcOk(rynek, w) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
@@ -167,7 +169,7 @@
         momWsz = wsz;
         $("prz-mom-slabe").checked = !!mom.slabe;
         $("prz-mom-pozna").checked = !!mom.bezPoznej;
-        if ($("prz-mom-ind")) $("prz-mom-ind").value = mom.indeks || "oba";
+        if ($("prz-mom-ind")) $("prz-mom-ind").value = mom.zakres || "duze";
         ["USA", "GPW"].forEach((rk) => { $("prz-mom-" + rk.toLowerCase()).innerHTML = momTabela(wsz, rk); });
     }
     // twarde dane ruchu (metoda.ruch): faza, fundamenty, SMA10 i liczba akcji — z karty, jeśli wczytana, inaczej z wiersza listy
@@ -200,11 +202,11 @@
             <button class="glowny" data-lista-dodaj="${rynek}">Dodaj odpowiedź dla listy</button></p>
           <p class="blad" id="prz-lista-blad-${rk}" hidden></p><p class="male plus" id="prz-lista-info-${rk}">${esc(listaInfo[rk] || "")}</p></details>`;
         const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
-        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
+        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th>${rynek === "USA" ? '<th class="n">Beta</th>' : ""}<th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
             const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
             return `<tr><td data-l="#">${i + 1}</td>
               <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")} ${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
-              <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
+              <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>${rynek === "USA" ? `<td class="n" data-l="Beta">${ok(w.bt) ? M.num(w.bt, 1) : "–"}</td>` : ""}
               <td class="c-szer" data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
               <td class="c-szer rynek-ai" data-l="Co widzi rynek">${rynekKomorka(w, x, kl2, sk, sn)}</td>
@@ -344,7 +346,7 @@
     na("prz-mom-usa", "click", listaKlik);
     na("prz-mom-gpw", "click", listaKlik);
     na("prz-mom-slabe", "change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
-    na("prz-mom-ind", "change", (e) => { mom.indeks = e.target.value; zapiszMom(); render(); });
+    na("prz-mom-ind", "change", (e) => { mom.zakres = e.target.value; zapiszMom(); render(); });
     na("prz-mom-pozna", "change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
     na("prz-obs-form", "submit", (e) => {
         e.preventDefault();
