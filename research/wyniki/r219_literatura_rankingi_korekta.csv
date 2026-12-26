@@ -1,0 +1,33 @@
+regula,CAGR,DD,Sharpe,C1,C2,S1,S2,kCAGR,kDD,kSharpe,bije_CEM10_obie,bije_koszyk_obie,kontrola_CEM10
+Momentum 12−1 [top 10],18.181,-37.598,0.829,12.177,23.816,0.828,0.884,-3.722,-68.756,0.05,False,False,False
+Momentum 12−1 [top 20],17.501,-35.072,0.946,15.249,19.55,1.186,0.884,-4.153,-64.74,-0.003,False,True,False
+Momentum 6−1 [top 10],18.263,-36.311,0.885,12.258,23.9,0.86,0.949,0.08,-63.615,0.161,False,False,False
+Momentum 6−1 [top 20],16.432,-31.839,0.96,13.342,19.265,1.02,0.959,-3.688,-61.407,-0.017,False,False,False
+Cena ÷ maks. 12 mies. (George-Hwang) [top 10],14.409,-19.033,0.982,13.522,15.207,1.179,0.898,1.116,-35.421,0.149,False,False,False
+Cena ÷ maks. 12 mies. (George-Hwang) [top 20],15.462,-24.659,1.069,13.801,16.966,1.243,1.005,-0.599,-41.038,0.041,False,True,False
+Odwrócenie 1 mies. [top 10],10.865,-33.067,0.621,10.178,11.482,0.682,0.593,-30.313,-93.472,-0.585,False,False,False
+Odwrócenie 1 mies. [top 20],10.897,-32.428,0.696,12.253,9.699,0.932,0.569,-22.91,-86.675,-0.528,False,False,False
+Niska zmienność 12 mies. [top 10],11.065,-21.627,0.873,13.701,8.761,1.174,0.66,-1.57,-30.589,-0.083,False,False,False
+Niska zmienność 12 mies. [top 20],12.062,-17.385,0.971,12.206,11.933,1.142,0.869,-0.358,-35.845,0.034,False,False,False
+Momentum 12−1 ÷ zmienność [top 10],16.939,-31.366,0.863,10.522,22.987,0.802,0.947,-0.557,-58.646,0.108,False,False,False
+Momentum 12−1 ÷ zmienność [top 20],16.387,-31.659,0.996,13.073,19.43,1.066,0.997,-3.379,-60.915,-0.003,False,False,False
+Momentum rezydualne (Blitz) [top 10],18.468,-29.786,0.958,12.541,24.028,0.995,1.007,0.461,-22.926,0.1,False,False,False
+Momentum rezydualne (Blitz) [top 20],15.931,-32.66,1.001,13.675,17.985,1.214,0.945,1.985,-22.674,0.221,False,True,False
+Niska zmienność idiosynkratyczna [top 10],12.025,-19.147,0.865,12.788,11.348,1.132,0.727,3.098,-7.331,0.543,False,False,False
+Niska zmienność idiosynkratyczna [top 20],12.826,-22.457,0.971,13.276,12.426,1.279,0.823,2.464,-11.546,0.341,False,False,False
+"Frog-in-the-pan (top 30 wg momentum, najniższe ID) [top 10]",14.619,-33.547,0.768,8.361,20.515,0.639,0.877,-3.55,-60.908,0.012,False,False,False
+"Frog-in-the-pan (top 30 wg momentum, najniższe ID) [top 20]",11.324,-17.776,0.797,5.463,16.836,0.734,0.913,-1.88,-42.297,-0.043,False,False,False
+Czynnik trendu (średnia cena ÷ SMA 3/6/12) [top 10],17.3,-36.91,0.87,11.625,22.615,0.888,0.922,3.561,-50.764,0.265,False,False,False
+Czynnik trendu (średnia cena ÷ SMA 3/6/12) [top 20],15.767,-32.477,0.945,12.657,18.619,1.053,0.934,3.282,-43.361,0.257,False,False,False
+"Sezonowość (ten sam miesiąc, 5 lat) [top 10]",10.054,-47.203,0.543,8.205,11.733,0.579,0.548,-7.313,-31.595,-0.592,False,False,False
+"Sezonowość (ten sam miesiąc, 5 lat) [top 20]",12.429,-38.714,0.739,10.11,14.542,0.782,0.741,-6.173,-28.738,-0.664,False,False,False
+SMA3 z pasmem ±1 % [A],6.383,-17.315,0.849,6.96,5.875,1.056,0.715,2.298,-19.039,0.27,False,False,False
+SMA3 z pasmem ±1 % [B],13.248,-31.995,0.978,12.444,13.964,1.149,0.901,-3.531,-50.517,-0.074,False,False,False
+SMA6 z pasmem ±1 % [A],7.871,-13.165,0.964,8.48,7.336,1.145,0.837,4.09,-16.352,0.464,False,False,False
+SMA6 z pasmem ±1 % [B],13.475,-31.134,0.982,13.337,13.598,1.203,0.873,3.113,-41.581,0.254,False,False,False
+SMA10 z pasmem ±1 % [A],9.206,-11.304,1.085,9.877,8.616,1.277,0.947,1.973,-15.356,0.257,False,False,False
+SMA10 z pasmem ±1 % [B],14.962,-25.21,1.088,13.605,16.173,1.242,1.023,0.086,-43.592,0.104,False,True,False
+SMA12 z pasmem ±1 % [A],9.829,-11.414,1.133,10.557,9.19,1.33,0.991,1.816,-13.072,0.243,False,False,False
+SMA12 z pasmem ±1 % [B],15.238,-24.865,1.116,13.879,16.453,1.266,1.051,0.651,-39.992,0.131,False,True,False
+CEM10 skalowane zmiennością (cel 15 %),16.075,-18.03,0.896,11.876,19.914,0.821,0.962,5.509,-20.041,0.402,False,False,False
+CEM10 skalowane zmiennością (cel 20 %),18.543,-20.45,0.938,11.607,25.025,0.774,1.064,6.102,-24.859,0.398,False,False,False

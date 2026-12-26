@@ -1,0 +1,34 @@
+"""Etap 184: ETF-y stylów w równych oknach czasu vs SPY; style Frencha (największe spółki) od 1963."""
+import io, os
+import numpy as np, pandas as pd
+S = os.path.dirname(os.environ['OCENY']); pd.set_option('display.width', 220); pd.set_option('display.max_columns', 40); pd.set_option('display.max_rows', 200)
+STYL = {'rynek': 'SPY', 'Nasdaq-100': 'QQQ', 'growth': 'IVW IWF SPYG VUG RPG SCHG', 'value': 'IVE IWD SPYV VTV RPV PRF VLUE FNDX', 'quality': 'SPHQ QUAL MOAT COWZ', 'dywidendy': 'DVY SDY VIG VYM SCHD NOBL DGRW', 'niska zmienność': 'SPLV USMV', 'momentum': 'PDP MTUM XMMO SPMO', 'małe / średnie': 'MDY IWM IJR IJS', 'równe wagi': 'RSP', 'skup akcji': 'PKW SYLD', 'wydzielone': 'CSD'}
+ST = {t: s for s, l in STYL.items() for t in l.split()}
+def nw(x, L=6): x = np.asarray(x, float); e = x - x.mean(); n = len(x); s = e @ e / n + 2 * sum((1 - k / (L + 1)) * (e[k:] @ e[:-k]) / n for k in range(1, L + 1)); return x.mean() / np.sqrt(s / n) if s > 0 else np.nan
+def cagr(x): return (np.prod(1 + np.asarray(x)) ** (12 / len(x)) - 1) * 100
+def dd(x): v = np.cumprod(np.r_[1, 1 + np.asarray(x)]); return (v / np.maximum.accumulate(v) - 1).min() * 100
+def okna(r, s, n): k = (np.log1p(r) - np.log1p(s)).rolling(n).sum().dropna(); return 100 * (k > 0).mean() if len(k) else np.nan
+def bez(r, s, n=3): d = (np.log1p(r) - np.log1p(s)).values; o = np.argsort(-d)[n:]; return cagr(r.values[o]) - cagr(s.values[o])
+def w(n, r, s, **k): return dict(co=n, **k, od=str(r.index[0]), CAGR=cagr(r), ponad=cagr(r) - cagr(s), DD=dd(r), Sharpe=r.mean() / r.std() * 12 ** .5, t=nw((r - s).values), bez3=bez(r, s), okna10=okna(r, s, 120))
+def blok(p, nagl):
+    L = open(f'{S}/kf/{p}.csv', encoding='latin1').read().splitlines(); i = next(k for k, x in enumerate(L) if nagl in x); q = [L[i + 1]]
+    for x in L[i + 2:]:
+        if len(x.split(',')[0].strip()) != 6: break
+        q.append(x)
+    d = pd.read_csv(io.StringIO('\n'.join(q)), index_col=0); d.index = pd.PeriodIndex(d.index.astype(str).str.strip(), freq='M'); d.columns = d.columns.str.strip(); return d.where(d > -99) / 100
+if __name__ == '__main__':
+    d = pd.read_pickle(f'{S}/etf184.pkl').resample('ME').last(); d.index = d.index.to_period('M'); R = d.pct_change(fill_method=None); wy = []   # pierwszy pełny miesiąc = pierwszy ze zwrotem
+    for n, a in (('2000', '2000-07'), ('2007', '2007-04'), ('2013', '2013-11'), ('SPMO', '2015-11'), ('2017', '2017-01')):
+        X = R.loc[a:]; X = X.loc[:, X.iloc[0].notna()]; T = pd.DataFrame([w(t, X[t], X.SPY, styl=ST[t], okno=n) for t in X]).sort_values('CAGR', ascending=False); wy.append(T); print(f'\nWSPÓLNE OKNO od {a} do XI 2026 ({len(T)} funduszy)'); print(T.drop(columns=['okno', 'od']).round(2).to_string(index=False))
+    Z = pd.DataFrame([w(t, R[t].dropna(), R.SPY.loc[R[t].dropna().index], styl=ST[t], okno='życie') for t in R if t != 'SPY']).sort_values('ponad', ascending=False); print('\nCAŁE ŻYCIE vs SPY z tych samych miesięcy'); print(Z.round(2).to_string(index=False)); pd.concat([*wy, Z]).round(3).to_csv('../wyniki/r234_etf.csv', index=False)
+    O = (('2000-02', '2000-07', '2002-12'), ('2003-07', '2003-01', '2007-12'), ('2008-09', '2008-01', '2009-12'), ('2010-16', '2010-01', '2016-12'), ('2017-23', '2017-01', '2023-12'), ('2024-26', '2024-01', '2026-11')); D = pd.DataFrame({n: {t: cagr(R[t].loc[a:b]) - cagr(R.SPY.loc[a:b]) for t in R if R[t].loc[a:b].notna().all()} for n, a, b in O}); D.insert(0, 'styl', pd.Series(ST)); D = D.sort_values('styl'); print('\nPODOKRESY, pp ponad SPY'); print(D.round(1).to_string()); D.round(2).to_csv('../wyniki/r234_podokresy.csv')
+    L = [x.split(',') for x in open(f'{S}/kf/F-F_Research_Data_Factors.csv', encoding='latin1').read().splitlines()]; rf = pd.Series({pd.Period(x[0].strip(), 'M'): (float(x[1]) + float(x[4])) / 100 for x in L if len(x[0].strip()) == 6 and x[0].strip().isdigit()}); V = 'Value Weighted Returns -- Monthly'
+    bm, opr, var, inv, bet, mom, dp = (blok(f, h) for f, h in (('25_Portfolios_5x5', V), ('25_Portfolios_ME_OP_5x5', V), ('25_Portfolios_ME_VAR_5x5', V), ('25_Portfolios_ME_INV_5x5', V), ('25_Portfolios_ME_BETA_5x5', V), ('25_Portfolios_ME_Prior_12_2', V), ('Portfolios_Formed_on_D-P', 'Value Weight Returns -- Monthly')))
+    F = pd.DataFrame({'value (tanie, C/WK)': bm['BIG HiBM'], 'growth (drogie, C/WK)': bm['BIG LoBM'], 'quality (rentowne)': opr['BIG HiOP'], 'nierentowne': opr['BIG LoOP'], 'mało inwestujące': inv['BIG LoINV'], 'niska zmienność': var['BIG LoVAR'], 'wysoka zmienność': var['BIG HiVAR'], 'niska beta': bet['BIG LoBETA'], 'momentum': mom['BIG HiPRIOR'], 'wysoka dywidenda (30 %)': dp['Hi 30'], 'małe spółki tanie': bm['SMALL HiBM'], 'małe spółki drogie': bm['SMALL LoBM']}).loc['1963-07':]; F['cały rynek'] = rf.reindex(F.index); print('braki', F.isna().sum().sum(), F.index[-1])
+    G = pd.DataFrame([w(k, F[k], F['cały rynek']) for k in F]).sort_values('CAGR', ascending=False); PF = (('63-79', '1963-07', '1979-12'), ('80-99', '1980-01', '1999-12'), ('00-09', '2000-01', '2009-12'), ('10-16', '2010-01', '2016-12'), ('17-26', '2017-01', '2026-10'), ('00-26', '2000-01', '2026-10')); G = G.assign(**{n: [cagr(F[k].loc[a:b]) - cagr(F['cały rynek'].loc[a:b]) for k in G.co] for n, a, b in PF}); print('\nFRENCH, największe spółki od VII 1963, vs rynek (podokresy: pp ponad rynek)'); print(G.round(2).to_string(index=False)); G.round(3).to_csv('../wyniki/r234_french.csv', index=False)
+    import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; from matplotlib.ticker import FixedLocator, FuncFormatter
+    f, ax = plt.subplots(2, 1, figsize=(11, 10)); K = {'QQQ': 'tab:purple', 'IWF': 'tab:blue', 'IVE': 'tab:orange', 'SPHQ': 'tab:green', 'RSP': 'tab:brown', 'IJR': 'tab:red', 'VIG': 'tab:cyan', 'PDP': 'tab:pink', 'SPY': 'gray'}; N = {'QQQ': 'Nasdaq-100', 'IWF': 'growth', 'IVE': 'value', 'SPHQ': 'quality', 'RSP': 'równe wagi', 'IJR': 'małe spółki', 'VIG': 'rosnące dywidendy', 'PDP': 'momentum', 'SPY': 'S&P 500'}
+    for a_, a, l in ((ax[0], '2000-07', ('QQQ', 'IWF', 'IVE', 'IJR', 'SPY')), (ax[1], '2007-04', ('QQQ', 'IWF', 'SPHQ', 'VIG', 'RSP', 'IJR', 'IVE', 'PDP', 'SPY'))):
+        for t in sorted(l, key=lambda t: -cagr(R[t].loc[a:])): r = R[t].loc[a:]; a_.plot(pd.PeriodIndex([r.index[0] - 1, *r.index]).to_timestamp(how='end'), np.r_[1, np.cumprod(1 + r)], color=K[t], lw=2.6 if t == 'SPY' else 1.6, label=f'{N[t]} ({t}): {cagr(r):.1f} % rocznie, spadek {dd(r):.0f} %'.replace('.', ','))
+        a_.set_yscale('log'); a_.yaxis.set_major_locator(FixedLocator([.25, .5, 1, 2, 4, 8, 16])); a_.yaxis.set_minor_locator(FixedLocator([])); a_.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}×')); a_.legend(fontsize=9); a_.grid(alpha=.3)
+    ax[0].set_title('Najstarsze ETF-y stylów, VII 2000 – XI 2026 (z dywidendami)'); ax[1].set_title('Wszystkie główne style, IV 2007 – XI 2026'); plt.tight_layout(); plt.savefig('../wyniki/r234_etf_style.png', dpi=130)

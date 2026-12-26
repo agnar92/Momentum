@@ -1111,6 +1111,29 @@ def beta(ceny, indeks):
     return _suma([(x - ms) * (y - mm) for x, y in zip(rs, rm)]) / var if var > 0 else None
 
 
+BETA_MIES_MIN = 24   # beta miesięczna (lista Momentum): co najmniej 2 lata zmian miesięcznych
+
+
+def beta_mies(ceny, indeks, mies=60):
+    """Beta z miesięcznych zmian kursu do S&P 500 z ostatnich 5 lat, jak w Finviz i w teście (research, etapy 190–192). Tylko lista Momentum (`bt` w wierszu),
+    nie ocena jakości. Miesiąc = ostatnie zamknięcie tygodnia (data w pliku to poniedziałek, więc piątek = data + 4 dni)."""
+    if not ceny or not indeks:
+        return None
+    ix = dict(zip(indeks.get("d") or [], indeks.get("c") or []))
+    kon = {}
+    for d, c in zip(ceny.get("d") or [], ceny.get("c") or []):
+        if c and c > 0 and ix.get(d) and ix[d] > 0:
+            kon[(dt.date.fromisoformat(d) + dt.timedelta(days=4)).isoformat()[:7]] = (c, ix[d])
+    para = [kon[k] for k in sorted(kon)][-(mies + 1):]
+    rs = [b[0] / a[0] - 1 for a, b in zip(para, para[1:])]
+    rm = [b[1] / a[1] - 1 for a, b in zip(para, para[1:])]
+    if len(rs) < BETA_MIES_MIN:
+        return None
+    ms, mm = _srednia(rs), _srednia(rm)
+    var = _suma([(y - mm) ** 2 for y in rm])
+    return _suma([(x - ms) * (y - mm) for x, y in zip(rs, rm)]) / var if var > 0 else None
+
+
 def oczekiwany_zwrot(karta, rev_c):
     """Oczekiwany roczny zwrot = stopa FCF (średni FCF na akcję z 3 lat ÷ kurs; spółki finansowe: zysk netto) + wzrost (przychody 5 l wygasające do PKB) + zmiana mnożnika
     (P/FCF → mediana spółki z notowań, w 10 lat). `rev_c` tylko sprawdza, że jest historia przychodów."""
@@ -1648,6 +1671,10 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
         with open(os.path.join(katalog_kart, f), "w") as fh:
             json.dump(_czysc(k), fh, ensure_ascii=False, separators=(",", ":"))
         rows.append(wiersz_listy(k, o, rynek))
+        if rynek == "USA":
+            bt = beta_mies(k.get("ceny"), (idx or {}).get("S&P 500"))
+            if bt is not None:
+                rows[-1]["bt"] = round(bt, 2)   # beta 5 lat, tylko do listy Momentum
     rows.sort(key=lambda r: -(r.get("mc") or 0))
     # korelacja kursów (2 lata, tygodniowo) między spółkami spełniającymi metodę lub do obserwacji: pary ≥ 0,7 → „kr” w wierszu (tylko informacja)
     from momentum import korelacje

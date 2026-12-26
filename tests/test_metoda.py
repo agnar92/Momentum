@@ -501,3 +501,22 @@ def test_korelacje_pary():
         return {"d": d, "c": out}
     p = korelacje.pary({"A": seria(lambda x: x), "B": seria(lambda x: 2 * x), "C": seria(lambda x: -x), "D": {"d": d[:10], "c": list(range(1, 11))}})
     assert p == {"A": [["B", 1.0]], "B": [["A", 1.0]]}       # C odwrotnie (−1), D za krótka historia
+
+
+def test_beta_mies():
+    import datetime as dt
+    d0 = dt.date(2021, 1, 4)
+    d = [(d0 + dt.timedelta(days=7 * i)).isoformat() for i in range(160)]
+    kon = {}
+    for x in d:
+        kon.setdefault((dt.date.fromisoformat(x) + dt.timedelta(days=4)).isoformat()[:7], len(kon))
+    ix, sp = [100.0], [100.0]
+    for i in range(1, len(kon)):
+        r = 0.01 * ((i % 5) - 2)
+        ix.append(ix[-1] * (1 + r))
+        sp.append(sp[-1] * (1 + 1.5 * r))
+    nr = [kon[(dt.date.fromisoformat(x) + dt.timedelta(days=4)).isoformat()[:7]] for x in d]
+    c, i = {"d": d, "c": [sp[n] for n in nr]}, {"d": d, "c": [ix[n] for n in nr]}
+    assert abs(M.beta_mies(c, i) - 1.5) < 1e-9
+    assert M.beta_mies({"d": d[:90], "c": c["c"][:90]}, i) is None      # poniżej 24 miesięcznych zmian
+    assert M.beta_mies(c, None) is None

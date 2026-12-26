@@ -1,0 +1,16 @@
+"""Etap 185: wykres symulacji i historia growth / value od 1926 (French, największe spółki)."""
+import os, numpy as np, pandas as pd
+from d161_etf_style import blok, cagr, dd, nw, okna, S
+RS, e = pd.read_pickle(f"{os.environ['E181']}/growth185.pkl"); V = 'Value Weighted Returns -- Monthly'; b = blok('25_Portfolios_5x5', V); L = [x.split(',') for x in open(f'{S}/kf/F-F_Research_Data_Factors.csv', encoding='latin1').read().splitlines()]
+rf = pd.Series({pd.Period(x[0].strip(), 'M'): (float(x[1]) + float(x[4])) / 100 for x in L if len(x[0].strip()) == 6 and x[0].strip().isdigit()}); g = b['BIG LoBM'].reindex(rf.index); v = b['BIG HiBM'].reindex(rf.index); print('braki', g.isna().sum(), v.isna().sum()); v = v.fillna(rf); W = []
+for p, k in (('1926-07', '2026-10'), ('1926-07', '1949-12'), ('1950-01', '1972-12'), ('1973-01', '1981-12'), ('1982-01', '1999-12'), ('2000-01', '2009-12'), ('2010-01', '2026-10'), ('2000-01', '2026-10')):
+    r = rf.loc[p:k]; W.append(dict(okres=f'{p[:4]}–{k[:4]}', rynek=cagr(r), **{n + z: f(x.loc[p:k]) for n, x in (('growth', g), ('value', v)) for z, f in ((' ponad', lambda q: cagr(q) - cagr(r)), (' DD', dd), (' t', lambda q: nw((q - r).values)))}))
+W = pd.DataFrame(W); print(W.round(2).to_string(index=False)); W.round(3).to_csv('../wyniki/r235_french.csv', index=False); print('okna 10-letnie growth > rynek', round(okna(g, rf, 120)))
+import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; from matplotlib.ticker import FixedLocator, FuncFormatter
+os_ = lambda i: pd.PeriodIndex([i[0] - 1, *i]).to_timestamp(how='end'); f, ax = plt.subplots(2, 1, figsize=(11, 10), height_ratios=[3, 2])
+for n, r, kw in (('20 najbardziej wzrostowych, wg wielkości', RS['20 najbardziej wzrostowych, wg wielkości'], dict(color='tab:orange', lw=1.4)), ('Prawdziwy ETF growth (IVW)', e.IVW, dict(color='k', lw=1.3, ls='--')), ('Moja symulacja ETF-u growth', RS['S&P Growth (jak IVW)'], dict(color='tab:blue', lw=2.4)), ('S&P 500 (SPY)', e.SPY, dict(color='gray', lw=2.4)), ('20 najbardziej wzrostowych, po równo', RS['20 najbardziej wzrostowych, po równo'], dict(color='tab:red', lw=1.4))): ax[0].plot(os_(r.index), np.r_[1, np.cumprod(1 + r)], label=f'{n}: {cagr(r):.1f} % rocznie, spadek {dd(r):.0f} %'.replace('.', ','), **kw)
+ax[0].yaxis.set_major_locator(FixedLocator([1, 2, 3, 5, 8, 12])); ax[0].set_title('Symulacja growth z raportów dostępnych w danym dniu, II 2012 – XI 2026')
+for n, x, c in (('growth (drogie wg C/WK)', g, 'tab:blue'), ('value (tanie wg C/WK)', v, 'tab:orange')): ax[1].plot(os_(x.index), np.r_[1, np.exp(np.cumsum(np.log1p(x) - np.log1p(rf)))], color=c, lw=1.5, label=n)
+ax[1].axhline(1, color='gray', lw=1); ax[1].yaxis.set_major_locator(FixedLocator([.25, .5, 1, 2, 4, 8])); ax[1].set_title('Największe spółki ÷ cała giełda USA, 1926–2026 (K. French, bez kosztów); rośnie = styl wygrywa z rynkiem')
+for a, t in ((ax[0], [1, 2, 3, 5, 8, 12]), (ax[1], [.25, .5, 1, 2, 4, 8])): a.set_yscale('log'); a.yaxis.set_major_locator(FixedLocator(t)); a.yaxis.set_minor_locator(FixedLocator([])); a.yaxis.set_major_formatter(FuncFormatter(lambda q, _: f'{q:g}×')); a.grid(alpha=.3); a.legend(fontsize=9)
+plt.tight_layout(); plt.savefig('../wyniki/r235_growth.png', dpi=130)

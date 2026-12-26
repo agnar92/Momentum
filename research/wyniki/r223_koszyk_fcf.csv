@@ -1,0 +1,17 @@
+portfel,CAGR,DD,Sharpe,CAGR_12_18,CAGR_19_26,Sh_12_18,Sh_19_26,najgorszy_rok,mnoznik,bije_SPY
+"B: sprzedaż po 2 słabych latach, N=15, limit sektora",11.392,-29.042,0.742,11.381,11.402,0.878,0.671,-21.999,4.955,False
+"A: co rok od nowa, N=15, limit sektora",13.489,-31.271,0.883,16.819,10.658,1.261,0.656,-22.16,6.534,False
+"B: sprzedaż po 2 słabych latach, N=15, bez limitu",14.831,-35.095,0.863,13.264,16.218,0.964,0.827,-29.332,7.778,False
+"A: co rok od nowa, N=15, bez limitu",16.697,-27.76,0.952,15.789,17.497,1.037,0.906,-24.705,9.88,False
+"B: sprzedaż po 2 słabych latach, N=20, limit sektora",13.123,-35.908,0.776,12.533,13.64,0.928,0.711,-26.646,6.228,False
+"A: co rok od nowa, N=20, limit sektora",14.212,-28.61,0.916,15.067,13.47,1.079,0.809,-19.951,7.179,False
+"B: sprzedaż po 2 słabych latach, N=20, bez limitu",14.847,-33.683,0.897,13.686,15.872,1.068,0.832,-29.305,7.795,False
+"A: co rok od nowa, N=20, bez limitu",16.738,-29.008,0.984,16.289,17.132,1.123,0.908,-26.408,9.931,False
+"B: sprzedaż po 2 słabych latach, N=25, limit sektora",13.766,-34.054,0.839,11.938,15.387,0.931,0.812,-25.478,6.774,False
+"A: co rok od nowa, N=25, limit sektora",14.72,-27.102,0.961,15.048,14.435,1.146,0.855,-20.472,7.668,False
+"B: sprzedaż po 2 słabych latach, N=25, bez limitu",15.573,-27.869,0.959,13.552,17.368,1.06,0.928,-23.735,8.558,False
+"A: co rok od nowa, N=25, bez limitu",17.45,-30.04,1.012,17.324,17.56,1.166,0.925,-26.708,10.867,False
+główny bez NVDA,13.123,-35.908,0.776,12.533,13.64,0.928,0.711,-26.646,6.228,False
+cała pula spełniająca wejście,13.831,-29.246,0.887,13.374,14.232,0.987,0.83,-24.128,6.832,False
+wszystkie 500 równe wagi,13.15,-29.247,0.874,13.183,13.121,1.102,0.769,-22.072,6.25,False
+SPY,14.236,-23.927,1.031,12.011,16.217,1.126,1.008,-18.175,7.202,False
