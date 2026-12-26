@@ -6,4 +6,4 @@ m = pd.concat([yf.download([*T[i:i + 200], 'SPY'], period='5y', interval='1mo', 
 g = lambda n: (c.iloc[-1] / c.iloc[-1 - n] - 1) * 100
 X = pd.DataFrame(dict(m1=g(21), m3=g(63), m6=g(126), sma200=(c.iloc[-1] / c.rolling(200).mean().iloc[-1] - 1) * 100, beta=m.reindex(c.columns))); X['mc'] = pd.Series({x['t'].replace('.', '-'): x['mc'] / 1e9 for x in r}); X['s'] = pd.Series({x['t'].replace('.', '-'): x.get('s') for x in r})
 print('dzień', c.index[-1].date(), 'spółek ≥ 10 mld', len(X)); Y = X[(X.m1 > 0) & (X.m3 > 0) & (X.sma200 > 0) & (X.beta < 2)].sort_values('m6', ascending=False); print('przechodzi', len(Y)); print(Y.head(25).round(1).to_string()); print(X.loc[[t for t in ('PANW', 'AVGO', 'NVDA', 'MU') if t in X.index]].round(1).to_string()); Y.head(50).round(2).to_csv('../wyniki/r239_dzis.csv')
-Z = X[(X.beta >= 2)].sort_values('m6', ascending=False).head(12); print('odrzucone przez betę:', Z.m6.round(0).to_dict())
+X.round(3).to_csv('../wyniki/r240_dzis_wszystkie.csv'); Z = X[(X.beta >= 2)].sort_values('m6', ascending=False).head(12); print('odrzucone przez betę:', Z.m6.round(0).to_dict())

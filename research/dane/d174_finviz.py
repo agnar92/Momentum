@@ -8,7 +8,7 @@ def cechy(m):
     i = IDX.get_loc(m); L = MAJ[m.year]; L = L[np.isfinite(Gx[i, L])]; a = max(0, i - 59); X, y = Rx[a:i + 1, L], sr_[a:i + 1][:, None]; ok = np.isfinite(X) & np.isfinite(y); n = ok.sum(0); Y = np.where(ok, y, 0); Z = np.where(ok, X, 0); my, mx = Y.sum(0) / np.maximum(n, 1), Z.sum(0) / np.maximum(n, 1); b = np.where(n >= 24, (np.where(ok, (X - mx) * (y - my), 0)).sum(0) / np.maximum(np.where(ok, (y - my) ** 2, 0).sum(0), 1e-9), 1.)
     if m.year >= 2012: j = IDX.get_loc(pd.Period(f'{m.year}-01', 'M')); k = np.array([KAP.get((m.year, TK[t]), 0) for t in L]) * np.exp(CUM[i, L] - CUM[j, L]) >= 1e10
     else: k = np.arange(len(L)) < 500
-    CE_[m] = dict(L=L, r6=np.nan_to_num(zwrot(i, L, 6), nan=-9), kap=k, m1=zwrot(i, L, 1) > 0, m3=zwrot(i, L, 3) > 0, sma=Gx[i, L] > SM[i, L], beta=b < 2); return CE_[m]
+    CE_[m] = dict(b=np.where(n >= 24, b, np.nan), L=L, r6=np.nan_to_num(zwrot(i, L, 6), nan=-9), kap=k, m1=zwrot(i, L, 1) > 0, m3=zwrot(i, L, 3) > 0, sma=Gx[i, L] > SM[i, L], beta=b < 2); return CE_[m]
 def lista(m, filtry): c = cechy(m); u = np.all([c[f] for f in filtry], axis=0) & (c['r6'] > -9); L, z = c['L'][u], c['r6'][u]; return L[np.argsort(-z, kind='stable')]
 def bieg(filtry=ALL, N=20, fr=1, trzymaj=False, los=None, od='2012-02', do='2026-11', koszt=.001):
     M = pd.period_range(od, do, freq='M'); w = np.zeros(len(TK)); r = []; ob = 0; ile = []
