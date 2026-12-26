@@ -2434,3 +2434,10 @@ Zapisane przed uruchomieniem. Spółki ≥ 10 mld USD, 12 ustawień jak w etapie
 
 ## Etap 192: przedziały kapitalizacji × momentum × beta (prośba użytkownika)
 Zapisane przed uruchomieniem. Momentum 6 / 7 / 8 / 9 mies., beta 5 lat: bez limitu / < 2 / < 1,2; 12 ustawień z etapu 190 → mediana. Kapitalizacja bieżąca (styczniowa × zmiana kursu). Przedziały w USD: 2–5, 5–10, 2–10 (mid), 10–20, 20–50, 50–200, 10–200 (large), > 200 (mega), ≥ 10. Przedziały wg miejsca: 1–50, 51–100, 101–200, 201–500, 501–1000, 1–500, 1–1000. Dla każdego: średnia pula po równo (żeby odróżnić efekt wielkości od momentum), dwie połowy, trzy podokresy, koszt 0,1 % i 0,3 %. Ograniczenie: lista ma tylko 1000 największych, więc w późniejszych latach brakuje mniejszych mid-capów, a small-capów (< 2 mld) nie ma wcale — podaję liczebność pul po latach.
+
+## Etap 193: beta przy wejściu i zmiana bety jako sygnał wyjścia (prośba użytkownika)
+Zapisane przed uruchomieniem. Spółki ≥ 10 mld USD, 20 (i 10) najmocniejszych z 6 mies. co miesiąc, II 2012 – XI 2026, ze spółkami wycofanymi.
+A. Beta 5 lat w dniu wejścia: < 0,5; 0,5–1; 1–1,5; 1,5–2; 2–3; > 3; brak. Zwrot następnych 1 / 3 / 6 / 12 mies.: średnia, mediana, % na plusie, % lepszych od SPY, % ≥ +50 % i ≤ −30 % w 12 mies.; dwie połowy.
+B. Zmiana bety w 3 i 6 mies. (beta 5 lat, 3 lata, 1 rok): spada / bez zmian / rośnie (tercyle w grupie) → następne 1 / 3 / 6 mies. ponad średnią listy; t z szeregu miesięcznego (Newey–West). To samo dla spółek trzymanych.
+C. Reguła wyjścia: 10 i 20 miejsc, beta < 2, trzymaj dopóki w pierwszych 3×N; dodatkowo sprzedaj, gdy beta (5 lat / 1 rok) przez 3 mies. spadła / wzrosła o ≥ 0,1 i ≥ 0,2 (1 rok: ≥ 0,3); ponowny zakup tej samej spółki dopiero po 3 mies. Porównanie: bez reguły i 100 losowych wyjść o tej samej częstości. Uznaję sygnał tylko, gdy lepszy od reguły bazowej dla obu N, w obu połowach i powyżej 95. centyla losowych.
+Dopisek po obejrzeniu wyników etapu 193: wrażliwość reguły bazowej na próg wypadnięcia (pierwsze 1/2/3/5 × N), żeby podać zwykłe wyjście z rankingu.
