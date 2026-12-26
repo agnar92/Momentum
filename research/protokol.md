@@ -2408,3 +2408,10 @@ Zapisane przed uruchomieniem. Tylko opis, bez zmian na stronie. Ta sama lista 50
 4. **Czy cena pomaga wśród rosnących:** siatka 3 × 3 (wzrost × zysk ÷ kurs), zwrot następnych 12 mies. po równo ponad średnią z 500, oraz portfel „górna 1/3 wzrostu i górna 1/3 taniości”; to samo ze wzrostem samych przychodów.
 5. **Odporność:** 3 podokresy, bez 3 najlepszych miesięcy, inne miesiące wymiany, 500 losowań o tej samej liczbie spółek.
 6. **Dalej wstecz (przybliżenie):** French od 1963, duże spółki: tanie × rentowne, tanie × szybko rosnące aktywa.
+
+## Etap 187: 20 mocno wzrostowych, wzrost + momentum, GARP + momentum (prośba użytkownika)
+Zapisane przed uruchomieniem. Tylko opis, bez zmian na stronie. II 2012 – XI 2026, spółki z wycofanymi, raporty złożone do dnia (stan z końca I / III / VI / IX), momentum z końca poprzedniego miesiąca, koszt 0,1 % obrotu, 20 spółek po równo.
+**Pule:** wszystkie 500 (samo momentum = punkt odniesienia); koszyk wzrostowy ETF-u (S&P); górna 1/3 wzrostu zysku i przychodów; przychody na akcję ≥ 20 % rocznie („mocno wzrostowe”); przychody ≥ 20 % i zysk rośnie; przychody przyspieszają (r/r ostatniego kwartału > poprzedniego i > 10 %); GARP 75; szybko rosnące i tanie (1/3 × 1/3); PEG < 1. Dla wzrostu także pula 1000.
+**Wybór 20:** (a) najwyższy wzrost bez momentum; (b) najwyższe momentum w puli; (c) suma rang wzrostu i momentum we wszystkich 500.
+**Siatka, żeby nie wybierać najlepszego:** momentum = 6 mies. / 12−1 / średnia rang 3-6-9-12; wymiana co 1 / 3 / 12 miesięcy → 9 ustawień na pulę; podaję medianę, najgorsze i najlepsze.
+**Pytanie rozstrzygające:** czy pula + momentum bije SAMO momentum z 500 przy tych samych ustawieniach (różnica miesięczna, t Newey–West; ile z 9), w trzech podokresach. **Placebo:** 200 losowych pul tej samej wielkości + momentum. Uznaję za poprawę tylko, gdy: lepsze w ≥ 7 z 9 ustawień, lepsze w ≥ 2 z 3 podokresów, powyżej 90. centyla placebo, i t ≥ 2 dla mediany. Dodatkowo SPY, QQQ, bez 3 najlepszych miesięcy.

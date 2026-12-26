@@ -10,7 +10,7 @@ def wsk(D):
     m = pd.Period(D, 'M'); i = IDX.get_loc(m); j0 = IDX.get_loc(pd.Period(f'{D.year}-01', 'M')); u = U5[U5.rok == D.year]; u = u[u.t.isin(KO)]; L = np.array([KO[t] for t in u.t]); kap = u.kap.values * np.exp(CUM[i, L] - CUM[j0, L]); d = DB[D].reindex(u.t); g = lambda k: d[k].values.astype(float)
     de, ds, nl = (np.full(len(L), np.nan) for _ in range(3))
     for n in (3, 2, 1):   # 3 lata, a gdy ich brak: 2 lub 1 (jak w indeksie); różnica zysku przeliczona na 3 lata, przychody na rok
-        q = g('wad0') / g(f'wad{n}'); q = np.where((q > .2) & (q < 5), q, np.nan); a = (g('ni0') - g(f'ni{n}') * q) / kap * 3 / n; r = g(f'rev{n}'); b = np.where((r > 0) & (g('rev0') > 0), (g('rev0') / np.where(r > 0, r, np.nan) / q) ** (1 / n) - 1, np.nan)
+        q = g('wad0') / g(f'wad{n}'); q = np.where((q > .2) & (q < 5), q, np.nan); a = (g('ni0') - g(f'ni{n}') * q) / kap * 3 / n; b = np.where(g(f'g{n}') > 0, np.abs(g(f'g{n}') / q) ** (1 / n) - 1, np.nan)
         nl = np.where(np.isnan(ds) & np.isfinite(b), n, nl); de = np.where(np.isnan(de), a, de); ds = np.where(np.isnan(ds), b, ds)
     ok = np.isfinite(Gx[i, L]); X = pd.DataFrame(dict(L=L, t=u.t.values, kap=kap, zysk=de, sprz=ds, kurs=C12[i, L], bp=g('eq0') / kap, ep=g('ni0') / kap, sp=g('rev0') / kap))[ok].reset_index(drop=True)
     for k in ('zysk', 'sprz', 'kurs', 'bp', 'ep', 'sp'): X['z_' + k] = z5(X[k].values)
