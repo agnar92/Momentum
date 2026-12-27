@@ -2450,3 +2450,6 @@ Zapisane przed uruchomieniem, ale PO obejrzeniu etapu 193 (28 spółek, 140 przy
 4. Droga: największy spadek w ciągu 12 mies. od wejścia (z końców miesięcy).
 5. Portfel: do 5 i 10 spółek z betą > 3 spośród 20 / 50 / 100 najmocniejszych, wymiana co miesiąc, puste miejsca = gotówka albo SPY; oraz lista z etapu 193 bez limitu bety i z limitem < 2 dla porównania.
 Uznaję za wiarygodne, gdy: przedział bootstrap > 0 wobec reszty listy, znak zgodny w obu połowach i dla progów 2,5 / 3 / 3,5, dodatnie bez 3 najlepszych spółek i w szerszej próbie.
+
+## Etap 195: najpierw beta > 3, potem sortowanie po 6 miesiącach (prośba użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD (oraz cała lista 1000), beta 5 lat ≥ 3 (kontrola: 2,5 i 3,5; dla porównania 2 i 1,5), sort po 6 mies., pierwsze 3 / 5 / 10 po równo, wymiana co miesiąc i co kwartał (3 starty). Wolne miejsca w SPY. Warianty: bez warunku; 6 mies. > 0; 6 mies. > 20 %. Porównanie: ta sama pula po równo bez sortowania, poprzednia wersja (z pierwszej 20), SPY, QQQ. Połowy, bez 3 najlepszych spółek, 2008–11, wielkość puli po latach. Koszt 0,1 %.
