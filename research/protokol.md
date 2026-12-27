@@ -2441,3 +2441,12 @@ A. Beta 5 lat w dniu wejścia: < 0,5; 0,5–1; 1–1,5; 1,5–2; 2–3; > 3; bra
 B. Zmiana bety w 3 i 6 mies. (beta 5 lat, 3 lata, 1 rok): spada / bez zmian / rośnie (tercyle w grupie) → następne 1 / 3 / 6 mies. ponad średnią listy; t z szeregu miesięcznego (Newey–West). To samo dla spółek trzymanych.
 C. Reguła wyjścia: 10 i 20 miejsc, beta < 2, trzymaj dopóki w pierwszych 3×N; dodatkowo sprzedaj, gdy beta (5 lat / 1 rok) przez 3 mies. spadła / wzrosła o ≥ 0,1 i ≥ 0,2 (1 rok: ≥ 0,3); ponowny zakup tej samej spółki dopiero po 3 mies. Porównanie: bez reguły i 100 losowych wyjść o tej samej częstości. Uznaję sygnał tylko, gdy lepszy od reguły bazowej dla obu N, w obu połowach i powyżej 95. centyla losowych.
 Dopisek po obejrzeniu wyników etapu 193: wrażliwość reguły bazowej na próg wypadnięcia (pierwsze 1/2/3/5 × N), żeby podać zwykłe wyjście z rankingu.
+
+## Etap 194: beta > 3 z bliska (prośba użytkownika po etapie 193)
+Zapisane przed uruchomieniem, ale PO obejrzeniu etapu 193 (28 spółek, 140 przypadków, +29 % w 6 mies.) — to sprawdzanie znaleziska, nie nowy dowód.
+1. Lista spółek i dat; ile niezależnych epizodów (przerwa ≥ 6 mies. = nowy); rozkład po latach.
+2. Bez 1 / 3 / 5 spółek o największym wkładzie; średnia na spółkę zamiast na przypadek; bootstrap po spółkach (90 % przedział) nadwyżki nad SPY i nad resztą listy.
+3. Progi 2,5 / 3 / 3,5 i szersza próba: 20, 50, 100 najmocniejszych; ≥ 10 mld i cała lista 1000; II 2008 – I 2012 osobno.
+4. Droga: największy spadek w ciągu 12 mies. od wejścia (z końców miesięcy).
+5. Portfel: do 5 i 10 spółek z betą > 3 spośród 20 / 50 / 100 najmocniejszych, wymiana co miesiąc, puste miejsca = gotówka albo SPY; oraz lista z etapu 193 bez limitu bety i z limitem < 2 dla porównania.
+Uznaję za wiarygodne, gdy: przedział bootstrap > 0 wobec reszty listy, znak zgodny w obu połowach i dla progów 2,5 / 3 / 3,5, dodatnie bez 3 najlepszych spółek i w szerszej próbie.
