@@ -2456,3 +2456,6 @@ Zapisane przed uruchomieniem. ≥ 10 mld USD (oraz cała lista 1000), beta 5 lat
 
 ## Etap 196: 5 spółek wg samej bety; beta < 1,5 i 5 najmocniejszych (prośba użytkownika)
 Zapisane przed uruchomieniem. ≥ 10 mld USD, beta 5 lat, II 2012 – XI 2026, wymiana co miesiąc i co kwartał (3 starty), koszt 0,1 %. (1) sort po becie: 5 / 10 / 20 najwyższych, 5 najniższych, bez momentum; 5 najwyższych bet z pierwszych 20 / 50 po 6 mies. (2) beta < 1,5 → 5 najmocniejszych z 6 mies.; to samo trzymane do wypadnięcia z pierwszych 15 / 30; dla porównania 10 i 20 spółek, beta < 2 i bez limitu, wszystkie z betą < 1,5 po równo. Połowy, podokresy, bez 3 najlepszych spółek, 2008–11.
+
+## Etap 197: najpierw K najwyższych bet, potem 5 najmocniejszych z 6 mies. (prośba użytkownika)
+Zapisane przed uruchomieniem. Bez progu bety. ≥ 10 mld USD, beta 5 lat, K = 10 / 20 / 30 / 50 / 100 / 200, N = 5 i 10 (N < K), wymiana co miesiąc i co kwartał (3 starty); wariant: tylko 6 mies. > 0, wolne w SPY. Porównanie: cała pula K po równo, 5 losowych z puli (100 losowań), bez limitu, beta < 2. Połowy, bez 3 najlepszych spółek, 2026, 2008–11. Oceniam cały rząd K, nie najlepszą komórkę.
