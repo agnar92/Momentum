@@ -2453,3 +2453,6 @@ Uznaję za wiarygodne, gdy: przedział bootstrap > 0 wobec reszty listy, znak zg
 
 ## Etap 195: najpierw beta > 3, potem sortowanie po 6 miesiącach (prośba użytkownika)
 Zapisane przed uruchomieniem. ≥ 10 mld USD (oraz cała lista 1000), beta 5 lat ≥ 3 (kontrola: 2,5 i 3,5; dla porównania 2 i 1,5), sort po 6 mies., pierwsze 3 / 5 / 10 po równo, wymiana co miesiąc i co kwartał (3 starty). Wolne miejsca w SPY. Warianty: bez warunku; 6 mies. > 0; 6 mies. > 20 %. Porównanie: ta sama pula po równo bez sortowania, poprzednia wersja (z pierwszej 20), SPY, QQQ. Połowy, bez 3 najlepszych spółek, 2008–11, wielkość puli po latach. Koszt 0,1 %.
+
+## Etap 196: 5 spółek wg samej bety; beta < 1,5 i 5 najmocniejszych (prośba użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD, beta 5 lat, II 2012 – XI 2026, wymiana co miesiąc i co kwartał (3 starty), koszt 0,1 %. (1) sort po becie: 5 / 10 / 20 najwyższych, 5 najniższych, bez momentum; 5 najwyższych bet z pierwszych 20 / 50 po 6 mies. (2) beta < 1,5 → 5 najmocniejszych z 6 mies.; to samo trzymane do wypadnięcia z pierwszych 15 / 30; dla porównania 10 i 20 spółek, beta < 2 i bez limitu, wszystkie z betą < 1,5 po równo. Połowy, podokresy, bez 3 najlepszych spółek, 2008–11.
