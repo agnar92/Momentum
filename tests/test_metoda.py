@@ -520,3 +520,15 @@ def test_beta_mies():
     assert abs(M.beta_mies(c, i) - 1.5) < 1e-9
     assert M.beta_mies({"d": d[:90], "c": c["c"][:90]}, i) is None      # poniżej 24 miesięcznych zmian
     assert M.beta_mies(c, None) is None
+
+
+def test_znacznik_rentownej_ktora_malo_inwestuje():
+    def karta(ebit, aktywa, sektor="Technology"):
+        lata = ["2024-12-31", "2025-12-31"]
+        return dict(sector=sektor, ri=[0, 0], hist=dict(
+            y=[[d, 100, 10, 5, 0, ebit] for d in lata],
+            fin=[[lata[0], 1, 1, 100, 50], [lata[1], 1, 1, aktywa, 50]]))
+    karty = [karta(i, 100 + i) for i in range(1, 21)] + [karta(40, 90), karta(40, 90, "Financial")]
+    assert M.oznacz_rentowne(karty) == 1
+    assert karty[20]["ri"] == [0.8, -0.1]
+    assert all("ri" not in k for k in karty[:20] + karty[21:])
