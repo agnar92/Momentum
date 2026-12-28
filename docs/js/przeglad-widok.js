@@ -27,7 +27,7 @@
     const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && mcOk(rynek, w) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
-    const pilnuj = (p) => !p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl);
+    const pilnuj = (p) => !AI.naLiscieRocznej(id(p)) && (!p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl));
     const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
     const karty = {};
     try {
@@ -67,7 +67,7 @@
             const m = (kk && kk.m) || {}, odp = odpowiedzi(p), ag = PRZ.agreguj(odp);
             const kurs = ok(m.price) ? m.price : ag && ag.kurs;
             const wart = kurs && p.shares ? kurs * p.shares * (p.market === "GPW" ? 1 : usdpln || 0) : null;
-            return { p, k: k[i], ai, kk, kurs, wart, wynik: kurs && p.cost ? kurs / p.cost - 1 : null, odp, ag, st: PRZ.stan(zapis[id(p)], ostKw(k[i]), dzis()) };
+            return { p, k: k[i], ai, kk, kurs, wart, wynik: kurs && p.cost ? kurs / p.cost - 1 : null, odp, ag, st: ((s) => s === "stara" && AI.naLiscieRocznej(id(p)) ? "ok" : s)(PRZ.stan(zapis[id(p)], ostKw(k[i]), dzis())) };
         });
         const suma = w.filter((r) => !r.p.obs).reduce((a, r) => a + (r.wart || 0), 0);
         w.forEach((r) => { r.waga = !r.p.obs && suma && r.wart ? r.wart / suma : null; });

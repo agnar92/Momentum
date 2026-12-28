@@ -1,0 +1,70 @@
+# „Co kupić” — lista na rok, jedna spółka na miesiąc (projekt do akceptacji, 2026-12-28)
+
+(Plik w katalogu głównym, bo `docs/` to publikowana strona.)
+
+## Po co
+Użytkownik pracuje na etacie i kupuje mniej więcej jedną spółkę miesięcznie. Podstawą jest ETF na S&P 500 i GEM (EIMI, CNDX), a momentum prowadzi osobno i sam.
+Aplikacja ma raz w miesiącu odpowiedzieć: którą jedną dobrą firmę dokupić, dlaczego i czy nie jest za droga. Poza tym ma się nic nie dziać.
+
+**Sukces:** około godziny raz w roku i około 5 minut raz w miesiącu; po rocznej przerwie widać, co kupiono, dlaczego i czy firma nadal jest dobra.
+**Porażka:** kwartalne odświeżanie, zmiana listy co tydzień, udawanie, że trafiamy w dołek.
+
+**Poza zakresem:** obsługa GEM i ETF, zmiany strategii momentum, automatyczne zakupy, zmiany reguł metody z książki.
+
+## Rozważone podejścia
+| | Kto wskazuje spółkę miesiąca | Wada |
+|---|---|---|
+| **A (wybrane przez użytkownika)** | liczby; AI może tylko zawetować | newsy i sektor liczą się głównie przy wyborze rocznym |
+| B | AI na podstawie newsów i sektorów | inna odpowiedź przy każdym pytaniu, gorące branże bywają drogie |
+| C | najwyższy oczekiwany zwrot | może miesiącami wskazywać tę samą spółkę |
+
+## 1. Raz w roku (maj): lista
+**Filtr liczbowy — tylko raporty roczne** (kwartały po ostatnim roku obrotowym pominięte, kurs nie ma wpływu na wybór GPW):
+- USA: „Jakościowa” jak dziś (jakość ≥ 80 i trzy warunki), bez czerwonych flag i z zyskiem pokrytym gotówką (gotówka z działalności ≥ 0,8 zysku z 5 lat, akruały < 5 % aktywów). Dziś około 200 spółek.
+- GPW: skaner 4 z 4 oraz regularny wzrost przychodów i EBIT, bez warunku trendu kursu. Dziś 16 spółek (przy samych raportach rocznych; z kwartałami było 19).
+- Beta i Altman w ocenie jakości USA korzystają z kursu; zostają bez zmian (małe wagi).
+
+**Zbiorczy prompt AI**, osobny dla rynku. Wejście: do 40 spółek USA (najwyższa jakość wśród ≥ 10 mld USD) i wszystkie z GPW, z liczbami z raportów rocznych. AI ocenia przewagę, trwałość biznesu, branżę, sentyment, ryzyka i wiarygodność raportu, po czym zwraca JSON: do 8 kandydatów z różnych branż, powód w jednym zdaniu, co złamałoby tezę, źródła. AI nie podaje liczb do reguł.
+
+**Zatwierdzenie:** użytkownik zaznacza do 5 spółek z USA i do 5 z GPW; może wybrać też spółkę z filtra, której AI nie zaproponowała. Zapisuje się migawka: data, rok raportu, jakość, wycena, kurs, powód. Lista nie zmienia się sama do następnego maja; użytkownik może ją zmienić ręcznie.
+Pierwszą listę można zrobić od razu, a przegląd wypada wtedy w maju 2027.
+
+## 2. Raz w miesiącu: jedna spółka
+Kandydat musi spełnić wszystkie warunki:
+1. jest na zatwierdzonej liście i nie ma statusu „nie dokupuj” ani „sprawdź, czy sprzedać”;
+2. cena jest rozsądna: USA — oczekiwany zwrot ≥ 10 % rocznie; GPW — wycena z książki co najmniej „odpowiednio”; brak wyceny = nie przechodzi;
+3. nie ma weta z tego miesiąca.
+
+**Kolejność:** najmniejsza wartość pozycji w portfelu (w zł, spółki nieposiadane = 0). Remis w obrębie rynku: lepsza wycena. Remis między rynkami: rynek o mniejszej wartości w portfelu, potem USA.
+**Nikt nie przechodzi:** „w tym miesiącu ETF”. Pozostałe spółki z listy są pod spodem, każda z jednym powodem.
+
+**Weto AI:** krótki prompt o jednej wskazanej spółce: czy w ostatnim miesiącu stało się coś, co łamie tezę (oszustwo, utrata kluczowego klienta, obniżenie prognoz, przejęcie, proces)? Odpowiedź: „bez zmian” albo „wstrzymaj”, z powodem i źródłem. „Wstrzymaj” potwierdza użytkownik; wtedy wchodzi następna spółka. Weto wygasa po miesiącu. Bez pytania AI wskazanie też działa.
+
+**Zakup:** przycisk „Kupiłem” otwiera dodanie pozycji (liczba akcji, cena) i zamyka miesiąc; „Pomijam ten miesiąc” też go zamyka. Import z XTB działa jak dziś.
+
+## 3. Po roku: przegląd
+| Światło | USA | GPW | Skutek |
+|---|---|---|---|
+| 🟢 Zostaje | nadal przechodzi filtr roczny | nadal przechodzi filtr roczny | dokupujemy |
+| 🟡 Nie dokupuj | nie przechodzi, jakość ≥ 50 | nie przechodzi, ale przychody i EBIT z 5 lat rosną | trzymamy |
+| 🔴 Sprawdź, czy sprzedać | jakość < 50 lub nowa czerwona flaga | przychody lub EBIT na akcję z 5 lat spadają | istniejąca analiza AI pozycji |
+
+Sam spadek kursu, droga wycena ani wypadnięcie z krótkiej listy nie zapalają czerwonego światła. Brak nowego raportu = „czekamy na raport”, bez zmiany światła. Pozycje spoza listy (np. momentum) nie są oceniane.
+Obok: wynik kupionych spółek wobec S&P 500 od tych samych dat zakupu (bez dywidend, z taką adnotacją).
+
+## 4. Układ strony
+- Menu: **Co kupić** (strona główna) · **Portfel** · **Momentum** · **Zaawansowane** (skaner, kalendarz). Niczego nie usuwamy; stare adresy działają.
+- „Co kupić” pokazuje jedno: brak listy → „Ułóż listę”; jest lista → spółka miesiąca; miesiąc zamknięty → „następny zakup w lutym”; maj → przegląd.
+- Analiza miękka spółek z listy rocznej nie prosi o odświeżenie po każdym kwartale.
+
+## Co wiemy, a czego nie
+- Po roku „jakościowa” pozostaje 77 % spółek, po 3 latach 64 % (tylko spółki notowane do dziś, więc zawyżone). GPW nie sprawdzono.
+- W teście 2013–2026 „Jakościowa” dała 13,6 % rocznie, S&P 500 13,8 %. Przewagi nad indeksem nie wykazano.
+- Moment zakupu, 2023–2026, 6 reguł: wyniki zależą od składu listy i okresu. Na poprawnej liście lepsze od średniej były i największy spadek od szczytu, i najsilniejszy wzrost, czyli reguły przeciwne; okres był krótki i wzrostowy. Próg 10 % nie podnosił zysku. Jest hamulcem przed przepłacaniem, a nie źródłem przewagi.
+- Progi świateł (80 / 50) nie były testowane pod kątem zysku.
+
+## Dla wykonawcy
+- Python liczy ocenę roczną obok `metoda` (jak `ri`), więc zgodność `metoda.py` ↔ `silnik.js` pozostaje bez zmian; wiersz listy dostaje krótkie pole z wynikiem.
+- Reguły wyboru miesiąca i świateł: czyste funkcje w nowym pliku JS z testami `node --test`.
+- Nowy klucz `fundamenta_lista_roczna_v1`: reguła scalania w `KOPIA.polacz`. To dane użytkownika, więc nie trafia do `KLUCZE_AI`.
+- Awaria źródła: gdy dane są starsze niż 30 dni, zamiast wskazania pojawia się ostrzeżenie.
