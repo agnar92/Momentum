@@ -74,3 +74,11 @@ Obok: wynik kupionych spółek wobec S&P 500 od tych samych dat zakupu (bez dywi
 - Do AI idą wszystkie spółki USA z filtra od 10 mld USD (około 120), a nie 40 o najwyższej jakości: różnica między 88 a 95 punktami nic nie znaczy, a odcinała m.in. Apple i Amazona.
 - Prompt pyta przede wszystkim o przyszłość i przewagę („nie growth, nie value, jakość”), wzór: „Zawód Inwestor” — „jak najlepsze spółki przez jak najwięcej czasu”.
 Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
+
+## Część ryzykowna (użytkownik, 2026-12-28: „maksymalny zysk … dobre biznesy, które są hot … ale też mają duże ryzyko”)
+- Obok części stabilnej, osobno USA i GPW; wybór 1–2 spółek z koszyka w dowolnym momencie.
+- Koszyk (`LISTA.koszyk`): raport roczny `ro.s` = „ok” albo „nie_dokupuj”, przychody na akcję ≥ 15 % rocznie z 5 lat, EBIT na akcję rośnie, kurs z 6 miesięcy > 0; 30 najmocniejszych. Czerwone flagi nie odcinają, trafiają do promptu.
+- AI podaje do 8 kandydatów: katalizator, możliwy zysk i strata, kiedy wysiąść. Propozycje ważne 30 dni.
+- Nie wchodzi do spółki miesiąca, przeglądu majowego ani wyniku części stabilnej. Ostrzeżenie powyżej 20 % akcji z Portfela (bez blokady).
+- „Traci siłę” (6 miesięcy ≤ 0) = nie dokupuj i sprawdź powód; nie nakaz sprzedaży, bo w teście automatyczne wyjście obniżyło średni wynik z +23 do +15 %.
+- Test (USA, VI 2022 – XII 2025, wynik po roku, tylko spółki, które przetrwały): top 30 koszyka średnio +23 %, mediana +14 %, strata > 30 % w 10 % przypadków, zysk > 50 % w 23 %; część stabilna +14 / +10 / 9 / 12 %. GPW nie testowana.

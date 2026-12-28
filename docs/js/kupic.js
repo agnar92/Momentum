@@ -6,7 +6,8 @@
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { kolejna: ["dobry", "dobra cena"], drogo: ["uwaga", "za droga, poczekaj"], bez_wyceny: ["brak", "bez wyceny"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"] };
+    const KOD = { kolejna: ["dobry", "dobra cena"], drogo: ["uwaga", "za droga, poczekaj"], bez_wyceny: ["brak", "bez wyceny"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"],
+        dziala: ["dobry", "na fali"], slabnie: ["uwaga", "traci siłę"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -101,6 +102,34 @@
           <p><button type="button" data-a="uloz">Zmień listę</button></p>`;
     }
 
+    // ---------- część ryzykowna ----------
+    /** Koszyk bez spółek z części stabilnej — ta sama lista idzie do promptu, do odczytu odpowiedzi i do wyboru. */
+    function koszyk(m) { const st = new Set(L.aktywne(stan).filter((x) => x.market === m).map((x) => x.t)); return L.koszyk((wiersze[m] || {}).rows).filter((r) => !st.has(r.t)); }
+    function koszykHTML(m) {
+        const rows = koszyk(m), wyb = new Set(L.ryzykowne(stan).filter((x) => x.market === m).map((x) => x.t));
+        const zap = ((stan || {}).kand || {})["ryzyko:" + m], kand = zap && L.dni(zap.data, dzis()) <= 30 ? zap : null;   // moda szybko mija, więc propozycje ważne 30 dni
+        const lista = kand ? kand.lista.map((k) => [k, rows.find((r) => r.t === k.t)]).filter(([, r]) => r) : [];
+        const opis = (k) => [["Co napędza wzrost", k.katalizator], ["Możliwy zysk", k.potencjal], ["Możliwa strata", k.strata]].filter((q) => q[1]).map((q) => `<p><b>${q[0]}:</b> ${esc(q[1])}</p>`).join("");
+        const wiecej = (k) => [["Branża", k.branza], ["Ryzyko", k.ryzyko], ["Kiedy wysiąść", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]).map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>");
+        return `<h3>${m}</h3>
+          ${!rows.length ? '<p class="mut">Żadna spółka nie spełnia teraz warunków koszyka albo dane się nie wczytały.</p>' : `<p class="mut">W koszyku: ${rows.length}.</p>${promptHTML("kp-r-" + m, L.promptRyzyko(rows, m, dzis()))}
+          <textarea id="kp-rodp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, część ryzykowna, ${m}"></textarea><p><button type="button" data-rkand="${m}">Pokaż kandydatów</button></p>
+          ${lista.length ? `<ul class="kp-kand">${lista.map(([k, r]) => `<li><label><input type="checkbox" data-ryz="${m}:${esc(k.t)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(r.n)}</b> <small class="mut">${esc(k.t)}, ${pct(r.r6)} w 6 miesięcy</small></label>${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${opis(k)}${wiecej(k) ? `<details class="male"><summary>Branża, ryzyko, kiedy wysiąść, źródła</summary><p>${wiecej(k)}</p></details>` : ""}</li>`).join("")}</ul><p class="mut male">Kandydaci AI z ${esc(kand.data)}.</p>` : ""}
+          <label>Dodaj bez AI <select data-rdodaj="${m}"><option value="">wybierz spółkę…</option>${rows.filter((r) => !wyb.has(r.t)).map((r) => `<option value="${esc(r.t)}">${esc(r.n)} (${esc(r.t)}), ${pct(r.r6)}</option>`).join("")}</select></label>`}`;
+    }
+    function ryzykoHTML() {
+        const x = L.ryzyko({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis() }), w = L.wynik(stan, wiersze, indeks, usdpln, "ryzyko"), max = L.RYZYKO.udzial;
+        const rzad = (s) => { const [k, t] = KOD[s.kod], id = esc(s.id);
+            return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)} · ${s.market}</small></td><td data-l="Dziś">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.zlamie ? `<br><b>Kiedy wysiąść:</b> ${esc(s.zlamie)}` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td>
+              <td class="kp-akcje"><details><summary>Kupiłem</summary><form class="kp-form" data-rkup="${id}"><label>Liczba akcji <input name="ile" type="number" min="0" step="any" required inputmode="decimal"></label><label>Cena za akcję (${wal(s.market) === "PLN" ? "zł" : "USD"}) <input name="cena" type="number" min="0" step="any" required inputmode="decimal" value="${s.r ? s.r.cena ?? "" : ""}"></label><button class="glowny">Zapisz zakup</button></form></details> <button type="button" class="link" data-rusun="${id}">usuń z listy</button></td></tr>`; };
+        return `<h2>Część ryzykowna <small class="mut">wybrane: ${x.pozycje.length}</small></h2>
+          <p>Dobre biznesy, które szybko rosną i są teraz na fali. Mogą dać największy zysk, ale też spaść o połowę. Wystarczą 1–2 spółki.</p>
+          ${x.udzial > max ? `<p class="blad">Część ryzykowna to już ${Math.round(x.udzial * 100)} % akcji z Portfela. Nie dokładaj, dopóki nie spadnie poniżej ${Math.round(max * 100)} %.</p>` : x.udzial ? `<p class="mut">Udział w akcjach z Portfela: ${Math.round(x.udzial * 100)} % (rozsądna granica to ${Math.round(max * 100)} %).</p>` : ""}
+          ${x.pozycje.length ? `<div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Dziś</th><th>Dlaczego</th><th class="n">W portfelu</th><th></th></tr></thead><tbody>${x.pozycje.map(rzad).join("")}</tbody></table></div>` : ""}
+          ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy ryzykowne (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div>` : ""}
+          <details id="kp-koszyk"><summary><b>Wybierz spółki z koszyka</b></summary>${L.RYNKI.map(koszykHTML).join("<hr>")}</details>`;
+    }
+
     function render() {
         // przebudowa widoku nie może zgubić wklejonej, a jeszcze niesprawdzonej odpowiedzi
         const teksty = [...document.querySelectorAll("main textarea")].map((t) => [t.id, t.value]);
@@ -108,6 +137,9 @@
         $("kp-glowna").innerHTML = ukladanie ? "<h1>Ułóż listę spółek na rok</h1><p>Zaznacz tyle firm, ile chcesz. Przy jednym zakupie w miesiącu łącznie około 10 w zupełności wystarczy. Zmiany zapisują się od razu.</p>" : glowna();
         $("kp-uloz").hidden = !ukladanie; $("kp-uloz").innerHTML = ukladanie ? ulozHTML() : "";
         $("kp-lista").hidden = !jest; $("kp-lista").innerHTML = jest ? listaHTML() : "";
+        const otw = $("kp-koszyk") && $("kp-koszyk").open;
+        $("kp-ryzyko").hidden = ukladanie; $("kp-ryzyko").innerHTML = ukladanie ? "" : ryzykoHTML();
+        if (otw && $("kp-koszyk")) $("kp-koszyk").open = true;
         teksty.forEach(([id, v]) => { if (v && $(id) && id !== "kp-weto") $(id).value = v; });
     }
 
@@ -124,6 +156,12 @@
             s.kand[m] = { data: d, lista: k };
             zapisz(s);
         });
+        else if (b.dataset.rkand) akcja(() => {
+            const m = b.dataset.rkand, k = L.czytajKandydatow($("kp-rodp-" + m).value, koszyk(m), L.KAND_RYZYKO), s = L.pelny(stan);
+            s.kand["ryzyko:" + m] = { data: d, lista: k };
+            zapisz(s);
+        });
+        else if (b.dataset.rusun) akcja(() => zapisz(L.usun(stan, b.dataset.rusun, d)));
         else if (b.dataset.cofnij) akcja(() => zapisz(L.cofnij(stan, d, b.dataset.cofnij)));
         else if (b.dataset.a === "uloz") akcja(() => { ukladanie = true; });
         else if (b.dataset.a === "gotowe") { akcja(() => { ukladanie = false; }); window.scrollTo(0, 0); }
@@ -142,7 +180,12 @@
         });
     });
     document.querySelector("main").addEventListener("change", (e) => {
-        const w = e.target.dataset.wyb, m = e.target.dataset.dodaj;
+        const w = e.target.dataset.wyb, m = e.target.dataset.dodaj, rz = e.target.dataset.ryz, rm = e.target.dataset.rdodaj;
+        const ryzykowna = (id, k) => akcja(() => zapisz(L.zmienListe(stan, id, Object.assign({}, k, { k: "ryzyko" }), wiersze, dzis())));
+        if (rz) {
+            const i = rz.indexOf(":"), k = ((((stan || {}).kand || {})["ryzyko:" + rz.slice(0, i)] || {}).lista || []).find((q) => q.t === rz.slice(i + 1));
+            if (e.target.checked) ryzykowna(rz, k); else akcja(() => zapisz(L.usun(stan, rz, dzis())));
+        } else if (rm && e.target.value) ryzykowna(rm + ":" + e.target.value);
         if (w) {
             const k = ((((stan || {}).kand || {})[w.split(":")[0]] || {}).lista || []).find((q) => w.endsWith(":" + q.t));
             if (!e.target.checked) akcja(() => zapisz(L.usun(stan, w, dzis())));
@@ -150,6 +193,12 @@
         } else if (m && e.target.value) akcja(() => zapisz(L.zmienListe(stan, m + ":" + e.target.value, {}, wiersze, dzis())));
     });
     document.querySelector("main").addEventListener("submit", (e) => {
+        const id = e.target.dataset.rkup;
+        if (id) {
+            e.preventDefault();
+            akcja(() => { const r = L.kup(stan, portfel(), id, +e.target.elements.ile.value, +e.target.elements.cena.value, dzis()); zapisz(r.stan, r.portfel); });
+            return;
+        }
         if (e.target.id !== "kp-kup") return;
         e.preventDefault();
         akcja(() => {
