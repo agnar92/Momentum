@@ -1,4 +1,4 @@
-// „Co kupić” (strona główna): lista na rok, jedna spółka na miesiąc, przegląd w maju. Reguły: lista.js, tu tylko widok i zapis.
+// „Co kupić” (strona główna): lista na rok, po jednej spółce z USA i z GPW na miesiąc, przegląd w maju. Reguły: lista.js, tu tylko widok i zapis.
 "use strict";
 (() => {
     const $ = (id) => document.getElementById(id);
@@ -6,7 +6,7 @@
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { kolejna: ["dobry", "można dokupić"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
+    const KOD = { drogo: ["uwaga", "super drogo"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -30,36 +30,41 @@
     // ---------- karta główna ----------
     function wyborHTML(x) {
         const w = wal(x.market), jp = x.jp != null ? `, jakość ${Math.round(x.jp)}/100` : "";
-        return `<p class="mut">${duza(nazwaMies(dzis()))}: spółka do dokupienia</p>
+        return `<p class="mut">${duza(nazwaMies(dzis()))}, ${x.market}: spółka do dokupienia</p>
           <h1>${link(x)} <small class="mut">${esc(x.t)} · ${x.market}</small></h1>
           ${x.powod ? `<p>${esc(x.powod)}</p>` : ""}
           <ul class="kp-powody">
             <li>${pill("dobry", "Dobra firma")} raport roczny za okres do ${esc(x.r || "?")}${jp}</li>
             ${x.ai < 999 ? `<li>${pill("dobry", "Analiza miękka")} ${x.ai}. miejsce na liście AI</li>` : ""}
+            <li>${x.cena.brak ? pill("brak", "Ceny nie da się porównać") : pill("dobry", "Cena nie jest skrajna")} ${esc(x.cena.tekst)}</li>
             <li>${pill("dobry", "Masz jej najmniej")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
           </ul>
           <h3>1. Zapytaj AI, czy nie stało się nic złego</h3>
-          ${promptHTML("kp-p-weto", L.promptWeto(x, dzis()))}
-          <textarea id="kp-weto" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI o spółce"></textarea>
-          <p><button type="button" data-a="weto">Sprawdź odpowiedź</button></p><div id="kp-weto-wynik" aria-live="polite"></div>
+          ${promptHTML("kp-p-weto-" + x.market, L.promptWeto(x, dzis()))}
+          <textarea id="kp-weto-${x.market}" data-id="${esc(x.id)}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI o spółce"></textarea>
+          <p><button type="button" data-a="weto" data-m="${x.market}">Sprawdź odpowiedź</button></p><div id="kp-weto-wynik-${x.market}" aria-live="polite"></div>
           <h3>2. Kup i zapisz</h3>
-          <form id="kp-kup" class="kp-form"><label>Liczba akcji <input name="ile" type="number" min="0" step="any" required inputmode="decimal"></label>
+          <form class="kp-form" data-kup="${esc(x.id)}"><label>Liczba akcji <input name="ile" type="number" min="0" step="any" required inputmode="decimal"></label>
             <label>Cena za akcję (${w === "PLN" ? "zł" : "USD"}) <input name="cena" type="number" min="0" step="any" required inputmode="decimal" value="${x.r_kurs ?? ""}"></label>
-            <button class="glowny">Kupiłem</button> <button type="button" data-a="pomin">Pomijam ten miesiąc</button></form>`;
+            <button class="glowny">Kupiłem</button> <button type="button" data-a="pomin" data-m="${x.market}">Pomijam ten miesiąc</button></form>`;
     }
     function glowna() {
         const d = dzis(), p = L.przeglad(stan, wiersze, d);
         if (p.potrzebny) return przegladHTML(p);
-        const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: d });
+        if (!L.aktywne(stan).length) return `<h1>Ułóż listę spółek na rok</h1><p>AI wskaże najlepsze firmy z dobrymi raportami, a Ty wybierzesz te, które chcesz mieć. Potem co miesiąc zobaczysz tutaj po jednej spółce z USA i z GPW do dokupienia.</p><p><button class="glowny" data-a="uloz">Zaczynamy</button></p>`;
+        return L.RYNKI.map((m) => `<div class="kp-mies" id="kp-mies-${m}">${rynekMiesiaca(m)}</div>`).join("<hr>");
+    }
+    const mies = (m) => L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis(), rynek: m });
+    function rynekMiesiaca(m) {
+        const x = mies(m), nast = duza(MIES[+dzis().slice(5, 7) % 12]);
         if (x.wybor) return wyborHTML(Object.assign(x.wybor, { r_kurs: x.wybor.r.cena, r: stan.kto[x.wybor.id].r }));
-        if (x.powod === "lista") return `<h1>Ułóż listę spółek na rok</h1><p>AI wskaże najlepsze firmy z dobrymi raportami, a Ty wybierzesz te, które chcesz mieć. Potem co miesiąc zobaczysz tutaj jedną, którą warto dokupić.</p><p><button class="glowny" data-a="uloz">Zaczynamy</button></p>`;
-        if (x.powod === "stare") return `<h1>Dane są nieaktualne</h1><p>Ostatnie dane mają ponad 30 dni albo się nie wczytały, więc nie wskazuję spółki. Odśwież stronę, a jeśli to nie pomoże, uruchom na GitHubie Actions → „Dane spółek”.</p>`;
-        const nast = duza(MIES[+d.slice(5, 7) % 12]);
+        if (x.powod === "lista") return `<h1>${m}: brak spółek na liście</h1><p class="mut">Dodaj spółki z tego rynku przyciskiem „Zmień listę”, jeśli chcesz dostawać stąd propozycje.</p>`;
+        if (x.powod === "stare") return `<h1>${m}: dane są nieaktualne</h1><p>Ostatnie dane mają ponad 30 dni albo się nie wczytały, więc nie wskazuję spółki. Odśwież stronę, a jeśli to nie pomoże, uruchom na GitHubie Actions → „Dane spółek”.</p>`;
         if (x.powod === "zamkniety") {
             const k = x.zamkniety, s = k.id && stan.kto[k.id];
-            return `<h1>Na ten miesiąc gotowe</h1><p>${k.s === "kupione" ? `Kupione: <b>${esc(s ? s.n : k.id)}</b> (${esc(k.data)}).` : "Ten miesiąc jest pominięty."} Następny zakup: <b>${nast}</b>. Do tego czasu nic nie musisz robić.</p>${k.s === "pominiety" ? '<p><button type="button" data-a="cofnij">Cofnij pominięcie</button></p>' : ""}`;
+            return `<h1>${m}: na ten miesiąc gotowe</h1><p>${k.s === "kupione" ? `Kupione: <b>${esc(s ? s.n : k.id)}</b> (${esc(k.data)}).` : "Ten miesiąc jest pominięty."} Następny zakup: <b>${nast}</b>.</p>${k.s === "pominiety" ? `<p><button type="button" data-a="cofnij" data-m="${m}">Cofnij pominięcie</button></p>` : ""}`;
         }
-        return `<h1>W tym miesiącu ETF</h1><p>Żadna spółka z Twojej listy nie nadaje się teraz do dokupienia. Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin">Gotowe, zamknij miesiąc</button></p>`;
+        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia (np. wszystkie są super drogie). Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
     }
     function przegladHTML(p) {
         const wiersz = (x) => { const [k, t, o] = SWIATLO[x.swiatlo];
@@ -71,6 +76,7 @@
     }
 
     // ---------- układanie listy ----------
+    function cenaHTML(r) { const c = r && L.cena(r); return !c || c.brak ? "" : `${pill(c.drogo ? "uwaga" : "dobry", c.drogo ? "super drogo" : "cena nie jest skrajna")} <small class="mut">${esc(c.tekst)}</small>`; }
     const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
     function rynekHTML(m) {
         const rows = (wiersze[m] || {}).rows || [], ai = L.doAI(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
@@ -81,7 +87,7 @@
         const czesc = (k) => wyb.has(k.t) ? wyb.get(k.t) : k.k || "";                            // Twój wybór części ważniejszy niż AI
         const poz = (k) => {
             const op = OPIS.filter(([, q]) => k[q]), wiecej = [["Kiedy przestać kupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]);
-            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label>
+            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label> ${cenaHTML(rows.find((q) => q.t === k.t))}
               ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${op.map(([n, q]) => `<p><b>${n}:</b> ${esc(k[q])}</p>`).join("")}${wiecej.length ? `<details class="male"><summary>${wiecej.map((q) => q[0]).join(", ")}</summary><p>${wiecej.map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
         const grupa = (k, tytul) => { const l = lista.filter((x) => czesc(x) === k); return l.length ? `<h4>${tytul}</h4><ul class="kp-kand">${l.map(poz).join("")}</ul>` : ""; };
         const w = (r, i) => (r.ro.w || [])[i] == null ? "–" : pct(r.ro.w[i]);
@@ -111,11 +117,14 @@
 
     // ---------- lista i wynik ----------
     function listaHTML() {
-        const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis() }), w = L.wynik(stan, wiersze, indeks, usdpln);
-        const l = (x.wybor ? [x.wybor] : []).concat(x.reszta);
-        return `<h2>Twoja lista</h2><div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Dziś</th><th>Dlaczego</th><th class="n">W portfelu</th></tr></thead><tbody>${l.map((s) => {
-            const [k, t] = s === x.wybor ? ["neutr", "wybrana"] : KOD[s.kod];
-            return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)} · ${s.market}</small></td><td data-l="Dziś">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>
+        const w = L.wynik(stan, wiersze, indeks, usdpln);
+        const tabela = (m) => {
+            const x = mies(m), l = (x.wybor ? [x.wybor] : []).concat(x.reszta);
+            return !l.length ? "" : `<h3>${m}</h3><div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Kolejność</th><th>Dlaczego</th><th class="n">W portfelu</th></tr></thead><tbody>${l.map((s) => {
+                const [k, t] = s === x.wybor ? ["dobry", "teraz"] : s.nr ? ["neutr", `${s.nr}. w kolejce`] : KOD[s.kod];
+                return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)}</small></td><td data-l="Kolejność">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>`;
+        };
+        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw ta, której masz najmniej, a przy remisie wyżej oceniona przez AI. Super drogie czekają na niższą cenę.</p>${L.RYNKI.map(tabela).join("")}
           ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy z listy (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div><p class="mut male">Bez dywidend, prowizji i zmian kursu dolara. Krótki okres niewiele mówi: porównuj po kilku latach.</p>` : ""}
           <p><button type="button" data-a="uloz">Zmień listę</button></p>`;
     }
@@ -137,14 +146,14 @@
     function render() {
         // przebudowa widoku nie może zgubić wklejonej, a jeszcze niesprawdzonej odpowiedzi
         const otwarte = [...document.querySelectorAll(".kp-ranking[open]")].map((x) => [x.id, x.querySelector("input").value]);
-        const teksty = [...document.querySelectorAll("main textarea")].map((t) => [t.id, t.value]);
+        const teksty = [...document.querySelectorAll("main textarea")].map((t) => [t.id, t.value, t.dataset.id]);
         const jest = L.aktywne(stan).length > 0 && !ukladanie && !L.przeglad(stan, wiersze, dzis()).potrzebny;
         $("kp-glowna").innerHTML = ukladanie ? "<h1>Ułóż listę spółek na rok</h1><p>Ranking porównuje tylko raporty roczne. AI ocenia, które z tych firm warto mieć, a wybierasz Ty. Około 10 spółek łącznie w zupełności wystarczy. Zmiany zapisują się od razu.</p>" : glowna();
         $("kp-uloz").hidden = !ukladanie; $("kp-uloz").innerHTML = ukladanie ? ulozHTML() : "";
         $("kp-lista").hidden = !jest; $("kp-lista").innerHTML = jest ? listaHTML() : "";
         const ryz = !ukladanie && L.ryzykowne(stan).length > 0;
         $("kp-ryzyko").hidden = !ryz; $("kp-ryzyko").innerHTML = ryz ? ryzykoHTML() : "";
-        teksty.forEach(([id, v]) => { if (v && $(id) && id !== "kp-weto") $(id).value = v; });
+        teksty.forEach(([id, v, sp]) => { if (v && $(id) && $(id).dataset.id === sp) $(id).value = v; });   // odpowiedź o spółce miesiąca wraca tylko do tej samej spółki
         otwarte.forEach(([id, v]) => { if ($(id)) { $(id).open = true; const p = $(id).querySelector("input"); p.value = v; if (v) szukaj(p.dataset.szuk); } });
     }
 
@@ -162,24 +171,24 @@
             pole.value = "";
         });
         else if (b.dataset.kusun) { if (window.confirm(`Usunąć odpowiedź AI (${b.dataset.kusun})? Wybrane spółki zostaną na liście.`)) akcja(() => zapisz(L.usunOdpowiedz(stan, b.dataset.kusun, d))); }
-        else if (b.dataset.a === "weto-usun") { $("kp-weto").value = ""; $("kp-weto-wynik").innerHTML = ""; }
+        else if (b.dataset.a === "weto-usun") { $("kp-weto-" + b.dataset.m).value = ""; $("kp-weto-wynik-" + b.dataset.m).innerHTML = ""; }
         else if (b.dataset.dodaj) akcja(() => zapisz(L.zmienListe(stan, b.dataset.dodaj, { k: b.dataset.k }, wiersze, d)));
         else if (b.dataset.rusun) akcja(() => zapisz(L.usun(stan, b.dataset.rusun, d)));
-        else if (b.dataset.cofnij) akcja(() => zapisz(L.cofnij(stan, d, b.dataset.cofnij)));
+        else if (b.dataset.cofnij) akcja(() => zapisz(L.cofnijWeto(stan, d, b.dataset.cofnij)));
         else if (b.dataset.a === "uloz") akcja(() => { ukladanie = true; });
         else if (b.dataset.a === "gotowe") { akcja(() => { ukladanie = false; }); window.scrollTo(0, 0); }
-        else if (b.dataset.a === "pomin") akcja(() => zapisz(L.pomin(stan, d)));
-        else if (b.dataset.a === "cofnij") akcja(() => zapisz(L.cofnij(stan, d)));
+        else if (b.dataset.a === "pomin") akcja(() => zapisz(L.pomin(stan, d, b.dataset.m)));
+        else if (b.dataset.a === "cofnij") akcja(() => zapisz(L.cofnijPominiecie(stan, d, b.dataset.m)));
         else if (b.dataset.a === "przeglad") akcja(() => { const caly = L.przeglad(stan, wiersze, d).caly; zapisz(L.zatwierdzPrzeglad(stan, wiersze, d)); ukladanie = caly; }), window.scrollTo(0, 0);
         else if (b.dataset.a === "weto") {
             try {
                 blad(null);
-                const w = L.czytajWeto($("kp-weto").value);
-                $("kp-weto-wynik").innerHTML = `<p>${pill(w.wstrzymaj ? "zly" : "dobry", w.wstrzymaj ? "AI: wstrzymaj" : "AI: bez zmian")} ${esc(w.powod)}</p>${w.zrodla.length ? `<p class="mut male">Źródła: ${esc(w.zrodla.join("; "))}</p>` : ""}${w.wstrzymaj ? '<p><button type="button" data-a="wstrzymaj">Wstrzymaj w tym miesiącu i pokaż następną</button></p>' : ""}<p><button type="button" class="link" data-a="weto-usun">usuń odpowiedź</button></p>`;
+                const m = b.dataset.m, w = L.czytajWeto($("kp-weto-" + m).value);
+                $("kp-weto-wynik-" + m).innerHTML = `<p>${pill(w.wstrzymaj ? "zly" : "dobry", w.wstrzymaj ? "AI: wstrzymaj" : "AI: bez zmian")} ${esc(w.powod)}</p>${w.zrodla.length ? `<p class="mut male">Źródła: ${esc(w.zrodla.join("; "))}</p>` : ""}${w.wstrzymaj ? `<p><button type="button" data-a="wstrzymaj" data-m="${m}">Wstrzymaj w tym miesiącu i pokaż następną</button></p>` : ""}<p><button type="button" class="link" data-a="weto-usun" data-m="${m}">usuń odpowiedź</button></p>`;
             } catch (err) { blad(err); }
         } else if (b.dataset.a === "wstrzymaj") akcja(() => {
-            const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: d }).wybor;
-            zapisz(L.wstrzymaj(stan, x.id, L.czytajWeto($("kp-weto").value).powod, d));
+            const pole = $("kp-weto-" + b.dataset.m);
+            zapisz(L.wstrzymaj(stan, pole.dataset.id, L.czytajWeto(pole.value).powod, d));
         });
     });
     document.querySelector("main").addEventListener("change", (e) => {
@@ -191,20 +200,11 @@
     });
     document.querySelector("main").addEventListener("input", (e) => { if (e.target.dataset.szuk) szukaj(e.target.dataset.szuk); });
     document.querySelector("main").addEventListener("submit", (e) => {
-        const id = e.target.dataset.rkup;
-        if (id) {
-            e.preventDefault();
-            akcja(() => { const r = L.kup(stan, portfel(), id, +e.target.elements.ile.value, +e.target.elements.cena.value, dzis()); zapisz(r.stan, r.portfel); });
-            return;
-        }
-        if (e.target.id !== "kp-kup") return;
+        const id = e.target.dataset.rkup || e.target.dataset.kup;
+        if (!id) return;
         e.preventDefault();
-        akcja(() => {
-            const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis() }).wybor;
-            const r = L.kup(stan, portfel(), x.id, +e.target.elements.ile.value, +e.target.elements.cena.value, dzis());
-            zapisz(r.stan, r.portfel);
-        });
-        window.scrollTo(0, 0);
+        akcja(() => { const r = L.kup(stan, portfel(), id, +e.target.elements.ile.value, +e.target.elements.cena.value, dzis()); zapisz(r.stan, r.portfel); });
+        if (e.target.dataset.kup) $("kp-mies-" + id.split(":")[0]).scrollIntoView({ block: "start" });
     });
 
     const pobierz = (u) => fetch(u, { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null);
