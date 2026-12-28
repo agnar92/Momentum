@@ -82,3 +82,10 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 - Nie wchodzi do spółki miesiąca, przeglądu majowego ani wyniku części stabilnej. Ostrzeżenie powyżej 20 % akcji z Portfela (bez blokady).
 - „Traci siłę” (6 miesięcy ≤ 0) = nie dokupuj i sprawdź powód; nie nakaz sprzedaży, bo w teście automatyczne wyjście obniżyło średni wynik z +23 do +15 %.
 - Test (USA, VI 2022 – XII 2025, wynik po roku, tylko spółki, które przetrwały): top 30 koszyka średnio +23 %, mediana +14 %, strata > 30 % w 10 % przypadków, zysk > 50 % w 23 %; część stabilna +14 / +10 / 9 / 12 %. GPW nie testowana.
+
+## Czysty ranking fundamentów (użytkownik, 2026-12-28: „lista to czysta lista fundamentów … AI ma ocenić, co warto”) — zastępuje wcześniejsze filtry listy i koszyk ryzykowny
+- USA: `ro.s` = „ok”, gdy jakość ≥ 80 z samych raportów rocznych (SEC). Bez czerwonych flag, bez warunków dodatkowych, bez wskaźników liczonych z notowań (beta, Altman), bez wyceny. GPW: warunki z książki, bez zmian.
+- Jeden ranking i jeden prompt na rynek. AI ocenia przewagę, przyszłość, analityków (ocena, cena docelowa, kierunek prognoz) i możliwy zwrot w rok i 3 lata; dzieli kandydatów na część stabilną (do 14) i ryzykowną (do 6).
+- Koszyk ryzykowny z warunkiem kursu z 6 miesięcy usunięty; stan spółki ryzykownej zależy tylko od raportu.
+- Na stronie jest cały ranking z wyszukiwarką; spółka spoza niego ma podany powód.
+- Bez zmian: spółka miesiąca nadal musi być w rozsądnej cenie.

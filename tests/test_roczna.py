@@ -45,13 +45,11 @@ def test_kurs_nie_zmienia_oceny_gpw():
     assert R.oceny([dict(_karta(*ROSNIE), ceny=spada)], "GPW")["X"]["s"] == "ok"
 
 
-def test_usa_statusy():
-    def jk(wynik, flagi=(), cfo=1.1, akr=0.0):
-        return dict(wynik=wynik, flagi=list(flagi), wsk=[dict(k="cfo_ni", v=cfo), dict(k="accruals", v=akr)])
-    assert R.status_usa(jk(90), "spelnia") == "ok"
-    assert R.status_usa(jk(90, ["beneish"]), "spelnia") == "nie_dokupuj"
-    assert R.status_usa(jk(90, cfo=0.7), "spelnia") == "nie_dokupuj"      # zysk bez pokrycia w gotówce
-    assert R.status_usa(jk(90, akr=0.05), "spelnia") == "nie_dokupuj"
-    assert R.status_usa(jk(70), "obserwuj") == "nie_dokupuj"
-    assert R.status_usa(jk(49.9), "odrzuc") == "sprawdz"
-    assert R.status_usa(jk(None), "odrzuc") == "brak" and R.status_usa(None, "odrzuc") == "brak"
+def test_usa_status_tylko_z_jakosci():
+    assert [R.status_usa(x) for x in (80, 79.99, 50, 49.9, None)] == ["ok", "nie_dokupuj", "nie_dokupuj", "sprawdz", "brak"]
+
+
+def test_usa_bez_wskaznikow_z_kursu():
+    jk = dict(grupa="zw", flagi=["beneish"], wsk=[dict(k="beta", f="bezpieczenstwo", v=2.5), dict(k="altman", f="bezpieczenstwo", v=9.0), dict(k="roic", f="rentownosc", v=0.3)])
+    assert [w["v"] for w in R.bez_kursu(jk)["wsk"]] == [None, None, 0.3]
+    assert jk["wsk"][0]["v"] == 2.5
