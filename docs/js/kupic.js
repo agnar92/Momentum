@@ -6,7 +6,7 @@
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
+    const KOD = { drogo: ["uwaga", "super drogo"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -36,6 +36,7 @@
           <ul class="kp-powody">
             <li>${pill("dobry", "Dobra firma")} raport roczny za okres do ${esc(x.r || "?")}${jp}</li>
             ${x.ai < 999 ? `<li>${pill("dobry", "Analiza miękka")} ${x.ai}. miejsce na liście AI</li>` : ""}
+            <li>${x.cena.brak ? pill("brak", "Ceny nie da się porównać") : pill("dobry", "Cena nie jest skrajna")} ${esc(x.cena.tekst)}</li>
             <li>${pill("dobry", "Masz jej najmniej")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
           </ul>
           <h3>1. Zapytaj AI, czy nie stało się nic złego</h3>
@@ -63,7 +64,7 @@
             const k = x.zamkniety, s = k.id && stan.kto[k.id];
             return `<h1>${m}: na ten miesiąc gotowe</h1><p>${k.s === "kupione" ? `Kupione: <b>${esc(s ? s.n : k.id)}</b> (${esc(k.data)}).` : "Ten miesiąc jest pominięty."} Następny zakup: <b>${nast}</b>.</p>${k.s === "pominiety" ? `<p><button type="button" data-a="cofnij" data-m="${m}">Cofnij pominięcie</button></p>` : ""}`;
         }
-        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia. Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
+        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia (np. wszystkie są super drogie). Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
     }
     function przegladHTML(p) {
         const wiersz = (x) => { const [k, t, o] = SWIATLO[x.swiatlo];
@@ -75,6 +76,7 @@
     }
 
     // ---------- układanie listy ----------
+    function cenaHTML(r) { const c = r && L.cena(r); return !c || c.brak ? "" : `${pill(c.drogo ? "uwaga" : "dobry", c.drogo ? "super drogo" : "cena nie jest skrajna")} <small class="mut">${esc(c.tekst)}</small>`; }
     const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
     function rynekHTML(m) {
         const rows = (wiersze[m] || {}).rows || [], ai = L.doAI(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
@@ -85,7 +87,7 @@
         const czesc = (k) => wyb.has(k.t) ? wyb.get(k.t) : k.k || "";                            // Twój wybór części ważniejszy niż AI
         const poz = (k) => {
             const op = OPIS.filter(([, q]) => k[q]), wiecej = [["Kiedy przestać kupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]);
-            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label>
+            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label> ${cenaHTML(rows.find((q) => q.t === k.t))}
               ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${op.map(([n, q]) => `<p><b>${n}:</b> ${esc(k[q])}</p>`).join("")}${wiecej.length ? `<details class="male"><summary>${wiecej.map((q) => q[0]).join(", ")}</summary><p>${wiecej.map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
         const grupa = (k, tytul) => { const l = lista.filter((x) => czesc(x) === k); return l.length ? `<h4>${tytul}</h4><ul class="kp-kand">${l.map(poz).join("")}</ul>` : ""; };
         const w = (r, i) => (r.ro.w || [])[i] == null ? "–" : pct(r.ro.w[i]);
@@ -122,7 +124,7 @@
                 const [k, t] = s === x.wybor ? ["dobry", "teraz"] : s.nr ? ["neutr", `${s.nr}. w kolejce`] : KOD[s.kod];
                 return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)}</small></td><td data-l="Kolejność">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>`;
         };
-        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw ta, której masz najmniej, a przy remisie wyżej oceniona przez AI.</p>${L.RYNKI.map(tabela).join("")}
+        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw ta, której masz najmniej, a przy remisie wyżej oceniona przez AI. Super drogie czekają na niższą cenę.</p>${L.RYNKI.map(tabela).join("")}
           ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy z listy (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div><p class="mut male">Bez dywidend, prowizji i zmian kursu dolara. Krótki okres niewiele mówi: porównuj po kilku latach.</p>` : ""}
           <p><button type="button" data-a="uloz">Zmień listę</button></p>`;
     }

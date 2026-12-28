@@ -1,6 +1,6 @@
 /* „Co kupić”: lista na rok i po jednej spółce z USA i z GPW na miesiąc — same reguły, bez widoku (widok: kupic.js).
    Użytkownik, grudzień 2026: „nie interesuje mnie oczekiwany zwrot, to są spekulacje; interesuje mnie, co reprezentuje raport finansowy, i analiza miękka”
-   — dlatego żadnej wyceny, prognozy zwrotu ani ceny docelowej, także w promptach.
+   — dlatego żadnych prognoz zwrotu ani cen docelowych, także w promptach. Cena dopiero na końcu, po AI: odpada tylko skrajnie droga (patrz cena).
    Wskazują liczby, AI może tylko zawetować. Projekt: PLAN_CO_KUPIC.md. W przeglądarce window.LISTA, w Node require(). */
 "use strict";
 (function (root) {
@@ -61,6 +61,15 @@
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
+    const PE_KOSMOS = 60, PS_KROTNOSC = 1.5;
+    /** Czy nie kupujemy skrajnie drogo (użytkownik: „jakieś kosmiczne P/E lub bardzo poza medianą P/S z 3 lat”). r.cs = [P/E, P/S, mediana P/S z 3 lat] z momentum/cena.py.
+        Brak danych nie blokuje. Na dzień wdrożenia odpadało ok. 9 % dużych spółek z rankingu USA. */
+    function cena(r) {
+        const [pe, ps, med] = (r || {}).cs || [], l = (x) => x.toLocaleString("pl-PL", { maximumFractionDigits: x < 1 ? 2 : x < 10 ? 1 : 0 });
+        const powody = [ok(pe) && pe > PE_KOSMOS ? "bardzo wysokie P/E" : "", ok(ps) && ps > 0 && ok(med) && med > 0 && ps / med >= PS_KROTNOSC ? "P/S dużo powyżej mediany" : ""].filter(Boolean);
+        const liczby = `P/E ${ok(pe) ? l(pe) : "brak"}, P/S ${ok(ps) ? l(ps) : "brak"} (mediana z 3 lat: ${ok(med) ? l(med) : "brak"})`;
+        return { drogo: powody.length > 0, brak: !ok(pe) && !(ok(ps) && ok(med)), tekst: powody.length ? `${powody.join(" i ")}: ${liczby}` : liczby };
+    }
     const BEZ_AI = 999;
     const jakosc = (r) => ok(((r || {}).ro || {}).jp) ? `jakość raportu ${Math.round(r.ro.jp)}/100` : "raport spełnia warunki z książki";
     const STATUS = { nie_dokupuj: "po przeglądzie rocznym: trzymaj, nie dokupuj", sprawdz: "po przeglądzie rocznym: sprawdź, czy sprzedać" };
@@ -75,7 +84,8 @@
             if (!swieze(wiersze, x.market, dzis)) return w("stare", `dane ${x.market} są starsze niż ${DNI_DANYCH} dni albo się nie wczytały`);
             if (!r) return w("brak", "brak danych: sprawdź, czy spółka nie została przejęta");
             if ((r.ro || {}).s === "sprawdz") return w("zly_raport", "raport roczny wyraźnie się pogorszył: sprawdź, czy sprzedać");
-            return w("dziala", jakosc(r));
+            const c = cena(r);
+            return c.drogo ? w("drogo", c.tekst) : w("dziala", `${jakosc(r)}; ${c.tekst}`);
         });
         return { pozycje, udzial: suma > 0 ? pozycje.reduce((a, p) => a + p.wartosc, 0) / suma : null };
     }
@@ -94,12 +104,13 @@
         const poz = ((portfel || {}).pozycje || []);
         const w = l.map((x) => {
             const r = wiersz(wiersze, x.id), moja = poz.find((p) => p.t === x.t && (p.market || "USA") === x.market);
-            const b = Object.assign({}, x, { r, ai: miejsceAI(x), raport: jakosc(r), wartosc: moja ? Math.round(wartosc(moja, wiersze, usdpln)) : 0, ok: false });
+            const b = Object.assign({}, x, { r, ai: miejsceAI(x), raport: jakosc(r), cena: cena(r), wartosc: moja ? Math.round(wartosc(moja, wiersze, usdpln)) : 0, ok: false });
             if (!swieze(wiersze, x.market, dzis)) return Object.assign(b, { kod: "stare", tekst: `dane ${x.market} są starsze niż ${DNI_DANYCH} dni albo się nie wczytały` });
             if (!r) return Object.assign(b, { kod: "brak", tekst: "brak danych: sprawdź, czy spółka nie została przejęta" });
             if (STATUS[x.st]) return Object.assign(b, { kod: "status", tekst: STATUS[x.st] });
             if (weta[x.id] != null) return Object.assign(b, { kod: "weto", tekst: `wstrzymana w tym miesiącu: ${weta[x.id] || "bez podanego powodu"}` });
-            return Object.assign(b, { ok: true, kod: "kolejna", tekst: [b.raport, b.ai < BEZ_AI ? `${b.ai}. miejsce w analizie AI` : ""].filter(Boolean).join(", ") });
+            if (b.cena.drogo) return Object.assign(b, { kod: "drogo", tekst: b.cena.tekst });
+            return Object.assign(b, { ok: true, kod: "kolejna", tekst: [b.raport, b.ai < BEZ_AI ? `${b.ai}. miejsce w analizie AI` : "", b.cena.tekst].filter(Boolean).join("; ") });
         });
         // najmniej w portfelu → wyżej w analizie AI → lepszy raport
         const klucz = (x) => [x.wartosc, x.ai, -(((x.r || {}).ro || {}).jp || 0)];
@@ -278,7 +289,7 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
         return s;
     }
 
-    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
+    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, cena, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
         promptRoczny, czytajKandydatow, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);

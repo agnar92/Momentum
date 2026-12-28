@@ -56,7 +56,7 @@ test("remis: wyżej w analizie AI, potem lepszy raport; rynki niezależne", () =
     s.kand.USA = { data: "2026-12-28", lista: [{ t: "Z", k: "ryzyko" }, { t: "A", k: "" }, { t: "B", k: "" }] };
     s.kand.GPW = { data: "2026-12-28", lista: [{ t: "Y" }, { t: "X" }] };
     const x = m(s, w);
-    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100, 1. miejsce w analizie AI"]);
+    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100; 1. miejsce w analizie AI; P/E brak, P/S brak (mediana z 3 lat: brak)"]);
     assert.equal(g(s, w).wybor.id, "GPW:Y");
 });
 
@@ -231,4 +231,19 @@ test("USA i GPW osobno: zakup i pominięcie zamykają tylko swój rynek; stare w
     assert.deepEqual([m(stary({ s: "pominiety" }), w).powod, g(stary({ s: "pominiety" }), w).powod], ["zamkniety", "zamkniety"]);
     assert.equal(m(L.cofnijPominiecie(stary({ s: "pominiety" }), DZIS, "USA"), w).wybor.t, "C");
     assert.equal(g(lista(w, ["USA:A"]), w).powod, "lista");
+});
+
+test("cena po AI: odpada tylko skrajnie droga; brak danych nie blokuje", () => {
+    const d = (...cs) => L.cena({ cs }).drogo;
+    assert.deepEqual([d(60, 5, 5), d(60.1, 5, 5), d(20, 7.4, 5), d(20, 7.5, 5), d(null, 7.5, 5), d(null, 7.5, null), d(null, null, null)], [false, true, false, true, true, false, false]);
+    assert.deepEqual([L.cena({}).drogo, L.cena({}).brak, L.cena({ cs: [20, null, null] }).brak], [false, true, false]);
+    assert.match(L.cena({ cs: [190.87, 9, 5] }).tekst, /bardzo wysokie P\/E i P\/S dużo powyżej mediany: P\/E 191, P\/S 9 \(mediana z 3 lat: 5\)/);
+    const w = dane([usa("A", { cs: [80, 5, 5] }), usa("B", { cs: [20, 5, 5] })]), s = lista(w, ["USA:A", "USA:B"]);
+    s.kand.USA = { data: DZIS, lista: [{ t: "A" }, { t: "B" }] };
+    const x = m(s, w);
+    assert.deepEqual([x.wybor.t, x.reszta[0].kod], ["B", "drogo"]);
+    assert.equal(m(lista(w, ["USA:A"]), w).powod, "etf");
+    assert.deepEqual(L.doAI(w.USA.rows, "USA").length, 2);                 // ranking i prompt nie patrzą na cenę
+    const r = L.zmienListe(null, "USA:A", { k: "ryzyko" }, w, DZIS);
+    assert.equal(L.ryzyko({ stan: r, wiersze: w, portfel: null, usdpln: 4, dzis: DZIS }).pozycje[0].kod, "drogo");
 });
