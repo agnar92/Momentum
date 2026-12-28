@@ -1,13 +1,11 @@
 /* „Co kupić”: lista na rok i jedna spółka na miesiąc — same reguły, bez widoku (widok: kupic.js).
-   Użytkownik, grudzień 2026: „raz w miesiącu potrzebuję z tej listy spółkę, którą opłaca się dokupić (nie przepłacać za bardzo) i tyle”.
+   Użytkownik, grudzień 2026: „nie interesuje mnie oczekiwany zwrot, to są spekulacje; interesuje mnie, co reprezentuje raport finansowy, i analiza miękka”
+   — dlatego żadnej wyceny, prognozy zwrotu ani ceny docelowej, także w promptach.
    Wskazują liczby, AI może tylko zawetować. Projekt: PLAN_CO_KUPIC.md. W przeglądarce window.LISTA, w Node require(). */
 "use strict";
 (function (root) {
     const KEY = "fundamenta_lista_roczna_v1";
-    const KANDYDATOW = 15, KAND_RYZYKO = 8, DUZA = 10e9, ZWROT = 0.10, DNI_DANYCH = 30, MIES_PRZEGLADU = 5;
-    // część ryzykowna (użytkownik, grudzień 2026: „maksymalny zysk … dobre biznesy, które są hot … ale też mają duże ryzyko”)
-    const RYZYKO = { wzrost: 0.15, ile: 30, udzial: 0.20 };
-    const TANIO = ["bardzo_tanio", "atrakcyjnie", "odpowiednio"];
+    const KANDYDATOW = 20, UDZIAL_RYZYKA = 0.20, DUZA = 10e9, DNI_DANYCH = 30, MIES_PRZEGLADU = 5;
     const RYNKI = ["USA", "GPW"];
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
     const json = (t) => (typeof PRZ !== "undefined" ? PRZ : require("./przeglad.js")).znajdzJSON(t);
@@ -27,7 +25,8 @@
     const ryzykowne = (s) => wszystkie(s).filter((x) => x.k === "ryzyko");
 
     // ---------- raz w roku ----------
-    /** Spółki z dobrym raportem rocznym, od najwyższej jakości (USA) / największej (GPW); z kilku klas akcji zostaje największa. */
+    /** Ranking: USA — najmocniejsze raporty roczne (jakość ≥ 80), od najlepszej; GPW — spełniają warunki z książki, od największej. Z kilku klas akcji zostaje największa.
+        Bez kursu, wyceny i flag (użytkownik, grudzień 2026: „czysta lista fundamentów”) — co warto kupić, ocenia AI. */
     function filtr(rows, rynek) {
         const nazwy = new Set();
         const l = (rows || []).filter((r) => r.ro && r.ro.s === "ok").sort((a, b) => (b.mc || 0) - (a.mc || 0))
@@ -36,24 +35,15 @@
     }
     const doAI = (rows, rynek) => rynek === "USA" ? filtr(rows, rynek).filter((r) => r.mc >= DUZA) : filtr(rows, rynek);
 
-    /** Koszyk ryzykowny: biznes nie słaby (raport roczny inny niż „sprawdź”), przychody na akcję ≥ 15 % rocznie, EBIT rośnie, kurs z 6 miesięcy na plusie;
-        najmocniejsze pierwsze. Flagi nie odcinają — trafiają do promptu. Test 2022–2025: średnio +23 % po roku wobec +14 % w części stabilnej. */
-    function koszyk(rows) {
-        const nazwy = new Set();
-        return (rows || []).filter((r) => { const w = (r.ro || {}).w || []; return r.ro && ["ok", "nie_dokupuj"].includes(r.ro.s) && ok(w[0]) && w[0] >= RYZYKO.wzrost && ok(w[1]) && w[1] > 0 && ok(r.r6) && r.r6 > 0; })
-            .sort((a, b) => b.r6 - a.r6 || (b.mc || 0) - (a.mc || 0)).filter((r) => !nazwy.has(r.n) && nazwy.add(r.n)).slice(0, RYZYKO.ile);
-    }
-
     /** Dodaje spółkę do listy z migawką z dnia wyboru (do porównania po roku). opis.k = "ryzyko" → część ryzykowna. */
     function zmienListe(stan, id, opis, wiersze, dzis) {
         const s = pelny(stan), r = wiersz(wiersze, id), rynek = rynekId(id);
         if (!r) throw new Error("Tej spółki nie ma w danych.");
         const ryz = (opis || {}).k === "ryzyko", byla = s.kto[id];
         if (byla && !byla.usun && (byla.k === "ryzyko") !== ryz) throw new Error(`Ta spółka jest już w części ${ryz ? "stabilnej" : "ryzykownej"}. Najpierw ją stamtąd usuń.`);
-        if (ryz && !koszyk(wiersze[rynek].rows).some((x) => x.t === r.t)) throw new Error("Tej spółki nie ma teraz w koszyku ryzykownym.");
-        if (!ryz && (r.ro || {}).s !== "ok") throw new Error("Ta spółka nie ma teraz dobrego raportu rocznego, więc nie można jej dodać.");
+        if ((r.ro || {}).s !== "ok") throw new Error("Ta spółka nie ma teraz dobrego raportu rocznego, więc nie można jej dodać.");
         const ro = r.ro || {};
-        s.kto[id] = { t: r.t, market: rynek, n: r.n, r: ro.r || null, jp: ok(ro.jp) ? ro.jp : null, jp0: ok(ro.jp) ? ro.jp : null, f: ro.f || [], kurs: r.cena, wycena: cena(r, rynek).tekst,
+        s.kto[id] = { t: r.t, market: rynek, n: r.n, r: ro.r || null, jp: ok(ro.jp) ? ro.jp : null, jp0: ok(ro.jp) ? ro.jp : null, kurs: r.cena,
             powod: String((opis || {}).powod || ""), zlamie: String((opis || {}).zlamie || ""), data: dzis, st: "ok", zm: teraz(dzis) };
         if (ryz) s.kto[id].k = "ryzyko";
         else if (s.cykl == null) s.cykl = cykl(dzis);
@@ -66,27 +56,17 @@
     }
 
     // ---------- raz w miesiącu ----------
-    /** Czy cena jest rozsądna. `w` — im więcej, tym lepsza wycena (tylko w obrębie rynku). */
-    function cena(r, rynek) {
-        if (rynek === "USA") {
-            if (!ok(r.oz)) return { ok: false, w: -9, kod: "bez_wyceny", tekst: "nie da się wycenić z raportów" };
-            return { ok: r.oz >= ZWROT, w: r.oz, kod: r.oz >= ZWROT ? "ok" : "drogo", tekst: `oczekiwany zwrot ${pr(r.oz)} rocznie (potrzeba ${pr(ZWROT)})` };
-        }
-        if (!r.et) return { ok: false, w: -9, kod: "bez_wyceny", tekst: "nie da się wycenić z raportów" };
-        const dobra = TANIO.includes(r.et);
-        return { ok: dobra, w: ok(r.wz) && r.cz > 0 ? r.wz * 100 / r.cz : 0, kod: dobra ? "ok" : "drogo",
-            tekst: `C/Z ${ok(r.cz) ? r.cz.toLocaleString("pl-PL", { maximumFractionDigits: 1 }) : "–"} przy wzroście zysku ${ok(r.wz) ? pr(r.wz) : "–"}: ${r.et.replace("_", " ")}` };
-    }
     /** Wartość pozycji w zł; bez kursu w danych — po cenie zakupu. */
     function wartosc(p, wiersze, usdpln) {
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
+    const BEZ_AI = 999;
+    const jakosc = (r) => ok(((r || {}).ro || {}).jp) ? `jakość raportu ${Math.round(r.ro.jp)}/100` : "raport spełnia warunki z książki";
     const STATUS = { nie_dokupuj: "po przeglądzie rocznym: trzymaj, nie dokupuj", sprawdz: "po przeglądzie rocznym: sprawdź, czy sprzedać" };
 
     const swieze = (wiersze, m, dzis) => { const d = (wiersze || {})[m]; return !!(d && d.data && (d.rows || []).length && dni(d.data, dzis) <= DNI_DANYCH); };
-    /** Część ryzykowna: stan każdej spółki i udział w akcjach z portfela. Słabnący kurs to ostrzeżenie, nie nakaz sprzedaży:
-        w teście automatyczne wyjście obniżało średni zysk z 23 do 15 %, choć zmniejszało liczbę dużych strat. */
+    /** Część ryzykowna: stan raportu każdej spółki i udział w akcjach z portfela. */
     function ryzyko({ stan, wiersze, portfel, usdpln, dzis }) {
         const poz = (portfel || {}).pozycje || [], suma = poz.reduce((a, p) => a + wartosc(p, wiersze, usdpln), 0);
         const pozycje = ryzykowne(stan).map((x) => {
@@ -95,8 +75,7 @@
             if (!swieze(wiersze, x.market, dzis)) return w("stare", `dane ${x.market} są starsze niż ${DNI_DANYCH} dni albo się nie wczytały`);
             if (!r) return w("brak", "brak danych: sprawdź, czy spółka nie została przejęta");
             if ((r.ro || {}).s === "sprawdz") return w("zly_raport", "raport roczny wyraźnie się pogorszył: sprawdź, czy sprzedać");
-            if (!ok(r.r6)) return w("brak", "brak kursu z 6 miesięcy");
-            return r.r6 > 0 ? w("dziala", `kurs +${pr(r.r6)} w 6 miesięcy`) : w("slabnie", `kurs ${pr(r.r6)} w 6 miesięcy: nie dokupuj i sprawdź, czy powód zakupu nadal działa`);
+            return w("dziala", jakosc(r));
         });
         return { pozycje, udzial: suma > 0 ? pozycje.reduce((a, p) => a + p.wartosc, 0) / suma : null };
     }
@@ -105,20 +84,20 @@
     function miesiac({ stan, wiersze, portfel, usdpln, dzis }) {
         const l = aktywne(stan), mies = dzis.slice(0, 7), weta = ((stan || {}).weta || {})[mies] || {};
         if (!l.length) return { wybor: null, reszta: [], powod: "lista" };
+        const miejsceAI = (x) => { const i = ((((stan.kand || {})[x.market]) || {}).lista || []).filter((k) => !k.k).findIndex((k) => k.t === x.t); return i < 0 ? BEZ_AI : i + 1; };
         const poz = ((portfel || {}).pozycje || []), naRynku = { USA: 0, GPW: 0 };
         poz.forEach((p) => { naRynku[p.market || "USA"] += wartosc(p, wiersze, usdpln); });
         const w = l.map((x) => {
             const r = wiersz(wiersze, x.id), moja = poz.find((p) => p.t === x.t && (p.market || "USA") === x.market);
-            const c = r ? cena(r, x.market) : null, b = Object.assign({}, x, { r, cena: c, wartosc: moja ? Math.round(wartosc(moja, wiersze, usdpln)) : 0, ok: false });
+            const b = Object.assign({}, x, { r, ai: miejsceAI(x), raport: jakosc(r), wartosc: moja ? Math.round(wartosc(moja, wiersze, usdpln)) : 0, ok: false });
             if (!swieze(wiersze, x.market, dzis)) return Object.assign(b, { kod: "stare", tekst: `dane ${x.market} są starsze niż ${DNI_DANYCH} dni albo się nie wczytały` });
             if (!r) return Object.assign(b, { kod: "brak", tekst: "brak danych: sprawdź, czy spółka nie została przejęta" });
             if (STATUS[x.st]) return Object.assign(b, { kod: "status", tekst: STATUS[x.st] });
             if (weta[x.id] != null) return Object.assign(b, { kod: "weto", tekst: `wstrzymana w tym miesiącu: ${weta[x.id] || "bez podanego powodu"}` });
-            if (!c.ok) return Object.assign(b, { kod: c.kod, tekst: c.tekst });
-            return Object.assign(b, { ok: true, kod: "kolejna", tekst: c.tekst });
+            return Object.assign(b, { ok: true, kod: "kolejna", tekst: [b.raport, b.ai < BEZ_AI ? `${b.ai}. miejsce w analizie AI` : ""].filter(Boolean).join(", ") });
         });
-        // najmniej w portfelu → rynek z mniejszą kwotą → USA → lepsza wycena
-        const klucz = (x) => [x.wartosc, Math.round(naRynku[x.market]), RYNKI.indexOf(x.market), -x.cena.w];
+        // najmniej w portfelu → rynek z mniejszą kwotą → USA → wyżej w analizie AI → lepszy raport
+        const klucz = (x) => [x.wartosc, Math.round(naRynku[x.market]), RYNKI.indexOf(x.market), x.ai, -(((x.r || {}).ro || {}).jp || 0)];
         const dobre = w.filter((x) => x.ok).sort((a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; });
         const inne = w.filter((x) => !x.ok), zamkniety = ((stan || {}).miesiace || {})[mies];
         if (zamkniety) return { wybor: null, reszta: dobre.concat(inne), powod: "zamkniety", zamkniety };
@@ -160,7 +139,6 @@
     function swiatlo(x, r) {
         const ro = r && r.ro;
         if (!ro || !ro.r || ro.s === "brak" || (x.r && ro.r <= x.r)) return "czeka";
-        if ((ro.f || []).some((f) => !(x.f || []).includes(f))) return "sprawdz";
         return ro.s;
     }
     /** Przegląd: w maju wszystkie spółki, później tylko te, których raport był spóźniony i właśnie przyszedł. */
@@ -176,7 +154,7 @@
             const k = s.kto[x.id];
             k.zm = teraz(dzis);
             if (x.swiatlo === "czeka") { k.czeka = true; return; }
-            Object.assign(k, { st: x.swiatlo, r: x.ro.r, jp: ok(x.ro.jp) ? x.ro.jp : null, f: x.ro.f || [], czeka: false });
+            Object.assign(k, { st: x.swiatlo, r: x.ro.r, jp: ok(x.ro.jp) ? x.ro.jp : null, czeka: false });
         });
         if (p.caly) s.cykl = cykl(dzis);
         return s;
@@ -202,58 +180,32 @@
         const l = rows.map((r, i) => `${i + 1}. ${r.t} — ${r.n} (${[r.s, r.i].filter(Boolean).join(", ") || "branża nieznana"}): ${ok((r.ro || {}).jp) ? `jakość ${Math.round(r.ro.jp)}/100, ` : ""}raport roczny za okres do ${(r.ro || {}).r || "?"}, wzrost przychodów na akcję ${f(((r.ro || {}).w || [])[0])} i zysku operacyjnego ${f(((r.ro || {}).w || [])[1])} rocznie z 5 lat`).join("\n");
         return `Jesteś doświadczonym analitykiem. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
 
-Szukam świetnych firm z przyszłością, żeby mieć jak najlepsze spółki przez jak najwięcej czasu i dokupować je po trochu. Nie szukam ani „wzrostowych” za każdą cenę, ani „tanich”: liczy się jakość biznesu. Poniższe spółki przeszły już filtr liczbowy z raportów rocznych. Wybierz z nich do ${KANDYDATOW} najlepszych biznesów na najbliższe 10 lat i ułóż od najlepszego. Jeśli mniej zasługuje na wybór, podaj mniej.
+Poniżej jest ranking spółek z najmocniejszymi fundamentami, policzony wyłącznie z raportów rocznych${gpw ? " według warunków z mojej książki" : " złożonych w SEC (100 = najlepsza)"}. Liczby mam już ocenione. Twoje zadanie to analiza miękka: wskaż, które z tych firm są najlepszymi biznesami z trwałą przewagą i przyszłością. Podaj do ${KANDYDATOW} spółek w dwóch częściach:
+- "stabilna" (do 14): świetne biznesy z przyszłością, do trzymania latami;
+- "ryzykowna" (do 6): dobre biznesy z najsilniejszym motorem wzrostu na najbliższe lata, ale mniej pewne.
+W każdej części ułóż od najlepszej. Jeśli mniej zasługuje na wybór, podaj mniej.
 
 SPÓŁKI:
 ${l}
 
-Najpierw przejrzyj całą listę i wybierz najmocniejsze firmy, a potem każdą z nich sprawdź w internecie (${gpw ? "ostatni raport roczny, raporty ESPI, komentarze zarządu" : "ostatni 10-K, komentarze zarządu"}, wiadomości z ostatnich miesięcy) i oceń:
-1. przyszłość: wyobraź sobie firmę za 10 lat; z czego będzie rosła, czy jej rynek się powiększa i czy nowa technologia (np. AI) jej pomaga, czy ją zastępuje;
-2. przewagę konkurencyjną: co konkretnie nie pozwala konkurentom odebrać jej klientów i marży;
-3. czy dobre wyniki to stała cecha biznesu, czy szczyt cyklu lub jednorazowa koniunktura; firm na szczycie cyklu nie wybieraj;
-4. branżę i sentyment: czy sektor rośnie; popularność sektora sama w sobie nie jest zaletą, bo często oznacza wysoką cenę;
-5. wiarygodność raportu rocznego: zdarzenia jednorazowe, zmiany zasad księgowania, zastrzeżenia audytora, zysk bez gotówki;
-6. największe ryzyko i zdarzenie, po którym należałoby przestać dokupować.
+Miejsce w rankingu nie przesądza o wyborze: przejrzyj całą listę. Potem każdego kandydata sprawdź w internecie (${gpw ? "ostatni raport roczny, raporty ESPI, rekomendacje biur maklerskich" : "ostatni 10-K, komentarze zarządu, oceny analityków"}, wiadomości z ostatnich 3 miesięcy) i oceń:
+1. przewagę konkurencyjną: co konkretnie nie pozwala konkurentom odebrać klientów i marży;
+2. przyszłość: z czego firma będzie rosła i czy nowa technologia (np. AI) jej pomaga, czy ją zastępuje;
+3. zarząd i wiarygodność: czy dotrzymuje obietnic, jak wydaje pieniądze firmy, czy raport ma zastrzeżenia audytora lub zdarzenia jednorazowe;
+4. co analitycy i branża mówią o samym biznesie: mocne strony, słabości, zmiany pozycji wobec konkurentów;
+5. czy dobre wyniki to stała cecha biznesu, czy szczyt cyklu lub zdarzenie jednorazowe; firmę cykliczną można dać najwyżej do części ryzykownej, z wyjaśnieniem;
+6. największe ryzyko dla biznesu.
 
 ZASADY:
-- Wybieraj tylko spółki z listy, "ticker" dokładnie jak na liście. Najwyżej 3 z tej samej branży.
-- Nie podawaj cen docelowych ani momentu zakupu: cenę sprawdzam osobno.
+- Wybieraj tylko spółki z listy, "ticker" dokładnie jak na liście. Każda spółka tylko raz, najwyżej 4 z tej samej branży.
+- Nie podawaj cen docelowych, oczekiwanego zwrotu ani oceny, czy akcje są tanie: to spekulacje i nie mogą wpływać na wybór.
 - Oddziel fakty od opinii, podaj źródła z datami, nie zmyślaj. Przy braku danych napisz "brak danych".
-- Pisz prosto, po polsku, od najlepszej spółki.
+- Pisz prosto, po polsku.
 
 Odpowiedz wyłącznie JSON-em:
 \`\`\`json
 {"decyzja": "lista", "kandydaci": [
-  {"ticker": "…", "powod": "jedno zdanie: dlaczego warto mieć tę firmę latami", "przyszlosc": "z czego firma będzie rosła przez 10 lat i co chroni ją przed konkurencją", "branza": "stan branży i sentyment w jednym zdaniu", "raport": "czy raport roczny jest wiarygodny i dlaczego", "ryzyko": "największe ryzyko", "zlamie_teze": "co musiałoby się stać, żeby przestać dokupować", "zrodla": ["dokument lub adres, data"]}
-]}
-\`\`\``;
-    }
-    function promptRyzyko(rows, rynek, dzis) {
-        const gpw = rynek === "GPW", f = (x) => ok(x) ? pr(x) : "brak";
-        const l = rows.map((r, i) => `${i + 1}. ${r.t} — ${r.n} (${[r.s, r.i].filter(Boolean).join(", ") || "branża nieznana"}): kurs +${f(r.r6)} w 6 miesięcy, przychody na akcję ${f(r.ro.w[0])} i zysk operacyjny ${f(r.ro.w[1])} rocznie z 5 lat${ok(r.ro.jp) ? `, jakość ${Math.round(r.ro.jp)}/100` : ""}${ok(r.cz) ? `, C/Z ${Math.round(r.cz)}` : ""}${(r.ro.f || []).length ? `, czerwone flagi: ${r.ro.f.join(", ")}` : ""}`).join("\n");
-        return `Jesteś doświadczonym analitykiem. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
-
-Rdzeń portfela mam stabilny. Szukam 1–2 spółek do małej, ryzykownej części: prawdziwe, dobre biznesy, które są teraz na fali i mogą dać największy zysk w ciągu 1–3 lat. Godzę się na duże wahania, ale nie na spekulację bez biznesu. Wybierz z listy do ${KAND_RYZYKO} najlepszych kandydatów i ułóż od najlepszego. Jeśli mniej zasługuje na wybór, podaj mniej.
-
-SPÓŁKI (szybko rosną, a ich kurs jest mocny):
-${l}
-
-Najpierw przejrzyj całą listę, a potem najmocniejsze spółki sprawdź w internecie (${gpw ? "ostatnie raporty, ESPI, komentarze zarządu" : "ostatnie raporty 10-Q i 10-K, komentarze zarządu"}, wiadomości z ostatnich 3 miesięcy) i oceń:
-1. katalizator: co konkretnie napędza wzrost i czy potrwa jeszcze co najmniej rok, czy to już końcówka mody;
-2. potencjał: skąd może się wziąć dalszy duży wzrost (rynek, nowe produkty, marże) i ile z tego jest już w cenie;
-3. możliwą stratę: co może pójść źle i o ile kurs mógłby wtedy spaść;
-4. czerwone flagi: emisja = szybko przybywa akcji, dlug = wysoki dług, beneish = możliwe upiększanie zysku, fcf_ujemny = brak gotówki, strata_op = strata operacyjna, ohlson = ryzyko niewypłacalności, bufor = mały kapitał. Czy mają dobre wyjaśnienie?
-
-ZASADY:
-- Wybieraj tylko spółki z listy, "ticker" dokładnie jak na liście. Najwyżej 2 z tej samej branży.
-- Pomiń spółki, których kurs wzrósł przez jednorazowe zdarzenie, np. ogłoszone przejęcie: taki kurs już nie urośnie.
-- Potencjał i stratę podawaj jako ostrożny szacunek z uzasadnieniem, a nie obietnicę ani cenę docelową.
-- Oddziel fakty od opinii, podaj źródła z datami, nie zmyślaj. Pisz prosto, po polsku.
-
-Odpowiedz wyłącznie JSON-em:
-\`\`\`json
-{"decyzja": "lista", "kandydaci": [
-  {"ticker": "…", "powod": "jedno zdanie: dlaczego może dać duży zysk", "katalizator": "co napędza wzrost i jak długo", "potencjal": "ostrożny szacunek z uzasadnieniem", "mozliwa_strata": "co pójdzie źle i o ile może spaść", "branza": "sektor i sentyment", "ryzyko": "największe ryzyko i ocena flag", "zlamie_teze": "po czym poznać, że trzeba wysiąść", "zrodla": ["dokument lub adres, data"]}
+  {"ticker": "…", "czesc": "stabilna", "powod": "jedno zdanie: dlaczego warto ją mieć", "przewaga": "co chroni firmę przed konkurencją", "przyszlosc": "z czego będzie rosła", "zarzad": "czy zarząd i raport są wiarygodne", "analitycy": "co mówią o biznesie, bez cen docelowych, z datą", "ryzyko": "co może zaszkodzić biznesowi", "zlamie_teze": "co musiałoby się stać, żeby przestać kupować albo wysiąść", "zrodla": ["dokument lub adres, data"]}
 ]}
 \`\`\``;
     }
@@ -262,11 +214,11 @@ Odpowiedz wyłącznie JSON-em:
         if (!d) throw new Error("Nie widzę w odpowiedzi poprawnego JSON-a. Skopiuj całą odpowiedź AI.");
         return d;
     }
-    function czytajKandydatow(tekst, rows, ile = KANDYDATOW) {
+    function czytajKandydatow(tekst, rows) {
         const d = odczytaj(tekst), byly = new Set(), zn = new Map(rows.map((r) => [r.t.toUpperCase(), r.t])), s = (x) => typeof x === "string" ? x.trim() : "";
         const l = (Array.isArray(d.kandydaci) ? d.kandydaci : []).filter((k) => k && typeof k === "object")
-            .map((k) => ({ t: zn.get(s(k.ticker).toUpperCase()), powod: s(k.powod), katalizator: s(k.katalizator), potencjal: s(k.potencjal), strata: s(k.mozliwa_strata), przyszlosc: s(k.przyszlosc), branza: s(k.branza), raport: s(k.raport), ryzyko: s(k.ryzyko), zlamie: s(k.zlamie_teze), zrodla: (Array.isArray(k.zrodla) ? k.zrodla : []).map(s).filter(Boolean) }))
-            .filter((k) => k.t && !byly.has(k.t) && byly.add(k.t)).slice(0, ile);
+            .map((k) => ({ t: zn.get(s(k.ticker).toUpperCase()), k: s(k.czesc).toLowerCase().startsWith("ryz") ? "ryzyko" : "", powod: s(k.powod), przewaga: s(k.przewaga), przyszlosc: s(k.przyszlosc), analitycy: s(k.analitycy), zarzad: s(k.zarzad), ryzyko: s(k.ryzyko), zlamie: s(k.zlamie_teze), zrodla: (Array.isArray(k.zrodla) ? k.zrodla : []).map(s).filter(Boolean) }))
+            .filter((k) => k.t && !byly.has(k.t) && byly.add(k.t)).slice(0, KANDYDATOW);
         if (!l.length) throw new Error("AI nie wskazało żadnej spółki z wysłanej listy.");
         return l;
     }
@@ -303,7 +255,7 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
         return s;
     }
 
-    const API = { KEY, RYNKI, RYZYKO, KAND_RYZYKO, dni, cykl, aktywne, ryzykowne, ryzyko, koszyk, promptRyzyko, filtr, doAI, cena, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnij, kup, przeglad, zatwierdzPrzeglad, wynik,
+    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnij, kup, przeglad, zatwierdzPrzeglad, wynik,
         promptRoczny, czytajKandydatow, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);

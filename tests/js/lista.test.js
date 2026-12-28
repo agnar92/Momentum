@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const L = require("../../docs/js/lista.js");
 
-const usa = (t, o) => Object.assign({ t, n: t + " Inc", s: "Tech", mc: 5e10, cena: 100, oz: 0.12, jp: 90, ro: { r: "2025-12-31", s: "ok", jp: 90, f: [] } }, o);
+const usa = (t, o) => Object.assign({ t, n: t + " Inc", s: "Tech", mc: 5e10, cena: 100, oz: 0.12, jp: 90, ro: { r: "2025-12-31", s: "ok", jp: 90 } }, o);
 const gpw = (t, o) => Object.assign({ t, n: t + " SA", s: "Tech", mc: 1e9, cena: 50, et: "odpowiednio", wz: 0.15, cz: 15, ro: { r: "2025-12-31", s: "ok" } }, o);
 const dane = (u, g, o) => Object.assign({ USA: { data: "2026-12-26", rows: u || [] }, GPW: { data: "2026-12-26", rows: g || [] } }, o);
 const DZIS = "2027-01-05";
@@ -36,33 +36,33 @@ test("lista: bez limitu spółek, migawka z dnia wyboru, usunięcie zostawia śl
     assert.ok(L.aktywne(s).some((x) => x.id === "USA:F"));
 });
 
-test("miesiąc: najmniejsza pozycja w zł wygrywa, drogie odpadają z powodem", () => {
-    const w = dane([usa("A"), usa("B"), usa("C", { oz: 0.0999 })], [gpw("X")]), s = lista(w, ["USA:A", "USA:B", "USA:C", "GPW:X"]);
+test("miesiąc: najmniejsza pozycja w zł wygrywa, wycena nie ma znaczenia", () => {
+    const w = dane([usa("A"), usa("B"), usa("C", { oz: -0.5 })], [gpw("X")]), s = lista(w, ["USA:A", "USA:B", "USA:C", "GPW:X"]);
     const poz = [{ t: "A", market: "USA", shares: 1 }, { t: "B", market: "USA", shares: 2 }, { t: "X", market: "GPW", shares: 9 }];   // 400, 800, 450 zł
     const x = m(s, w, poz);
-    assert.equal(x.wybor.id, "USA:A");
-    assert.equal(x.wybor.wartosc, 400);
-    assert.deepEqual(x.reszta.map((r) => [r.id, r.kod]), [["GPW:X", "kolejna"], ["USA:B", "kolejna"], ["USA:C", "drogo"]]);
+    assert.equal(x.wybor.id, "USA:C");
+    assert.equal(x.reszta[0].wartosc, 400);
+    assert.deepEqual(x.reszta.map((r) => [r.id, r.kod]), [["USA:A", "kolejna"], ["GPW:X", "kolejna"], ["USA:B", "kolejna"]]);
 });
 
-test("remis: w rynku lepsza wycena, między rynkami mniejszy udział rynku, potem USA", () => {
-    const w = dane([usa("A", { oz: 0.11 }), usa("B", { oz: 0.2 }), usa("Z")], [gpw("X", { cz: 15 }), gpw("Y", { cz: 9 })]);
+test("remis: rynek z mniejszą kwotą, potem USA, wyżej w analizie AI, lepszy raport", () => {
+    const jp = (x) => ({ ro: { r: "2025-12-31", s: "ok", jp: x } });
+    const w = dane([usa("A", jp(85)), usa("B", jp(95)), usa("Z")], [gpw("X"), gpw("Y")]);
     const s = lista(w, ["USA:A", "USA:B", "GPW:X", "GPW:Y"]);
     assert.equal(m(s, w).wybor.id, "USA:B");
+    s.kand.USA = { data: "2026-12-28", lista: [{ t: "Z", k: "ryzyko" }, { t: "A", k: "" }, { t: "B", k: "" }] };
+    s.kand.GPW = { data: "2026-12-28", lista: [{ t: "Y" }, { t: "X" }] };
+    const x = m(s, w);
+    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100, 1. miejsce w analizie AI"]);
     assert.equal(m(s, w, [{ t: "Z", market: "USA", shares: 1 }]).wybor.id, "GPW:Y");
 });
 
-test("granica ceny: 10 % przechodzi, brak wyceny nie; GPW od „odpowiednio”", () => {
-    assert.deepEqual([usa("A", { oz: 0.1 }), usa("A", { oz: null }), usa("A", { oz: 0.09999 })].map((r) => L.cena(r, "USA").ok), [true, false, false]);
-    assert.deepEqual(["bardzo_tanio", "atrakcyjnie", "odpowiednio", "raczej_drogo", "drogo", null].map((et) => L.cena(gpw("X", { et }), "GPW").ok), [true, true, true, false, false, false]);
-});
-
-test("nikt nie przechodzi → ETF; brak danych spółki i stare dane mają swój powód", () => {
-    const w = dane([usa("A", { oz: 0.05 }), usa("B")], [gpw("X")]), s = lista(w, ["USA:A", "USA:B", "GPW:X"]);
-    const bez = m(s, dane([usa("A", { oz: 0.05 })], [gpw("X", { et: "drogo" })]));
-    assert.deepEqual([bez.wybor, bez.powod], [null, "etf"]);
-    assert.equal(bez.reszta.find((r) => r.id === "USA:B").kod, "brak");
-    const stareG = m(s, dane([usa("A", { oz: 0.05 }), usa("B")], [gpw("X")], { GPW: { data: "2026-11-01", rows: [gpw("X")] } }));
+test("nikt się nie nadaje → ETF; brak danych spółki i stare dane mają swój powód", () => {
+    const w = dane([usa("A"), usa("B")], [gpw("X")]), s = lista(w, ["USA:A", "USA:B", "GPW:X"]);
+    s.kto["USA:A"].st = "nie_dokupuj";
+    const bez = m(L.wstrzymaj(s, "GPW:X", "pozew", DZIS), dane([usa("A")], [gpw("X")]));
+    assert.deepEqual([bez.wybor, bez.powod, bez.reszta.map((r) => r.kod)], [null, "etf", ["status", "brak", "weto"]]);
+    const stareG = m(s, dane([usa("A"), usa("B")], [], { GPW: { data: "2026-11-01", rows: [gpw("X")] } }));
     assert.equal(stareG.wybor.id, "USA:B");
     assert.equal(stareG.reszta.find((r) => r.id === "GPW:X").kod, "stare");
     assert.equal(m(s, w, [], "2027-03-15").powod, "stare");
@@ -71,11 +71,11 @@ test("nikt nie przechodzi → ETF; brak danych spółki i stare dane mają swój
 });
 
 test("weto działa tylko w swoim miesiącu i przepuszcza następną", () => {
-    const w = dane([usa("A", { oz: 0.2 }), usa("B")]);
+    const w = dane([usa("A", { ro: { r: "2025-12-31", s: "ok", jp: 95 } }), usa("B")]);
     const s = L.wstrzymaj(lista(w, ["USA:A", "USA:B"]), "USA:A", "śledztwo SEC", DZIS);
     assert.equal(m(s, w).wybor.id, "USA:B");
     assert.match(m(s, w).reszta[0].tekst, /śledztwo SEC/);
-    const luty = dane([usa("A", { oz: 0.2 }), usa("B")], [], { USA: { data: "2027-01-30", rows: w.USA.rows } });
+    const luty = dane([], [], { USA: { data: "2027-01-30", rows: w.USA.rows } });
     assert.equal(m(s, luty, [], "2027-02-02").wybor.id, "USA:A");
 });
 
@@ -95,14 +95,14 @@ test("zakup: dopisuje do portfela ze średnią ceną i zamyka miesiąc; pominię
     assert.equal(s0.zakupy.length, 0);                      // stan wejściowy bez zmian
 });
 
-test("przegląd: od maja, światła, nowa flaga = czerwone, brak raportu = czekamy", () => {
+test("przegląd: od maja, światła, brak raportu = czekamy", () => {
     const w0 = dane(["A", "B", "C", "D", "E"].map((t) => usa(t))), s = lista(w0, ["USA:A", "USA:B", "USA:C", "USA:D", "USA:E"]);
-    const r = (st, o) => ({ ro: Object.assign({ r: "2026-12-31", s: st, jp: 90, f: [] }, o) });
+    const r = (st, o) => ({ ro: Object.assign({ r: "2026-12-31", s: st, jp: 90 }, o) });
     const w = dane([usa("A", r("ok")), usa("B", r("nie_dokupuj")), usa("C", r("sprawdz", { jp: 40 })), usa("D", r("nie_dokupuj", { f: ["dlug"] })), usa("E")]);
     assert.equal(L.przeglad(s, w, "2027-04-30").potrzebny, false);
     const p = L.przeglad(s, w, "2027-05-02");
     assert.equal(p.potrzebny, true);
-    assert.deepEqual(p.pozycje.map((x) => x.swiatlo), ["ok", "nie_dokupuj", "sprawdz", "sprawdz", "czeka"]);
+    assert.deepEqual(p.pozycje.map((x) => x.swiatlo), ["ok", "nie_dokupuj", "sprawdz", "nie_dokupuj", "czeka"]);
     const s2 = L.zatwierdzPrzeglad(s, w, "2027-05-02");
     assert.deepEqual([s2.cykl, s2.kto["USA:A"].r, s2.kto["USA:C"].st, s2.kto["USA:E"].r, s2.kto["USA:E"].st], [2027, "2026-12-31", "sprawdz", "2025-12-31", "ok"]);
     assert.equal(s2.kto["USA:C"].jp0, 90);                  // jakość z dnia wyboru zostaje do porównania
@@ -124,13 +124,13 @@ test("wynik zakupów obok S&P 500 od tych samych dni, ważony kwotą", () => {
     assert.equal(L.wynik({ zakupy: [] }, w, {}, 4), null);
 });
 
-test("prompty i odpowiedzi AI: spoza listy i ponad 15 odrzucone, weto czytane ostrożnie", () => {
-    const rows = Array.from({ length: 20 }, (_, i) => usa("S" + i));
+test("prompty i odpowiedzi AI: spoza listy i ponad 20 odrzucone, weto czytane ostrożnie", () => {
+    const rows = Array.from({ length: 25 }, (_, i) => usa("S" + i));
     const p = L.promptRoczny(rows, "USA", DZIS);
-    assert.match(p, /S11/); assert.match(p, /do 15/); assert.match(p, /"kandydaci"/);
+    assert.match(p, /S11/); assert.match(p, /do 20/); assert.match(p, /"kandydaci"/);
     const odp = "Oto wynik:\n```json\n" + JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "OBCA", powod: "x" }, { ticker: "s1", powod: "fosa" }, { ticker: "S1", powod: "drugi raz" }].concat(rows.map((r) => ({ ticker: r.t, powod: "p" }))) }) + "\n```";
     const k = L.czytajKandydatow(odp, rows);
-    assert.equal(k.length, 15);
+    assert.equal(k.length, 20);
     assert.deepEqual([k[0].t, k[0].powod], ["S1", "fosa"]);
     assert.throws(() => L.czytajKandydatow("nic", rows), /JSON/);
     assert.throws(() => L.czytajKandydatow('{"decyzja":"lista","kandydaci":[{"ticker":"OBCA"}]}', rows), /żadnej spółki/);
@@ -152,18 +152,20 @@ test("synchronizacja: nowsza zmiana wygrywa, usunięta nie wraca, zakupy z obu b
     assert.deepEqual(L.polacz(a, null).kto, a.kto);
 });
 
-const hot = (t, o) => usa(t, Object.assign({ r6: 0.4, ro: { r: "2025-12-31", s: "nie_dokupuj", jp: 70, f: ["emisja"], w: [0.3, 0.2] } }, o));
-const ro = (o) => ({ ro: Object.assign({ r: "2025-12-31", s: "ok", jp: 70, f: [], w: [0.3, 0.2] }, o) });
-
-test("ryzykowna: dobry biznes, szybki wzrost, rosnący kurs; 30 najmocniejszych", () => {
-    const rows = [hot("A", { r6: 0.1 }), hot("B", { r6: 0.9 }), hot("SLABY", ro({ s: "sprawdz" })), hot("BRAK", ro({ s: "brak" })), hot("WOLNY", ro({ w: [0.1499, 0.2] })), hot("EBIT", ro({ w: [0.3, 0] })), hot("NULL", ro({ w: [0.3, null] })),
-        hot("SPADA", { r6: 0 }), hot("BEZKURSU", { r6: null }), hot("GRANICA", Object.assign({ r6: 0.05 }, ro({ w: [0.15, 0.01] }))), usa("X", { ro: undefined })];
-    assert.deepEqual(L.koszyk(rows).map((r) => r.t), ["B", "A", "GRANICA"]);
-    assert.equal(L.koszyk(Array.from({ length: 50 }, (_, i) => hot("S" + i))).length, 30);
+test("ranking i prompt: bez kursu, wyceny i flag; AI dzieli na części", () => {
+    const zla = usa("NVDA", { r6: -0.3, oz: -0.05, ro: { r: "2025-12-31", s: "ok", jp: 94, f: ["beneish"], w: [0.68, 0.97] } });
+    assert.deepEqual(L.doAI([zla], "USA").map((r) => r.t), ["NVDA"]);
+    const p = L.promptRoczny([zla], "USA", DZIS);
+    for (const x of [/jakość 94/, /SEC/, /przewag/, /analityk/i, /Nie podawaj cen docelowych/, /"czesc"/]) assert.match(p, x);
+    assert.doesNotMatch(p, /beneish|flag/);
+    assert.match(L.promptRoczny([gpw("X")], "GPW", DZIS), /z mojej książki/);
+    const k = L.czytajKandydatow(JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "NVDA", czesc: "Ryzykowna", analitycy: "kupuj", zarzad: "dobry", przewaga: "CUDA" }] }), [zla])[0];
+    assert.deepEqual([k.k, k.analitycy, k.zarzad, k.przewaga], ["ryzyko", "kupuj", "dobry", "CUDA"]);
+    assert.equal(L.czytajKandydatow('{"decyzja":"lista","kandydaci":[{"ticker":"NVDA"}]}', [zla])[0].k, "");
 });
 
 test("części są rozdzielne: ryzykowna nie wchodzi do spółki miesiąca ani przeglądu", () => {
-    const w = dane([usa("A"), hot("H")]);
+    const w = dane([usa("A"), usa("H"), usa("S", { ro: { s: "nie_dokupuj", jp: 70 } })]);
     let s = L.zmienListe(null, "USA:H", { k: "ryzyko", powod: "hit" }, w, DZIS);
     assert.equal(s.cykl, null);                                   // cykl roczny zaczyna dopiero część stabilna
     assert.equal(m(s, w).powod, "lista");
@@ -172,19 +174,19 @@ test("części są rozdzielne: ryzykowna nie wchodzi do spółki miesiąca ani p
     assert.equal(m(s, w).wybor.id, "USA:A");
     assert.equal(m(s, w).reszta.length, 0);
     assert.deepEqual(L.przeglad(s, w, "2027-05-02").pozycje.map((x) => x.id), ["USA:A"]);
-    assert.throws(() => L.zmienListe(s, "USA:A", { k: "ryzyko" }, dane([hot("A", ro({}))]), DZIS), /części stabilnej/);
-    assert.throws(() => L.zmienListe(null, "USA:A", { k: "ryzyko" }, w, DZIS), /koszyku/);
-    assert.throws(() => L.zmienListe(L.zmienListe(null, "USA:Q", { k: "ryzyko" }, dane([hot("Q", ro({}))]), DZIS), "USA:Q", {}, dane([hot("Q", ro({}))]), DZIS), /części ryzykownej/);
+    assert.throws(() => L.zmienListe(s, "USA:A", { k: "ryzyko" }, w, DZIS), /części stabilnej/);
+    assert.throws(() => L.zmienListe(s, "USA:H", {}, w, DZIS), /części ryzykownej/);
+    assert.throws(() => L.zmienListe(s, "USA:S", { k: "ryzyko" }, w, DZIS), /dobrego raportu/);
 });
 
-test("ryzykowna: światła, udział w portfelu, zakup nie zamyka miesiąca", () => {
-    const w0 = dane([usa("A"), hot("B"), hot("C"), hot("D"), hot("E")]);
+test("ryzykowna: stan z raportu, a nie z kursu; udział w portfelu; zakup nie zamyka miesiąca", () => {
+    const w0 = dane(["A", "B", "C", "D", "E"].map((t) => usa(t)));
     let s = L.zmienListe(null, "USA:A", {}, w0, DZIS);
     ["B", "C", "D", "E"].forEach((t) => { s = L.zmienListe(s, "USA:" + t, { k: "ryzyko" }, w0, DZIS); });
-    const w = dane([usa("A"), hot("B"), hot("C", { r6: -0.01 }), hot("D", ro({ s: "sprawdz" }))]);
+    const w = dane([usa("A"), usa("B"), usa("C", { r6: -0.5 }), usa("D", { ro: { s: "sprawdz", jp: 40 } })]);
     const r = (poz) => L.ryzyko({ stan: s, wiersze: w, portfel: { pozycje: poz }, usdpln: 4, dzis: DZIS });
     const x = r([{ t: "A", market: "USA", shares: 3 }, { t: "B", market: "USA", shares: 1 }]);
-    assert.deepEqual(x.pozycje.map((p) => p.kod), ["dziala", "slabnie", "zly_raport", "brak"]);
+    assert.deepEqual(x.pozycje.map((p) => p.kod), ["dziala", "dziala", "zly_raport", "brak"]);
     assert.equal(x.udzial, 0.25);
     assert.equal(r([]).udzial, null);
     assert.equal(L.ryzyko({ stan: s, wiersze: w, portfel: null, usdpln: 4, dzis: "2027-03-20" }).pozycje[0].kod, "stare");
@@ -194,12 +196,4 @@ test("ryzykowna: światła, udział w portfelu, zakup nie zamyka miesiąca", () 
     const sp = { d: ["2027-01-04"], c: [100] };
     assert.equal(L.wynik(k.stan, w, sp, 4), null);                 // wynik części stabilnej osobno
     assert.equal(L.wynik(k.stan, w, sp, 4, "ryzyko").n, 1);
-});
-
-test("prompt ryzykowny: katalizator, potencjał i strata; do 8 spółek", () => {
-    const rows = Array.from({ length: 12 }, (_, i) => hot("S" + i)), p = L.promptRyzyko(rows, "USA", DZIS);
-    for (const x of [/S11/, /do 8/, /katalizator/, /potencjal/, /możliwa_strata|mozliwa_strata/, /emisja/, /6 miesięcy/]) assert.match(p, x);
-    const k = L.czytajKandydatow(JSON.stringify({ decyzja: "lista", kandydaci: rows.map((r) => ({ ticker: r.t, powod: "p", katalizator: "k", potencjal: "x2", mozliwa_strata: "−50 %" })) }), rows, 8);
-    assert.equal(k.length, 8);
-    assert.deepEqual([k[0].katalizator, k[0].potencjal, k[0].strata], ["k", "x2", "−50 %"]);
 });

@@ -694,13 +694,15 @@ body.stronice .str-dol { display: flex; align-items: center; justify-content: sp
 .kp-powody, .kp-kand { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
 .kp-kand li { background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 10px 14px; }
 .kp-kand li > p { margin: 6px 0 0; }
+.kp-ranking input { margin: 12px 0; }
+.kp-ranking tr[hidden] { display: none !important; }
+#kp-uloz h4 { margin: 16px 0 0; }
 .kp-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
 .kp-form label { display: grid; gap: 4px; font-size: 13px; }
-#kp-glowna textarea, #kp-uloz textarea, #kp-ryzyko textarea { width: 100%; box-sizing: border-box; }
+#kp-glowna textarea, #kp-uloz textarea, .kp-ranking input { width: 100%; box-sizing: border-box; }
 #kp-glowna h3, #kp-uloz h3 { margin-top: 20px; }
-#kp-uloz select, #kp-ryzyko select { max-width: 100%; }
 #kp-glowna .tabela-wrap + p, #kp-lista .tabela-wrap + p, #kp-lista .liczby + p, #kp-uloz hr + h2 { margin-top: 16px; }
-#kp-ryzyko .tabela-wrap + *, #kp-ryzyko .liczby + *, #kp-koszyk h3 { margin-top: 16px; }
+#kp-ryzyko .tabela-wrap + *, #kp-ryzyko .liczby + *, .kp-ranking { margin-top: 16px; }
 @media (max-width: 760px) { .mob-karty td.kp-akcje { grid-column: 1 / -1; } }
-#kp-uloz hr, #kp-ryzyko hr { border: 0; border-top: 1px solid var(--linia); margin: 28px 0; }
+#kp-uloz hr { border: 0; border-top: 1px solid var(--linia); margin: 28px 0; }
 #kp-uloz > p:last-child, .prompt-box + textarea { margin-top: 12px; }
