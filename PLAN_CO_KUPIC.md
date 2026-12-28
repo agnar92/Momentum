@@ -89,3 +89,7 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 - Koszyk ryzykowny z warunkiem kursu z 6 miesięcy usunięty; stan spółki ryzykownej zależy tylko od raportu.
 - Na stronie jest cały ranking z wyszukiwarką; spółka spoza niego ma podany powód.
 - Bez zmian: spółka miesiąca nadal musi być w rozsądnej cenie.
+
+## Bez wyceny i prognoz zwrotu (użytkownik, 2026-12-28: „nie interesuje mnie oczekiwany zwrot … to są spekulacje … interesuje, co reprezentuje raport finansowy, i analiza miękka”)
+- Warunek rozsądnej ceny usunięty. Spółka miesiąca: najmniejsza pozycja → rynek z mniejszą kwotą → USA → wyżej w analizie AI → lepszy raport. ETF tylko, gdy żadna się nie nadaje (weto, słabszy raport, brak danych).
+- Prompt: przewaga, przyszłość, zarząd i wiarygodność, opinie o biznesie, trwałość wyników, ryzyko; zakaz podawania cen docelowych i oczekiwanego zwrotu.

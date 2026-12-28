@@ -2,11 +2,11 @@
 "use strict";
 (() => {
     const $ = (id) => document.getElementById(id);
-    const { esc, pct, kwota, cena } = M, L = LISTA, KEY_PF = "fundamenta_portfel";
+    const { esc, pct, kwota } = M, L = LISTA, KEY_PF = "fundamenta_portfel";
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { kolejna: ["dobry", "dobra cena"], drogo: ["uwaga", "za droga, poczekaj"], bez_wyceny: ["brak", "bez wyceny"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
+    const KOD = { kolejna: ["dobry", "można dokupić"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -35,7 +35,7 @@
           ${x.powod ? `<p>${esc(x.powod)}</p>` : ""}
           <ul class="kp-powody">
             <li>${pill("dobry", "Dobra firma")} raport roczny za okres do ${esc(x.r || "?")}${jp}</li>
-            <li>${pill("dobry", "Rozsądna cena")} ${esc(x.cena.tekst)}; kurs ${cena(x.r_kurs, w)}</li>
+            ${x.ai < 999 ? `<li>${pill("dobry", "Analiza miękka")} ${x.ai}. miejsce na liście AI</li>` : ""}
             <li>${pill("dobry", "Masz jej najmniej")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
           </ul>
           <h3>1. Zapytaj AI, czy nie stało się nic złego</h3>
@@ -71,7 +71,7 @@
     }
 
     // ---------- układanie listy ----------
-    const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Analitycy", "analitycy"], ["Możliwy zwrot", "potencjal"], ["Ryzyko", "ryzyko"]];
+    const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
     function rynekHTML(m) {
         const rows = (wiersze[m] || {}).rows || [], ai = L.doAI(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
             kand = kandZap && L.cykl(kandZap.data) === L.cykl(dzis()) ? kandZap.lista : [];   // propozycje z poprzedniego roku już się nie liczą
@@ -126,7 +126,7 @@
             return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)} · ${s.market}</small></td><td data-l="Dziś">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.zlamie ? `<br><b>Kiedy wysiąść:</b> ${esc(s.zlamie)}` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td>
               <td class="kp-akcje"><details><summary>Kupiłem</summary><form class="kp-form" data-rkup="${id}"><label>Liczba akcji <input name="ile" type="number" min="0" step="any" required inputmode="decimal"></label><label>Cena za akcję (${wal(s.market) === "PLN" ? "zł" : "USD"}) <input name="cena" type="number" min="0" step="any" required inputmode="decimal" value="${s.r ? s.r.cena ?? "" : ""}"></label><button class="glowny">Zapisz zakup</button></form></details> <button type="button" class="link" data-rusun="${id}">usuń z listy</button></td></tr>`; };
         return `<h2>Część ryzykowna <small class="mut">wybrane: ${x.pozycje.length}</small></h2>
-          <p>Dobre biznesy na fali: mogą dać największy zysk, ale też spaść o połowę. Wystarczą 1–2 spółki. Kupujesz je, kiedy chcesz, poza spółką miesiąca.</p>
+          <p>Dobre biznesy z silnym motorem wzrostu, ale mniej pewne: kurs może spaść nawet o połowę. Wystarczą 1–2 spółki. Kupujesz je, kiedy chcesz, poza spółką miesiąca.</p>
           ${x.udzial > max ? `<p class="blad">Część ryzykowna to już ${Math.round(x.udzial * 100)} % akcji z Portfela. Nie dokładaj, dopóki nie spadnie poniżej ${Math.round(max * 100)} %.</p>` : x.udzial ? `<p class="mut">Udział w akcjach z Portfela: ${Math.round(x.udzial * 100)} % (rozsądna granica to ${Math.round(max * 100)} %).</p>` : ""}
           ${x.pozycje.length ? `<div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Dziś</th><th>Dlaczego</th><th class="n">W portfelu</th><th></th></tr></thead><tbody>${x.pozycje.map(rzad).join("")}</tbody></table></div>` : ""}
           ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy ryzykowne (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div>` : ""}
