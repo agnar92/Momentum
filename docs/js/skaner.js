@@ -82,6 +82,7 @@
             : skOk >= 3 && !reg.includes("nie") && !reg.includes("brak") ? "obserwuj" : "odrzuc";
         r.klW = M.krotka(r, r.wdU, p.zwrot);
         r.pk = M.punkty(r, r.skU, r.klW);
+        r.kara = rynek === "USA" ? (AI.ocenaPrognoz(analizy[rynek + ":" + r.t]) || {}).kara || 0 : 0;   // słabe / obniżane prognozy: −1 w kolejności (użytkownik, grudzień 2026)
         r.st = r.cz > 0 && r.wz != null ? r.wz * 100 / r.cz : null;   // wzrost zysku ÷ C/Z — im wyżej, tym lepsza okazja (s. 246)
     }
     // krótka lista: wszystkie warunki; z kilku klas akcji tej samej spółki (GOOGL / GOOG) zostaje największa
@@ -168,7 +169,7 @@
         if (k === "wd") return [ORD[r.wdU], -(r.rev ?? -9)];
         if (k === "et") return Array.isArray(r.jk) ? [-(r.oz ?? -9)] : [ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
         // od najlepszej: najwięcej spełnionych warunków, przy remisie tańsza wycena, potem wzrost ÷ C/Z
-        if (k === "pk") return [-r.pk, ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
+        if (k === "pk") return [(r.kara || 0) - r.pk, ORD_ET[r.et] ?? 9, -(r.st ?? -9)];
         if (k === "st") return [r.st == null ? Infinity : -r.st];
         if (k === "h") return [-r.h.slice(0, Array.isArray(r.jk) ? 2 : 4).filter((s) => s === "ok").length];
         if (k === "wyp" && Array.isArray(r.jk)) return [(r.jf || []).length, -(r.jp ?? -1)];   // USA: najpierw bez flag, potem jakość
@@ -224,14 +225,15 @@
             return ` <span class="${zPf.length ? "ryz-zn trwale" : "ai-zn"}" title="${esc(tyt)}">↔ ${esc(pierwsza[0])} ${num(pierwsza[1], 2)}${zPf.length ? " w portfelu" : ""}${r.kr.length > 1 ? ` +${r.kr.length - 1}` : ""}</span>`;
         };
         const wiersz = (r, potw) => {
+            const kara = r.kara ? '<br><small class="minus" title="Prognozy z AI słabe albo obniżane: 1 punkt mniej w kolejności; werdykt bez zmian" style="white-space:nowrap">−1 prognozy</small>' : "";
             const w = { t: M.werdyktTekst(r.wdU, rynek) }, et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
               <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Smith: ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku. Nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ` <span class="znacznik-kl" title="${Array.isArray(r.jk) ? "Krótka lista: jakościowa, dowozi wyniki, oczekiwany zwrot ≥ progu, bez czerwonej flagi potwierdzonej przez AI" : "Krótka lista: spełnia metodę, rośnie marża, zobowiązania < 2× kapitał, płynność > 1, dowozi wyniki, wycena nie wyprzedza wartości o lata"}">krótka lista</span>` : ""}${r.ri ? ` <span class="znacznik-kl" title="${esc(M.opisRI(r.ri))}">💎 rentowna, mało inwestuje</span>` : ""}${korelacja(r)}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small>${AI.prognozyZnacznik(analizy[id])}</td>
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU === "spelnia" && Array.isArray(r.jk) && r.skU[0] !== "ok" ? ' <span class="ai-zn" title="Przychody na akcję rosną wolniej niż 10 % rocznie">stabilna</span>' : ""}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
-              ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
+              ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small>${kara}</td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: ${rynek === "USA" ? "pytania o tezę" : "pytania kroku 5"} — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
-              ${Array.isArray(r.jk) ? `<td class="n" data-l="Jakość" title="Jakość: percentyl w USA (6 filarów z literatury)"><b>${M.ok(r.jp) ? num(r.jp, 0) : "–"}</b><small class="mut"> / 100</small></td>`
+              ${Array.isArray(r.jk) ? `<td class="n" data-l="Jakość" title="Jakość: percentyl w USA (6 filarów z literatury)"><b>${M.ok(r.jp) ? num(r.jp, 0) : "–"}</b><small class="mut"> / 100</small>${potw ? "" : kara}</td>`
                 : `<td class="n" data-l="Warunki" title="Spełnione warunki metody: skaner, historia, przychody rok po roku, sprawozdania, brak sygnałów sprzedaży — wynik przeskalowany do 28"><b>${num(r.pk, r.pk % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX}</small></td>`}
               <td class="n" data-l="Przychody 5Y">${WY.mini(r.wr, "var(--s1)")}<br>${kom(r.skU[0], pct(r.rev))}</td>
               <td class="n" data-l="EBIT 5Y">${WY.mini(r.we, "var(--s2)")}<br>${kom(r.skU[1], pct(r.ebit))}</td>
@@ -264,12 +266,12 @@
             r.potw = st.s === "ok" && !!st.pk && !r.arch;
             r.ms = st.pk || { suma: 0, max: AI.PYT_DECYZJE.length };
             r.czeka = st.czeka;
-            r.razem = r.pk + r.ms.suma;
+            r.razem = r.pk + r.ms.suma - (r.kara || 0);
         });
         const potw = rows.filter((r) => r.potw && (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!sek || r.s === sek) && (!ind || r.ind === ind)
             && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
             .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9) || (b.st ?? -9) - (a.st ?? -9));
-        rowsAI.forEach((r) => { const st = AI.stan(analizy[rynek + ":" + r.t], r.kw); r.ms = st.pk || { suma: 0, max: AI.PYT_DECYZJE.length }; r.czeka = st.czeka; r.razem = r.pk + r.ms.suma; });
+        rowsAI.forEach((r) => { const st = AI.stan(analizy[rynek + ":" + r.t], r.kw); r.ms = st.pk || { suma: 0, max: AI.PYT_DECYZJE.length }; r.czeka = st.czeka; r.razem = r.pk + r.ms.suma - (r.kara || 0); });
         const spoza = rowsAI.filter((r) => (!q || (r.n + " " + r.t).toLowerCase().includes(q)) && (!tylkoObs || obs.includes(rynek + ":" + r.t)))
             .sort((a, b) => b.razem - a.razem || (ORD_ET[a.et] ?? 9) - (ORD_ET[b.et] ?? 9));
         $("spoza").hidden = !spoza.length;
