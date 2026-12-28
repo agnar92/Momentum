@@ -94,4 +94,5 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 - Warunek rozsądnej ceny usunięty. Spółka miesiąca: najmniejsza pozycja → rynek z mniejszą kwotą → USA → wyżej w analizie AI → lepszy raport. ETF tylko, gdy żadna się nie nadaje (weto, słabszy raport, brak danych).
 - Prompt: przewaga, przyszłość, zarząd i wiarygodność, opinie o biznesie, trwałość wyników, ryzyko; zakaz podawania cen docelowych i oczekiwanego zwrotu.
 
-- Lista pokazuje kolejkę zakupów („teraz”, „2. w kolejce”…) zamiast „można dokupić”; kolejka zakłada zakup po 1000 zł i przeplata rynki (`LISTA.miesiac`, `nr`).
+- Lista pokazuje kolejkę zakupów („teraz”, „2. w kolejce”…) zamiast „można dokupić”.
+- Propozycja miesiąca osobno dla USA i GPW („proponuj osobno GPW i USA”): własna kolejka, zakup, pominięcie i ETF; w rynku decyduje najmniejsza pozycja → analiza AI → raport. Bez wyrównywania kwot między rynkami.

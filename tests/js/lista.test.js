@@ -9,7 +9,8 @@ const gpw = (t, o) => Object.assign({ t, n: t + " SA", s: "Tech", mc: 1e9, cena:
 const dane = (u, g, o) => Object.assign({ USA: { data: "2026-12-26", rows: u || [] }, GPW: { data: "2026-12-26", rows: g || [] } }, o);
 const DZIS = "2027-01-05";
 const lista = (w, kto, dzis = "2026-12-28") => kto.reduce((s, id) => L.zmienListe(s, id, { powod: "bo " + id }, w, dzis), null);
-const m = (stan, wiersze, pozycje = [], dzis = DZIS) => L.miesiac({ stan, wiersze, portfel: { pozycje }, usdpln: 4, dzis });
+const m = (stan, wiersze, pozycje = [], dzis = DZIS, rynek = "USA") => L.miesiac({ stan, wiersze, portfel: { pozycje }, usdpln: 4, dzis, rynek });
+const g = (stan, wiersze, pozycje = [], dzis = DZIS) => m(stan, wiersze, pozycje, dzis, "GPW");
 
 test("cykl zmienia się 1 maja", () => {
     assert.deepEqual(["2026-12-28", "2027-04-30", "2027-05-01"].map(L.cykl), [2026, 2026, 2027]);
@@ -43,10 +44,11 @@ test("miesiąc: najmniejsza pozycja w zł wygrywa, wycena nie ma znaczenia", () 
     const x = m(s, w, poz);
     assert.equal(x.wybor.id, "USA:C");
     assert.equal(x.reszta[0].wartosc, 400);
-    assert.deepEqual(x.reszta.map((r) => [r.id, r.kod]), [["USA:A", "kolejna"], ["GPW:X", "kolejna"], ["USA:B", "kolejna"]]);
+    assert.deepEqual(x.reszta.map((r) => [r.id, r.kod]), [["USA:A", "kolejna"], ["USA:B", "kolejna"]]);
+    assert.deepEqual([g(s, w, poz).wybor.id, g(s, w, poz).wybor.wartosc], ["GPW:X", 450]);
 });
 
-test("remis: rynek z mniejszą kwotą, potem USA, wyżej w analizie AI, lepszy raport", () => {
+test("remis: wyżej w analizie AI, potem lepszy raport; rynki niezależne", () => {
     const jp = (x) => ({ ro: { r: "2025-12-31", s: "ok", jp: x } });
     const w = dane([usa("A", jp(85)), usa("B", jp(95)), usa("Z")], [gpw("X"), gpw("Y")]);
     const s = lista(w, ["USA:A", "USA:B", "GPW:X", "GPW:Y"]);
@@ -55,17 +57,16 @@ test("remis: rynek z mniejszą kwotą, potem USA, wyżej w analizie AI, lepszy r
     s.kand.GPW = { data: "2026-12-28", lista: [{ t: "Y" }, { t: "X" }] };
     const x = m(s, w);
     assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100, 1. miejsce w analizie AI"]);
-    assert.equal(m(s, w, [{ t: "Z", market: "USA", shares: 1 }]).wybor.id, "GPW:Y");
+    assert.equal(g(s, w).wybor.id, "GPW:Y");
 });
 
 test("nikt się nie nadaje → ETF; brak danych spółki i stare dane mają swój powód", () => {
     const w = dane([usa("A"), usa("B")], [gpw("X")]), s = lista(w, ["USA:A", "USA:B", "GPW:X"]);
     s.kto["USA:A"].st = "nie_dokupuj";
-    const bez = m(L.wstrzymaj(s, "GPW:X", "pozew", DZIS), dane([usa("A")], [gpw("X")]));
-    assert.deepEqual([bez.wybor, bez.powod, bez.reszta.map((r) => r.kod)], [null, "etf", ["status", "brak", "weto"]]);
-    const stareG = m(s, dane([usa("A"), usa("B")], [], { GPW: { data: "2026-11-01", rows: [gpw("X")] } }));
-    assert.equal(stareG.wybor.id, "USA:B");
-    assert.equal(stareG.reszta.find((r) => r.id === "GPW:X").kod, "stare");
+    const po = L.wstrzymaj(s, "GPW:X", "pozew", DZIS), w2 = dane([usa("A")], [gpw("X")]);
+    assert.deepEqual([m(po, w2).powod, m(po, w2).reszta.map((r) => r.kod), g(po, w2).powod, g(po, w2).reszta[0].kod], ["etf", ["status", "brak"], "etf", "weto"]);
+    const stareG = dane([usa("A"), usa("B")], [], { GPW: { data: "2026-11-01", rows: [gpw("X")] } });
+    assert.deepEqual([m(s, stareG).wybor.id, g(s, stareG).powod], ["USA:B", "stare"]);
     assert.equal(m(s, w, [], "2027-03-15").powod, "stare");
     assert.equal(m(null, w).powod, "lista");
     assert.equal(m(s, dane()).powod, "stare");            // dane się nie wczytały — to nie jest „kup ETF”
@@ -89,10 +90,10 @@ test("zakup: dopisuje do portfela ze średnią ceną i zamyka miesiąc; pominię
     const k2 = L.kup(s0, { pozycje: [] }, "USA:A", 3, 120, DZIS);
     assert.equal(k2.portfel.pozycje[0].thesis, "bo USA:A");
     assert.throws(() => L.kup(s0, { pozycje: [] }, "USA:A", 0, 120, DZIS), /liczbę akcji/);
-    assert.equal(m(L.pomin(s0, DZIS), w).powod, "zamkniety");
-    assert.equal(m(L.cofnij(L.pomin(s0, DZIS), DZIS), w).wybor.id, "USA:A");
-    assert.equal(m(L.cofnij(L.wstrzymaj(s0, "USA:A", "x", DZIS), DZIS, "USA:A"), w).wybor.id, "USA:A");
-    assert.equal(m(L.cofnij(k1.stan, DZIS), w).powod, "zamkniety");   // zakupu nie cofamy
+    assert.equal(m(L.pomin(s0, DZIS, "USA"), w).powod, "zamkniety");
+    assert.equal(m(L.cofnijPominiecie(L.pomin(s0, DZIS, "USA"), DZIS, "USA"), w).wybor.id, "USA:A");
+    assert.equal(m(L.cofnijWeto(L.wstrzymaj(s0, "USA:A", "x", DZIS), DZIS, "USA:A"), w).wybor.id, "USA:A");
+    assert.equal(m(L.cofnijPominiecie(k1.stan, DZIS, "USA"), w).powod, "zamkniety");   // zakupu nie cofamy
     assert.equal(s0.zakupy.length, 0);                      // stan wejściowy bez zmian
 });
 
@@ -149,7 +150,7 @@ test("synchronizacja: nowsza zmiana wygrywa, usunięta nie wraca, zakupy z obu b
     const k = L.kup(a, { pozycje: [] }, "USA:A", 1, 100, DZIS).stan;
     const p = L.polacz(k, L.polacz(a, k));
     assert.equal(p.zakupy.length, 1);
-    assert.ok(p.miesiace["2027-01"]);
+    assert.ok(p.miesiace["2027-01:USA"]);
     assert.deepEqual(L.polacz(a, null).kto, a.kto);
 });
 
@@ -216,12 +217,18 @@ test("odpowiedź AI: nowy model zastępuje starą, usunięta nie wraca z drugieg
     assert.match(L.promptRoczny(rows, "USA", DZIS), /"model"/);
 });
 
-test("kolejka: rynki się przeplatają, w rynku decyduje analiza AI; niezdatne bez numeru", () => {
+test("USA i GPW osobno: zakup i pominięcie zamykają tylko swój rynek; stare wpisy czytane", () => {
     const w = dane([usa("A"), usa("B"), usa("C")], [gpw("X"), gpw("Y")]), s = lista(w, ["USA:A", "USA:B", "USA:C", "GPW:X", "GPW:Y"]);
     s.kand.USA = { data: DZIS, lista: [{ t: "C" }, { t: "A" }, { t: "B" }] };
     s.kto["USA:B"].st = "nie_dokupuj";
     const x = m(s, w);
-    assert.deepEqual([x.wybor].concat(x.reszta).map((q) => [q.t, q.nr]), [["C", 1], ["X", 2], ["A", 3], ["Y", 4], ["B", undefined]]);
-    const k = L.kup(s, { pozycje: [] }, "USA:C", 1, 100, DZIS), po = L.miesiac({ stan: k.stan, wiersze: w, portfel: k.portfel, usdpln: 4, dzis: DZIS });
-    assert.deepEqual([po.powod, po.reszta[0].t, po.reszta[0].nr], ["zamkniety", "X", 1]);
+    assert.deepEqual([x.wybor].concat(x.reszta).map((q) => [q.t, q.nr]), [["C", 1], ["A", 2], ["B", undefined]]);
+    const k = L.kup(s, { pozycje: [] }, "USA:C", 1, 100, DZIS);
+    assert.deepEqual([m(k.stan, w, k.portfel.pozycje).powod, m(k.stan, w, k.portfel.pozycje).reszta[0].t, g(k.stan, w).wybor.t], ["zamkniety", "A", "X"]);
+    assert.deepEqual([g(L.pomin(s, DZIS, "GPW"), w).powod, m(L.pomin(s, DZIS, "GPW"), w).wybor.t], ["zamkniety", "C"]);
+    const stary = (v) => Object.assign({}, s, { miesiace: { "2027-01": v } });
+    assert.deepEqual([m(stary({ s: "kupione", id: "USA:C" }), w).powod, g(stary({ s: "kupione", id: "USA:C" }), w).wybor.t], ["zamkniety", "X"]);
+    assert.deepEqual([m(stary({ s: "pominiety" }), w).powod, g(stary({ s: "pominiety" }), w).powod], ["zamkniety", "zamkniety"]);
+    assert.equal(m(L.cofnijPominiecie(stary({ s: "pominiety" }), DZIS, "USA"), w).wybor.t, "C");
+    assert.equal(g(lista(w, ["USA:A"]), w).powod, "lista");
 });

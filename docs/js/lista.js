@@ -1,4 +1,4 @@
-/* „Co kupić”: lista na rok i jedna spółka na miesiąc — same reguły, bez widoku (widok: kupic.js).
+/* „Co kupić”: lista na rok i po jednej spółce z USA i z GPW na miesiąc — same reguły, bez widoku (widok: kupic.js).
    Użytkownik, grudzień 2026: „nie interesuje mnie oczekiwany zwrot, to są spekulacje; interesuje mnie, co reprezentuje raport finansowy, i analiza miękka”
    — dlatego żadnej wyceny, prognozy zwrotu ani ceny docelowej, także w promptach.
    Wskazują liczby, AI może tylko zawetować. Projekt: PLAN_CO_KUPIC.md. W przeglądarce window.LISTA, w Node require(). */
@@ -61,7 +61,7 @@
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
-    const BEZ_AI = 999, ZAKUP = 1000;      // ZAKUP: umowna kwota w zł, tylko do kolejki
+    const BEZ_AI = 999;
     const jakosc = (r) => ok(((r || {}).ro || {}).jp) ? `jakość raportu ${Math.round(r.ro.jp)}/100` : "raport spełnia warunki z książki";
     const STATUS = { nie_dokupuj: "po przeglądzie rocznym: trzymaj, nie dokupuj", sprawdz: "po przeglądzie rocznym: sprawdź, czy sprzedać" };
 
@@ -80,13 +80,18 @@
         return { pozycje, udzial: suma > 0 ? pozycje.reduce((a, p) => a + p.wartosc, 0) / suma : null };
     }
 
-    /** Spółka miesiąca. powod: null (jest wybór) | "etf" | "zamkniety" | "lista" (pusta) | "stare" (dane nieaktualne). */
-    function miesiac({ stan, wiersze, portfel, usdpln, dzis }) {
-        const l = aktywne(stan), mies = dzis.slice(0, 7), weta = ((stan || {}).weta || {})[mies] || {};
+    const kluczMies = (dzis, rynek) => dzis.slice(0, 7) + ":" + rynek;
+    /** Czym zamknięto miesiąc na rynku; wpisy sprzed podziału (klucz bez rynku): zakup liczy się na rynku kupionej spółki, pominięcie na obu. */
+    function zamkniecie(stan, dzis, rynek) {
+        const x = (stan || {}).miesiace || {}, stary = x[dzis.slice(0, 7)];
+        return x[kluczMies(dzis, rynek)] || (stary && (!stary.id || rynekId(stary.id) === rynek) ? stary : null);
+    }
+    /** Spółka miesiąca z danego rynku (użytkownik: „proponuj osobno GPW i USA”). powod: null (jest wybór) | "etf" | "zamkniety" | "lista" (pusta) | "stare" (dane nieaktualne). */
+    function miesiac({ stan, wiersze, portfel, usdpln, dzis, rynek }) {
+        const l = aktywne(stan).filter((x) => x.market === rynek), mies = dzis.slice(0, 7), weta = ((stan || {}).weta || {})[mies] || {};
         if (!l.length) return { wybor: null, reszta: [], powod: "lista" };
         const miejsceAI = (x) => { const i = ((((stan.kand || {})[x.market]) || {}).lista || []).filter((k) => !k.k).findIndex((k) => k.t === x.t); return i < 0 ? BEZ_AI : i + 1; };
-        const poz = ((portfel || {}).pozycje || []), naRynku = { USA: 0, GPW: 0 };
-        poz.forEach((p) => { naRynku[p.market || "USA"] += wartosc(p, wiersze, usdpln); });
+        const poz = ((portfel || {}).pozycje || []);
         const w = l.map((x) => {
             const r = wiersz(wiersze, x.id), moja = poz.find((p) => p.t === x.t && (p.market || "USA") === x.market);
             const b = Object.assign({}, x, { r, ai: miejsceAI(x), raport: jakosc(r), wartosc: moja ? Math.round(wartosc(moja, wiersze, usdpln)) : 0, ok: false });
@@ -96,13 +101,11 @@
             if (weta[x.id] != null) return Object.assign(b, { kod: "weto", tekst: `wstrzymana w tym miesiącu: ${weta[x.id] || "bez podanego powodu"}` });
             return Object.assign(b, { ok: true, kod: "kolejna", tekst: [b.raport, b.ai < BEZ_AI ? `${b.ai}. miejsce w analizie AI` : ""].filter(Boolean).join(", ") });
         });
-        // najmniej w portfelu → rynek z mniejszą kwotą → USA → wyżej w analizie AI → lepszy raport
-        const klucz = (x) => [x.wartosc, Math.round(naRynku[x.market]), RYNKI.indexOf(x.market), x.ai, -(((x.r || {}).ro || {}).jp || 0)];
-        const porownaj = (a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; };
-        // kolejka na następne miesiące: każdy zakup powiększa swój rynek, więc rynki zwykle się przeplatają
-        const dobre = [], czeka = w.filter((x) => x.ok);
-        while (czeka.length) { const x = czeka.sort(porownaj).shift(); dobre.push(Object.assign(x, { nr: dobre.length + 1 })); naRynku[x.market] += ZAKUP; }
-        const inne = w.filter((x) => !x.ok), zamkniety = ((stan || {}).miesiace || {})[mies];
+        // najmniej w portfelu → wyżej w analizie AI → lepszy raport
+        const klucz = (x) => [x.wartosc, x.ai, -(((x.r || {}).ro || {}).jp || 0)];
+        const dobre = w.filter((x) => x.ok).sort((a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; });
+        dobre.forEach((x, i) => { x.nr = i + 1; });
+        const inne = w.filter((x) => !x.ok), zamkniety = zamkniecie(stan, dzis, rynek);
         if (zamkniety) return { wybor: null, reszta: dobre.concat(inne), powod: "zamkniety", zamkniety };
         if (!dobre.length) return { wybor: null, reszta: inne, powod: inne.every((x) => x.kod === "stare") ? "stare" : "etf" };
         return { wybor: dobre[0], reszta: dobre.slice(1).concat(inne), powod: null };
@@ -112,15 +115,19 @@
         s.weta[m] = Object.assign({}, s.weta[m], { [id]: String(powod || "") });
         return s;
     }
-    function pomin(stan, dzis) {
+    function pomin(stan, dzis, rynek) {
         const s = pelny(stan);
-        s.miesiace[dzis.slice(0, 7)] = { s: "pominiety", data: dzis };
+        s.miesiace[kluczMies(dzis, rynek)] = { s: "pominiety", data: dzis };
         return s;
     }
-    /** Cofa pominięcie miesiąca (bez id) albo wstrzymanie spółki (z id). */
-    function cofnij(stan, dzis, id) {
+    function cofnijWeto(stan, dzis, id) {
         const s = pelny(stan), m = dzis.slice(0, 7);
-        if (id) { if (s.weta[m]) delete s.weta[m][id]; } else if ((s.miesiace[m] || {}).s === "pominiety") delete s.miesiace[m];
+        if (s.weta[m]) delete s.weta[m][id];
+        return s;
+    }
+    function cofnijPominiecie(stan, dzis, rynek) {
+        const s = pelny(stan);
+        [kluczMies(dzis, rynek), dzis.slice(0, 7)].forEach((m) => { if ((s.miesiace[m] || {}).s === "pominiety") delete s.miesiace[m]; });
         return s;
     }
     /** Zakup: {stan, portfel} po dopisaniu akcji (średnia cena ważona liczbą akcji). */
@@ -134,7 +141,7 @@
             p.shares = n + shares;
         } else pf.pozycje.push({ t, market, shares, cost: cenaZak, thesis: x.powod || "", added: dzis });
         s.zakupy.push({ uid: teraz(dzis) + ":" + id, id, data: dzis, shares, cena: cenaZak, ...(x.k === "ryzyko" ? { k: "ryzyko" } : {}) });
-        if (x.k !== "ryzyko") s.miesiace[dzis.slice(0, 7)] = { s: "kupione", id, data: dzis };
+        if (x.k !== "ryzyko") s.miesiace[kluczMies(dzis, market)] = { s: "kupione", id, data: dzis };
         return { stan: s, portfel: pf };
     }
 
@@ -271,7 +278,7 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
         return s;
     }
 
-    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnij, kup, przeglad, zatwierdzPrzeglad, wynik,
+    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
         promptRoczny, czytajKandydatow, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);
