@@ -18,7 +18,11 @@ def karta_roczna(k):
     if not daty:
         return None
     rok = max(daty)
-    return dict(k, hist=dict(h, q=[r for r in h.get("q") or [] if r and r[0] and r[0] <= rok], ltm=None))
+    # z ostatnich 12 miesięcy zostaje tylko wypłacona dywidenda / skup: książka liczy też dywidendę z bieżącego roku (s. 228–229; BFT, VRC, DIG);
+    # przychody, zysk i liczba akcji po końcu roku obrotowego odpadają
+    ltm = h.get("ltm")
+    ltm = [ltm[0], None, None, ltm[3], ltm[4]] if ltm and len(ltm) > 4 else None
+    return dict(k, hist=dict(h, q=[r for r in h.get("q") or [] if r and r[0] and r[0] <= rok], ltm=ltm))
 
 
 def status_usa(jk, werdykt):

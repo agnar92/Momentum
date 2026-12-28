@@ -21,7 +21,7 @@ Aplikacja ma raz w miesiącu odpowiedzieć: którą jedną dobrą firmę dokupi�
 ## 1. Raz w roku (maj): lista
 **Filtr liczbowy — tylko raporty roczne** (kwartały po ostatnim roku obrotowym pominięte, kurs nie ma wpływu na wybór GPW):
 - USA: „Jakościowa” jak dziś (jakość ≥ 80 i trzy warunki), bez czerwonych flag i z zyskiem pokrytym gotówką (gotówka z działalności ≥ 0,8 zysku z 5 lat, akruały < 5 % aktywów). Dziś około 200 spółek.
-- GPW: skaner 4 z 4 oraz regularny wzrost przychodów i EBIT, bez warunku trendu kursu. Dziś 16 spółek (przy samych raportach rocznych; z kwartałami było 19).
+- GPW: skaner 4 z 4 oraz regularny wzrost przychodów i EBIT, bez warunku trendu kursu. Dywidenda wypłacona w bieżącym roku liczy się jak w książce. Dziś 19 spółek.
 - Beta i Altman w ocenie jakości USA korzystają z kursu; zostają bez zmian (małe wagi).
 
 **Zbiorczy prompt AI**, osobny dla rynku. Wejście: do 40 spółek USA (najwyższa jakość wśród ≥ 10 mld USD) i wszystkie z GPW, z liczbami z raportów rocznych. AI ocenia przewagę, trwałość biznesu, branżę, sentyment, ryzyka i wiarygodność raportu, po czym zwraca JSON: do 8 kandydatów z różnych branż, powód w jednym zdaniu, co złamałoby tezę, źródła. AI nie podaje liczb do reguł.
@@ -68,3 +68,17 @@ Obok: wynik kupionych spółek wobec S&P 500 od tych samych dat zakupu (bez dywi
 - Reguły wyboru miesiąca i świateł: czyste funkcje w nowym pliku JS z testami `node --test`.
 - Nowy klucz `fundamenta_lista_roczna_v1`: reguła scalania w `KOPIA.polacz`. To dane użytkownika, więc nie trafia do `KLUCZE_AI`.
 - Awaria źródła: gdy dane są starsze niż 30 dni, zamiast wskazania pojawia się ostrzeżenie.
+
+## Zmiany po pierwszym użyciu (użytkownik, 2026-12-28)
+- Bez limitu 5 spółek: AI proponuje do 15 na rynek, użytkownik wybiera, ile chce.
+- Do AI idą wszystkie spółki USA z filtra od 10 mld USD (około 120), a nie 40 o najwyższej jakości: różnica między 88 a 95 punktami nic nie znaczy, a odcinała m.in. Apple i Amazona.
+- Prompt pyta przede wszystkim o przyszłość i przewagę („nie growth, nie value, jakość”), wzór: „Zawód Inwestor” — „jak najlepsze spółki przez jak najwięcej czasu”.
+Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
+
+## Część ryzykowna (użytkownik, 2026-12-28: „maksymalny zysk … dobre biznesy, które są hot … ale też mają duże ryzyko”)
+- Obok części stabilnej, osobno USA i GPW; wybór 1–2 spółek z koszyka w dowolnym momencie.
+- Koszyk (`LISTA.koszyk`): raport roczny `ro.s` = „ok” albo „nie_dokupuj”, przychody na akcję ≥ 15 % rocznie z 5 lat, EBIT na akcję rośnie, kurs z 6 miesięcy > 0; 30 najmocniejszych. Czerwone flagi nie odcinają, trafiają do promptu.
+- AI podaje do 8 kandydatów: katalizator, możliwy zysk i strata, kiedy wysiąść. Propozycje ważne 30 dni.
+- Nie wchodzi do spółki miesiąca, przeglądu majowego ani wyniku części stabilnej. Ostrzeżenie powyżej 20 % akcji z Portfela (bez blokady).
+- „Traci siłę” (6 miesięcy ≤ 0) = nie dokupuj i sprawdź powód; nie nakaz sprzedaży, bo w teście automatyczne wyjście obniżyło średni wynik z +23 do +15 %.
+- Test (USA, VI 2022 – XII 2025, wynik po roku, tylko spółki, które przetrwały): top 30 koszyka średnio +23 %, mediana +14 %, strata > 30 % w 10 % przypadków, zysk > 50 % w 23 %; część stabilna +14 / +10 / 9 / 12 %. GPW nie testowana.

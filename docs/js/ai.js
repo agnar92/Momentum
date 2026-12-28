@@ -821,7 +821,7 @@ ${koniecJSON()}`;
         gdzie decyzja jest blisko) → starsza analiza dalej liczy się jako aktualna, z dopiskiem `dawna` w podpowiedzi. */
     /** Spółka z listy rocznej („Co kupić”): przegląd raz w roku, więc analiza nie prosi o odświeżenie po każdym kwartale. */
     function naLiscieRocznej(id) {
-        try { const x = ((JSON.parse(localStorage.getItem("fundamenta_lista_roczna_v1")) || {}).kto || {})[id]; return !!x && !x.usun; } catch { return false; }
+        try { const x = ((JSON.parse(localStorage.getItem("fundamenta_lista_roczna_v1")) || {}).kto || {})[id]; return !!x && !x.usun && x.k !== "ryzyko"; } catch { return false; }
     }
     function stan(wpis, kw, pilnuj = true) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
