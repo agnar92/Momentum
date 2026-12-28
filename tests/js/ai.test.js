@@ -600,3 +600,18 @@ test("przyjmijSugestie: pytania bez decyzji dostają odpowiedź AI (d = zb), Two
     assert.strictEqual(AI.przyjmijSugestie({ t: {}, d: {} }).n, 0);       // bez analizy AI
     assert.strictEqual(Object.keys(AI.resetuj(wpis, false).d).includes("rynek"), false);
 });
+
+test("ocena prognoz: progi 5 / 10 / 10 %, kierunek rewizji, prompt i podział listy momentum", () => {
+    const AI = require("../../docs/js/ai.js");
+    const pr = (eps) => ({ wzrost_przychodow_2_lata_proc_rocznie: 7, wzrost_eps_2_lata_proc_rocznie: 14, wzrost_zysku_5_lat_proc_rocznie: 12, rewizja_eps_60_dni_proc: eps });
+    const lista = AI.rozdzielListe(JSON.stringify({ model: "M", spolki: [{ ticker: "AAA", kurs_vs_fundamenty: { co_widzi_rynek: "x" }, prognoza_zysku: pr(3) }] }), ["AAA"]);
+    const wpis = AI.dodajOdpowiedz(undefined, lista.spolki[0].tekst, "M", "", "2026-12-01");
+    assert.equal(AI.ocenaPrognoz(wpis).etykieta, "▲▲ prognozy mocne i podnoszone");
+    assert.equal(AI.prognozaWyceny(wpis), null);                        // prognozy z listy momentum nie wchodzą do wyceny
+    wpis.ai_prog = [{ model: "N", data: "2026-12-05", ai: JSON.stringify({ prognoza_zysku: { rewizja_eps_60_dni_proc: -6 } }) }];
+    assert.equal(AI.ocenaPrognoz(wpis).kierunek, "dol");                // nowsze pole wygrywa, reszta zostaje
+    assert.equal(AI.ocenaPrognoz(wpis).wiersze[1].s, "ok");
+    assert.equal(AI.ocenaPrognoz({}), null); assert.equal(AI.prognozyZnacznik(undefined), "");
+    assert.ok(AI.promptLista([{ t: "AAA", opis: "A" }], "USA", "2026-12-07").includes("rewizja_przychodow_60_dni_proc"));
+    assert.ok(!AI.promptLista([{ t: "PKN", opis: "O" }], "GPW", "2026-12-07").includes("prognoza_zysku"));
+});

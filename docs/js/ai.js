@@ -256,6 +256,7 @@
         const r = { nast, newsy, w_cenie: ocena(x.czy_w_cenie), jak_dlugo: t(x.jak_dlugo), podsumowanie: t(x.podsumowanie), pewnosc: pewnosc(x.pewnosc) };
         return nast || newsy.length || r.podsumowanie ? r : null;
     }
+    const REWIZJE_OPIS = 'REWIZJE: "rewizja_eps_60_dni_proc" i "rewizja_przychodow_60_dni_proc" = o ile % zmienił się konsensus na następny rok obrotowy względem stanu sprzed 60 dni (ujemne = obniżka; np. Yahoo Finance → Analysis → EPS Trend: „Current Estimate” i „60 Days Ago”). Brak danych o stanie sprzed 60 dni = null, nie szacuj.';
     function prognozaZ(x) {
         const p = x && typeof x === "object" ? x : {}, tab = (v) => Array.isArray(v) ? v : [], txt = (v) => v == null ? "" : String(v);
         const eps = liczba(p.eps_nastepny_rok), akcje = liczba(p.akcje_mln), z0 = liczba(p.zysk_netto_nastepny_rok_mln);
@@ -587,7 +588,7 @@ ${usa ? ryzUsa : ryzGpw}
 - Jeśli konsensus podaje tylko prognozę EPS, wpisz ją w "eps_nastepny_rok" (na akcję, w walucie notowań) i obecną liczbę akcji w "akcje_mln"; "zysk_netto_nastepny_rok_mln" = EPS × liczba akcji (to przeliczenie, a nie liczenie prognozy z historii).
 - Horyzont: inwestuję długoterminowo, jak Buffett i Peter Lynch — cierpliwość i czas na rynku biją momentum i sentyment. Pierwszego roku zysków NIE zakładam jako podstawy: inwestycja zaczyna się zwracać dopiero w 3. roku, a największy zysk przychodzi po 5 latach. Dlatego SZUKAJ PRZEDE WSZYSTKIM ESTYMACJI DŁUGOTERMINOWYCH, nie rocznych: średniorocznego wzrostu zysku netto / EPS na 3 i na 5 lat (konsensus „long-term growth”, „EPS growth next 5Y”, prognozy na lata +2, +3 i dalsze, cele zarządu na 3–5 lat, raporty branżowe o rozmiarze rynku), prognozowanego zysku netto za 3 i 5 lat oraz średniorocznego wzrostu przychodów na 5 lat. Prognoza na najbliższy rok jest tylko pomocnicza (baza do C/Z) — nie opieraj na niej oceny. Jeśli dostępne są tylko prognozy roczne, rozciągnij je na kolejne lata (+2, +3) i napisz, że to ekstrapolacja z konsensusu. Rozróżniaj, co jest estymacją analityków (z datą i źródłem), a co Twoją oceną — przy długim horyzoncie liczy się wiarygodność (pewność wysoka / średnia / niska).
 - Do mojego skanera USA: "wzrost_eps_2_lata_proc_rocznie" (średnioroczny wzrost EPS w następnych 2 latach wg konsensusu analityków), "wzrost_przychodow_2_lata_proc_rocznie" (to samo dla przychodów) i "wzrost_zysku_5_lat_proc_rocznie" (długoterminowy wzrost EPS 5 lat) — liczby w %, z konsensusu z datą, bez zgadywania (brak danych = null).
-- REWIZJE: "rewizja_eps_60_dni_proc" i "rewizja_przychodow_60_dni_proc" = o ile % zmienił się konsensus na następny rok obrotowy względem stanu sprzed 60 dni (ujemne = obniżka; np. Yahoo Finance → Analysis → EPS Trend: „Current Estimate” i „60 Days Ago”). Brak danych o stanie sprzed 60 dni = null, nie szacuj.
+- ${REWIZJE_OPIS}
 - Pola długoterminowe: "wzrost_zysku_5_lat_proc_rocznie" i "wzrost_zysku_3_lata_proc_rocznie" (średniorocznie, w %), "zysk_netto_za_3_lata_mln" i "zysk_netto_za_5_lat_mln", "wzrost_przychodow_5_lat_proc_rocznie", "pewnosc_dlugoterminowa", "zrodlo_dlugoterminowe"; "wzrost_zysku_proc_rocznie" = ten sam wzrost z najdłuższego dostępnego horyzontu (5 lat, a gdy brak — 3 lata).
 - Dodaj szanse i zagrożenia z rekomendacji.
 - Bez cen docelowych i zaleceń „kupuj / trzymaj / sprzedaj” — ta metoda ich nie używa. Brak rekomendacji i prognozy zarządu → liczby null i "brak prognozy" w "zrodlo"; nie licz prognozy sam z historii.
@@ -699,7 +700,8 @@ ${lista}
 
 Dla każdej spółki odpowiedz na te pytania:
 Kurs a fundamenty (pole "kurs_vs_fundamenty"): wyjaśnij, co widzi rynek, czego nie widać jeszcze w sprawozdaniach:
-${zasady}
+${zasady}${rynek === "GPW" ? "" : `
+Prognozy (pole "prognoza_zysku"): konsensus analityków z datą — średnioroczny wzrost przychodów i zysku na akcję w następnych 2 latach oraz długoterminowy wzrost zysku na akcję (5 lat), w %. ${REWIZJE_OPIS} Brak danych = null.`}
 
 ${ZASADY_JSON} Każda spółka z listy musi mieć swój wpis (pole "ticker" dokładnie jak na liście).
 
@@ -711,7 +713,8 @@ Format:
   "spolki": [
     {
       "ticker": "TICKER",
-      ${pola}
+      ${pola}${rynek === "GPW" ? "" : `,
+      "prognoza_zysku": {"wzrost_przychodow_2_lata_proc_rocznie": 0, "wzrost_eps_2_lata_proc_rocznie": 0, "wzrost_zysku_5_lat_proc_rocznie": 0, "rewizja_eps_60_dni_proc": 0, "rewizja_przychodow_60_dni_proc": 0, "zrodlo": "konsensus — z datą"}`}
     }
   ]
 }
@@ -732,7 +735,7 @@ ${koniecJSON()}`;
             if (lista.length && !lista.includes(t)) { obce.push(t); return; }
             const kv = Object.assign({}, s.kurs_vs_fundamenty);
             if (rank.includes(t)) kv.miejsce = rank.indexOf(t) + 1;
-            wynik.push({ t, tekst: JSON.stringify({ model: d.model || "", kurs_vs_fundamenty: kv, sentyment: s.sentyment || null }) });
+            wynik.push({ t, tekst: JSON.stringify({ model: d.model || "", kurs_vs_fundamenty: kv, sentyment: s.sentyment || null, prognoza_zysku: s.prognoza_zysku || undefined }) });
         });
         return { model: String(d.model || "").trim(), spolki: wynik, brak: lista.filter((t) => !wynik.some((w) => w.t === t)), obce };
     }
@@ -1110,6 +1113,37 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         if (!lp) return gl;
         return lp.data > gl.data ? lp : gl;
     }
+    /** Ocena prognoz „jak Zacks” (użytkownik, grudzień 2026): progi z filmów o analizie fundamentalnej + kierunek rewizji z 60 dni.
+        Osobna informacja z odpowiedzi AI (analiza miękka, wspólny prompt prognoz i listy momentum) — nie zmienia werdyktu, punktów ani kolejności.
+        Pola bierze z najnowszej odpowiedzi, która je ma; null = AI nie podało żadnego. */
+    const PROGI_PROGNOZ = [["przychody2", "Przychody, 2 lata: co najmniej +5% rocznie", 5], ["wzrost2", "Zysk na akcję, 2 lata: co najmniej +10% rocznie", 10], ["wzrost5", "Zysk długoterminowo: co najmniej +10% rocznie", 10]];
+    const REWIZJA_PROG = 1;   // ±1 % w 60 dni = podniesione / obniżone; mniej = bez zmian
+    function ocenaPrognoz(wpis) {
+        if (!wpis) return null;
+        const a = dane(wpis), zrodla = a && a.prognoza ? [{ data: wpis.ai_data || "", p: a.prognoza }] : [];
+        (wpis.ai_prog || []).concat(wpis.ai_kurs || []).forEach((e) => {
+            const z = znajdzJSON(e.ai, false, "prognoza_zysku");
+            if (z) zrodla.push({ data: e.data || "", p: prognozaZ(z.dane.prognoza_zysku) });
+        });
+        const p = {};
+        zrodla.sort((x, y) => x.data.localeCompare(y.data)).forEach((z) => ["przychody2", "wzrost2", "wzrost5", "rewEps", "rewPrzychody"].forEach((k) => { if (z.p[k] != null) p[k] = z.p[k]; }));
+        if (!Object.keys(p).length) return null;
+        const proc = (v) => `${v > 0 ? "+" : ""}${String(Math.round(v * 10) / 10).replace(".", ",")}%`;
+        const wiersze = PROGI_PROGNOZ.map(([k, n, prog]) => ({ n, v: p[k] == null ? "brak danych" : proc(p[k]), s: p[k] == null ? "brak" : p[k] >= prog ? "ok" : "nie" }));
+        const rew = [p.rewEps, p.rewPrzychody].filter((v) => v != null);
+        const kierunek = !rew.length ? "" : rew.some((v) => v <= -REWIZJA_PROG) ? "dol" : rew.some((v) => v >= REWIZJA_PROG) ? "gora" : "stoi";
+        wiersze.push({ n: "Rewizje z 60 dni: prognozy nie spadają",
+            v: rew.length ? [["zysk na akcję", p.rewEps], ["przychody", p.rewPrzychody]].filter(([, v]) => v != null).map(([n, v]) => `${n} ${proc(v)}`).join(", ") : "brak danych",
+            s: !kierunek ? "brak" : kierunek === "dol" ? "nie" : "ok" });
+        const wszystkie = wiersze.slice(0, 3).every((w) => w.s === "ok"), slabe = wiersze.slice(0, 3).some((w) => w.s === "nie");
+        const [etykieta, klasa] = kierunek === "dol" ? ["▼ prognozy w dół", "zly"] : kierunek === "gora" ? [wszystkie ? "▲▲ prognozy mocne i podnoszone" : "▲ prognozy podnoszone", "dobry"]
+            : wszystkie ? ["✓ prognozy dobre", "dobry"] : slabe ? ["prognozy słabe", "uwaga"] : ["prognozy: za mało danych", ""];
+        return { wiersze, kierunek, etykieta, klasa };
+    }
+    function prognozyZnacznik(wpis) {
+        const o = ocenaPrognoz(wpis);
+        return o ? `<span class="pill ${o.klasa}" title="${o.wiersze.map((w) => `${w.n} — ${w.v}`).join("\n").replace(/"/g, "&quot;")}&#10;Prognozy z AI — nie zmieniają werdyktu.">${o.etykieta}</span>` : "";
+    }
     /** Prognoza z rekomendacji (zebrana przez AI) jako założenia wyceny (s. 244–246): {zysk (jednostki waluty), wzrost (ułamek, obcięty
         do 0–30 % jak domyślny), zrodlo, wzrost_zrodlo}; null, gdy AI nie znalazło prognozy. `wpis` = zapis analizy spółki (fundamenta_analiza_v1). */
     const WZROST_MAX = 0.30;
@@ -1250,7 +1284,7 @@ Dla każdej spółki:
 - pomocniczo: prognoza przychodów i zysku netto (przypisanego akcjonariuszom jednostki dominującej) na najbliższy rok obrotowy z najnowszych rekomendacji domów maklerskich lub konsensusu (${gpw ? "rekomendacje w biznesradar.pl, stockwatch.pl, strefainwestorow.pl, raporty domów maklerskich" : "konsensus i raporty analityków"}), podaj źródło i datę;
 - skoryguj ją o wypowiedzi zarządu (${gpw ? "prezentacje wynikowe, czaty inwestorskie, wywiady, raporty bieżące ESPI" : "guidance z earnings call i raportów 8-K / 10-Q"}): nie przepisuj konsensusu bezkrytycznie — analitycy bywają zbyt optymistyczni; porównaj z guidance zarządu, z tempem z ostatnich kwartałów i z trafnością wcześniejszych prognoz; korektę wyjaśnij w "korekta_zarzadu";
 - NAJWAŻNIEJSZE: długoterminowe estymacje — średnioroczny wzrost zysku netto / EPS na 5 i na 3 lata, prognozowany zysk netto za 3 i 5 lat, średnioroczny wzrost przychodów na 5 lat — z uzasadnieniem, źródłem, datą i pewnością;
-${gpw ? "" : `- do skanera USA (pola "wzrost_eps_2_lata_proc_rocznie", "wzrost_przychodow_2_lata_proc_rocznie", "wzrost_zysku_5_lat_proc_rocznie"): konsensus analityków — średnioroczny wzrost EPS w następnych 2 latach, wzrost przychodów w następnych 2 latach i długoterminowy wzrost EPS na 5 lat, w %, z datą; brak danych = null;\n- REWIZJE: "rewizja_eps_60_dni_proc" i "rewizja_przychodow_60_dni_proc" = o ile % zmienił się konsensus na następny rok obrotowy względem stanu sprzed 60 dni (ujemne = obniżka; np. Yahoo Finance → Analysis → EPS Trend: „Current Estimate” i „60 Days Ago”). Brak danych o stanie sprzed 60 dni = null, nie szacuj.\n`}- szanse i zagrożenia opisane w rekomendacjach.
+${gpw ? "" : `- do skanera USA (pola "wzrost_eps_2_lata_proc_rocznie", "wzrost_przychodow_2_lata_proc_rocznie", "wzrost_zysku_5_lat_proc_rocznie"): konsensus analityków — średnioroczny wzrost EPS w następnych 2 latach, wzrost przychodów w następnych 2 latach i długoterminowy wzrost EPS na 5 lat, w %, z datą; brak danych = null;\n- ${REWIZJE_OPIS}\n`}- szanse i zagrożenia opisane w rekomendacjach.
 
 ZASADY:
 - NIE podawaj cen docelowych ani zaleceń „kupuj / trzymaj / sprzedaj” — w tej metodzie się ich nie bierze pod uwagę.
@@ -1385,7 +1419,7 @@ ${koniecJSON("dane_finansowe")}`;
         if (jestLink(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`;
         return esc(s);
     }
-    const API = { PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, przyjmijSugestie, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { ocenaPrognoz, prognozyZnacznik, PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, przyjmijSugestie, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

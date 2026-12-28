@@ -568,13 +568,11 @@
             const pr = a.prognoza, wl = moje().wycena || {}, sw_ = stanWyceny(), mln = WAL === "USD" ? "USD" : "zł";
             const zyskPr = ok(pr.zysk) ? pr.zysk : ok(pr.eps) && akcjeTeraz() ? pr.eps * akcjeTeraz() / 1e6 : null;
             const wWycenie = (ok(zyskPr) && wl.zysk === zyskPr * 1e6) || (!ok(zyskPr) && ok(pr.wzrost) && wl.wzrost === pr.wzrost / 100);
-            const zmiana = (v) => `${v > 0 ? "+" : ""}${num(v, 1)}%`, rew = (n, v) => ok(v) ? `${n} <b class="${v <= -3 ? "minus" : ""}">${zmiana(v)}</b>` : "";
-            const konsensus = [ok(pr.wzrost2) ? `zysk na akcję ${zmiana(pr.wzrost2)} rocznie` : "", ok(pr.przychody2) ? `przychody ${zmiana(pr.przychody2)} rocznie` : ""].filter(Boolean).join(" · ");
-            const rewizje = [rew("zysk na akcję", pr.rewEps), rew("przychody", pr.rewPrzychody)].filter(Boolean).join(" · ");
-            const prognoza = ok(zyskPr) || ok(pr.wzrost) || ok(pr.przychody) || konsensus || rewizje ? `<h3 style="margin-top:14px">Prognoza z rekomendacji (s. 244–246)</h3>
+            const oc = AI.ocenaPrognoz(my);
+            const prognoza = ok(zyskPr) || ok(pr.wzrost) || ok(pr.przychody) || oc ? `<h3 style="margin-top:14px">Prognoza z rekomendacji (s. 244–246)</h3>
                 <div class="check">${ik("brak")}<div class="opis">${[ok(pr.przychody) ? `przychody ${pr.rok ? esc(pr.rok) + " " : "na następny rok "}${num(pr.przychody, 0)} mln ${mln}` : "", ok(zyskPr) ? `zysk netto ${num(zyskPr, 0)} mln ${mln}${!ok(pr.zysk) || pr.zEps ? ` (EPS ${num(pr.eps, 2)} × liczba akcji)` : ""}` : "", ok(pr.wzrost) ? `długoterminowy wzrost zysku ${num(pr.wzrost, 1)}% rocznie` : ""].filter(Boolean).join(" · ")}<small>${skrotHTML((pr.zrodlo || "bez źródła") + " — sprawdź datę i źródło")}${pr.korekta ? `<b>Zarząd:</b> ${skrotHTML(pr.korekta)}` : ""}</small></div>
                 <div class="wart">${sw_.aiZ || sw_.aiG ? '<small class="mut">w wycenie (krok 7)</small>' : wWycenie ? '<small class="mut">użyte w wycenie</small>' : ok(zyskPr) || ok(pr.wzrost) ? '<button class="link" id="ai-prognoza">Użyj w wycenie (krok 7)</button>' : '<small class="mut">AI nie podało zysku netto ani wzrostu zysku — sama prognoza przychodów nie wystarcza do C/Z. Wpisz zysk w kroku 7 albo skopiuj prompt jeszcze raz (prosi teraz o EPS, gdy nie ma prognozy zysku).</small>'}</div></div>
-                ${konsensus ? `<p class="male"><b>Konsensus na 2 lata:</b> ${konsensus}</p>` : ""}${rewizje ? `<p class="male"><b>Rewizje prognoz w 60 dni:</b> ${rewizje} <span class="mut">(tylko informacja)</span></p>` : ""}
+                ${oc ? `<p><span class="pill ${oc.klasa}">${oc.etykieta}</span> <small class="mut">z AI, nie zmienia werdyktu</small></p>${oc.wiersze.map((w) => `<div class="check">${ik(w.s)}<div class="opis">${w.n}<small>${w.v}</small></div></div>`).join("")}` : ""}
                 ${pr.szanse.length || pr.zagrozenia.length ? `<div class="swot">${pr.szanse.length ? `<div class="swot-pole dobry"><b>Szanse wg rekomendacji</b><ul>${pr.szanse.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}${pr.zagrozenia.length ? `<div class="swot-pole zly"><b>Zagrożenia wg rekomendacji</b><ul>${pr.zagrozenia.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>` : ""}` : "";
             const FL = { zdrowe: ["ok", "zdrowe"], sprawdz: ["czesc", "do sprawdzenia"], grozne: ["nie", "groźne"], "": ["brak", "–"] };
             const flagi = a.flagi.length ? `<h3 style="margin-top:14px">Dlaczego? — wyjaśnienie flag z liczb</h3><p class="mut male">Wskaźnik nie myśli za inwestora (s. 255–266): AI wyjaśnia nasze flagi z kroków 3–4; oceń sam, czy to zdrowy wzrost, czy problem.</p>${a.flagi.map((f) =>
@@ -1094,7 +1092,7 @@
           <h1>${esc(K.n || T)}${K.zrodlo === "AI" ? ' <span class="ai-zn duzy" title="Liczby przepisane przez AI z raportów — sprawdź źródła">dane z AI</span>' : ""}</h1>
           <div class="mut male">${esc(T)}${K.www ? ` · <a href="${esc(K.www)}" target="_blank" rel="noopener">${esc(K.www.replace(/^https?:\/\//, ""))}</a>` : ""} · ${K.zrodlo === "AI" ? "raport z AI z" : "dane z"} ${esc(K.generated_at || "–")}${raportHTML()}</div>
           <div class="bok-wd">${M.werdyktPill(O.werdykt, K.zrodlo === "AI" || !!K.uzupelnienia_ai, M.werdyktTekst(O.werdykt, USA_JK() ? "USA" : "GPW")).replace('class="pill', 'class="pill duza')}</div>
-          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a>${USA_JK() ? "" : `<a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a>`}<a href="#pods" id="sug-nag">${AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc)}</a>${K.ri ? `<span class="znacznik-kl" title="${esc(M.opisRI(K.ri))}">💎 rentowna, mało inwestuje</span>` : ""}</div>
+          <div class="bok-zn"><a href="#k4" id="miekka-nag">${AI.znacznik(stM, esc)}</a><a href="#k4" id="prog-nag">${AI.prognozyZnacznik(moje())}</a>${USA_JK() ? "" : `<a href="#k5" id="ryzyka-nag">${AI.znacznikRyzyk(AI.ryzykaWpisu(moje()), esc)}</a>`}<a href="#pods" id="sug-nag">${AI.znacznikSugestii(AI.sugestia(AI.dane(moje())), esc)}</a>${K.ri ? `<span class="znacznik-kl" title="${esc(M.opisRI(K.ri))}">💎 rentowna, mało inwestuje</span>` : ""}</div>
           ${K.ri ? `<p class="mut male">💎 ${esc(M.opisRI(K.ri))}</p>` : ""}
           <div class="bok-przyc"><button id="obs">${wObs ? "★ Obserwujesz" : "☆ Obserwuj"}</button><button id="pf" class="glowny">${wPf ? "✓ W portfelu" : "＋ Do portfela"}</button></div>
           <p class="bok-zdanie" id="bok-zdanie">${esc(zdanieBoku(w))}</p>
@@ -1250,7 +1248,7 @@
         podlacz5();
     }
     function odswiez4() {
-        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); $("ai-reset-box").innerHTML = resetHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
+        $("ai-wynik").innerHTML = aiWidok(); $("licznik").textContent = licznikTxt(); $("ai-modele").innerHTML = modeleHTML(); if ($("prog-nag")) $("prog-nag").innerHTML = AI.prognozyZnacznik(moje()); $("ai-reset-box").innerHTML = resetHTML(); if (document.activeElement !== $("ai")) $("ai").value = moje().ai || "";
         $("miekka-nag").innerHTML = AI.znacznik(stanMiekki(), esc); $("zb-st-ai").innerHTML = AI.znacznik(stanMiekki(), esc);
         $("k5").outerHTML = krok5(); podlacz5(); ryzykaNag();
         if (USA_JK()) { $("k7").outerHTML = krok7(); $("kjak").outerHTML = krokJakosc(); } else $("k7-zapowiedzi").innerHTML = zapowiedziHTML();
