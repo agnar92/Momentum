@@ -1,6 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert");
+const { setTimeout: czekaj } = require("node:timers/promises");
 const L = require("../../docs/js/lista.js");
 
 const usa = (t, o) => Object.assign({ t, n: t + " Inc", s: "Tech", mc: 5e10, cena: 100, oz: 0.12, jp: 90, ro: { r: "2025-12-31", s: "ok", jp: 90 } }, o);
@@ -196,4 +197,21 @@ test("ryzykowna: stan z raportu, a nie z kursu; udział w portfelu; zakup nie za
     const sp = { d: ["2027-01-04"], c: [100] };
     assert.equal(L.wynik(k.stan, w, sp, 4), null);                 // wynik części stabilnej osobno
     assert.equal(L.wynik(k.stan, w, sp, 4, "ryzyko").n, 1);
+});
+
+test("odpowiedź AI: nowy model zastępuje starą, usunięta nie wraca z drugiego urządzenia, wybór zostaje", async () => {
+    const rows = [usa("A"), usa("B")], w = dane(rows), odp = (model, ...t) => JSON.stringify({ decyzja: "lista", model, kandydaci: t.map((x) => ({ ticker: x, powod: model + " " + x })) });
+    let s = L.zapiszOdpowiedz(null, "USA", odp("Model 1", "A", "B"), rows, DZIS);
+    s = L.zmienListe(s, "USA:A", s.kand.USA.lista[0], w, DZIS);
+    await czekaj(5);
+    const s2 = L.zapiszOdpowiedz(s, "USA", odp("Model 2", "A"), rows, DZIS);
+    assert.deepEqual([s2.kand.USA.model, s2.kand.USA.lista.length, s2.kto["USA:A"].powod], ["Model 2", 1, "Model 2 A"]);
+    assert.throws(() => L.zapiszOdpowiedz(s2, "USA", "nic", rows, DZIS), /JSON/);
+    await czekaj(5);
+    const u = L.usunOdpowiedz(s2, "USA", DZIS);
+    assert.deepEqual([u.kand.USA.lista, L.aktywne(u).map((x) => x.id)], [[], ["USA:A"]]);
+    for (const x of [L.polacz(u, s2), L.polacz(s2, u)]) assert.equal(x.kand.USA.lista.length, 0);
+    const stara = { kand: { USA: { data: DZIS, lista: [{ t: "B" }] } } };          // zapis sprzed znacznika czasu
+    assert.equal(L.polacz(u, stara).kand.USA.lista.length, 0);
+    assert.match(L.promptRoczny(rows, "USA", DZIS), /"model"/);
 });

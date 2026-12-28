@@ -91,9 +91,10 @@
         return `<h2>${m} <small class="mut">wybrane: ${moje.length}</small></h2>
           <p class="mut">${m === "USA" ? `Najmocniejsze raporty roczne ma ${wsz.length} spółek (jakość co najmniej 80 na 100). Do AI idą te warte od 10 mld USD: ${ai.length}.` : `Warunki z książki spełnia ${wsz.length} spółek. Do AI idą wszystkie.`}</p>
           ${!ai.length ? '<p class="blad">Brak danych tego rynku.</p>' : `<h3>1. Zapytaj AI (model z dostępem do internetu)</h3>${promptHTML("kp-p-" + m, L.promptRoczny(ai, m, dzis()))}
-          <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">Pokaż kandydatów</button></p>`}
+          <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">${kand.length ? "Zastąp odpowiedź" : "Pokaż kandydatów"}</button></p>
+          ${kand.length ? `<p class="mut">Zapisana odpowiedź: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedź</button></p>` : ""}`}
           <h3>2. Zaznacz spółki, które chcesz mieć</h3>
-          ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}${kand.length ? `<p class="mut male">Kandydaci AI z ${esc(kandZap.data)}.</p>` : ""}` : '<p class="mut">Tu pojawią się kandydaci AI. Możesz też wybrać z rankingu poniżej.</p>'}
+          ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}` : '<p class="mut">Tu pojawią się kandydaci AI. Możesz też wybrać z rankingu poniżej.</p>'}
           <details class="kp-ranking" id="kp-rank-${m}"><summary><b>Cały ranking</b></summary>
             <input type="search" id="kp-szuk-${m}" data-szuk="${m}" placeholder="Szukaj spółki, np. ${m === "USA" ? "Nvidia" : "LPP"}" aria-label="Szukaj w rankingu, ${m}"><div class="kp-poza mut" aria-live="polite"></div>
             <div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th>${m === "USA" ? '<th class="n">Jakość</th>' : ""}<th class="n">Przychody, rocznie z 5 lat</th><th class="n">Zysk operacyjny, rocznie z 5 lat</th><th></th></tr></thead><tbody>${wsz.map(rzad).join("")}</tbody></table></div></details>`;
@@ -156,10 +157,12 @@
             const zaznacz = () => { pre.closest("details").open = true; const r = document.createRange(); r.selectNodeContents(pre); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "Zaznaczono, skopiuj"; };
             (navigator.clipboard ? navigator.clipboard.writeText(pre.textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
         } else if (b.dataset.kand) akcja(() => {
-            const m = b.dataset.kand, k = L.czytajKandydatow($("kp-odp-" + m).value, L.doAI(wiersze[m].rows, m)), s = L.pelny(stan);
-            s.kand[m] = { data: d, lista: k };
-            zapisz(s);
+            const m = b.dataset.kand, pole = $("kp-odp-" + m);
+            zapisz(L.zapiszOdpowiedz(stan, m, pole.value, L.doAI(wiersze[m].rows, m), d));
+            pole.value = "";
         });
+        else if (b.dataset.kusun) { if (window.confirm(`Usunąć odpowiedź AI (${b.dataset.kusun})? Wybrane spółki zostaną na liście.`)) akcja(() => zapisz(L.usunOdpowiedz(stan, b.dataset.kusun, d))); }
+        else if (b.dataset.a === "weto-usun") { $("kp-weto").value = ""; $("kp-weto-wynik").innerHTML = ""; }
         else if (b.dataset.dodaj) akcja(() => zapisz(L.zmienListe(stan, b.dataset.dodaj, { k: b.dataset.k }, wiersze, d)));
         else if (b.dataset.rusun) akcja(() => zapisz(L.usun(stan, b.dataset.rusun, d)));
         else if (b.dataset.cofnij) akcja(() => zapisz(L.cofnij(stan, d, b.dataset.cofnij)));
@@ -172,7 +175,7 @@
             try {
                 blad(null);
                 const w = L.czytajWeto($("kp-weto").value);
-                $("kp-weto-wynik").innerHTML = `<p>${pill(w.wstrzymaj ? "zly" : "dobry", w.wstrzymaj ? "AI: wstrzymaj" : "AI: bez zmian")} ${esc(w.powod)}</p>${w.zrodla.length ? `<p class="mut male">Źródła: ${esc(w.zrodla.join("; "))}</p>` : ""}${w.wstrzymaj ? '<p><button type="button" data-a="wstrzymaj">Wstrzymaj w tym miesiącu i pokaż następną</button></p>' : ""}`;
+                $("kp-weto-wynik").innerHTML = `<p>${pill(w.wstrzymaj ? "zly" : "dobry", w.wstrzymaj ? "AI: wstrzymaj" : "AI: bez zmian")} ${esc(w.powod)}</p>${w.zrodla.length ? `<p class="mut male">Źródła: ${esc(w.zrodla.join("; "))}</p>` : ""}${w.wstrzymaj ? '<p><button type="button" data-a="wstrzymaj">Wstrzymaj w tym miesiącu i pokaż następną</button></p>' : ""}<p><button type="button" class="link" data-a="weto-usun">usuń odpowiedź</button></p>`;
             } catch (err) { blad(err); }
         } else if (b.dataset.a === "wstrzymaj") akcja(() => {
             const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: d }).wybor;

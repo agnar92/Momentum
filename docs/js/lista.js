@@ -204,7 +204,7 @@ ZASADY:
 
 Odpowiedz wyłącznie JSON-em:
 \`\`\`json
-{"decyzja": "lista", "kandydaci": [
+{"decyzja": "lista", "model": "nazwa i wersja modelu AI, który odpowiada", "kandydaci": [
   {"ticker": "…", "czesc": "stabilna", "powod": "jedno zdanie: dlaczego warto ją mieć", "przewaga": "co chroni firmę przed konkurencją", "przyszlosc": "z czego będzie rosła", "zarzad": "czy zarząd i raport są wiarygodne", "analitycy": "co mówią o biznesie, bez cen docelowych, z datą", "ryzyko": "co może zaszkodzić biznesowi", "zlamie_teze": "co musiałoby się stać, żeby przestać kupować albo wysiąść", "zrodla": ["dokument lub adres, data"]}
 ]}
 \`\`\``;
@@ -221,6 +221,19 @@ Odpowiedz wyłącznie JSON-em:
             .filter((k) => k.t && !byly.has(k.t) && byly.add(k.t)).slice(0, KANDYDATOW);
         if (!l.length) throw new Error("AI nie wskazało żadnej spółki z wysłanej listy.");
         return l;
+    }
+    /** Zapisuje odpowiedź AI dla rynku w miejsce poprzedniej (odświeżenie albo inny model); wybrane spółki zostają i dostają nowe uzasadnienie. */
+    function zapiszOdpowiedz(stan, rynek, tekst, rows, dzis) {
+        const lista = czytajKandydatow(tekst, rows), s = pelny(stan), zm = teraz(dzis);
+        s.kand[rynek] = { data: dzis, zm, model: String(odczytaj(tekst).model || "").trim(), lista };
+        lista.forEach((k) => { const x = s.kto[rynek + ":" + k.t]; if (x && !x.usun) Object.assign(x, { powod: k.powod || x.powod, zlamie: k.zlamie || x.zlamie, zm }); });
+        return s;
+    }
+    /** Usuwa odpowiedź AI; pusty wpis zostaje, żeby synchronizacja nie przywróciła jej z drugiego urządzenia. Wybrane spółki zostają. */
+    function usunOdpowiedz(stan, rynek, dzis) {
+        const s = pelny(stan);
+        s.kand[rynek] = { data: dzis, zm: teraz(dzis), model: "", lista: [] };
+        return s;
     }
     function promptWeto(x, dzis) {
         return `Dziś jest ${dzis}. Chcę w tym miesiącu dokupić akcje ${x.n} (ticker ${x.t}, ${x.market === "GPW" ? "GPW" : "giełda USA"}) i trzymać je latami.
@@ -249,13 +262,13 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
             Object.entries(z.kto).forEach(([id, v]) => { if (!s.kto[id] || String(v.zm) >= String(s.kto[id].zm)) s.kto[id] = v; });
             Object.entries(z.weta).forEach(([m, v]) => { s.weta[m] = Object.assign({}, s.weta[m], v); });
             Object.entries(z.miesiace).forEach(([m, v]) => { if (!s.miesiace[m] || s.miesiace[m].s !== "kupione") s.miesiace[m] = v; });
-            Object.entries(z.kand).forEach(([m, v]) => { if (!s.kand[m] || v.data >= s.kand[m].data) s.kand[m] = v; });
+            Object.entries(z.kand).forEach(([m, v]) => { const kiedy = (q) => String(q.zm || q.data); if (!s.kand[m] || kiedy(v) >= kiedy(s.kand[m])) s.kand[m] = v; });
             z.zakupy.forEach((v) => { if (!s.zakupy.some((q) => q.uid === v.uid)) s.zakupy.push(v); });
         });
         return s;
     }
 
     const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnij, kup, przeglad, zatwierdzPrzeglad, wynik,
-        promptRoczny, czytajKandydatow, promptWeto, czytajWeto, polacz, pelny, wiersz };
+        promptRoczny, czytajKandydatow, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);
