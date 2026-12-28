@@ -369,12 +369,15 @@
     const pkBezAI = (r) => M.punkty(bezAI(r), r.skU, r.klW);
     function kandydaciPrognoz() {
         const dzis = Date.now(), pomin = $("prog-pomin").checked;
-        const kand = rows.filter((r) => r.klW.spelnia && r.klW.dzwignia && r.klW.dlug && r.klW.plynnosc && r.klW.dowozi);
+        // wszystkie warunki krótkiej listy poza wyceną (USA i GPW mają inne zestawy warunków — M.krotka)
+        const kand = rows.filter((r) => Object.entries(r.klW).every(([k, v]) => v || k === "zwrot" || k === "bez_przewart"));
         // jedna klasa akcji na spółkę (GOOG / GOOGL — ta sama prognoza zysku): zostaje większa kapitalizacja, jak na krótkiej liście
         return kand.filter((r) => !kand.some((x) => x !== r && x.n === r.n && ((x.mc || 0) > (r.mc || 0) || ((x.mc || 0) === (r.mc || 0) && x.t < r.t))))
             .filter((r) => {
                 if (!pomin) return true;
                 const w = analizy[rynek + ":" + r.t], p = AI.prognozaWpisu(w);
+                // USA: odpowiedź sprzed pytania o rewizje nie liczy się jako świeża — pytamy jeszcze raz (użytkownik, grudzień 2026)
+                if (rynek === "USA" && !JSON.stringify(w || {}).includes("rewizja_eps_60_dni_proc")) return true;
                 if (p && p.data && (dzis - Date.parse(p.data)) / 864e5 <= DNI_PROG) return false;
                 // aktualna analiza miękka (z tego kwartału) z prognozą zysku — prognoza już jest, nie pytamy drugi raz
                 const a = w && AI.stan(w, r.kw).s === "ok" ? AI.dane(w) : null;

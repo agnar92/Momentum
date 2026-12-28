@@ -38,9 +38,9 @@
     <p class="mut male" style="margin:8px 0 0">Kliknij dowolny kafelek, aby pokazać w tabeli spółki z tego etapu.</p>
   </details>
   <details id="prog" class="porow">
-    <summary><b>Prognozy zysku z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt, wynik od razu w wycenie</span> <span id="prog-stan"></span></summary>
+    <summary><b>Prognozy i rewizje z AI dla kandydatów krótkiej listy</b> <span class="mut male">— jeden prompt: konsensus, rewizje z 60 dni, wycena</span> <span id="prog-stan"></span></summary>
     <p class="mut male" style="max-width:100%">Prompt zbiera prognozy zysku (bez cen docelowych) dla kandydatów z krótkiej listy. Odpowiedź zastępuje zysk z 4 kwartałów w wycenie; Twoja wartość na karcie nadal wygrywa.</p>
-    <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy lub z aktualną analizą miękką (ma już prognozę)</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
+    <p><label class="male"><input id="prog-pomin" type="checkbox" checked> pomiń spółki z prognozą z ostatnich 3 miesięcy (USA: z rewizjami) lub z aktualną analizą miękką</label> <label class="male">Paczka <select id="prog-paczka"></select></label> <span class="mut male" id="prog-ile"></span></p>
     <div class="prompt-box"><pre id="prog-prompt"></pre><button class="glowny" id="prog-kopiuj">Kopiuj prompt</button></div>
     <label class="male" for="prog-odp">Wklej odpowiedź AI (JSON):</label>
     <textarea id="prog-odp" rows="5" style="width:100%"></textarea>
