@@ -1127,7 +1127,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         });
         const p = {};
         zrodla.sort((x, y) => x.data.localeCompare(y.data)).forEach((z) => ["przychody2", "wzrost2", "wzrost5", "rewEps", "rewPrzychody"].forEach((k) => { if (z.p[k] != null) p[k] = z.p[k]; }));
-        if (!Object.keys(p).length) return null;
+        if (!["przychody2", "wzrost2", "rewEps", "rewPrzychody"].some((k) => k in p)) return null;     // stare odpowiedzi (sam wzrost 5 l) — bez znacznika
         const proc = (v) => `${v > 0 ? "+" : ""}${String(Math.round(v * 10) / 10).replace(".", ",")}%`;
         const wiersze = PROGI_PROGNOZ.map(([k, n, prog]) => ({ n, v: p[k] == null ? "brak danych" : proc(p[k]), s: p[k] == null ? "brak" : p[k] >= prog ? "ok" : "nie" }));
         const rew = [p.rewEps, p.rewPrzychody].filter((v) => v != null);

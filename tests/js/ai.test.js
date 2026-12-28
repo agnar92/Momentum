@@ -611,7 +611,8 @@ test("ocena prognoz: progi 5 / 10 / 10 %, kierunek rewizji, prompt i podział li
     wpis.ai_prog = [{ model: "N", data: "2026-12-05", ai: JSON.stringify({ prognoza_zysku: { rewizja_eps_60_dni_proc: -6 } }) }];
     assert.equal(AI.ocenaPrognoz(wpis).kierunek, "dol");                // nowsze pole wygrywa, reszta zostaje
     assert.equal(AI.ocenaPrognoz(wpis).wiersze[1].s, "ok");
-    assert.equal(AI.ocenaPrognoz({}), null); assert.equal(AI.prognozyZnacznik(undefined), "");
+    assert.equal(AI.ocenaPrognoz({}), null);
+    assert.equal(AI.ocenaPrognoz({ ai_prog: [{ model: "S", data: "2026-11-01", ai: JSON.stringify({ prognoza_zysku: { wzrost_zysku_5_lat_proc_rocznie: 12 } }) }] }), null); assert.equal(AI.prognozyZnacznik(undefined), "");
     assert.ok(AI.promptLista([{ t: "AAA", opis: "A" }], "USA", "2026-12-07").includes("rewizja_przychodow_60_dni_proc"));
     assert.ok(!AI.promptLista([{ t: "PKN", opis: "O" }], "GPW", "2026-12-07").includes("prognoza_zysku"));
 });
