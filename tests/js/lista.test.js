@@ -14,19 +14,19 @@ test("cykl zmienia się 1 maja", () => {
     assert.deepEqual(["2026-12-28", "2027-04-30", "2027-05-01"].map(L.cykl), [2026, 2026, 2027]);
 });
 
-test("filtr roczny: tylko „ok”, bez drugiej klasy akcji; do AI 40 największej jakości od 10 mld", () => {
+test("filtr roczny: tylko „ok”, bez drugiej klasy akcji; do AI wszystkie od 10 mld", () => {
     const rows = [usa("A", { ro: { s: "ok", jp: 85 } }), usa("B", { ro: { s: "ok", jp: 95 } }), usa("C", { ro: { s: "nie_dokupuj", jp: 99 } }), usa("D", { mc: 5e9 }), usa("B2", { n: "B Inc", mc: 4e10 }), usa("E", { ro: undefined })];
     assert.deepEqual(L.filtr(rows, "USA").map((r) => r.t), ["B", "D", "A"]);
     assert.deepEqual(L.doAI(rows, "USA").map((r) => r.t), ["B", "A"]);
-    assert.equal(L.doAI(Array.from({ length: 60 }, (_, i) => usa("S" + i)), "USA").length, 40);
+    assert.equal(L.doAI(Array.from({ length: 60 }, (_, i) => usa("S" + i)), "USA").length, 60);
     assert.equal(L.doAI([gpw("X")], "GPW").length, 1);
 });
 
-test("lista: najwyżej 5 z rynku, migawka z dnia wyboru, usunięcie zostawia ślad", () => {
+test("lista: bez limitu spółek, migawka z dnia wyboru, usunięcie zostawia ślad", () => {
     const w = dane(["A", "B", "C", "D", "E", "F"].map((t) => usa(t)), [gpw("X")]);
     let s = lista(w, ["USA:A", "USA:B", "USA:C", "USA:D", "USA:E", "GPW:X"]);
     assert.equal(L.aktywne(s).length, 6);
-    assert.throws(() => L.zmienListe(s, "USA:F", {}, w, DZIS), /5 spółek/);
+    assert.equal(L.aktywne(L.zmienListe(s, "USA:F", {}, w, DZIS)).length, 7);
     assert.deepEqual([s.kto["USA:A"].r, s.kto["USA:A"].jp, s.kto["USA:A"].kurs, s.kto["USA:A"].powod, s.kto["USA:A"].st, s.cykl], ["2025-12-31", 90, 100, "bo USA:A", "ok", 2026]);
     s = L.usun(s, "USA:A", DZIS);
     assert.equal(L.aktywne(s).length, 5);
@@ -124,13 +124,13 @@ test("wynik zakupów obok S&P 500 od tych samych dni, ważony kwotą", () => {
     assert.equal(L.wynik({ zakupy: [] }, w, {}, 4), null);
 });
 
-test("prompty i odpowiedzi AI: spoza listy i ponad 8 odrzucone, weto czytane ostrożnie", () => {
-    const rows = Array.from({ length: 12 }, (_, i) => usa("S" + i));
+test("prompty i odpowiedzi AI: spoza listy i ponad 15 odrzucone, weto czytane ostrożnie", () => {
+    const rows = Array.from({ length: 20 }, (_, i) => usa("S" + i));
     const p = L.promptRoczny(rows, "USA", DZIS);
-    assert.match(p, /S11/); assert.match(p, /do 8/); assert.match(p, /"kandydaci"/);
+    assert.match(p, /S11/); assert.match(p, /do 15/); assert.match(p, /"kandydaci"/);
     const odp = "Oto wynik:\n```json\n" + JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "OBCA", powod: "x" }, { ticker: "s1", powod: "fosa" }, { ticker: "S1", powod: "drugi raz" }].concat(rows.map((r) => ({ ticker: r.t, powod: "p" }))) }) + "\n```";
     const k = L.czytajKandydatow(odp, rows);
-    assert.equal(k.length, 8);
+    assert.equal(k.length, 15);
     assert.deepEqual([k[0].t, k[0].powod], ["S1", "fosa"]);
     assert.throws(() => L.czytajKandydatow("nic", rows), /JSON/);
     assert.throws(() => L.czytajKandydatow('{"decyzja":"lista","kandydaci":[{"ticker":"OBCA"}]}', rows), /żadnej spółki/);

@@ -52,7 +52,7 @@
         if (p.potrzebny) return przegladHTML(p);
         const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: d });
         if (x.wybor) return wyborHTML(Object.assign(x.wybor, { r_kurs: x.wybor.r.cena, r: stan.kto[x.wybor.id].r }));
-        if (x.powod === "lista") return `<h1>Ułóż listę spółek na rok</h1><p>Wybierz do 5 firm z USA i do 5 z GPW. Potem co miesiąc zobaczysz tutaj jedną, którą warto dokupić.</p><p><button class="glowny" data-a="uloz">Zaczynamy</button></p>`;
+        if (x.powod === "lista") return `<h1>Ułóż listę spółek na rok</h1><p>AI wskaże najlepsze firmy z dobrymi raportami, a Ty wybierzesz te, które chcesz mieć. Potem co miesiąc zobaczysz tutaj jedną, którą warto dokupić.</p><p><button class="glowny" data-a="uloz">Zaczynamy</button></p>`;
         if (x.powod === "stare") return `<h1>Dane są nieaktualne</h1><p>Ostatnie dane mają ponad 30 dni albo się nie wczytały, więc nie wskazuję spółki. Odśwież stronę, a jeśli to nie pomoże, uruchom na GitHubie Actions → „Dane spółek”.</p>`;
         const nast = duza(MIES[+d.slice(5, 7) % 12]);
         if (x.powod === "zamkniety") {
@@ -78,13 +78,13 @@
         const nazwa = (t) => { const r = rows.find((q) => q.t === t); return { t, market: m, n: r ? r.n : t }; };
         const poz = (k) => { const r = rows.find((q) => q.t === k.t), c = r && L.cena(r, m);
             return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t).n)}</b> <small class="mut">${esc(k.t)}</small></label> ${c ? pill(c.ok ? "dobry" : "uwaga", c.ok ? "dziś w dobrej cenie" : c.kod === "drogo" ? "dziś za droga" : "bez wyceny", c.tekst) : ""}
-              ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${k.ryzyko || k.branza ? `<details class="male"><summary>Branża, raport, ryzyko, źródła</summary><p>${[["Branża", k.branza], ["Raport", k.raport], ["Ryzyko", k.ryzyko], ["Kiedy przestać dokupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]).map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
+              ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${k.ryzyko || k.branza || k.przyszlosc ? `<details class="male"><summary>Przyszłość, branża, raport, ryzyko, źródła</summary><p>${[["Przyszłość", k.przyszlosc], ["Branża", k.branza], ["Raport", k.raport], ["Ryzyko", k.ryzyko], ["Kiedy przestać dokupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]).map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
         const spoza = moje.filter((x) => !kand || !kand.lista.some((k) => k.t === x.t)).map((x) => ({ t: x.t, powod: x.powod }));
-        return `<h2>${m === "USA" ? "USA" : "GPW"} <small class="mut">wybrane ${moje.length} z ${L.MAX}</small></h2>
-          <p class="mut">Dobry raport roczny ma ${wsz.length} spółek${m === "USA" && ai.length ? `. Do AI idzie ${ai.length} najlepszych od 10 mld USD` : ""}.</p>
+        return `<h2>${m === "USA" ? "USA" : "GPW"} <small class="mut">wybrane: ${moje.length}</small></h2>
+          <p class="mut">Dobry raport roczny ma ${wsz.length} spółek${m === "USA" && ai.length ? `. Do AI idą wszystkie warte od 10 mld USD: ${ai.length}` : ""}.</p>
           ${!ai.length ? '<p class="blad">Brak danych tego rynku.</p>' : `<h3>1. Zapytaj AI (model z dostępem do internetu)</h3>${promptHTML("kp-p-" + m, L.promptRoczny(ai, m, dzis()))}
           <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">Pokaż kandydatów</button></p>`}
-          <h3>2. Zaznacz do ${L.MAX} spółek</h3>
+          <h3>2. Zaznacz spółki, które chcesz mieć</h3>
           ${kand || spoza.length ? `<ul class="kp-kand">${(kand ? kand.lista : []).concat(spoza).map(poz).join("")}</ul>${kand ? `<p class="mut male">Kandydaci AI z ${esc(kand.data)}.</p>` : ""}` : '<p class="mut">Tu pojawią się kandydaci AI. Możesz też wybrać sam poniżej.</p>'}
           <label>Dodaj bez AI <select data-dodaj="${m}"><option value="">wybierz spółkę…</option>${wsz.filter((r) => !wyb.has(r.t)).map((r) => `<option value="${esc(r.t)}">${esc(r.n)} (${esc(r.t)})</option>`).join("")}</select></label>`;
     }
@@ -105,7 +105,7 @@
         // przebudowa widoku nie może zgubić wklejonej, a jeszcze niesprawdzonej odpowiedzi
         const teksty = [...document.querySelectorAll("main textarea")].map((t) => [t.id, t.value]);
         const jest = L.aktywne(stan).length > 0 && !ukladanie && !L.przeglad(stan, wiersze, dzis()).potrzebny;
-        $("kp-glowna").innerHTML = ukladanie ? "<h1>Ułóż listę spółek na rok</h1><p>Wybierz do 5 firm z USA i do 5 z GPW. Zmiany zapisują się od razu.</p>" : glowna();
+        $("kp-glowna").innerHTML = ukladanie ? "<h1>Ułóż listę spółek na rok</h1><p>Zaznacz tyle firm, ile chcesz. Przy jednym zakupie w miesiącu łącznie około 10 w zupełności wystarczy. Zmiany zapisują się od razu.</p>" : glowna();
         $("kp-uloz").hidden = !ukladanie; $("kp-uloz").innerHTML = ukladanie ? ulozHTML() : "";
         $("kp-lista").hidden = !jest; $("kp-lista").innerHTML = jest ? listaHTML() : "";
         teksty.forEach(([id, v]) => { if (v && $(id) && id !== "kp-weto") $(id).value = v; });

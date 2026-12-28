@@ -16,7 +16,7 @@ def test_karta_roczna_bez_pozniejszych_kwartalow():
     k = _karta(*ROSNIE, q=[["2025-12-31", 50, 5, 5, 1, 1, 6], ["2026-03-31", 1, -5, -5, 1, 1, -6]])
     przed = copy.deepcopy(k)
     r = R.karta_roczna(k)
-    assert [x[0] for x in r["hist"]["q"]] == ["2025-12-31"] and r["hist"]["ltm"] is None
+    assert [x[0] for x in r["hist"]["q"]] == ["2025-12-31"] and r["hist"]["ltm"] == ["2026-09-30", None, None, 0, 0]
     assert k == przed
     assert R.karta_roczna(dict(k, hist=dict(y=[], q=[]))) is None
 
@@ -29,6 +29,15 @@ def test_gpw_statusy():
     assert {t: v["s"] for t, v in o.items()} == {"A": "ok", "B": "sprawdz", "C": "nie_dokupuj", "D": "sprawdz"}
     assert o["A"]["r"] == "2025-12-31"
     assert [round(v, 6) for v in o["A"]["w"]] == [0.15, 0.2]
+
+
+def test_dywidenda_z_biezacego_roku_liczy_sie():
+    k = _karta(*ROSNIE)
+    for i, r in enumerate(k["hist"]["y"]):
+        r[7] = 1 if i >= 3 else 0                                       # 3 lata z dywidendą …
+    assert R.oceny([dict(k, hist=dict(k["hist"], ltm=None))], "GPW")["X"]["s"] == "nie_dokupuj"
+    k["hist"]["ltm"] = ["2026-09-30", 1, -9, 0, 5, 99]                  # … i czwarta wypłacona już w tym roku; słaby kwartał bez wpływu
+    assert R.oceny([k], "GPW")["X"]["s"] == "ok"
 
 
 def test_kurs_nie_zmienia_oceny_gpw():
