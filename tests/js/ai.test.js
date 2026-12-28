@@ -335,6 +335,10 @@ test("prognoza długoterminowa: wzrost z horyzontu 5 lat wygrywa z rocznym polem
     assert.equal(a.prognoza.wzrost, 14); assert.equal(a.prognoza.wzrost3, 18); assert.equal(a.prognoza.zysk5, 190); assert.equal(a.prognoza.przychody5, 11);
     const b = AI.dane({ ai: j({ wzrost_eps_2_lata_proc_rocznie: 9, wzrost_przychodow_2_lata_proc_rocznie: 6, wzrost_zysku_5_lat_proc_rocznie: 8 }), ai_model: "A", ai_data: "2026-12-01" });
     assert.equal(b.prognoza.wzrost2, 9); assert.equal(b.prognoza.przychody2, 6);
+    const r = { wzrost_eps_2_lata_proc_rocznie: 9, rewizja_eps_60_dni_proc: -4, rewizja_przychodow_60_dni_proc: 1.5 };
+    assert.equal(AI.dane({ ai: j(r), ai_model: "A", ai_data: "2026-12-01" }).prognoza.rewEps, -4);
+    assert.equal(AI.prognozaWpisu({ ai_prog: [{ model: "B", data: "2026-12-02", ai: j(r) }] }).rewPrzychody, 1.5);
+    assert.ok(AI.promptPrognozy([{ t: "AAA", n: "A", mc: 10e9, zysk: 5e8 }], "USA", "2026-12-07").includes("rewizja_eps_60_dni_proc"));
     assert.equal(AI.prognozaWyceny({ ai: j({ wzrost_zysku_3_lata_proc_rocznie: 18, wzrost_zysku_proc_rocznie: 25 }), ai_model: "A", ai_data: "2026-12-01" }).wzrost, 0.18);   // brak 5 lat → 3 lata
     assert.equal(AI.prognozaWyceny({ ai: j({ wzrost_zysku_proc_rocznie: 12 }), ai_model: "A", ai_data: "2026-12-01" }).wzrost, 0.12);                                      // stare odpowiedzi nadal działają
     const p = AI.promptPrognozy([{ t: "AAA", n: "A", mc: 10e9, zysk: 5e8 }], "USA", "2026-12-07");
@@ -595,4 +599,19 @@ test("przyjmijSugestie: pytania bez decyzji dostają odpowiedź AI (d = zb), Two
     assert.strictEqual(z.t.monopol, false);
     assert.strictEqual(AI.przyjmijSugestie({ t: {}, d: {} }).n, 0);       // bez analizy AI
     assert.strictEqual(Object.keys(AI.resetuj(wpis, false).d).includes("rynek"), false);
+});
+
+test("ocena prognoz: progi 5 / 10 / 10 %, kierunek rewizji, prompt i podział listy momentum", () => {
+    const AI = require("../../docs/js/ai.js");
+    const pr = (eps) => ({ wzrost_przychodow_2_lata_proc_rocznie: 7, wzrost_eps_2_lata_proc_rocznie: 14, wzrost_zysku_5_lat_proc_rocznie: 12, rewizja_eps_60_dni_proc: eps });
+    const lista = AI.rozdzielListe(JSON.stringify({ model: "M", spolki: [{ ticker: "AAA", kurs_vs_fundamenty: { co_widzi_rynek: "x" }, prognoza_zysku: pr(3) }] }), ["AAA"]);
+    const wpis = AI.dodajOdpowiedz(undefined, lista.spolki[0].tekst, "M", "", "2026-12-01");
+    assert.equal(AI.ocenaPrognoz(wpis).etykieta, "▲▲ prognozy mocne i podnoszone");
+    assert.equal(AI.prognozaWyceny(wpis), null);                        // prognozy z listy momentum nie wchodzą do wyceny
+    wpis.ai_prog = [{ model: "N", data: "2026-12-05", ai: JSON.stringify({ prognoza_zysku: { rewizja_eps_60_dni_proc: -6 } }) }];
+    assert.equal(AI.ocenaPrognoz(wpis).kierunek, "dol");                // nowsze pole wygrywa, reszta zostaje
+    assert.equal(AI.ocenaPrognoz(wpis).wiersze[1].s, "ok");
+    assert.equal(AI.ocenaPrognoz({}), null); assert.equal(AI.prognozyZnacznik(undefined), "");
+    assert.ok(AI.promptLista([{ t: "AAA", opis: "A" }], "USA", "2026-12-07").includes("rewizja_przychodow_60_dni_proc"));
+    assert.ok(!AI.promptLista([{ t: "PKN", opis: "O" }], "GPW", "2026-12-07").includes("prognoza_zysku"));
 });
