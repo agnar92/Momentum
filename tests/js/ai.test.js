@@ -335,6 +335,10 @@ test("prognoza długoterminowa: wzrost z horyzontu 5 lat wygrywa z rocznym polem
     assert.equal(a.prognoza.wzrost, 14); assert.equal(a.prognoza.wzrost3, 18); assert.equal(a.prognoza.zysk5, 190); assert.equal(a.prognoza.przychody5, 11);
     const b = AI.dane({ ai: j({ wzrost_eps_2_lata_proc_rocznie: 9, wzrost_przychodow_2_lata_proc_rocznie: 6, wzrost_zysku_5_lat_proc_rocznie: 8 }), ai_model: "A", ai_data: "2026-12-01" });
     assert.equal(b.prognoza.wzrost2, 9); assert.equal(b.prognoza.przychody2, 6);
+    const r = { wzrost_eps_2_lata_proc_rocznie: 9, rewizja_eps_60_dni_proc: -4, rewizja_przychodow_60_dni_proc: 1.5 };
+    assert.equal(AI.dane({ ai: j(r), ai_model: "A", ai_data: "2026-12-01" }).prognoza.rewEps, -4);
+    assert.equal(AI.prognozaWpisu({ ai_prog: [{ model: "B", data: "2026-12-02", ai: j(r) }] }).rewPrzychody, 1.5);
+    assert.ok(AI.promptPrognozy([{ t: "AAA", n: "A", mc: 10e9, zysk: 5e8 }], "USA", "2026-12-07").includes("rewizja_eps_60_dni_proc"));
     assert.equal(AI.prognozaWyceny({ ai: j({ wzrost_zysku_3_lata_proc_rocznie: 18, wzrost_zysku_proc_rocznie: 25 }), ai_model: "A", ai_data: "2026-12-01" }).wzrost, 0.18);   // brak 5 lat → 3 lata
     assert.equal(AI.prognozaWyceny({ ai: j({ wzrost_zysku_proc_rocznie: 12 }), ai_model: "A", ai_data: "2026-12-01" }).wzrost, 0.12);                                      // stare odpowiedzi nadal działają
     const p = AI.promptPrognozy([{ t: "AAA", n: "A", mc: 10e9, zysk: 5e8 }], "USA", "2026-12-07");
