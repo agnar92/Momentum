@@ -307,7 +307,9 @@
             : { k: "srodek", t: "Blisko mediany — cena typowa dla ostatnich 3 lat", kl: "mut" };
     }
 
-    const M = { flagiJakosciTekst, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
+    // znacznik „rentowna, mało inwestuje” (karta.ri = [EBIT ÷ kapitał, wzrost aktywów]; metoda.oznacz_rentowne) — tylko informacja
+    const opisRI = (ri) => `Lepsza inwestycja wg danych K. Frencha: wysoka rentowność (EBIT ÷ kapitał własny ${Math.round(ri[0] * 100)} %, górne 25 % USA) i małe inwestycje (aktywa ${ri[1] < 0 ? "" : "+"}${Math.round(ri[1] * 100)} % r/r, dolne 25 %). Nie zmienia werdyktu ani kolejności.`;
+    const M = { opisRI, flagiJakosciTekst, JAKOSC_FILARY, JAKOSC_WSK, JAKOSC_FLAGI, jakoscKlasa, jakoscWart, werdyktTekst, filaryHTML, PROGI, KANAL, OPTYMIZM, LATA_WYPRZEDZENIA, ok, num, pct, kwota, cena, esc, etykieta, rokZwrotu, tabelaZwrotu, kanal, lataWyprzedzenia, wycena, KROTKA, krotka, rokPoRoku, podwojenie, naKrotkiej, lataWzrostu, PUNKTY_MAX, punkty, WYCENA, WERDYKT, werdyktPill, STATUS, SPRZEDAZ, pill, FAZA, FUNDAMENTY, ruchSkrot, ruchHTML, psSeria, skalaAkcji, psOcena, PS_PROG  };
     if (typeof module !== "undefined" && module.exports) module.exports = M;
     else root.M = M;
 })(typeof window !== "undefined" ? window : this);
