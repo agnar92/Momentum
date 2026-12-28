@@ -257,6 +257,8 @@
         return nast || newsy.length || r.podsumowanie ? r : null;
     }
     const REWIZJE_OPIS = 'REWIZJE: "rewizja_eps_60_dni_proc" i "rewizja_przychodow_60_dni_proc" = o ile % zmienił się konsensus na następny rok obrotowy względem stanu sprzed 60 dni (ujemne = obniżka; np. Yahoo Finance → Analysis → EPS Trend: „Current Estimate” i „60 Days Ago”). Brak danych o stanie sprzed 60 dni = null, nie szacuj.';
+    // procenty bywają tekstem („16,2%”, „ok. 12”, „+0.5 %”, „12–14%” = 12) — liczba na początku; opis bez liczby = null
+    const procent = (v) => { if (typeof v !== "string") return liczba(v); const m = v.replace(/\s/g, "").match(/^(?:ok\.?|około|~|≈|\+)*([-−–]?\d+(?:[.,]\d+)?)/i); return m ? Number(m[1].replace(/[−–]/, "-").replace(",", ".")) : null; };
     function prognozaZ(x) {
         const p = x && typeof x === "object" ? x : {}, tab = (v) => Array.isArray(v) ? v : [], txt = (v) => v == null ? "" : String(v);
         const eps = liczba(p.eps_nastepny_rok), akcje = liczba(p.akcje_mln), z0 = liczba(p.zysk_netto_nastepny_rok_mln);
@@ -264,9 +266,9 @@
         const zEps = z0 == null && eps != null && eps > 0 && akcje != null && akcje > 0;
         // horyzont 3–5 lat jest ważniejszy niż najbliższy rok (użytkownik, grudzień 2026: „pierwszy rok zysków nie zakładam … zwrot dopiero w 3. roku, największy po 5 latach”):
         // `wzrost` = średnioroczny wzrost zysku z najdłuższego podanego horyzontu (5 l, potem 3 l, potem ogólne pole)
-        const w2 = liczba(p.wzrost_eps_2_lata_proc_rocznie), p2 = liczba(p.wzrost_przychodow_2_lata_proc_rocznie), w5 = liczba(p.wzrost_zysku_5_lat_proc_rocznie), w3 = liczba(p.wzrost_zysku_3_lata_proc_rocznie), wOgolny = liczba(p.wzrost_zysku_proc_rocznie);
-        return { zysk: zEps ? eps * akcje : z0, zEps, eps, przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: w5 ?? w3 ?? wOgolny, wzrost2: w2, przychody2: p2, rewEps: liczba(p.rewizja_eps_60_dni_proc), rewPrzychody: liczba(p.rewizja_przychodow_60_dni_proc), wzrost5: w5, wzrost3: w3,
-            zysk3: liczba(p.zysk_netto_za_3_lata_mln), zysk5: liczba(p.zysk_netto_za_5_lat_mln), przychody5: liczba(p.wzrost_przychodow_5_lat_proc_rocznie),
+        const w2 = procent(p.wzrost_eps_2_lata_proc_rocznie), p2 = procent(p.wzrost_przychodow_2_lata_proc_rocznie), w5 = procent(p.wzrost_zysku_5_lat_proc_rocznie), w3 = procent(p.wzrost_zysku_3_lata_proc_rocznie), wOgolny = procent(p.wzrost_zysku_proc_rocznie);
+        return { zysk: zEps ? eps * akcje : z0, zEps, eps, przychody: liczba(p.przychody_nastepny_rok_mln), wzrost: w5 ?? w3 ?? wOgolny, wzrost2: w2, przychody2: p2, rewEps: procent(p.rewizja_eps_60_dni_proc), rewPrzychody: procent(p.rewizja_przychodow_60_dni_proc), wzrost5: w5, wzrost3: w3,
+            zysk3: liczba(p.zysk_netto_za_3_lata_mln), zysk5: liczba(p.zysk_netto_za_5_lat_mln), przychody5: procent(p.wzrost_przychodow_5_lat_proc_rocznie),
             pewnoscDl: txt(p.pewnosc_dlugoterminowa), zrodloDl: txt(p.zrodlo_dlugoterminowe),
             rok: txt(p.rok), zrodlo: txt(p.zrodlo), korekta: txt(p.korekta_zarzadu), szanse: tab(p.szanse).map(txt).filter(Boolean), zagrozenia: tab(p.zagrozenia).map(txt).filter(Boolean) };
     }
@@ -1116,7 +1118,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
     /** Ocena prognoz „jak Zacks” (użytkownik, grudzień 2026): progi z filmów o analizie fundamentalnej + kierunek rewizji z 60 dni.
         Osobna informacja z odpowiedzi AI (analiza miękka, wspólny prompt prognoz i listy momentum) — nie zmienia werdyktu, punktów ani kolejności.
         Pola bierze z najnowszej odpowiedzi, która je ma; null = AI nie podało żadnego. */
-    const PROGI_PROGNOZ = [["przychody2", "Przychody, 2 lata: co najmniej +5% rocznie", 5], ["wzrost2", "Zysk na akcję, 2 lata: co najmniej +10% rocznie", 10], ["wzrost5", "Zysk długoterminowo: co najmniej +10% rocznie", 10]];
+    const PROGI_PROGNOZ = [["przychody2", "Przychody, 2 lata: co najmniej +5% rocznie", 5], ["wzrost2", "Zysk na akcję, 2 lata: co najmniej +10% rocznie", 10], ["wzrost", "Zysk długoterminowo: co najmniej +10% rocznie", 10]];
     const REWIZJA_PROG = 1;   // ±1 % w 60 dni = podniesione / obniżone; mniej = bez zmian
     function ocenaPrognoz(wpis) {
         if (!wpis) return null;
@@ -1126,7 +1128,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             if (z) zrodla.push({ data: e.data || "", p: prognozaZ(z.dane.prognoza_zysku) });
         });
         const p = {};
-        zrodla.sort((x, y) => x.data.localeCompare(y.data)).forEach((z) => ["przychody2", "wzrost2", "wzrost5", "rewEps", "rewPrzychody"].forEach((k) => { if (z.p[k] != null) p[k] = z.p[k]; }));
+        zrodla.sort((x, y) => x.data.localeCompare(y.data)).forEach((z) => ["przychody2", "wzrost2", "wzrost", "rewEps", "rewPrzychody"].forEach((k) => { if (z.p[k] != null) p[k] = z.p[k]; }));
         if (!["przychody2", "wzrost2", "rewEps", "rewPrzychody"].some((k) => k in p)) return null;     // stare odpowiedzi (sam wzrost 5 l) — bez znacznika
         const proc = (v) => `${v > 0 ? "+" : ""}${String(Math.round(v * 10) / 10).replace(".", ",")}%`;
         const wiersze = PROGI_PROGNOZ.map(([k, n, prog]) => ({ n, v: p[k] == null ? "brak danych" : proc(p[k]), s: p[k] == null ? "brak" : p[k] >= prog ? "ok" : "nie" }));
@@ -1135,14 +1137,17 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         wiersze.push({ n: "Rewizje z 60 dni: prognozy nie spadają",
             v: rew.length ? [["zysk na akcję", p.rewEps], ["przychody", p.rewPrzychody]].filter(([, v]) => v != null).map(([n, v]) => `${n} ${proc(v)}`).join(", ") : "brak danych",
             s: !kierunek ? "brak" : kierunek === "dol" ? "nie" : "ok" });
-        const wszystkie = wiersze.slice(0, 3).every((w) => w.s === "ok"), slabe = wiersze.slice(0, 3).some((w) => w.s === "nie");
-        const [etykieta, klasa] = kierunek === "dol" ? ["▼ prognozy w dół", "zly"] : kierunek === "gora" ? [wszystkie ? "▲▲ prognozy mocne i podnoszone" : "▲ prognozy podnoszone", "dobry"]
-            : wszystkie ? ["✓ prognozy dobre", "dobry"] : slabe ? ["prognozy słabe", "uwaga"] : ["prognozy: za mało danych", ""];
-        return { wiersze, kierunek, etykieta, klasa };
+        // oceniamy to, co AI znalazło; brakujące pole nie blokuje oceny, tylko jest nazwane w `liczby`
+        const slabe = wiersze.slice(0, 3).some((w) => w.s === "nie"), dobre = !slabe && wiersze.slice(0, 3).some((w) => w.s === "ok");
+        const [etykieta, klasa] = kierunek === "dol" ? ["▼ prognozy w dół", "zly"] : kierunek === "gora" ? [dobre ? "▲▲ prognozy mocne i podnoszone" : "▲ prognozy podnoszone", "dobry"]
+            : dobre ? ["✓ prognozy dobre", "dobry"] : slabe ? ["prognozy słabe", "uwaga"] : ["prognozy bez zmian", "neutr"];
+        const liczby = [p.wzrost2 != null ? `zysk ${proc(p.wzrost2)}` : "", p.przychody2 != null ? `przychody ${proc(p.przychody2)}` : "",
+            `rewizje ${rew.length ? rew.map(proc).join(" / ") : "– brak danych"}`].filter(Boolean).join(" · ");
+        return { wiersze, kierunek, etykieta, klasa, liczby };
     }
     function prognozyZnacznik(wpis) {
         const o = ocenaPrognoz(wpis);
-        return o ? `<span class="pill ${o.klasa}" title="${o.wiersze.map((w) => `${w.n} — ${w.v}`).join("\n").replace(/"/g, "&quot;")}&#10;Prognozy z AI — nie zmieniają werdyktu.">${o.etykieta}</span>` : "";
+        return o ? `<span class="prognozy-zn" title="${o.wiersze.map((w) => `${w.n} — ${w.v}`).join("&#10;")}&#10;Prognozy z AI — nie zmieniają werdyktu."><span class="pill ${o.klasa}">${o.etykieta}</span> <small class="mut">${o.liczby}</small></span>` : "";
     }
     /** Prognoza z rekomendacji (zebrana przez AI) jako założenia wyceny (s. 244–246): {zysk (jednostki waluty), wzrost (ułamek, obcięty
         do 0–30 % jak domyślny), zrodlo, wzrost_zrodlo}; null, gdy AI nie znalazło prognozy. `wpis` = zapis analizy spółki (fundamenta_analiza_v1). */

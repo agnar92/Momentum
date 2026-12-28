@@ -80,6 +80,7 @@ button.glowny { background: var(--akcent); border-color: var(--akcent); color: #
 .pill.zly { background: var(--zly-tlo); color: var(--zly); }
 .pill.brak { background: var(--brak-tlo); color: var(--brak); }
 .pill.neutr { background: var(--neutr-tlo); color: var(--neutr); }
+.prognozy-zn { display: block; margin-top: 4px; }
 .pill.duza { font-size: 16px; padding: 7px 16px; }
 
 /* --- SKANER --- */
