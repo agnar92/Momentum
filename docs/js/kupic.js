@@ -6,7 +6,7 @@
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { kolejna: ["dobry", "można dokupić"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
+    const KOD = { status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -113,9 +113,9 @@
     function listaHTML() {
         const x = L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis() }), w = L.wynik(stan, wiersze, indeks, usdpln);
         const l = (x.wybor ? [x.wybor] : []).concat(x.reszta);
-        return `<h2>Twoja lista</h2><div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Dziś</th><th>Dlaczego</th><th class="n">W portfelu</th></tr></thead><tbody>${l.map((s) => {
-            const [k, t] = s === x.wybor ? ["neutr", "wybrana"] : KOD[s.kod];
-            return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)} · ${s.market}</small></td><td data-l="Dziś">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>
+        return `<h2>Twoja lista</h2><p class="mut">Kupujesz jedną spółkę w miesiącu, w tej kolejności: najpierw te, których masz najmniej, na zmianę USA i GPW, a w każdym rynku od najlepszej według AI.</p><div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th><th>Kolejność</th><th>Dlaczego</th><th class="n">W portfelu</th></tr></thead><tbody>${l.map((s) => {
+            const [k, t] = s === x.wybor ? ["dobry", "teraz"] : s.nr ? ["neutr", `${s.nr}. w kolejce`] : KOD[s.kod];
+            return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)} · ${s.market}</small></td><td data-l="Kolejność">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>
           ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy z listy (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div><p class="mut male">Bez dywidend, prowizji i zmian kursu dolara. Krótki okres niewiele mówi: porównuj po kilku latach.</p>` : ""}
           <p><button type="button" data-a="uloz">Zmień listę</button></p>`;
     }

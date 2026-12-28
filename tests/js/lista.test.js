@@ -215,3 +215,13 @@ test("odpowiedź AI: nowy model zastępuje starą, usunięta nie wraca z drugieg
     assert.equal(L.polacz(u, stara).kand.USA.lista.length, 0);
     assert.match(L.promptRoczny(rows, "USA", DZIS), /"model"/);
 });
+
+test("kolejka: rynki się przeplatają, w rynku decyduje analiza AI; niezdatne bez numeru", () => {
+    const w = dane([usa("A"), usa("B"), usa("C")], [gpw("X"), gpw("Y")]), s = lista(w, ["USA:A", "USA:B", "USA:C", "GPW:X", "GPW:Y"]);
+    s.kand.USA = { data: DZIS, lista: [{ t: "C" }, { t: "A" }, { t: "B" }] };
+    s.kto["USA:B"].st = "nie_dokupuj";
+    const x = m(s, w);
+    assert.deepEqual([x.wybor].concat(x.reszta).map((q) => [q.t, q.nr]), [["C", 1], ["X", 2], ["A", 3], ["Y", 4], ["B", undefined]]);
+    const k = L.kup(s, { pozycje: [] }, "USA:C", 1, 100, DZIS), po = L.miesiac({ stan: k.stan, wiersze: w, portfel: k.portfel, usdpln: 4, dzis: DZIS });
+    assert.deepEqual([po.powod, po.reszta[0].t, po.reszta[0].nr], ["zamkniety", "X", 1]);
+});

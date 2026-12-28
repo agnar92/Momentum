@@ -61,7 +61,7 @@
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
-    const BEZ_AI = 999;
+    const BEZ_AI = 999, ZAKUP = 1000;      // ZAKUP: umowna kwota w zł, tylko do kolejki
     const jakosc = (r) => ok(((r || {}).ro || {}).jp) ? `jakość raportu ${Math.round(r.ro.jp)}/100` : "raport spełnia warunki z książki";
     const STATUS = { nie_dokupuj: "po przeglądzie rocznym: trzymaj, nie dokupuj", sprawdz: "po przeglądzie rocznym: sprawdź, czy sprzedać" };
 
@@ -98,7 +98,10 @@
         });
         // najmniej w portfelu → rynek z mniejszą kwotą → USA → wyżej w analizie AI → lepszy raport
         const klucz = (x) => [x.wartosc, Math.round(naRynku[x.market]), RYNKI.indexOf(x.market), x.ai, -(((x.r || {}).ro || {}).jp || 0)];
-        const dobre = w.filter((x) => x.ok).sort((a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; });
+        const porownaj = (a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; };
+        // kolejka na następne miesiące: każdy zakup powiększa swój rynek, więc rynki zwykle się przeplatają
+        const dobre = [], czeka = w.filter((x) => x.ok);
+        while (czeka.length) { const x = czeka.sort(porownaj).shift(); dobre.push(Object.assign(x, { nr: dobre.length + 1 })); naRynku[x.market] += ZAKUP; }
         const inne = w.filter((x) => !x.ok), zamkniety = ((stan || {}).miesiace || {})[mies];
         if (zamkniety) return { wybor: null, reszta: dobre.concat(inne), powod: "zamkniety", zamkniety };
         if (!dobre.length) return { wybor: null, reszta: inne, powod: inne.every((x) => x.kod === "stare") ? "stare" : "etf" };

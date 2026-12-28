@@ -93,3 +93,5 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 ## Bez wyceny i prognoz zwrotu (użytkownik, 2026-12-28: „nie interesuje mnie oczekiwany zwrot … to są spekulacje … interesuje, co reprezentuje raport finansowy, i analiza miękka”)
 - Warunek rozsądnej ceny usunięty. Spółka miesiąca: najmniejsza pozycja → rynek z mniejszą kwotą → USA → wyżej w analizie AI → lepszy raport. ETF tylko, gdy żadna się nie nadaje (weto, słabszy raport, brak danych).
 - Prompt: przewaga, przyszłość, zarząd i wiarygodność, opinie o biznesie, trwałość wyników, ryzyko; zakaz podawania cen docelowych i oczekiwanego zwrotu.
+
+- Lista pokazuje kolejkę zakupów („teraz”, „2. w kolejce”…) zamiast „można dokupić”; kolejka zakłada zakup po 1000 zł i przeplata rynki (`LISTA.miesiac`, `nr`).
