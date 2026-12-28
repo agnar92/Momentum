@@ -21,7 +21,7 @@ Aplikacja ma raz w miesiącu odpowiedzieć: którą jedną dobrą firmę dokupi�
 ## 1. Raz w roku (maj): lista
 **Filtr liczbowy — tylko raporty roczne** (kwartały po ostatnim roku obrotowym pominięte, kurs nie ma wpływu na wybór GPW):
 - USA: „Jakościowa” jak dziś (jakość ≥ 80 i trzy warunki), bez czerwonych flag i z zyskiem pokrytym gotówką (gotówka z działalności ≥ 0,8 zysku z 5 lat, akruały < 5 % aktywów). Dziś około 200 spółek.
-- GPW: skaner 4 z 4 oraz regularny wzrost przychodów i EBIT, bez warunku trendu kursu. Dziś 19 spółek.
+- GPW: skaner 4 z 4 oraz regularny wzrost przychodów i EBIT, bez warunku trendu kursu. Dziś 16 spółek (przy samych raportach rocznych; z kwartałami było 19).
 - Beta i Altman w ocenie jakości USA korzystają z kursu; zostają bez zmian (małe wagi).
 
 **Zbiorczy prompt AI**, osobny dla rynku. Wejście: do 40 spółek USA (najwyższa jakość wśród ≥ 10 mld USD) i wszystkie z GPW, z liczbami z raportów rocznych. AI ocenia przewagę, trwałość biznesu, branżę, sentyment, ryzyka i wiarygodność raportu, po czym zwraca JSON: do 8 kandydatów z różnych branż, powód w jednym zdaniu, co złamałoby tezę, źródła. AI nie podaje liczb do reguł.

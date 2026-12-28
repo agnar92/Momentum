@@ -819,6 +819,10 @@ ${koniecJSON()}`;
         Zwraca {s: "brak" | "stara" | "ok", pk: {suma, max} | null, data, czeka: liczba pytań do decyzji}. */
     /** Stan analizy miękkiej. `pilnuj` = false (spółka spoza krótkiej listy i portfela; audyt, grudzień 2026: odświeżać co kwartał tylko tam,
         gdzie decyzja jest blisko) → starsza analiza dalej liczy się jako aktualna, z dopiskiem `dawna` w podpowiedzi. */
+    /** Spółka z listy rocznej („Co kupić”): przegląd raz w roku, więc analiza nie prosi o odświeżenie po każdym kwartale. */
+    function naLiscieRocznej(id) {
+        try { const x = ((JSON.parse(localStorage.getItem("fundamenta_lista_roczna_v1")) || {}).kto || {})[id]; return !!x && !x.usun; } catch { return false; }
+    }
     function stan(wpis, kw, pilnuj = true) {
         if (!wpis || !wpis.ai || !String(wpis.ai).trim()) return { s: "brak", pk: null, data: null, czeka: 0 };
         const n = dane(wpis), pk = n ? punkty(n, wpis) : null;
@@ -1424,7 +1428,7 @@ ${koniecJSON("dane_finansowe")}`;
         if (jestLink(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60))}</a>`;
         return esc(s);
     }
-    const API = { ocenaPrognoz, prognozyZnacznik, PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, przyjmijSugestie, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
+    const API = { naLiscieRocznej, ocenaPrognoz, prognozyZnacznik, PYT_KSIAZKA, PYT_RYNEK, koniecJSON, raportTwardy, czescPodsumowania, sugestia, znacznikSugestii, podsumowanieHTML, SUGESTIA, FAKTY, faktySpoza, faktyEtykiety, faktyHTML, ZASADY_JSON, prognozaWyceny, prognozaWpisu, promptPrognozy, rozdzielPrognozy, promptKrotka, rozdzielKrotka, dodajPrognoze, FLAGA_PRZEJECIA, wartoscHTML, promptLista, rozdzielListe, opisRuchu, NASTAWIENIE, sentymenty, sentymentHTML, promptKurs, kursy, kursKarty, kursSkrot, rozjazd, ROZJAZD, CHARAKTER, resetuj, przyjmijSugestie, czescMiekka, dodajOdpowiedz, usunModel, odpowiedzi, agreguj, dane, rozstrzygniecie, oczysc, ryzykaWpisu, znacznikRyzyk, PYT_AI, PYT_USA, PYT_GPW, ustawRynek, flagiJakosci, flagaPotwierdzona, silaTezy, PYT_WLASNE, PYT_DECYZJE, RYZ_AI, RECZNE, PUNKT, znajdzJSON, normalizuj, punkty, prompt, zastosuj, pewna, pewneRyzyko, ocena, ryzyko, stan, STAN, znacznik };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.AI = API;
 })(typeof window !== "undefined" ? window : this);

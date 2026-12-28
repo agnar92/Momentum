@@ -16,7 +16,7 @@
         return my;
     };
     const zapiszMoje = (zm) => { const all = load(KEY, {}); all[ID] = Object.assign(moje(), zm); save(KEY, all); };
-    $("wroc").href = $("nav-skaner").href = "index.html?r=" + RYNEK.toLowerCase();
+    $("wroc").href = $("nav-skaner").href = "skaner.html?r=" + RYNEK.toLowerCase();
     if (!T) { $("blad").hidden = false; $("blad").textContent = "Brak symbolu spółki w adresie."; return; }
 
     let K, O, WAL, IX = {};
@@ -28,7 +28,7 @@
     const wPortfelu = () => (load(KEY_PF, { pozycje: [] }).pozycje || []).some((p) => p.t === T && (p.market || "USA") === RYNEK);
     const jkPola = () => O.jakosc ? { jk: SILNIK.JAKOSC_FILARY.map((f) => O.jakosc.filary[f]), jp: O.jakosc.wynik, jf: O.jakosc.flagi, oz: O.zwrot ? O.zwrot.er : null } : {};   // USA: ocena jakości do krótkiej listy i punktów
     const naKrotkiej = () => { const w = stanWyceny().wynik; return M.naKrotkiej({ ...jkPola(), wd: O.werdykt, wr: O.lata.map((x) => x.przychody), h: O.historia.map((c) => c.s), et: w ? w.etykieta : null, sp: O.sygnaly }); };
-    const stanMiekki = () => AI.stan(moje(), kwartal(), wPortfelu() || naKrotkiej());
+    const stanMiekki = () => AI.stan(moje(), kwartal(), (wPortfelu() || naKrotkiej()) && !AI.naLiscieRocznej(ID));
     // wspólna analiza AI: odpowiedź z pytaniami o pozycję („decyzja” — prompt z zakładki Analiza) trafia też do zakładki Analiza
     const KEY_PRZ = "fundamenta_przeglad_v1";
     function doPrzegladu(tekst, model) {
@@ -1497,7 +1497,7 @@
           <details class="tabela"><summary>Źródła liczb</summary><h4>Lata obrotowe</h4><ul class="male">${zr(a.zrodla_lat)}</ul><h4>Kwartały</h4><ul class="male">${zr(a.zrodla_kw)}</ul>
             ${a.prognoza && (ok(a.prognoza.wzrost5) || ok(a.prognoza.wzrost3) || ok(a.prognoza.zysk3) || ok(a.prognoza.zysk5)) ? `<p class="male"><b>Długoterminowo (3–5 lat):</b> ${[ok(a.prognoza.wzrost5) ? `zysk +${num(a.prognoza.wzrost5, 1)}% rocznie (5 l)` : "", ok(a.prognoza.wzrost3) ? `+${num(a.prognoza.wzrost3, 1)}% rocznie (3 l)` : "", ok(a.prognoza.zysk3) ? `zysk za 3 lata ${num(a.prognoza.zysk3, 0)} mln` : "", ok(a.prognoza.zysk5) ? `za 5 lat ${num(a.prognoza.zysk5, 0)} mln` : "", ok(a.prognoza.przychody5) ? `przychody +${num(a.prognoza.przychody5, 1)}% rocznie (5 l)` : ""].filter(Boolean).join(" · ")}${a.prognoza.zrodloDl ? ` — ${esc(a.prognoza.zrodloDl)}` : ""}</p>` : ""}
             ${a.prognoza && a.prognoza.zrodlo ? `<p class="male"><b>Prognoza:</b> ${esc(a.prognoza.zrodlo)}</p>` : ""}</details>
-          <p class="male"><a href="index.html#${encodeURIComponent(ID)}">Odpowiedzi modeli w skanerze →</a></p></section>`;
+          <p class="male"><a href="skaner.html#${encodeURIComponent(ID)}">Odpowiedzi modeli w skanerze →</a></p></section>`;
     }
 
     const sciezka = RYNEK === "GPW" ? `data/gpw/spolki/${encodeURIComponent(T)}.json` : `data/spolki/${encodeURIComponent(T)}.json`;
