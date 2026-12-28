@@ -39,3 +39,17 @@ Rentowność: dodatnia poza Japonią. Drogie B/M: ujemne poza Ameryką Płn.
 - Trwałe: unikać dużych emisji akcji i wysokiej zmienności; rentowność, umiarkowane inwestycje i momentum dawały 1-2 pp.
 - Po 2003 r. przewagi są małe i większości nie da się statystycznie odróżnić od zera.
 - French nie ma portfeli spółek z momentum 6-miesięcznym, więc listy "top 10 z 6 mies." te dane nie sprawdzają.
+
+## 4. Beta i pozostałe cechy (USA, VII 1963-X 2026, kwintyle ważone kapitalizacją, nadwyżka nad rynkiem pp/rok)
+
+| Beta (kwintyl) | 1963-2002 | 2003-2026 | cały okres | Sharpe | maks. spadek |
+|---|---|---|---|---|---|
+| 1 (najniższa) | +1,1 | -2,5 | -0,3 | 0,53 | -43 % |
+| 2 | +1,0 | +0,2 | +0,7 | 0,52 | -48 % |
+| 3 | +0,7 | +0,7 | +0,7 | 0,47 | -52 % |
+| 4 | +0,2 | +2,8 | +1,2 | 0,45 | -61 % |
+| 5 (najwyższa) | -0,9 | +2,7 | +0,4 | 0,38 | -72 % |
+
+Najwyższa minus najniższa piąta (cały okres): zmienność Hi -4,7 (Lo +0,4); accruals Lo +1,9 / Hi -1,8; emisja akcji netto (NI)
+Hi -4,7; rentowność operacyjna Hi +1,3 / Lo -2,5; inwestycje Lo +2,4 / Hi -1,2; E/P Hi +3,2 / Lo -1,1; CF/P Hi +2,7;
+B/M Hi +3,8; dywidenda Hi +1,1; wielkość prawie bez różnicy.
