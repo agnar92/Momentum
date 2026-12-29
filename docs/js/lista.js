@@ -199,7 +199,7 @@
     // Prompt ma dawać podobny wynik w każdym modelu, a progi mają pochodzić z publikacji, nie z rozsądku (użytkownik, grudzień 2026; źródła: PLAN_CO_KUPIC.md).
     // Liczby z raportów liczy momentum/progi_literatura.py; AI odpowiada tak / nie na 4 pytania, a część i kolejność ustala poniższy kod.
     const KRYTERIA = ["przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania"];
-    const RYZYKOWNYCH = 20, PARTIA = 25;          // limity praktyczne (długość odpowiedzi AI), nie z badań
+    const NAJLEPSZYCH = 10, PARTIA = 25;          // 10 raportów: decyzja użytkownika („10 najlepszych raportów, a nie aż tyle”); partia: długość odpowiedzi AI
     /** ro.t: „t” / „n” / „b” (brak danych) w tej kolejności, jak SPRAWDZIANY w Pythonie. */
     const SPRAWDZIANY = [["roe", "ROE średnio ponad 20% w 10 lat i żaden rok poniżej 15%"], ["roic", "zwrot z kapitału (ROIC) średnio co najmniej 15% w 10 lat"], ["zysk", "zysk w każdym z 10 lat"],
         ["eps", "zysk na akcję wyższy o co najmniej 1/3 niż 10 lat temu"], ["gotowka", "gotówka z działalności wyższa od zysku"], ["beneish", "wskaźnik Beneisha nie wskazuje na upiększanie zysków"]];
@@ -207,13 +207,12 @@
         const t = String((r.ro || {}).t || ""), l = SPRAWDZIANY.map(([k, opis], i) => ({ k, opis, s: t[i] || "b" })), ile = (x) => l.filter((q) => q.s === x).length, m = (k) => l.find((q) => q.k === k).s;
         return { lista: l, tak: ile("t"), nie: ile("n"), z: ile("t") + ile("n"), stabilna: m("zysk") === "t" && m("eps") !== "n" && (m("roe") === "t" || m("roic") === "t") };
     }
-    /** Spółki do promptu. USA: wszystkie z rankingu, które spełniają liczby części stabilnej (najmniej niespełnionych sprawdzianów, potem lepszy raport), i 20 najszybciej rosnących z pozostałych. GPW: warunki z książki, bez zmian. */
+    /** Spółki do promptu. USA: 10 najlepszych raportów wśród spółek, które spełniają liczby części stabilnej (najmniej niespełnionych sprawdzianów, potem jakość raportu). GPW: warunki z książki, bez zmian. */
     function doPromptu(rows, rynek) {
         const l = doAI(rows, rynek);
         if (rynek !== "USA") return l;
-        const s = new Map(l.map((r) => [r, sprawdziany(r)])), wzrost = (r) => ok((r.ro.w || [])[0]) ? r.ro.w[0] : -Infinity;
-        return l.filter((r) => s.get(r).stabilna).sort((a, b) => s.get(a).nie - s.get(b).nie || (b.ro.jp || 0) - (a.ro.jp || 0))
-            .concat(l.filter((r) => !s.get(r).stabilna).sort((a, b) => wzrost(b) - wzrost(a)).slice(0, RYZYKOWNYCH));
+        const s = new Map(l.map((r) => [r, sprawdziany(r)]));
+        return l.filter((r) => s.get(r).stabilna).sort((a, b) => s.get(a).nie - s.get(b).nie || (b.ro.jp || 0) - (a.ro.jp || 0)).slice(0, NAJLEPSZYCH);
     }
     /** "" stabilna, "ryzyko", null = poza propozycją. Brak danych nie blokuje, ale przewaga musi być potwierdzona. */
     function czescZOdpowiedzi(o, stabilna) {
