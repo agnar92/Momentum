@@ -56,7 +56,7 @@ test("remis: wyżej w analizie AI, potem lepszy raport; rynki niezależne", () =
     s.kand.USA = { data: "2026-12-28", lista: [{ t: "Z", k: "ryzyko" }, { t: "A", k: "" }, { t: "B", k: "" }] };
     s.kand.GPW = { data: "2026-12-28", lista: [{ t: "Y" }, { t: "X" }] };
     const x = m(s, w);
-    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100; 1. miejsce w analizie AI; P/E brak, P/S brak (mediana z 3 lat: brak)"]);
+    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100; 1. miejsce w analizie AI; P/E brak; P/S brak"]);
     assert.equal(g(s, w).wybor.id, "GPW:Y");
 });
 
@@ -129,13 +129,13 @@ test("wynik zakupów obok S&P 500 od tych samych dni, ważony kwotą", () => {
 test("prompty i odpowiedzi AI: spoza listy i ponad 20 odrzucone, weto czytane ostrożnie", () => {
     const rows = Array.from({ length: 25 }, (_, i) => usa("S" + i));
     const p = L.promptRoczny(rows, "USA", DZIS);
-    assert.match(p, /S11/); assert.match(p, /do 20/); assert.match(p, /"kandydaci"/);
+    assert.match(p, /S11/); assert.match(p, /"kandydaci"/);
     const odp = "Oto wynik:\n```json\n" + JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "OBCA", powod: "x" }, { ticker: "s1", powod: "fosa" }, { ticker: "S1", powod: "drugi raz" }].concat(rows.map((r) => ({ ticker: r.t, powod: "p" }))) }) + "\n```";
-    const k = L.czytajKandydatow(odp, rows);
+    const k = L.czytajOdpowiedz(odp, rows).lista;
     assert.equal(k.length, 20);
     assert.deepEqual([k[0].t, k[0].powod], ["S1", "fosa"]);
-    assert.throws(() => L.czytajKandydatow("nic", rows), /JSON/);
-    assert.throws(() => L.czytajKandydatow('{"decyzja":"lista","kandydaci":[{"ticker":"OBCA"}]}', rows), /żadnej spółki/);
+    assert.throws(() => L.czytajOdpowiedz("nic", rows).lista, /JSON/);
+    assert.throws(() => L.czytajOdpowiedz('{"decyzja":"lista","kandydaci":[{"ticker":"OBCA"}]}', rows).lista, /żadnej spółki/);
     assert.match(L.promptWeto({ t: "A", n: "A Inc", powod: "fosa", market: "USA" }, DZIS), /bez zmian/);
     assert.equal(L.czytajWeto('{"decyzja":"bez zmian","powod":"ok"}').wstrzymaj, false);
     assert.equal(L.czytajWeto('{"decyzja":"Wstrzymaj","powod":"pozew"}').wstrzymaj, true);
@@ -158,12 +158,12 @@ test("ranking i prompt: bez kursu, wyceny i flag; AI dzieli na części", () => 
     const zla = usa("NVDA", { r6: -0.3, oz: -0.05, ro: { r: "2025-12-31", s: "ok", jp: 94, f: ["beneish"], w: [0.68, 0.97] } });
     assert.deepEqual(L.doAI([zla], "USA").map((r) => r.t), ["NVDA"]);
     const p = L.promptRoczny([zla], "USA", DZIS);
-    for (const x of [/jakość 94/, /SEC/, /przewag/, /analityk/i, /Nie podawaj cen docelowych/, /"czesc"/]) assert.match(p, x);
+    for (const x of [/NVDA/, /przewag/, /analityk/i, /Nie podawaj cen docelowych/, /"odp"/]) assert.match(p, x);
     assert.doesNotMatch(p, /beneish|flag/);
     assert.match(L.promptRoczny([gpw("X")], "GPW", DZIS), /z mojej książki/);
-    const k = L.czytajKandydatow(JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "NVDA", czesc: "Ryzykowna", analitycy: "kupuj", zarzad: "dobry", przewaga: "CUDA" }] }), [zla])[0];
+    const k = L.czytajOdpowiedz(JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "NVDA", czesc: "Ryzykowna", analitycy: "kupuj", zarzad: "dobry", przewaga: "CUDA" }] }), [zla]).lista[0];
     assert.deepEqual([k.k, k.analitycy, k.zarzad, k.przewaga], ["ryzyko", "kupuj", "dobry", "CUDA"]);
-    assert.equal(L.czytajKandydatow('{"decyzja":"lista","kandydaci":[{"ticker":"NVDA"}]}', [zla])[0].k, "");
+    assert.equal(L.czytajOdpowiedz('{"decyzja":"lista","kandydaci":[{"ticker":"NVDA"}]}', [zla]).lista[0].k, "");
 });
 
 test("części są rozdzielne: ryzykowna nie wchodzi do spółki miesiąca ani przeglądu", () => {
@@ -233,17 +233,46 @@ test("USA i GPW osobno: zakup i pominięcie zamykają tylko swój rynek; stare w
     assert.equal(g(lista(w, ["USA:A"]), w).powod, "lista");
 });
 
-test("cena po AI: odpada tylko skrajnie droga; brak danych nie blokuje", () => {
-    const d = (...cs) => L.cena({ cs }).drogo;
-    assert.deepEqual([d(60, 5, 5), d(60.1, 5, 5), d(20, 7.4, 5), d(20, 7.5, 5), d(null, 7.5, 5), d(null, 7.5, null), d(null, null, null)], [false, true, false, true, true, false, false]);
-    assert.deepEqual([L.cena({}).drogo, L.cena({}).brak, L.cena({ cs: [20, null, null] }).brak], [false, true, false]);
-    assert.match(L.cena({ cs: [190.87, 9, 5] }).tekst, /bardzo wysokie P\/E i P\/S dużo powyżej mediany: P\/E 191, P\/S 9 \(mediana z 3 lat: 5\)/);
-    const w = dane([usa("A", { cs: [80, 5, 5] }), usa("B", { cs: [20, 5, 5] })]), s = lista(w, ["USA:A", "USA:B"]);
-    s.kand.USA = { data: DZIS, lista: [{ t: "A" }, { t: "B" }] };
-    const x = m(s, w);
-    assert.deepEqual([x.wybor.t, x.reszta[0].kod], ["B", "drogo"]);
+test("cena po AI: tylko wobec własnej mediany, dobry moment ma pierwszeństwo, brak danych nie blokuje", () => {
+    const d = (...cs) => L.cena({ cs }).stan;                               // [P/E, P/S, mediana P/S, mediana P/E]
+    assert.deepEqual([d(20, 5, 5, 25), d(137, 69, 74, 264), d(26, 6, 5, 25), d(20, 6, 5, 25), d(null, 4, 5, 25), d(null, 6, 5, null), d(20, 5, null, null), L.cena({}).stan],
+        ["dobry", "dobry", "drogo", "mieszany", "dobry", "drogo", "brak", "brak"]);
+    assert.equal(L.cena({ cs: [24.3, 10, 12.4, 34.5] }).tekst, "P/E 24, zwykle 35 (−30%); P/S 10, zwykle 12 (−19%)");
+    assert.equal(L.cena({ cs: [null, 5, 5, null] }).tekst, "P/E brak; P/S 5, zwykle 5 (tyle samo)");
+    const w = dane([usa("A", { cs: [30, 6, 5, 25] }), usa("B", { cs: [20, 6, 5, 25] }), usa("C", { cs: [20, 4, 5, 25] })]), s = lista(w, ["USA:A", "USA:B", "USA:C"]);
+    s.kand.USA = { data: DZIS, lista: [{ t: "A" }, { t: "B" }, { t: "C" }] };
+    const x = m(s, w, [{ t: "C", market: "USA", shares: 5 }]);
+    assert.deepEqual([x.wybor.t, x.reszta.map((r) => [r.t, r.nr, r.kod])], ["C", [["B", 2, "kolejna"], ["A", undefined, "drogo"]]]);
     assert.equal(m(lista(w, ["USA:A"]), w).powod, "etf");
-    assert.deepEqual(L.doAI(w.USA.rows, "USA").length, 2);                 // ranking i prompt nie patrzą na cenę
+    assert.equal(L.doAI(w.USA.rows, "USA").length, 3);                     // ranking i prompt nie patrzą na cenę
     const r = L.zmienListe(null, "USA:A", { k: "ryzyko" }, w, DZIS);
     assert.equal(L.ryzyko({ stan: r, wiersze: w, portfel: null, usdpln: 4, dzis: DZIS }).pozycje[0].kod, "drogo");
+});
+
+test("prompt dla każdego modelu: AI odpowiada tak / nie, część i kolejność liczy strona", () => {
+    const wiersz = (t, spr, jp, w) => usa(t, { ro: { r: "2025-12-31", s: "ok", jp, w: [w == null ? 0.1 : w, 0.1], t: spr } });
+    const s = (t) => L.sprawdziany({ ro: { t } });
+    assert.deepEqual([s("tttttt").stabilna, s("nttttt").stabilna, s("tntbnn").stabilna, s("nntttt").stabilna, s("ttnttt").stabilna, s("ttbttt").stabilna, s("tttntt").stabilna, s().stabilna], [true, true, true, false, false, false, false, false]);
+    assert.deepEqual([s("tnbttn").tak, s("tnbttn").nie, s("tnbttn").z], [3, 2, 5]);
+    const rows = [wiersz("A", "nttttt", 99), wiersz("B", "tttttt", 85), wiersz("C", "tbttbb", 90), wiersz("D", "nnntnt", 95, 0.1), wiersz("E", "nnntnt", 81, 0.5)];
+    const wyslane = L.doPromptu(rows, "USA");
+    assert.deepEqual(wyslane.map((r) => r.t), ["C", "B", "A", "E", "D"]);
+    assert.equal(L.doPromptu(rows.concat(Array.from({ length: 40 }, (_, i) => wiersz("Z" + i, "nnnnnn", 80))), "USA").length, 23);
+    const p = L.promptRoczny(Array.from({ length: 30 }, (_, i) => usa("S" + i)), "USA", DZIS), g = L.promptRoczny([gpw("X")], "GPW", DZIS);
+    for (const x of [/od numeru 1 do 30/, /brak internetu/, /partiami po 25/, /2 punkty procentowe/, /material weakness/]) assert.match(p, x);
+    assert.match(g, /w jednym JSON-ie/);
+    const K = ["przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania"];
+    const k = (ticker, o) => Object.assign({ ticker, powod: "p" }, Object.fromEntries(K.map((q, i) => [q, { odp: { t: "Tak", n: "nie", b: "brak danych" }[o[i]], dowod: "d " + q }])));
+    const odp = (l) => JSON.stringify({ decyzja: "lista", model: "M", kandydaci: l });
+    const o = L.czytajOdpowiedz(odp([k("E", "tttt"), k("A", "tbbb"), k("B", "tttt"), k("C", "tntt"), k("D", "tttn")]), wyslane, "USA");
+    assert.deepEqual(o.lista.map((x) => [x.t, x.k]), [["C", "ryzyko"], ["B", ""], ["A", ""], ["E", "ryzyko"]]);
+    assert.deepEqual([o.reszta, o.ocenionych, o.lista[0].przewaga], [[{ t: "D", czemu: "problem ze sprawozdaniami" }], 5, "d przewaga"]);
+    assert.equal(L.czytajOdpowiedz(odp([k("A", "bttt")]), wyslane, "USA").reszta[0].czemu, "brak potwierdzonej przewagi");
+    assert.equal(L.czytajOdpowiedz(odp([k("X", "tttt")]), [gpw("X")], "GPW").lista[0].k, "");                       // GPW: liczby z książki już sprawdzone
+    const partie = "```json\n" + odp([k("A", "tttt")]) + "\n```\ndalej\n```json\n" + odp([k("B", "tttt")]) + "\n```";
+    assert.deepEqual(L.czytajOdpowiedz(partie, wyslane, "USA").lista.map((x) => x.t), ["B", "A"]);
+    assert.throws(() => L.czytajOdpowiedz(odp([k("A", "tttt")]) + '{"decyzja": "lista", "kandydaci": [{"ticker": ', wyslane, "USA"), /1 z 2 partii/);
+    assert.throws(() => L.czytajOdpowiedz('{"decyzja": "brak internetu"}', wyslane, "USA"), /internetu/);
+    const z = L.zapiszOdpowiedz(null, "USA", odp([k("A", "nttt")]), wyslane, DZIS).kand.USA;
+    assert.deepEqual([z.lista, z.ocenionych, z.zadanych], [[], 1, 5]);
 });
