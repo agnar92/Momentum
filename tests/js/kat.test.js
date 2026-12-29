@@ -31,6 +31,13 @@ test("ranking i miejsce: warunki, kolejność, próg 30", () => {
     assert.match(K.miejsce(r, odp[1]).d, /10 mld/);
 });
 
+test("GPW: bez progu wielkości, beta < 2", () => {
+    const a = { t: "A", kt: 0.02, mc: 2e8, bt: 1 }, b = { t: "B", kt: 0.03, mc: 5e10, bt: 2.1 }, r = K.ranking([a, b], "GPW");
+    assert.deepStrictEqual(r.map((x) => x.t), ["A"]);
+    assert.strictEqual(K.miejsce(r, a, "GPW").s, "trzymaj");
+    assert.match(K.miejsce(r, b, "GPW").d, /beta/);
+});
+
 test("ichimoku: linie, przesunięcie chmury o 26 tygodni i odczyt", () => {
     const n = 130, c = Array.from({ length: n }, (_, i) => 100 + i), k = K.ichimoku({ d: dni(n), c, h: c.map((x) => x + 1), l: c.map((x) => x - 1) });
     assert.strictEqual(k.x.length, n + 26);
@@ -49,18 +56,21 @@ test("udział w akcjach i rynek", () => {
     assert.strictEqual(K.udzial([stale]).u, 1);
     const u = K.udzial([dzikie]);
     assert.ok(u.u < 0.25 && Math.abs(u.u - 0.25 / u.zm) < 1e-12);
-    assert.strictEqual(K.rynek(stale).nad, true);
-    assert.strictEqual(K.rynek({ d, c: stale.c.slice().reverse() }).nad, false);
+    assert.strictEqual(K.trend(stale).nad, true);
+    assert.strictEqual(K.trend({ d, c: stale.c.slice().reverse() }).nad, false);
 });
 
 test("dane strony: `kt` z Pythona = kąt z JS; pierwsza 30 ma wykres i Ichimoku", () => {
-    const top = K.ranking(JSON.parse(fs.readFileSync(path.join(D, "lista.json"))).rows).slice(0, 30);
+    for (const [rk, plik, kat] of [["USA", "lista.json", "spolki"], ["GPW", "gpw.json", "gpw/spolki"]]) {
+    const top = K.ranking(JSON.parse(fs.readFileSync(path.join(D, plik))).rows, rk).slice(0, 30);
     assert.strictEqual(top.length, 30);
     top.forEach((w) => {
-        const ce = JSON.parse(fs.readFileSync(path.join(D, "spolki", w.t + ".json"))).ceny;
+        const ce = JSON.parse(fs.readFileSync(path.join(D, kat, w.t + ".json"))).ceny;
         assert.ok(Math.abs(K.linia(ce.c).kat - w.kt) < 1e-6, w.t);
         const h = K.wykresyHTML(ce);
         assert.ok(!/NaN|undefined/.test(h), w.t);
         assert.match(h, /tydzień/);
+        assert.match(h, /chmur/, w.t);
     });
+    }
 });

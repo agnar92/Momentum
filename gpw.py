@@ -211,13 +211,14 @@ def pobierz(t, cache=None):
     p = os.path.join(cache, f"{t}.json") if cache else None
     if p and os.path.exists(p) and time.time() - os.path.getmtime(p) < 6 * 86400:
         d = json.load(open(p))
-        if d.get("v", 1) >= 4:   # v4: data najbliższego raportu (kalendarz raportów)
+        if d.get("v", 1) >= 5:   # v4: data najbliższego raportu (kalendarz raportów); v5: maksima i minima tygodni (Ichimoku)
             return d
     import yfinance as yf
     tk = yf.Ticker(f"{t}.WA")
     inf = tk.info or {}
     f, b, c, q = tk.financials, tk.balance_sheet, tk.cashflow, tk.quarterly_financials
     h = tk.history(period="5y", interval="1wk", auto_adjust=True)
+    hc = h.dropna(subset=["Close"]) if h is not None and len(h) else None
     d = dict(
         info={k: inf.get(k) for k in ("longName", "shortName", "sector", "industry", "marketCap", "currentPrice", "trailingPE", "dividendYield",
                                        "sharesOutstanding", "currency", "financialCurrency", "website",
@@ -231,7 +232,8 @@ def pobierz(t, cache=None):
         q_rev=_wiersz(q, ["Total Revenue", "Operating Revenue"]), q_ni=_wiersz(q, ["Net Income Common Stockholders", "Net Income"]),
         akcje=_wiersz(b, ["Ordinary Shares Number", "Share Issued"]),
         dps=[[x.strftime("%Y-%m-%d"), float(v)] for x, v in tk.dividends.items()] if len(tk.dividends) else [],
-        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in h["Close"].dropna().items()] if h is not None and len(h) else [], v=4)
+        ceny=[[x.strftime("%Y-%m-%d"), round(float(v), 2)] for x, v in hc["Close"].items()] if hc is not None else [],
+        hl=[[round(float(v), 2) for v in hc[k].fillna(hc["Close"])[-metoda.HL_TYG:]] for k in ("High", "Low")] if hc is not None else None, v=5)
     if p:
         json.dump(d, open(p, "w"))
     return d
@@ -546,7 +548,7 @@ def karty(rows, katalog, dane):
         price_series = ([x[0] for x in prices], [x[1] for x in prices])
         karta = dict(t=r["t"], n=r["n"], sector=r["s"], industry=r["i"], country="Polska",
                      www=r.get("www"), ind=r.get("ind"), m=m, hist=hist,
-                     ceny={"d": price_series[0], "c": price_series[1]} if prices else None,
+                     ceny={"d": price_series[0], "c": price_series[1], **(dict(zip("hl", d["hl"])) if d.get("hl") else {})} if prices else None,
                      generated_at=dt.date.today().isoformat(), gpw=True)
         karta["m"] = {k: v for k, v in m.items() if k not in ocena.M_NIEUZYWANE}
         json.dump(_czysc(karta), open(os.path.join(katalog, f"{r['t']}.json"), "w"),

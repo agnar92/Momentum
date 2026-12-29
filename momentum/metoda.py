@@ -1136,11 +1136,13 @@ def beta_mies(ceny, indeks, mies=60):
 
 MOM_MC = 1e10     # lista Momentum USA: kapitalizacja od 10 mld USD (= PRZ.DUZE_USA.mc)
 MOM_TYG = 30      # linia regresji z tylu tygodni (= KAT.TYG)
+MOM_INDEKS = {"USA": "S&P 500", "GPW": "WIG20"}   # beta listy Momentum
+HL_TYG = 130      # tyle ostatnich tygodni maksimów i minimów w karcie (Ichimoku: 52 tyg. na wykresie + 52 + 26)
 
 
 def kat_linii(ceny, tyg=MOM_TYG):
     """Kąt linii regresji (najmniejsze kwadraty, logarytm kursu) z ostatnich `tyg` tygodni: o ile procent linia rośnie na tydzień (0,02 = 2 %).
-    Tylko lista Momentum USA (`kt` w wierszu; użytkownik, grudzień 2026, research etapy 204–210); ten sam wzór w docs/js/kat.js."""
+    Tylko lista Momentum (`kt` w wierszu; użytkownik, grudzień 2026, research etapy 204–210); ten sam wzór w docs/js/kat.js."""
     c = [x for x in (ceny or {}).get("c") or [] if x and x > 0][-tyg:]
     if len(c) < tyg:
         return None
@@ -1723,13 +1725,12 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
         with open(os.path.join(katalog_kart, f), "w") as fh:
             json.dump(_czysc(k), fh, ensure_ascii=False, separators=(",", ":"))
         rows.append(wiersz_listy(k, o, rynek))
-        if rynek == "USA":
-            bt = beta_mies(k.get("ceny"), (idx or {}).get("S&P 500"))
-            if bt is not None:
-                rows[-1]["bt"] = round(bt, 2)   # beta 5 lat, tylko do listy Momentum
-                kt = kat_linii(k.get("ceny")) if (rows[-1].get("mc") or 0) >= MOM_MC else None
-                if kt is not None:
-                    rows[-1]["kt"] = round(kt, 6)   # kąt linii z 30 tygodni — kolejność listy Momentum
+        bt = beta_mies(k.get("ceny"), (idx or {}).get(MOM_INDEKS[rynek]))
+        if bt is not None:
+            rows[-1]["bt"] = round(bt, 2)   # beta 5 lat, tylko do listy Momentum
+            kt = kat_linii(k.get("ceny")) if rynek == "GPW" or (rows[-1].get("mc") or 0) >= MOM_MC else None
+            if kt is not None:
+                rows[-1]["kt"] = round(kt, 6)   # kąt linii z 30 tygodni — kolejność listy Momentum
     from momentum import cena as cena_kursu, roczna
     kart = {k.get("t"): k for _, k in karty}
     ro = roczna.oceny([k for _, k in karty], rynek, idx)   # tylko raporty roczne — strona „Co kupić”; nie zmienia werdyktu

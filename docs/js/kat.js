@@ -1,4 +1,4 @@
-/* Lista Momentum USA (użytkownik, grudzień 2026, research etapy 204–210): spółki ≥ 10 mld USD z betą < 2, ranking po kącie linii regresji z 30 tygodni
+/* Lista Momentum (użytkownik, grudzień 2026, research etapy 204–210, GPW: 215): USA = spółki ≥ 10 mld USD, GPW = WIG20 + mWIG40 + sWIG80 bez progu wielkości; beta < 2 (do S&P 500 / WIG20), ranking po kącie linii regresji z 30 tygodni
    (logarytm kursu; `kt` w wierszu listy = metoda.kat_linii). Kupujemy pierwsze 10, sprzedajemy po wypadnięciu z pierwszej 30, przegląd raz w miesiącu.
    Ichimoku tygodniowe (9 / 26 / 52) to tylko podgląd — nie zmienia kolejności ani zasad. */
 "use strict";
@@ -10,14 +10,14 @@
     const POK = 78;   // tyle tygodni na wykresach
 
     /** Spółki spełniające warunki, od najbardziej stromej linii. */
-    const ranking = (rows) => (rows || []).filter((w) => P.duzaUSA(w) && ok(w.kt)).sort((a, b) => b.kt - a.kt);
+    const ranking = (rows, rynek) => (rows || []).filter((w) => (rynek === "GPW" ? ok(w.bt) && w.bt < P.DUZE_USA.beta : P.duzaUSA(w)) && ok(w.kt)).sort((a, b) => b.kt - a.kt);
 
     /** Miejsce spółki z portfela i co z nią zrobić wg zasad listy: {m, s: "trzymaj" | "sprzedaj", d: powód}. `w` = wiersz listy (albo brak). */
-    function miejsce(rank, w) {
-        if (!w) return { m: null, s: "sprzedaj", d: "brak na liście USA" };
+    function miejsce(rank, w, rynek) {
+        if (!w) return { m: null, s: "sprzedaj", d: `brak na liście ${rynek === "GPW" ? "GPW" : "USA"}` };
         const m = rank.findIndex((x) => x.t === w.t) + 1;
         if (m) return m <= TRZYMAJ ? { m, s: "trzymaj", d: `miejsce ${m}` } : { m, s: "sprzedaj", d: `miejsce ${m}` };
-        return { m: null, s: "sprzedaj", d: !ok(w.mc) || w.mc < P.DUZE_USA.mc ? "poniżej 10 mld USD" : !ok(w.bt) ? "brak bety (za krótko na giełdzie)" : w.bt >= P.DUZE_USA.beta ? "beta od 2 w górę" : "za krótka historia kursu" };
+        return { m: null, s: "sprzedaj", d: rynek !== "GPW" && (!ok(w.mc) || w.mc < P.DUZE_USA.mc) ? "poniżej 10 mld USD" : !ok(w.bt) ? "brak bety (za krótko na giełdzie)" : w.bt >= P.DUZE_USA.beta ? "beta od 2 w górę" : "za krótka historia kursu" };
     }
 
     /** Linia regresji z ostatnich 30 tygodni: {od: indeks startu, v: wartości linii, kat: wzrost na tydzień, z: kurs względem linii}. */
@@ -71,8 +71,8 @@
         return { zm, u: zm > 0 ? Math.min(1, ZMIENNOSC / zm) : 1 };
     }
 
-    /** S&P 500 wobec średniej z 10 miesięcy — tylko ostrzeżenie. */
-    function rynek(ix) {
+    /** Indeks (S&P 500 albo WIG20) wobec średniej z 10 miesięcy — tylko ostrzeżenie. */
+    function trend(ix) {
         const m = miesiace(ix), k = Object.keys(m).sort().slice(-SMA_MIES);
         if (k.length < SMA_MIES) return null;
         const sr = k.reduce((a, x) => a + m[x], 0) / k.length;
@@ -108,7 +108,7 @@
         return `<div class="kat-wyk"><div><h4>Kurs i linia z 30 tygodni</h4>${w1}<div class="legenda"><span style="--k:${F.kurs}">kurs</span><span style="--k:${F.linia}">linia regresji</span></div>${op1}</div><div><h4>Ichimoku (tygodnie)</h4>${w2}</div></div>`;
     }
 
-    const API = { TYG, KUP, TRZYMAJ, ranking, miejsce, linia, ichimoku, miesiace, udzial, rynek, wykresyHTML, proc };
+    const API = { TYG, KUP, TRZYMAJ, ranking, miejsce, linia, ichimoku, miesiace, udzial, trend, wykresyHTML, proc };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.KAT = API;
 })(typeof window !== "undefined" ? window : this);
