@@ -71,7 +71,7 @@ Obok: wynik kupionych spółek wobec S&P 500 od tych samych dat zakupu (bez dywi
 
 ## Zmiany po pierwszym użyciu (użytkownik, 2026-12-28)
 - Bez limitu 5 spółek: AI proponuje do 15 na rynek, użytkownik wybiera, ile chce.
-- Do AI idą wszystkie spółki USA z filtra od 10 mld USD (około 120), a nie 40 o najwyższej jakości: różnica między 88 a 95 punktami nic nie znaczy, a odcinała m.in. Apple i Amazona.
+- (Nieaktualne od 2026-12-29, patrz „10 najlepszych raportów”) Do AI idą wszystkie spółki USA z filtra od 10 mld USD (około 120), a nie 40 o najwyższej jakości: różnica między 88 a 95 punktami nic nie znaczy, a odcinała m.in. Apple i Amazona.
 - Prompt pyta przede wszystkim o przyszłość i przewagę („nie growth, nie value, jakość”), wzór: „Zawód Inwestor” — „jak najlepsze spółki przez jak najwięcej czasu”.
 Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 
@@ -124,7 +124,7 @@ Pytania do AI:
 
 Usunięte, bo bez potwierdzenia: punkty 0–2 i próg 9 z 12, limity 14 / 6 / 4 z branży, próg jednego klienta (badania sprzeczne: Dhaliwal i in. 2016 wobec Chan, Kumar, Yerramilli 2026), wzrost segmentu jako kryterium (Chan, Karceski, Lakonishok 2003: wzrost zysków prawie się nie powtarza).
 
-Nie z badań, tylko układ strony: część stabilna = zysk 10 lat + EPS (brak danych nie blokuje) + ROE albo ROIC + przewaga „tak” i żadnego „nie”; kolejność = najmniej niespełnionych sprawdzianów, potem ranking raportów; 20 najszybciej rosnących do części ryzykownej; partie po 25; jakość ≥ 80.
+Nie z badań, tylko układ strony: część stabilna = zysk 10 lat + EPS (brak danych nie blokuje) + ROE albo ROIC + przewaga „tak” i żadnego „nie”; kolejność = najmniej niespełnionych sprawdzianów, potem ranking raportów; jakość ≥ 80.
 
 ## Progi ceny w badaniach (użytkownik, 2026-12-29: „znajdź w badaniach progi dla ceny P/E i P/S”)
 - **P/E ≥ 50**: Smith, „The Nifty-Fifty Re-Revisited” (z wyników wyszukiwania): z 16 spółek z P/E ≥ 50 w grudniu 1972 tylko 3 pobiły S&P 500. Siegel 1998 (AAII, przeczytane): 25 najdroższych (średnio P/E 54) dało ok. połowy późniejszego zwrotu 25 najtańszych (średnio 30). Przeciw: ten sam Siegel ostrzega przed sztywną granicą — zysk najlepszych (Philip Morris, Coca-Cola) uzasadniał P/E 68–82. Jedna epoka, mała próba.
@@ -138,3 +138,8 @@ Nie z badań, tylko układ strony: część stabilna = zysk 10 lat + EPS (brak d
 - Oba najwyżej na medianie = „dobry moment”, pierwszeństwo w kolejce miesiąca. Oba powyżej = „drożej niż zwykle”, czeka (gdy tak jest ze wszystkimi — ETF). Jedno niżej, drugie wyżej = „cena mieszana”, można kupić, dalej w kolejce. Brak danych nie blokuje.
 - Kolejka: dobry moment → najmniejsza pozycja → analiza AI → raport. W części ryzykownej tylko informacja. Nie jest to sygnał sprzedaży.
 - To decyzja użytkownika; badania z takim porównaniem nie znaleziono (patrz wyżej).
+
+## 10 najlepszych raportów (użytkownik, 2026-12-29: „miało być 10 najlepszych raportów, a nie aż tyle; mamy wybrać najlepsze spółki z najlepszych”)
+- USA: do AI idzie 10 spółek zamiast 104: od 10 mld USD, spełniają progi z literatury, kolejność: najmniej niespełnionych sprawdzianów, potem jakość raportu. Liczba 10 to decyzja użytkownika.
+- 20 najszybciej rosnących nie idzie już do AI; spółkę do części ryzykownej dodaje się z całego rankingu.
+- GPW bez zmian: wszystkie, które spełniają warunki z książki (nie ma tam punktów za raport, więc nie da się uczciwie wskazać 10 najlepszych).
