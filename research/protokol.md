@@ -2510,3 +2510,12 @@ Dopisek etapu 205: wybrana wersja (linia 9 mies., 10 spółek, wyjście poza 30,
 
 ## Etap 206: wybrana wersja bez bety i z różnymi limitami (prośba użytkownika)
 Zapisane przed uruchomieniem. Reguły z etapu 205 (kąt, sprzedaż poza 3×N, z celem zmienności 25 % i bez). Limit bety 5 lat: brak (także młode spółki bez bety); brak, ale z historią ≥ 2 lat; < 3; < 2,5; < 2; < 1,5; < 1,2; < 1. Mediana 9 ustawień (8 / 9 / 10 mies. × 5 / 10 / 20) i osobno 9 mies. × 10 spółek; połowy, podokresy, bez 3 najlepszych spółek, 2008–11.
+
+## Etap 207: czy 9 miesięcy to dopasowanie do danych? I to samo na Nasdaq-100 (prośba użytkownika)
+Zapisane przed uruchomieniem. 9 mies. wybrano w etapie 204 z okien 6–12 na TYCH SAMYCH danych, więc trzeba to sprawdzić. Reguły z etapu 205 (sprzedaż poza 3×N, cel zmienności 25 %, koszt 0,1 %), beta < 2 i bez bety.
+1. Wszystkie okna 3–18 mies. (mediana 5 / 10 / 20 spółek): czy 9 to szczyt czy płaskowyż; które okno najlepsze w I i II połowie i ile daje w drugiej; 2008–11.
+2. Wybór bez podglądania: co styczeń okno najlepsze (Sharpe) tylko z wcześniejszych lat, stosowane przez następny rok (od 2012, historia od II 2008).
+3. Losowy podział spółek na pół (30 razy): okno najlepsze na jednej połowie spółek liczone na drugiej, wobec stałych 9 mies. i mediany okien.
+4. Średnia miejsc z okien 6–12 (bez wybierania jednego okna).
+5. Nasdaq-100: skład z archiwalnych wersji strony Wikipedii (stan znany w danym momencie, co pół roku), reszta reguł ta sama, wszystkie okna, porównanie z QQQ i średnią ze spółek indeksu. Podać pokrycie danymi.
+Kryterium: 9 uznać za dobrane pod dane, jeśli wyraźnie odstaje od sąsiadów albo wybór bez podglądania daje dużo mniej niż stałe 9.
