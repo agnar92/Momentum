@@ -119,9 +119,6 @@ def kursy(waluty, log=print):
     return out
 
 
-HL_TYG = 130   # tyle ostatnich tygodni maksimów i minimów w karcie (Ichimoku: 52 tyg. na wykresie + 52 + 26)
-
-
 def ceny(tickers, log=print):
     """{ticker: (daty, zamknięcia, splity, (maksima, minima))} — tygodniowe, 5 lat, skorygowane (yfinance)."""
     import yfinance as yf
@@ -414,7 +411,7 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
         karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r.get("ceny") else None
         if karta["ceny"] and len(r["ceny"]) > 3 and (m.get("mcap") or 0) >= metoda.MOM_MC:   # maksima i minima tygodni tylko do Ichimoku na stronie Momentum
-            karta["ceny"].update({k: v[-HL_TYG:] for k, v in zip("hl", r["ceny"][3])})
+            karta["ceny"].update({k: v[-metoda.HL_TYG:] for k, v in zip("hl", r["ceny"][3])})
         karta["generated_at"] = today.isoformat()
         karta["m"] = {k: v for k, v in (karta.get("m") or {}).items() if k not in ocena.M_NIEUZYWANE}
         json.dump(_czysc(karta), open(os.path.join(out, "spolki", f"{r['t']}.json"), "w"),

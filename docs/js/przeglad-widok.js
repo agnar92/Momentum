@@ -12,18 +12,13 @@
 
     const KEY_OBS = "fundamenta_przeglad_obs_v1";   // spółki spoza portfela: [{t, market, n, added}]
     let pozycje = [], usdpln = null, zapis = {}, obs = [], IX = {};
-    // top 10 wzrostów kursu w 6 miesięcy (użytkownik, grudzień 2026: „sortuję po zwrocie z 6 msc … dla top 10 osobna lista do sprawdzenia, o co chodzi,
-    // przez AI — może mamy okazję, w którą warto zainwestować, a fundamenty jeszcze nie nadążyły”); prompt zawsze pyta, co widzi rynek
     // jeden plik na trzech stronach (grudzień 2026, zakładka „Analiza” rozdzielona): Portfel = analiza pozycji (#prz-lista), skaner = spółki spoza
-    // listy (#prz-obs), Momentum = top 10 USA / GPW (#prz-mom-*); każda strona ma własny panel szczegółów #prz-szczegoly
+    // listy (#prz-obs), Momentum = listy USA i GPW (#prz-mom-*); każda strona ma własny panel szczegółów #prz-szczegoly
     const strona = { pf: !!$("prz-lista"), obs: !!$("prz-obs"), mom: !!$("prz-mom-usa") };
     const na = (el, ev, f) => { const e = $(el); if (e) e.addEventListener(ev, f); };
-    const MOM_N = 10, KEY_MOM = "fundamenta_przeglad_mom_v1";
-    let wiersze = { USA: [], GPW: [] }, mom = { slabe: false };
-    try { mom = Object.assign(mom, JSON.parse(localStorage.getItem(KEY_MOM)) || {}); } catch { /* domyślnie */ }
-    const zapiszMom = () => { try { localStorage.setItem(KEY_MOM, JSON.stringify(mom)); } catch { /* tryb prywatny */ } };
-    // USA (użytkownik, grudzień 2026, po testach w research, etapy 204–210): KAT — kąt linii z 30 tygodni, ≥ 10 mld USD, beta < 2; GPW: cała lista po 6 miesiącach
-    const topMom = (rynek) => rynek === "USA" ? KAT.ranking(wiersze.USA).slice(0, KAT.KUP) : wiersze[rynek].filter((w) => ok(w.r6) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
+    let wiersze = { USA: [], GPW: [] };
+    // Momentum (użytkownik, grudzień 2026, po testach w research, etapy 204–210 i 215): KAT — kąt linii z 30 tygodni, beta < 2; USA od 10 mld USD, GPW całe indeksy
+    const topMom = (rynek) => KAT.ranking(wiersze[rynek], rynek).slice(0, KAT.KUP);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
     const pilnuj = (p) => !AI.naLiscieRocznej(id(p)) && (!p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl));
@@ -156,18 +151,7 @@
     const listaInfo = {};
     function momHTML(wsz) {
         momWsz = wsz;
-        $("prz-mom-slabe").checked = !!mom.slabe;
-        $("prz-mom-pozna").checked = !!mom.bezPoznej;
-        katHTML(wsz);
-        $("prz-mom-gpw").innerHTML = momTabela(wsz, "GPW");
-    }
-    // twarde dane ruchu (metoda.ruch): faza, fundamenty, SMA10 i liczba akcji — z karty, jeśli wczytana, inaczej z wiersza listy
-    function ruchKomorka(w, r) {
-        const ru = r && r.kk && r.kk.metoda && r.kk.metoda.ruch;
-        if (!ru) return w.fr || w.fd ? M.ruchSkrot({ faza: w.fr, fundamenty: w.fd }) : '<span class="mut">–</span>';
-        const zn = [ok(ru.nad_sma10) ? `SMA10 ${pct(ru.nad_sma10, 0)}` : "", ok(ru.od_dolka) ? `od dołka ${pct(ru.od_dolka, 0)}` : "",
-            ok(ru.akcje_rr) ? `akcje r/r ${pct(ru.akcje_rr, 1)}` : ""].filter(Boolean);
-        return `${M.ruchSkrot(ru)}<br><small class="mut">${zn.join(" · ")}</small>`;
+        ["USA", "GPW"].forEach((rk) => katHTML(wsz, rk));
     }
     // jeden prompt „co widzi rynek” dla całej listy (USA i GPW)
     function promptListyHTML(wsz, rynek, top) {
@@ -191,45 +175,46 @@
           <p class="blad" id="prz-lista-blad-${rk}" hidden></p><p class="male plus" id="prz-lista-info-${rk}">${esc(listaInfo[rk] || "")}</p></details>`;
     }
 
-    // ---------- USA: ranking po kącie linii z 30 tygodni (js/kat.js) ----------
+    // ---------- ranking po kącie linii z 30 tygodni (js/kat.js), osobno USA i GPW ----------
     const otwarteKat = new Set();   // rozwinięte wykresy — zostają po ponownym rysowaniu (np. po wklejeniu odpowiedzi AI)
-    const wPf = (t) => pozycje.some((p) => p.market === "USA" && p.t === t);
-    function katTabela(l, od) {
+    const wPf = (t, rk) => pozycje.some((p) => p.market === rk && p.t === t);
+    const INDEKS = { USA: "S&P 500", GPW: "WIG20" };
+    function katTabela(l, od, rk) {
         return `<div class="tabela-wrap"><table class="mob-karty kat-tab"><thead><tr><th>#</th><th>Spółka</th><th class="n">Linia na tydzień</th><th class="n">6 m</th><th class="n">Beta</th><th>Co zrobić</th></tr></thead><tbody>${l.map((w, i) => {
-            const m = od + i + 1, ma = wPf(w.t);
+            const m = od + i + 1, ma = wPf(w.t, rk);
             const co = ma ? '<span class="pill dobry">masz — trzymaj</span>' : m <= KAT.KUP ? '<span class="pill neutr">do kupienia</span>' : '<span class="mut">nie kupuj, masz — trzymaj</span>';
-            return `<tr data-kat="${esc(w.t)}"><td class="kat-nr"><b>${m}</b></td><td class="firma c-firma"><button type="button" class="kat-nazwa" aria-expanded="false">${esc(w.n || w.t)}</button><small>${esc(w.t)} · ${esc(w.s || "")}</small></td>
+            return `<tr data-kat="${esc(rk + ":" + w.t)}"><td class="kat-nr"><b>${m}</b></td><td class="firma c-firma"><button type="button" class="kat-nazwa" aria-expanded="false">${esc(w.n || w.t)}</button><small>${esc(w.t)} · ${esc(w.s || "")}</small></td>
               <td class="n" data-l="Linia / tydz."><b>${KAT.proc(w.kt, 1)}</b></td><td class="n" data-l="6 m">${ok(w.r6) ? pct(w.r6, 0) : "–"}</td><td class="n" data-l="Beta">${M.num(w.bt, 1)}</td><td class="c-szer" data-l="Co zrobić">${co}</td></tr>`;
         }).join("")}</tbody></table></div>`;
     }
-    function katHTML(wsz) {
-        const rank = KAT.ranking(wiersze.USA), top = rank.slice(0, KAT.KUP), el = $("prz-mom-usa");
+    function katHTML(wsz, rk) {
+        const rank = KAT.ranking(wiersze[rk], rk), top = rank.slice(0, KAT.KUP), el = $("prz-mom-" + rk.toLowerCase());
         if (!top.length) { el.innerHTML = '<p class="mut">Brak danych listy.</p>'; return; }
-        const rezOtw = !!el.querySelector("details.kat-rez[open]"), ry = KAT.rynek(IX["S&P 500"]);
-        const u = KAT.udzial(top.map((w) => { const r = wsz.find((x) => id(x.p) === "USA:" + w.t); return r && r.k && r.k.ceny; }));
-        const moje = pozycje.filter((p) => p.market === "USA").map((p) => Object.assign({ t: p.t }, KAT.miejsce(rank, wiersze.USA.find((w) => w.t === p.t)))), poza = moje.filter((p) => p.s === "sprzedaj");
+        const rezOtw = !!el.querySelector("details.kat-rez[open]"), ry = KAT.trend(IX[INDEKS[rk]]);
+        const u = KAT.udzial(top.map((w) => { const r = wsz.find((x) => id(x.p) === rk + ":" + w.t); return r && r.k && r.k.ceny; }));
+        const moje = pozycje.filter((p) => p.market === rk).map((p) => Object.assign({ t: p.t }, KAT.miejsce(rank, wiersze[rk].find((w) => w.t === p.t), rk))), poza = moje.filter((p) => p.s === "sprzedaj");
         el.innerHTML = `<div class="liczby">
             ${u ? `<div class="liczba"><small>Dziś w akcjach</small><b>${Math.round(u.u * 100)} %</b><small>po ${M.num(u.u * 100 / KAT.KUP, 1)} % na spółkę${u.u < 1 ? ", reszta w gotówce" : ""} · wahania dziesiątki ${Math.round(u.zm * 100)} % rocznie</small></div>` : ""}
-            ${ry ? `<div class="liczba"><small>S&amp;P 500 i średnia z 10 miesięcy</small><b class="${ry.nad ? "plus" : "minus"}">${ry.nad ? "powyżej" : "poniżej"} (${KAT.proc(ry.o, 1)})</b><small>${ry.nad ? "rynek mocny" : "rynek słaby — rozważ wstrzymanie nowych zakupów"}</small></div>` : ""}
+            ${ry ? `<div class="liczba"><small>${esc(INDEKS[rk])} i średnia z 10 miesięcy</small><b class="${ry.nad ? "plus" : "minus"}">${ry.nad ? "powyżej" : "poniżej"} (${KAT.proc(ry.o, 1)})</b><small>${ry.nad ? "rynek mocny" : "rynek słaby — rozważ wstrzymanie nowych zakupów"}</small></div>` : ""}
           </div>
-          ${katTabela(top, 0)}
-          <details class="kat-rez"${rezOtw ? " open" : ""}><summary>Miejsca 11–30: nie kupuj, ale jeśli masz — trzymaj</summary>${katTabela(rank.slice(KAT.KUP, KAT.TRZYMAJ), KAT.KUP)}</details>
+          ${katTabela(top, 0, rk)}
+          <details class="kat-rez"${rezOtw ? " open" : ""}><summary>Miejsca 11–30: nie kupuj, ale jeśli masz — trzymaj</summary>${katTabela(rank.slice(KAT.KUP, KAT.TRZYMAJ), KAT.KUP, rk)}</details>
           ${poza.length ? `<p class="male"><b>Z Twojego portfela poza pierwszą 30:</b> ${poza.map((p) => `${esc(p.t)} (${esc(p.d)})`).join(", ")}. <span class="mut">Sygnał sprzedaży dotyczy tylko spółek kupionych z tej listy, nie pozycji kupionych metodą z książki.</span></p>` : ""}
-          ${promptListyHTML(wsz, "USA", top)}`;
-        [...otwarteKat].forEach((t) => { const tr = [...el.querySelectorAll("tr[data-kat]")].find((x) => x.dataset.kat === t); if (tr) katOtworz(tr); });
+          ${promptListyHTML(wsz, rk, top)}`;
+        [...otwarteKat].filter((t) => t.startsWith(rk + ":")).forEach((t) => { const tr = [...el.querySelectorAll("tr[data-kat]")].find((x) => x.dataset.kat === t); if (tr) katOtworz(tr); });
     }
     async function katOtworz(tr) {
-        const t = tr.dataset.kat, nast = tr.nextElementSibling;
+        const klucz = tr.dataset.kat, [rk, t] = klucz.split(":"), nast = tr.nextElementSibling;
         if (nast && nast.classList.contains("kat-roz")) return;
-        otwarteKat.add(t);
+        otwarteKat.add(klucz);
         tr.querySelector(".kat-nazwa").setAttribute("aria-expanded", "true");
         const roz = document.createElement("tr"); roz.className = "kat-roz";
         roz.innerHTML = '<td class="kat-szer" colspan="6"><p class="mut">Wczytywanie…</p></td>';
         tr.after(roz);
-        const w = wiersze.USA.find((x) => x.t === t), k = await karta({ t, market: "USA" }), wm = miekkie()["USA:" + t], kl2 = AI.kursy(wm);
-        const jest = momPoz().some((p) => id(p) === "USA:" + t);
+        const w = wiersze[rk].find((x) => x.t === t), k = await karta({ t, market: rk }), wm = miekkie()[klucz], kl2 = AI.kursy(wm);
+        const jest = momPoz().some((p) => id(p) === klucz);
         roz.firstElementChild.innerHTML = `${KAT.wykresyHTML(k && k.ceny)}
-          <p><a href="spolka.html?t=${encodeURIComponent(t)}&r=usa">Karta spółki →</a> · metoda z książki: ${pill(WERDYKT, w.wd)}${jest ? ` <button data-otworz="${esc("USA:" + t)}">Analizuj z AI</button>` : ""}</p>
+          <p><a href="spolka.html?t=${encodeURIComponent(t)}&r=${rk.toLowerCase()}">Karta spółki →</a> · metoda z książki: ${pill(WERDYKT, w.wd)}${jest ? ` <button data-otworz="${esc(klucz)}">Analizuj z AI</button>` : ""}</p>
           ${kl2.length ? `<details><summary>Co widzi rynek (AI)</summary><div class="rynek-ai">${rynekKomorka(w, kl2[0], kl2, AI.kursSkrot(kl2), AI.sentymenty(wm)[0])}</div></details>` : ""}`;
     }
     const katKlik = (e) => {
@@ -238,24 +223,6 @@
         const nast = tr.nextElementSibling;
         if (nast && nast.classList.contains("kat-roz")) { nast.remove(); otwarteKat.delete(tr.dataset.kat); tr.querySelector(".kat-nazwa").setAttribute("aria-expanded", "false"); } else katOtworz(tr);
     };
-
-    // ---------- GPW: 10 największych wzrostów w 6 miesięcy ----------
-    function momTabela(wsz, rynek) {
-        const top = topMom(rynek);
-        if (!top.length) return '<p class="mut">Brak notowań z 6 miesięcy.</p>';
-        const kl = (x) => ok(x) ? (x >= 0 ? "plus" : "minus") : "";
-        return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th><th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
-            const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
-            return `<tr><td data-l="#">${i + 1}</td>
-              <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")} ${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small>${AI.prognozyZnacznik(miekkie()[rynek + ":" + w.t])}</td>
-              <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>
-              <td class="c-szer" data-l="Ruch">${ruchKomorka(w, r)}</td>
-              <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>
-              <td class="c-szer rynek-ai" data-l="Co widzi rynek">${rynekKomorka(w, x, kl2, sk, sn)}</td>
-              <td class="c-szer" data-l="Analiza miękka">${r ? miekkaHTML(r) : ""}</td>
-              <td class="c-gw"><button class="glowny" data-otworz="${esc(rynek + ":" + w.t)}">Analizuj</button></td></tr>`;
-        }).join("")}</tbody></table></div>${promptListyHTML(wsz, rynek, top)}`;
-    }
 
     function szczegoly(r) {
         const s = $("prz-szczegoly"), p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
@@ -386,10 +353,9 @@
     na("prz-mom-usa", "click", otworz);
     na("prz-mom-usa", "click", katKlik);
     na("prz-mom-gpw", "click", otworz);
+    na("prz-mom-gpw", "click", katKlik);
     na("prz-mom-usa", "click", listaKlik);
     na("prz-mom-gpw", "click", listaKlik);
-    na("prz-mom-slabe", "change", (e) => { mom.slabe = e.target.checked; zapiszMom(); render(); });
-    na("prz-mom-pozna", "change", (e) => { mom.bezPoznej = e.target.checked; zapiszMom(); render(); });
     na("prz-obs-form", "submit", (e) => {
         e.preventDefault();
         const t = $("prz-obs-t").value.trim().toUpperCase().replace(/\.WA$/, ""), market = $("prz-obs-r").value;
