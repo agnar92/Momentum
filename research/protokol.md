@@ -2507,3 +2507,6 @@ Zapisane przed uruchomieniem. ≥ 10 mld USD, beta < 2 przy zakupie, ranking po 
 **Całość portfela:** cel zmienności 25 / 30 %; SPY < średnia 10 → bez nowych zakupów albo gotówka; wagi po równo co miesiąc albo bez wyrównywania.
 **Wybór:** najlepsze wg Sharpe na II 2012 – VI 2019 sprawdzam na VII 2019 – XI 2026 i odwrotnie; „optymalna” = wysoko w obu połowach, z podobnymi sąsiadami, nie najwyższa liczba. 2008–11 osobno.
 Dopisek etapu 205: wybrana wersja (linia 9 mies., 10 spółek, wyjście poza 30, beta < 2, cel zmienności 25 / 30 %) — koszt 0,3 / 0,5 %, bez 3 i 5 najlepszych spółek, zakup miesiąc później, lata, t, losowe opuszczanie co piątej spółki.
+
+## Etap 206: wybrana wersja bez bety i z różnymi limitami (prośba użytkownika)
+Zapisane przed uruchomieniem. Reguły z etapu 205 (kąt, sprzedaż poza 3×N, z celem zmienności 25 % i bez). Limit bety 5 lat: brak (także młode spółki bez bety); brak, ale z historią ≥ 2 lat; < 3; < 2,5; < 2; < 1,5; < 1,2; < 1. Mediana 9 ustawień (8 / 9 / 10 mies. × 5 / 10 / 20) i osobno 9 mies. × 10 spółek; połowy, podokresy, bez 3 najlepszych spółek, 2008–11.
