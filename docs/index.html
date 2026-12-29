@@ -19,10 +19,11 @@ if(/[?&]r=/.test(location.search)||location.hash.length>1)location.replace("skan
 <section class="karta" id="kp-ryzyko" hidden></section>
 <details class="karta"><summary><b>Jak to działa</b></summary>
   <ul>
-    <li><b>Raz w roku</b> układasz listę. Ranking porównuje raporty roczne spółek między sobą (USA: SEC) albo sprawdza warunki z książki (GPW). Nie patrzy na kurs. AI robi analizę miękką: przewaga, przyszłość, zarząd, ryzyko. Wybierasz Ty.</li>
+    <li><b>Raz w roku</b> układasz listę. Ranking porównuje raporty roczne spółek między sobą (USA: SEC) albo sprawdza warunki z książki (GPW). Nie patrzy na kurs. AI robi analizę miękką: daje punkty 0–2 za przewagę, przyszłość, odporność, powtarzalność wyników, zarząd i niezależność (razem do 12). Strona układa z nich propozycje zawsze według tych samych zasad, niezależnie od modelu AI. Wybierasz Ty.</li>
+    <li><b>Propozycje:</b> stabilna = co najmniej 9 punktów, pełna przewaga i żadnego zera; ryzykowna = pełna przyszłość, ale słabsze miejsce gdzie indziej. Najwyżej 4 spółki z jednej branży. Różne modele nadal mogą się trochę różnić, bo inaczej oceniają te same fakty.</li>
     <li><b>Raz w miesiącu</b> dostajesz dwie propozycje z Twojej listy: jedną z USA i jedną z GPW. To spółka, której masz najmniej, a przy remisie wyżej oceniona przez AI. Super drogie są pomijane. Możesz kupić obie, jedną albo żadnej. AI sprawdza jeszcze, czy w firmie nie stało się nic złego.</li>
     <li><b>W maju</b> sprawdzasz nowe raporty: zostaje, nie dokupuj albo sprawdź, czy sprzedać. Sam spadek kursu nie jest powodem do sprzedaży.</li>
-    <li><b>Część ryzykowna</b> jest osobno: 1–2 firmy z tego samego rankingu, które według AI mają najsilniejszy motor wzrostu. Trzymaj w niej najwyżej około 20 % akcji.</li>
+    <li><b>Część ryzykowna</b> jest osobno: 1–2 firmy z tego samego rankingu, które mają pełne punkty za przyszłość, ale nie spełniają zasad części stabilnej. Trzymaj w niej najwyżej około 20 % akcji.</li>
   </ul>
   <p class="mut male"><b>Cena</b> liczy się dopiero na końcu i odrzuca tylko skrajnie drogie spółki: P/E powyżej 60 albo P/S co najmniej o połowę wyższe od mediany tej spółki z 3 lat. P/E to kurs do zysku, P/S to kurs do sprzedaży, oba z ostatnich 12 miesięcy. Strona nie przewiduje, ile akcje dadzą zarobić, bo tego nikt nie wie.</p>
 </details>

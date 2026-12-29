@@ -77,7 +77,7 @@
 
     // ---------- układanie listy ----------
     function cenaHTML(r) { const c = r && L.cena(r); return !c || c.brak ? "" : `${pill(c.drogo ? "uwaga" : "dobry", c.drogo ? "super drogo" : "cena nie jest skrajna")} <small class="mut">${esc(c.tekst)}</small>`; }
-    const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
+    const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Odporność na konkurencję i technologię", "odpornosc"], ["Powtarzalność wyników", "powtarzalnosc"], ["Zarząd i raport", "zarzad"], ["Niezależność", "niezaleznosc"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
     function rynekHTML(m) {
         const rows = (wiersze[m] || {}).rows || [], ai = L.doAI(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
             kand = kandZap && L.cykl(kandZap.data) === L.cykl(dzis()) ? kandZap.lista : [];   // propozycje z poprzedniego roku już się nie liczą
@@ -86,9 +86,9 @@
         const lista = kand.concat(moje.filter((x) => !kand.some((k) => k.t === x.t)).map((x) => ({ t: x.t, k: x.k, powod: x.powod, zlamie: x.zlamie })));
         const czesc = (k) => wyb.has(k.t) ? wyb.get(k.t) : k.k || "";                            // Twój wybór części ważniejszy niż AI
         const poz = (k) => {
-            const op = OPIS.filter(([, q]) => k[q]), wiecej = [["Kiedy przestać kupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]);
-            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label> ${cenaHTML(rows.find((q) => q.t === k.t))}
-              ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${op.map(([n, q]) => `<p><b>${n}:</b> ${esc(k[q])}</p>`).join("")}${wiecej.length ? `<details class="male"><summary>${wiecej.map((q) => q[0]).join(", ")}</summary><p>${wiecej.map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
+            const op = OPIS.filter(([, q]) => k[q] || (k.pkt && q in k.pkt)), wiecej = [["Kiedy przestać kupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]);
+            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label> ${k.pkt ? pill("neutr", `${k.suma}/12 pkt`) : ""} ${cenaHTML(rows.find((q) => q.t === k.t))}
+              ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${op.map(([n, q]) => `<p><b>${n}${k.pkt && q in k.pkt ? ` ${k.pkt[q]}/2` : ""}:</b> ${esc(k[q] || "brak danych")}</p>`).join("")}${wiecej.length ? `<details class="male"><summary>${wiecej.map((q) => q[0]).join(", ")}</summary><p>${wiecej.map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
         const grupa = (k, tytul) => { const l = lista.filter((x) => czesc(x) === k); return l.length ? `<h4>${tytul}</h4><ul class="kp-kand">${l.map(poz).join("")}</ul>` : ""; };
         const w = (r, i) => (r.ro.w || [])[i] == null ? "–" : pct(r.ro.w[i]);
         const rzad = (r, i) => { const id = `${m}:${esc(r.t)}`;
@@ -98,9 +98,10 @@
           <p class="mut">${m === "USA" ? `Najmocniejsze raporty roczne ma ${wsz.length} spółek (jakość co najmniej 80 na 100). Do AI idą te warte od 10 mld USD: ${ai.length}.` : `Warunki z książki spełnia ${wsz.length} spółek. Do AI idą wszystkie.`}</p>
           ${!ai.length ? '<p class="blad">Brak danych tego rynku.</p>' : `<h3>1. Zapytaj AI (model z dostępem do internetu)</h3>${promptHTML("kp-p-" + m, L.promptRoczny(ai, m, dzis()))}
           <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">${kand.length ? "Zastąp odpowiedź" : "Pokaż kandydatów"}</button></p>
-          ${kand.length ? `<p class="mut">Zapisana odpowiedź: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedź</button></p>` : ""}`}
+          ${kand.length ? `<p class="mut">Zapisana odpowiedź: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedź</button></p>${kandZap.ocenionych != null && kandZap.ocenionych < kandZap.zadanych ? `<p class="blad">AI oceniło ${kandZap.ocenionych} z ${kandZap.zadanych} spółek. Poproś je o resztę w jednym pełnym JSON-ie albo użyj innego modelu.</p>` : ""}` : ""}`}
           <h3>2. Zaznacz spółki, które chcesz mieć</h3>
-          ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}` : '<p class="mut">Tu pojawią się kandydaci AI. Możesz też wybrać z rankingu poniżej.</p>'}
+          ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}` : '<p class="mut">${kandZap && (kandZap.reszta || []).length ? "Żadna oceniona spółka nie spełnia zasad części stabilnej ani ryzykownej." : "Tu pojawią się kandydaci AI."} Możesz też wybrać z rankingu poniżej.</p>'}
+          ${kand.length || (kandZap && L.cykl(kandZap.data) === L.cykl(dzis())) ? ((r) => r.length ? `<details class="male"><summary>Ocenione, ale poza propozycją (${r.length})</summary><p>${r.map((x) => `${esc(nazwa(x.t))} (${esc(x.t)}) ${x.suma}/12`).join(", ")}</p></details>` : "")(kandZap.reszta || []) : ""}
           <details class="kp-ranking" id="kp-rank-${m}"><summary><b>Cały ranking</b></summary>
             <input type="search" id="kp-szuk-${m}" data-szuk="${m}" placeholder="Szukaj spółki, np. ${m === "USA" ? "Nvidia" : "LPP"}" aria-label="Szukaj w rankingu, ${m}"><div class="kp-poza mut" aria-live="polite"></div>
             <div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th>${m === "USA" ? '<th class="n">Jakość</th>' : ""}<th class="n">Przychody, rocznie z 5 lat</th><th class="n">Zysk operacyjny, rocznie z 5 lat</th><th></th></tr></thead><tbody>${wsz.map(rzad).join("")}</tbody></table></div></details>`;

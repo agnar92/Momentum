@@ -101,3 +101,9 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 - Kolejność: raport → AI → wybór użytkownika → cena. Ranking i prompt nadal bez ceny.
 - „Super drogo” = P/E > 60 (zysk netto z 12 miesięcy) albo P/S ≥ 1,5 × mediana z 3 lat (kurs × liczba akcji ÷ sprzedaż z 12 miesięcy znana po 60 dniach od końca okresu; min. 2 lata notowań). Brak danych nie blokuje.
 - Super droga spółka nie jest proponowana w tym miesiącu; wraca, gdy cena spadnie. W części ryzykownej tylko ostrzeżenie. Nie jest to sygnał sprzedaży.
+
+## Prompt uniwersalny (użytkownik, 2026-12-29: „duże różnice w wyborze spółek pomiędzy modelami AI … jasne i precyzyjne instrukcje, żeby każdy model wiedział, czego szuka”)
+- Przyczyna: „wskaż najlepsze biznesy” bez definicji i bez kroków; każdy model wybierał według gustu.
+- AI nie wybiera i nie układa kolejności. Punktuje 0–2 w 6 kryteriach z mierzalnymi progami, najpierw całą listę wstępnie, potem 30 najwyżej ocenionych ze źródłami, i podaje wszystkie 30.
+- Strona: stabilna = suma ≥ 9, przewaga 2, bez zer; ryzykowna = przyszłość 2, przewaga, odporność i zarząd co najmniej 1. Kolejność: suma → przewaga → przyszłość → miejsce w rankingu raportów. Najwyżej 14 + 6 spółek i 4 z branży.
+- Starsze odpowiedzi (bez punktów) nadal się wczytują. Progi są umowne, nie z badań.
