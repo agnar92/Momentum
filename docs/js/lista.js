@@ -1,6 +1,6 @@
 /* „Co kupić”: lista na rok i po jednej spółce z USA i z GPW na miesiąc — same reguły, bez widoku (widok: kupic.js).
    Użytkownik, grudzień 2026: „nie interesuje mnie oczekiwany zwrot, to są spekulacje; interesuje mnie, co reprezentuje raport finansowy, i analiza miękka”
-   — dlatego żadnych prognoz zwrotu ani cen docelowych, także w promptach. Cena dopiero na końcu, po AI: odpada tylko skrajnie droga (patrz cena).
+   — dlatego żadnych prognoz zwrotu ani cen docelowych, także w promptach. Cena dopiero na końcu, po AI: porównanie z własną historią spółki (patrz cena).
    Wskazują liczby, AI może tylko zawetować. Projekt: PLAN_CO_KUPIC.md. W przeglądarce window.LISTA, w Node require(). */
 "use strict";
 (function (root) {
@@ -61,14 +61,14 @@
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
-    const PE_KOSMOS = 50, PS_KROTNOSC = 1.5;   // 50: Nifty Fifty 1972 (Siegel; Smith: tylko 3 z 16 takich spółek pobiły indeks); 1,5: bez źródła, patrz PLAN_CO_KUPIC.md
-    /** Czy nie kupujemy skrajnie drogo (użytkownik: „jakieś kosmiczne P/E lub bardzo poza medianą P/S z 3 lat”). r.cs = [P/E, P/S, mediana P/S z 3 lat] z momentum/cena.py.
-        Brak danych nie blokuje. */
+    /** Cena wobec własnej historii spółki, bez sztywnych progów (użytkownik: „jeżeli jest poniżej mediany z 3 lat, to dobry moment; wszystko jest relatywne do historii własnej spółki”).
+        r.cs = [P/E, P/S, mediana P/S, mediana P/E] z momentum/cena.py. stan: „dobry” = wszystko, co da się porównać, najwyżej na medianie; „drogo” = wszystko powyżej; „mieszany”; „brak” danych (nie blokuje). */
     function cena(r) {
-        const [pe, ps, med] = (r || {}).cs || [], l = (x) => x.toLocaleString("pl-PL", { maximumFractionDigits: x < 1 ? 2 : x < 10 ? 1 : 0 });
-        const powody = [ok(pe) && pe >= PE_KOSMOS ? "bardzo wysokie P/E" : "", ok(ps) && ps > 0 && ok(med) && med > 0 && ps / med >= PS_KROTNOSC ? "P/S dużo powyżej mediany" : ""].filter(Boolean);
-        const liczby = `P/E ${ok(pe) ? l(pe) : "brak"}, P/S ${ok(ps) ? l(ps) : "brak"} (mediana z 3 lat: ${ok(med) ? l(med) : "brak"})`;
-        return { drogo: powody.length > 0, brak: !ok(pe) && !(ok(ps) && ok(med)), tekst: powody.length ? `${powody.join(" i ")}: ${liczby}` : liczby };
+        const [pe, ps, mps, mpe] = (r || {}).cs || [], l = (x) => x.toLocaleString("pl-PL", { maximumFractionDigits: x < 1 ? 2 : x < 10 ? 1 : 0 });
+        const p = [["P/E", pe, mpe], ["P/S", ps, mps]].map(([n, v, m]) => ({ n, v, m, s: ok(v) && ok(m) && m > 0 ? (v <= m ? "nizej" : "wyzej") : null })), z = p.filter((x) => x.s);
+        const opis = (x) => !ok(x.v) ? `${x.n} brak` : !x.s ? `${x.n} ${l(x.v)} (brak mediany)` : `${x.n} ${l(x.v)}, zwykle ${l(x.m)} (${((d) => d ? `${d > 0 ? "+" : "−"}${Math.abs(d)}%` : "tyle samo")(Math.round((x.v / x.m - 1) * 100))})`;
+        const stan = !z.length ? "brak" : z.every((x) => x.s === "nizej") ? "dobry" : z.every((x) => x.s === "wyzej") ? "drogo" : "mieszany";
+        return { stan, drogo: stan === "drogo", tekst: p.map(opis).join("; ") };
     }
     const BEZ_AI = 999;
     const jakosc = (r) => ok(((r || {}).ro || {}).jp) ? `jakość raportu ${Math.round(r.ro.jp)}/100` : "raport spełnia warunki z książki";
@@ -112,8 +112,8 @@
             if (b.cena.drogo) return Object.assign(b, { kod: "drogo", tekst: b.cena.tekst });
             return Object.assign(b, { ok: true, kod: "kolejna", tekst: [b.raport, b.ai < BEZ_AI ? `${b.ai}. miejsce w analizie AI` : "", b.cena.tekst].filter(Boolean).join("; ") });
         });
-        // najmniej w portfelu → wyżej w analizie AI → lepszy raport
-        const klucz = (x) => [x.wartosc, x.ai, -(((x.r || {}).ro || {}).jp || 0)];
+        // dobry moment (cena poniżej własnej mediany) → najmniej w portfelu → wyżej w analizie AI → lepszy raport
+        const klucz = (x) => [x.cena.stan === "dobry" ? 0 : 1, x.wartosc, x.ai, -(((x.r || {}).ro || {}).jp || 0)];
         const dobre = w.filter((x) => x.ok).sort((a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; });
         dobre.forEach((x, i) => { x.nr = i + 1; });
         const inne = w.filter((x) => !x.ok), zamkniety = zamkniecie(stan, dzis, rynek);

@@ -1,8 +1,8 @@
-"""Czy kurs nie jest skrajnie wysoki — ostatni krok na stronie „Co kupić” (użytkownik, grudzień 2026: „po zbiorczym prompcie AI musimy podjąć
-decyzję, czy cena jest adekwatna, czy nie kupujemy super drogo, czyli jakieś kosmiczne P/E lub bardzo poza medianą P/S z 3 lat”).
+"""Cena wobec własnej historii spółki — ostatni krok na stronie „Co kupić”, po analizie AI (użytkownik, 2026-12-29: „jeżeli P/S i P/E jest poniżej
+mediany z 3 lat, to dobry moment; wszystko jest relatywne do historii własnej spółki, bez sensu ustawiać sztywne progi”).
 
-Tylko fakty: dzisiejszy kurs i już opublikowane raporty, bez prognoz. Wynik w wierszu listy: `cs` = [P/E, P/S, mediana P/S z 3 lat];
-P/E z zysku netto z ostatnich 12 miesięcy (None przy stracie). Progi: lista.js."""
+Tylko fakty: dzisiejszy kurs i już opublikowane raporty, bez prognoz. Wynik w wierszu listy:
+`cs` = [P/E, P/S, mediana P/S z 3 lat, mediana P/E z 3 lat]. Reguła: lista.js, `cena`."""
 from __future__ import annotations
 
 import statistics
@@ -12,25 +12,26 @@ from momentum import metoda as M
 LATA_MEDIANY = 3
 MIN_TYG = 104          # mediana dopiero przy co najmniej 2 latach notowań z raportami
 OPOZNIENIE = 60        # raport znany rynkowi ok. 60 dni po końcu okresu
+SPRZEDAZ, ZYSK = 1, 2  # kolumny hist.q i hist.y
 
 
-def sprzedaz_12m(hist):
-    """[(koniec okresu, sprzedaż z 12 miesięcy)] z kwartałów, a gdzie ich brak — z lat obrotowych."""
+def z_12m(hist, kol):
+    """[(koniec okresu, suma z 12 miesięcy)] z kwartałów, a gdzie ich brak — z lat obrotowych."""
     q = [r for r in (hist or {}).get("q") or [] if r and r[0]]
-    pkt = {r[0]: r[1] for r in (hist or {}).get("y") or [] if r and r[0] and r[1]}
+    pkt = {r[0]: r[kol] for r in (hist or {}).get("y") or [] if r and r[0] and r[kol] is not None}
     for i in range(3, len(q)):
-        t = M._ttm(q, i, 1)
-        if t:
+        t = M._ttm(q, i, kol)
+        if t is not None:
             pkt[q[i][0]] = t
-    return sorted((d, v) for d, v in pkt.items() if v > 0)
+    return sorted(pkt.items())
 
 
-def ps(karta):
-    """[P/S dziś, mediana P/S z ostatnich 3 lat (albo None)]; None bez kapitalizacji, kursu lub sprzedaży."""
+def wobec_historii(karta, kol):
+    """[wskaźnik dziś, mediana z ostatnich 3 lat]: kapitalizacja ÷ sprzedaż albo zysk netto z 12 miesięcy. Strata = wskaźnik nie ma sensu (None)."""
     m, ce = karta.get("m") or {}, karta.get("ceny") or {}
-    mc, cena, s = m.get("mcap"), m.get("price"), sprzedaz_12m(karta.get("hist"))
+    mc, cena, s = m.get("mcap"), m.get("price"), z_12m(karta.get("hist"), kol)
     if not mc or mc <= 0 or not cena or cena <= 0 or not s:
-        return None
+        return [None, None]
     lata = [r for r in M.lata_jakosci(karta) if r["akcje"] and r["akcje"] > 0]
     dzis = mc / cena
     sk = M.skala_akcji(mc, cena, lata[-1]["akcje"]) if lata else 1
@@ -42,16 +43,13 @@ def ps(karta):
     h = []
     for d, c in notowania:
         znane = [x for x in s if M._dni(d, x[0]) >= OPOZNIENIE]
-        if znane and M._dni(d, znane[-1][0]) <= 550:
+        if znane and znane[-1][1] > 0 and M._dni(d, znane[-1][0]) <= 550:
             h.append(c * akcje(d) / znane[-1][1])
-    return [mc / s[-1][1], statistics.median(h) if len(h) >= MIN_TYG else None]
+    return [mc / s[-1][1] if s[-1][1] > 0 else None, statistics.median(h) if len(h) >= MIN_TYG else None]
 
 
 def wskazniki(karta):
-    """[P/E, P/S, mediana P/S z 3 lat] albo None, gdy nie da się policzyć niczego."""
-    m = karta.get("m") or {}
-    mc, ni, p = m.get("mcap"), m.get("ni_ttm"), ps(karta) or [None, None]
-    if ni is None:
-        ni = next((r["ni"] for r in reversed(M.lata_jakosci(karta)) if r["ni"] is not None), None)
-    w = [mc / ni if mc and mc > 0 and ni and ni > 0 else None, *p]
+    """[P/E, P/S, mediana P/S, mediana P/E] albo None, gdy nie da się policzyć niczego."""
+    (pe, mpe), (ps, mps) = wobec_historii(karta, ZYSK), wobec_historii(karta, SPRZEDAZ)
+    w = [pe, ps, mps, mpe]
     return w if any(x is not None for x in w) else None

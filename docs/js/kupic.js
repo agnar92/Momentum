@@ -6,7 +6,7 @@
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { drogo: ["uwaga", "super drogo"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
+    const KOD = { drogo: ["uwaga", "poczekaj"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -36,8 +36,8 @@
           <ul class="kp-powody">
             <li>${pill("dobry", "Dobra firma")} raport roczny za okres do ${esc(x.r || "?")}${jp}</li>
             ${x.ai < 999 ? `<li>${pill("dobry", "Analiza miękka")} ${x.ai}. miejsce na liście AI</li>` : ""}
-            <li>${x.cena.brak ? pill("brak", "Ceny nie da się porównać") : pill("dobry", "Cena nie jest skrajna")} ${esc(x.cena.tekst)}</li>
-            <li>${pill("dobry", "Masz jej najmniej")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
+            <li>${cenaHTML(x.r_wiersz)}</li>
+            <li>${pill("neutr", "Twoja pozycja")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
           </ul>
           <h3>1. Zapytaj AI, czy nie stało się nic złego</h3>
           ${promptHTML("kp-p-weto-" + x.market, L.promptWeto(x, dzis()))}
@@ -57,14 +57,14 @@
     const mies = (m) => L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis(), rynek: m });
     function rynekMiesiaca(m) {
         const x = mies(m), nast = duza(MIES[+dzis().slice(5, 7) % 12]);
-        if (x.wybor) return wyborHTML(Object.assign(x.wybor, { r_kurs: x.wybor.r.cena, r: stan.kto[x.wybor.id].r }));
+        if (x.wybor) return wyborHTML(Object.assign(x.wybor, { r_kurs: x.wybor.r.cena, r_wiersz: x.wybor.r, r: stan.kto[x.wybor.id].r }));
         if (x.powod === "lista") return `<h1>${m}: brak spółek na liście</h1><p class="mut">Dodaj spółki z tego rynku przyciskiem „Zmień listę”, jeśli chcesz dostawać stąd propozycje.</p>`;
         if (x.powod === "stare") return `<h1>${m}: dane są nieaktualne</h1><p>Ostatnie dane mają ponad 30 dni albo się nie wczytały, więc nie wskazuję spółki. Odśwież stronę, a jeśli to nie pomoże, uruchom na GitHubie Actions → „Dane spółek”.</p>`;
         if (x.powod === "zamkniety") {
             const k = x.zamkniety, s = k.id && stan.kto[k.id];
             return `<h1>${m}: na ten miesiąc gotowe</h1><p>${k.s === "kupione" ? `Kupione: <b>${esc(s ? s.n : k.id)}</b> (${esc(k.data)}).` : "Ten miesiąc jest pominięty."} Następny zakup: <b>${nast}</b>.</p>${k.s === "pominiety" ? `<p><button type="button" data-a="cofnij" data-m="${m}">Cofnij pominięcie</button></p>` : ""}`;
         }
-        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia (np. wszystkie są super drogie). Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
+        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia (np. wszystkie są droższe niż zwykle). Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
     }
     function przegladHTML(p) {
         const wiersz = (x) => { const [k, t, o] = SWIATLO[x.swiatlo];
@@ -76,7 +76,8 @@
     }
 
     // ---------- układanie listy ----------
-    function cenaHTML(r) { const c = r && L.cena(r); return !c || c.brak ? "" : `${pill(c.drogo ? "uwaga" : "dobry", c.drogo ? "super drogo" : "cena nie jest skrajna")} <small class="mut">${esc(c.tekst)}</small>`; }
+    const CENA = { dobry: ["dobry", "dobry moment"], drogo: ["uwaga", "drożej niż zwykle"], mieszany: ["neutr", "cena mieszana"], brak: ["brak", "ceny nie da się porównać"] };
+    function cenaHTML(r) { const c = r && L.cena(r); return c ? `${pill(...CENA[c.stan])} <small class="mut">${esc(c.tekst)}</small>` : ""; }
     const OPIS = [["Przewaga", "przewaga"], ["Udział w rynku nie spada", "udzial"], ["Brak poważnego zagrożenia", "bez_zagrozenia"], ["Czyste sprawozdania", "czyste_sprawozdania"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
     /** Sprawdziany z raportów rocznych (progi z literatury), tylko USA. */
     const raportHTML = (r) => { const s = r && r.ro && r.ro.t ? L.sprawdziany(r) : null; return s ? pill(s.nie ? "neutr" : "dobry", `raport ${s.tak} z ${s.z}`) : ""; };
@@ -130,7 +131,7 @@
                 const [k, t] = s === x.wybor ? ["dobry", "teraz"] : s.nr ? ["neutr", `${s.nr}. w kolejce`] : KOD[s.kod];
                 return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)}</small></td><td data-l="Kolejność">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>`;
         };
-        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw ta, której masz najmniej, a przy remisie wyżej oceniona przez AI. Super drogie czekają na niższą cenę.</p>${L.RYNKI.map(tabela).join("")}
+        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw tańsza niż zwykle, potem ta, której masz najmniej, a przy remisie wyżej oceniona przez AI. Droższe niż zwykle czekają.</p>${L.RYNKI.map(tabela).join("")}
           ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy z listy (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div><p class="mut male">Bez dywidend, prowizji i zmian kursu dolara. Krótki okres niewiele mówi: porównuj po kilku latach.</p>` : ""}
           <p><button type="button" data-a="uloz">Zmień listę</button></p>`;
     }

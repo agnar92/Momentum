@@ -56,7 +56,7 @@ test("remis: wyżej w analizie AI, potem lepszy raport; rynki niezależne", () =
     s.kand.USA = { data: "2026-12-28", lista: [{ t: "Z", k: "ryzyko" }, { t: "A", k: "" }, { t: "B", k: "" }] };
     s.kand.GPW = { data: "2026-12-28", lista: [{ t: "Y" }, { t: "X" }] };
     const x = m(s, w);
-    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100; 1. miejsce w analizie AI; P/E brak, P/S brak (mediana z 3 lat: brak)"]);
+    assert.deepEqual([x.wybor.id, x.wybor.ai, x.wybor.tekst], ["USA:A", 1, "jakość raportu 85/100; 1. miejsce w analizie AI; P/E brak; P/S brak"]);
     assert.equal(g(s, w).wybor.id, "GPW:Y");
 });
 
@@ -233,17 +233,18 @@ test("USA i GPW osobno: zakup i pominięcie zamykają tylko swój rynek; stare w
     assert.equal(g(lista(w, ["USA:A"]), w).powod, "lista");
 });
 
-test("cena po AI: odpada tylko skrajnie droga; brak danych nie blokuje", () => {
-    const d = (...cs) => L.cena({ cs }).drogo;
-    assert.deepEqual([d(49.9, 5, 5), d(50, 5, 5), d(20, 7.4, 5), d(20, 7.5, 5), d(null, 7.5, 5), d(null, 7.5, null), d(null, null, null)], [false, true, false, true, true, false, false]);
-    assert.deepEqual([L.cena({}).drogo, L.cena({}).brak, L.cena({ cs: [20, null, null] }).brak], [false, true, false]);
-    assert.match(L.cena({ cs: [190.87, 9, 5] }).tekst, /bardzo wysokie P\/E i P\/S dużo powyżej mediany: P\/E 191, P\/S 9 \(mediana z 3 lat: 5\)/);
-    const w = dane([usa("A", { cs: [80, 5, 5] }), usa("B", { cs: [20, 5, 5] })]), s = lista(w, ["USA:A", "USA:B"]);
-    s.kand.USA = { data: DZIS, lista: [{ t: "A" }, { t: "B" }] };
-    const x = m(s, w);
-    assert.deepEqual([x.wybor.t, x.reszta[0].kod], ["B", "drogo"]);
+test("cena po AI: tylko wobec własnej mediany, dobry moment ma pierwszeństwo, brak danych nie blokuje", () => {
+    const d = (...cs) => L.cena({ cs }).stan;                               // [P/E, P/S, mediana P/S, mediana P/E]
+    assert.deepEqual([d(20, 5, 5, 25), d(137, 69, 74, 264), d(26, 6, 5, 25), d(20, 6, 5, 25), d(null, 4, 5, 25), d(null, 6, 5, null), d(20, 5, null, null), L.cena({}).stan],
+        ["dobry", "dobry", "drogo", "mieszany", "dobry", "drogo", "brak", "brak"]);
+    assert.equal(L.cena({ cs: [24.3, 10, 12.4, 34.5] }).tekst, "P/E 24, zwykle 35 (−30%); P/S 10, zwykle 12 (−19%)");
+    assert.equal(L.cena({ cs: [null, 5, 5, null] }).tekst, "P/E brak; P/S 5, zwykle 5 (tyle samo)");
+    const w = dane([usa("A", { cs: [30, 6, 5, 25] }), usa("B", { cs: [20, 6, 5, 25] }), usa("C", { cs: [20, 4, 5, 25] })]), s = lista(w, ["USA:A", "USA:B", "USA:C"]);
+    s.kand.USA = { data: DZIS, lista: [{ t: "A" }, { t: "B" }, { t: "C" }] };
+    const x = m(s, w, [{ t: "C", market: "USA", shares: 5 }]);
+    assert.deepEqual([x.wybor.t, x.reszta.map((r) => [r.t, r.nr, r.kod])], ["C", [["B", 2, "kolejna"], ["A", undefined, "drogo"]]]);
     assert.equal(m(lista(w, ["USA:A"]), w).powod, "etf");
-    assert.deepEqual(L.doAI(w.USA.rows, "USA").length, 2);                 // ranking i prompt nie patrzą na cenę
+    assert.equal(L.doAI(w.USA.rows, "USA").length, 3);                     // ranking i prompt nie patrzą na cenę
     const r = L.zmienListe(null, "USA:A", { k: "ryzyko" }, w, DZIS);
     assert.equal(L.ryzyko({ stan: r, wiersze: w, portfel: null, usdpln: 4, dzis: DZIS }).pozycje[0].kod, "drogo");
 });
