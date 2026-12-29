@@ -1134,6 +1134,21 @@ def beta_mies(ceny, indeks, mies=60):
     return _suma([(x - ms) * (y - mm) for x, y in zip(rs, rm)]) / var if var > 0 else None
 
 
+MOM_MC = 1e10     # lista Momentum USA: kapitalizacja od 10 mld USD (= PRZ.DUZE_USA.mc)
+MOM_TYG = 30      # linia regresji z tylu tygodni (= KAT.TYG)
+
+
+def kat_linii(ceny, tyg=MOM_TYG):
+    """Kąt linii regresji (najmniejsze kwadraty, logarytm kursu) z ostatnich `tyg` tygodni: o ile procent linia rośnie na tydzień (0,02 = 2 %).
+    Tylko lista Momentum USA (`kt` w wierszu; użytkownik, grudzień 2026, research etapy 204–210); ten sam wzór w docs/js/kat.js."""
+    c = [x for x in (ceny or {}).get("c") or [] if x and x > 0][-tyg:]
+    if len(c) < tyg:
+        return None
+    y = [math.log(x) for x in c]
+    sy, sx = _srednia(y), (tyg - 1) / 2
+    return math.exp(_suma([(i - sx) * (v - sy) for i, v in enumerate(y)]) / _suma([(i - sx) ** 2 for i in range(tyg)])) - 1
+
+
 def oczekiwany_zwrot(karta, rev_c):
     """Oczekiwany roczny zwrot = stopa FCF (średni FCF na akcję z 3 lat ÷ kurs; spółki finansowe: zysk netto) + wzrost (przychody 5 l wygasające do PKB) + zmiana mnożnika
     (P/FCF → mediana spółki z notowań, w 10 lat). `rev_c` tylko sprawdza, że jest historia przychodów."""
@@ -1712,6 +1727,9 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
             bt = beta_mies(k.get("ceny"), (idx or {}).get("S&P 500"))
             if bt is not None:
                 rows[-1]["bt"] = round(bt, 2)   # beta 5 lat, tylko do listy Momentum
+                kt = kat_linii(k.get("ceny")) if (rows[-1].get("mc") or 0) >= MOM_MC else None
+                if kt is not None:
+                    rows[-1]["kt"] = round(kt, 6)   # kąt linii z 30 tygodni — kolejność listy Momentum
     from momentum import cena as cena_kursu, roczna
     kart = {k.get("t"): k for _, k in karty}
     ro = roczna.oceny([k for _, k in karty], rynek, idx)   # tylko raporty roczne — strona „Co kupić”; nie zmienia werdyktu

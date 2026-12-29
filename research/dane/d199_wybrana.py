@@ -1,0 +1,21 @@
+"""Etap 205, dopisek: sprawdziany wybranej wersji i wykres."""
+import multiprocessing as mp, json
+import d198_wyjscia_kat as Z
+from d198_wyjscia_kat import *   # noqa: F403
+import inspect
+SRC = inspect.getsource(Z.bw)
+def wer(koszt=.001, op=0, bez_=(), wk=False):
+    ns = dict(vars(Z)); src = SRC.replace('.001 * ob', f'{koszt} * ob').replace('LN[d, W, 6]; L = PU[d]', f'LN[d - {op}, W, 6]; L = PU[d - {op}]' + ('; L = L[~np.isin(L, BEZ)]' if len(bez_) else '')); src = src.replace('g = e * sum(a_ * x[t] for t, a_ in w.items());', 'g = e * sum(a_ * x[t] for t, a_ in w.items()); [WK.__setitem__(t, WK.get(t, 0) + e * a_ * x[t]) for t, a_ in w.items()]; EK.append(e);'); ns['BEZ'] = np.array(list(bez_), int); ns['WK'] = {}; ns['EK'] = []; exec(src, ns); return ns
+if __name__ == '__main__':
+    AM = pd.period_range('2011-01', '2026-10', freq='M')
+    with mp.Pool() as p: Z.LN = dict(p.map(lin, [(m, W, 6) for m in AM for W in KATY], 16)); Z.BT = dict(zip(AM, p.starmap(beta, [(IDX.get_loc(m), np.arange(len(TK)), 60) for m in AM])))
+    Z.PU = {m: pula('10mld', m) for m in AM if m.year >= 2012}; s = SR.loc['2012-02':'2026-11'].values; T1 = ('2012-02', '2026-11'); y = np.array([m.year for m in M]); T = []; KR = {}; sh = lambda x: x.mean() / x.std() * 12 ** .5
+    def w(n, r): return dict(co=n, CAGR=cagr(r), DD=dd(r), Sharpe=sh(r), t=nw(r - s), I=cagr(r[:89]), II=cagr(r[89:]), okna36=okna(pd.Series(r), pd.Series(s), 36), okna12=okna(pd.Series(r), pd.Series(s), 12))
+    for n, o, N in (('10 sp., poza 30', dict(K=3), 10), ('10 sp., poza 30, zm. 30 %', dict(K=3, vt=.3), 10), ('10 sp., poza 30, zm. 25 %', dict(K=3, vt=.25), 10), ('5 sp., poza 15, zm. 25 %', dict(K=3, vt=.25), 5), ('20 sp., poza 60, zm. 25 %', dict(K=3, vt=.25), 20)):
+        ns = wer(); r, tr = ns['bw']((*T1, 9, N, o, 1)); KR[n] = r; top = sorted(ns['WK'], key=ns['WK'].get)[::-1]; q = w(n, r); q |= dict(k03=cagr(wer(.003)['bw']((*T1, 9, N, o, 0))[0]), k05=cagr(wer(.005)['bw']((*T1, 9, N, o, 0))[0]), bez3=cagr(wer(bez_=top[:3])['bw']((*T1, 9, N, o, 0))[0]), bez5=cagr(wer(bez_=top[:5])['bw']((*T1, 9, N, o, 0))[0]), pozno=cagr(wer(op=1)['bw'](('2012-03', '2026-11', 9, N, o, 0))[0]), top=' '.join(TK[t] for t in top[:5]), w_akcjach=100 * np.mean(ns['EK']), trans=len(tr), plus=100 * (tr[:, 0] > 0).mean(), med=100 * np.median(tr[:, 0]), sr=100 * tr[:, 0].mean(), mies=tr[:, 1].mean())
+        rng = np.random.default_rng(205); q['los'] = ' / '.join(f'{v:.0f}' for v in np.quantile([cagr(wer(bez_=np.nonzero(rng.random(len(TK)) < .2)[0])['bw']((*T1, 9, N, o, 0))[0]) for _ in range(20)], [.1, .5, .9])); T.append(q)
+    T = pd.DataFrame(T); print(T.round(2).T.to_string()); T.round(3).to_csv('../wyniki/r255_wybrana.csv', index=False); a, b = KR['10 sp., poza 30, zm. 25 %'], KR['10 sp., poza 30']; print({int(v): tuple(round(100 * (np.prod(1 + z[y == v]) - 1)) for z in (a, b, s)) for v in np.unique(y)})
+    d = AM[-1]; k = Z.LN[d, 9, 6][0]; L = Z.PU[d]; L = L[np.isfinite(k[L]) & (np.nan_to_num(Z.BT[d][L], nan=9) < 2)]; L = L[np.argsort(-k[L], kind='stable')][:10]; print([TK[t] for t in L], 'udział w akcjach', round(min(1, .25 / (np.mean([RW[IDX.get_loc(d) - 5:IDX.get_loc(d) + 1, t] for t in L], 0).std() * 12 ** .5)), 2))
+    x = pd.PeriodIndex([M[0] - 1, *M]).to_timestamp(how='end'); f, ax = plt.subplots(2, 1, figsize=(11, 9), sharex=True, height_ratios=[5, 2])
+    for l, r, c in (('S&P 500', s, 'gray'), ('Kąt 9 mies., 10 spółek, sprzedaż poza pierwszą 30', b, 'tab:orange'), ('To samo + mniejsza pozycja przy dużych wahaniach', a, 'tab:blue')): v = np.r_[1, np.cumprod(1 + r)]; ax[0].plot(x, v, color=c, lw=2.2, label=l + f': {cagr(r):.1f} % rocznie, spadek {dd(r):.0f} %'.replace('.', ',')); ax[1].plot(x, (v / np.maximum.accumulate(v) - 1) * 100, color=c, lw=1.4)
+    ax[0].set_yscale('log'); ax[0].yaxis.set_major_locator(FixedLocator([1, 2, 3, 5, 8, 12, 20, 40])); ax[0].yaxis.set_minor_locator(FixedLocator([])); ax[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}×')); ax[0].legend(fontsize=9); ax[0].set_title('Wybrana wersja: ≥ 10 mld USD, beta < 2, ranking po kącie linii z 9 miesięcy'); ax[1].set_title('Spadek od szczytu, %'); [q.grid(alpha=.3) for q in ax]; plt.tight_layout(); plt.savefig('../wyniki/r255_wybrana.png', dpi=130)

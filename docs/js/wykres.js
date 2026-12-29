@@ -15,6 +15,7 @@
     function podzialkiLog(min, max) {
         let out = [];
         for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) [1, 2, 5].forEach((m) => { const v = m * Math.pow(10, e); if (v >= min * 0.8 && v <= max * 1.25) out.push(v); });
+        if (out.length < 4 && max / min < 5) out = podzialki(min, max).filter((v) => v > 0);   // wąski zakres: zwykłe podziałki, bo 1-2-5 daje jedną lub dwie
         while (out.length > 6) out = out.filter((_, i) => i % 2 === 0);
         return out.length >= 2 ? out : [min, max];
     }
@@ -66,13 +67,14 @@
         return s;
     }
 
-    /** Linia: o = {x:[etykiety], serie:[{v, kolor, nazwa, przer}], pasmo:{dol,gora}, poziomy:[{v, nazwa}], fmt, tytul, wys, xfmt} */
+    /** Linia: o = {x:[etykiety], serie:[{v, kolor, nazwa, przer}], pasmo:{dol,gora}, poziomy:[{v, nazwa}], chmura:{a,b}, dzis:indeks, fmt, tytul, wys, xfmt} */
     function linia(o) {
         const W = szerokosc(o), H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
         const wszystkie = [];
         o.serie.forEach((s) => s.v.forEach((x) => ok(x) && wszystkie.push(x)));
         if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         (o.poziomy || []).forEach((p) => ok(p.v) && wszystkie.push(p.v));
+        if (o.chmura) [o.chmura.a, o.chmura.b].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         if (wszystkie.length < 2) return '<p class="mut">Brak danych do wykresu.</p>';
         const mn = Math.min(...wszystkie), mx = Math.max(...wszystkie);
         // o.log: skala logarytmiczna (np. kurs, który urósł kilkadziesiąt razy) — podziałki 1-2-5 × 10^n
@@ -100,6 +102,14 @@
             s += `<path d="${p}Z" class="pasmo"/>`;
             s += `<path d="${sciezka(g)}" class="pasmo-kr"/><path d="${sciezka(d)}" class="pasmo-kr"/>`;
         }
+        // o.chmura {a, b}: wypełnienie między dwiema liniami (Ichimoku), zielone gdy a ≥ b, czerwone gdy a < b; o.dzis: pionowa linia „dziś”
+        if (o.chmura) {
+            const A = o.chmura.a, D = o.chmura.b, pk = (i, a) => `${sx(i).toFixed(1)},${sy(a[i]).toFixed(1)}`;
+            for (let i = 0; i < n - 1; i++) {
+                if ([A[i], D[i], A[i + 1], D[i + 1]].every(ok)) s += `<path d="M${pk(i, A)}L${pk(i + 1, A)}L${pk(i + 1, D)}L${pk(i, D)}Z" class="${A[i] + A[i + 1] >= D[i] + D[i + 1] ? "chm-g" : "chm-d"}"/>`;
+            }
+        }
+        if (ok(o.dzis) && o.dzis >= 0 && o.dzis < n) s += `<line x1="${sx(o.dzis)}" x2="${sx(o.dzis)}" y1="${T}" y2="${H - B}" class="poziom"/><text x="${sx(o.dzis) + 4}" y="${H - B - 6}" class="os-t">dziś</text>`;
         (o.poziomy || []).forEach((p) => { if (!ok(p.v)) return; s += `<line x1="${L}" x2="${W - R}" y1="${sy(p.v)}" y2="${sy(p.v)}" class="poziom"/><text x="${W - R + 6}" y="${sy(p.v) + 4}" class="os-t">${esc(p.nazwa)}</text>`; });
         o.serie.forEach((se) => {
             s += `<path d="${sciezka(se.v)}" fill="none" stroke="${se.kolor}" stroke-width="${se.szer || 2}" stroke-linejoin="round" stroke-linecap="round"${se.przer ? ' stroke-dasharray="5 4"' : ""}/>`;

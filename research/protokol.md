@@ -2434,3 +2434,97 @@ Zapisane przed uruchomieniem. Spółki ≥ 10 mld USD, 12 ustawień jak w etapie
 
 ## Etap 192: przedziały kapitalizacji × momentum × beta (prośba użytkownika)
 Zapisane przed uruchomieniem. Momentum 6 / 7 / 8 / 9 mies., beta 5 lat: bez limitu / < 2 / < 1,2; 12 ustawień z etapu 190 → mediana. Kapitalizacja bieżąca (styczniowa × zmiana kursu). Przedziały w USD: 2–5, 5–10, 2–10 (mid), 10–20, 20–50, 50–200, 10–200 (large), > 200 (mega), ≥ 10. Przedziały wg miejsca: 1–50, 51–100, 101–200, 201–500, 501–1000, 1–500, 1–1000. Dla każdego: średnia pula po równo (żeby odróżnić efekt wielkości od momentum), dwie połowy, trzy podokresy, koszt 0,1 % i 0,3 %. Ograniczenie: lista ma tylko 1000 największych, więc w późniejszych latach brakuje mniejszych mid-capów, a small-capów (< 2 mld) nie ma wcale — podaję liczebność pul po latach.
+
+## Etap 193: beta przy wejściu i zmiana bety jako sygnał wyjścia (prośba użytkownika)
+Zapisane przed uruchomieniem. Spółki ≥ 10 mld USD, 20 (i 10) najmocniejszych z 6 mies. co miesiąc, II 2012 – XI 2026, ze spółkami wycofanymi.
+A. Beta 5 lat w dniu wejścia: < 0,5; 0,5–1; 1–1,5; 1,5–2; 2–3; > 3; brak. Zwrot następnych 1 / 3 / 6 / 12 mies.: średnia, mediana, % na plusie, % lepszych od SPY, % ≥ +50 % i ≤ −30 % w 12 mies.; dwie połowy.
+B. Zmiana bety w 3 i 6 mies. (beta 5 lat, 3 lata, 1 rok): spada / bez zmian / rośnie (tercyle w grupie) → następne 1 / 3 / 6 mies. ponad średnią listy; t z szeregu miesięcznego (Newey–West). To samo dla spółek trzymanych.
+C. Reguła wyjścia: 10 i 20 miejsc, beta < 2, trzymaj dopóki w pierwszych 3×N; dodatkowo sprzedaj, gdy beta (5 lat / 1 rok) przez 3 mies. spadła / wzrosła o ≥ 0,1 i ≥ 0,2 (1 rok: ≥ 0,3); ponowny zakup tej samej spółki dopiero po 3 mies. Porównanie: bez reguły i 100 losowych wyjść o tej samej częstości. Uznaję sygnał tylko, gdy lepszy od reguły bazowej dla obu N, w obu połowach i powyżej 95. centyla losowych.
+Dopisek po obejrzeniu wyników etapu 193: wrażliwość reguły bazowej na próg wypadnięcia (pierwsze 1/2/3/5 × N), żeby podać zwykłe wyjście z rankingu.
+
+## Etap 194: beta > 3 z bliska (prośba użytkownika po etapie 193)
+Zapisane przed uruchomieniem, ale PO obejrzeniu etapu 193 (28 spółek, 140 przypadków, +29 % w 6 mies.) — to sprawdzanie znaleziska, nie nowy dowód.
+1. Lista spółek i dat; ile niezależnych epizodów (przerwa ≥ 6 mies. = nowy); rozkład po latach.
+2. Bez 1 / 3 / 5 spółek o największym wkładzie; średnia na spółkę zamiast na przypadek; bootstrap po spółkach (90 % przedział) nadwyżki nad SPY i nad resztą listy.
+3. Progi 2,5 / 3 / 3,5 i szersza próba: 20, 50, 100 najmocniejszych; ≥ 10 mld i cała lista 1000; II 2008 – I 2012 osobno.
+4. Droga: największy spadek w ciągu 12 mies. od wejścia (z końców miesięcy).
+5. Portfel: do 5 i 10 spółek z betą > 3 spośród 20 / 50 / 100 najmocniejszych, wymiana co miesiąc, puste miejsca = gotówka albo SPY; oraz lista z etapu 193 bez limitu bety i z limitem < 2 dla porównania.
+Uznaję za wiarygodne, gdy: przedział bootstrap > 0 wobec reszty listy, znak zgodny w obu połowach i dla progów 2,5 / 3 / 3,5, dodatnie bez 3 najlepszych spółek i w szerszej próbie.
+
+## Etap 195: najpierw beta > 3, potem sortowanie po 6 miesiącach (prośba użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD (oraz cała lista 1000), beta 5 lat ≥ 3 (kontrola: 2,5 i 3,5; dla porównania 2 i 1,5), sort po 6 mies., pierwsze 3 / 5 / 10 po równo, wymiana co miesiąc i co kwartał (3 starty). Wolne miejsca w SPY. Warianty: bez warunku; 6 mies. > 0; 6 mies. > 20 %. Porównanie: ta sama pula po równo bez sortowania, poprzednia wersja (z pierwszej 20), SPY, QQQ. Połowy, bez 3 najlepszych spółek, 2008–11, wielkość puli po latach. Koszt 0,1 %.
+
+## Etap 196: 5 spółek wg samej bety; beta < 1,5 i 5 najmocniejszych (prośba użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD, beta 5 lat, II 2012 – XI 2026, wymiana co miesiąc i co kwartał (3 starty), koszt 0,1 %. (1) sort po becie: 5 / 10 / 20 najwyższych, 5 najniższych, bez momentum; 5 najwyższych bet z pierwszych 20 / 50 po 6 mies. (2) beta < 1,5 → 5 najmocniejszych z 6 mies.; to samo trzymane do wypadnięcia z pierwszych 15 / 30; dla porównania 10 i 20 spółek, beta < 2 i bez limitu, wszystkie z betą < 1,5 po równo. Połowy, podokresy, bez 3 najlepszych spółek, 2008–11.
+
+## Etap 197: najpierw K najwyższych bet, potem 5 najmocniejszych z 6 mies. (prośba użytkownika)
+Zapisane przed uruchomieniem. Bez progu bety. ≥ 10 mld USD, beta 5 lat, K = 10 / 20 / 30 / 50 / 100 / 200, N = 5 i 10 (N < K), wymiana co miesiąc i co kwartał (3 starty); wariant: tylko 6 mies. > 0, wolne w SPY. Porównanie: cała pula K po równo, 5 losowych z puli (100 losowań), bez limitu, beta < 2. Połowy, bez 3 najlepszych spółek, 2026, 2008–11. Oceniam cały rząd K, nie najlepszą komórkę.
+
+## Etap 198: czy jest coś lepszego od bety (pytanie użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD, sort po 6 mies. Wszystkie filtry dostają te same warunki: z 100 najmocniejszych odpada najgorsze 20 / 40 / 60 % wg miary, z reszty N = 5 / 10 / 20 najmocniejszych, trzymane do wypadnięcia z pierwszych 1×N albo 3×N (6 ustawień, mediana). Koszt 0,1 %, II 2012 – XI 2026.
+**Miary (odpada →):** wysoka beta 5 l; niska beta (odwrotnie); wysoka zmienność 12 mies.; wysoka zmienność własna (po odjęciu rynku); beta spadkowa (tylko miesiące spadku SPY); głęboki spadek w 12 mies.; mała gładkość wzrostu (R² 12 mies.); mało miesięcy na plusie; daleko od szczytu 12 mies.; duży ostatni miesiąc; słaby wzrost obrotu (3 mies. ÷ 12 mies.); zysk nie pokryty gotówką; mała kapitalizacja; młoda spółka (< 5 lat notowań).
+**Ochrona portfela (bez filtra i z betą < 2):** gotówka przy SPY < średnia 10 / 12 mies.; wagi odwrotne do zmienności; docelowa zmienność 20 % (bez dźwigni); najwyżej 2 / 3 spółki z branży (SIC 2 cyfry).
+**Ocena:** lepsze od bety przy tym samym odsetku = wyższy Sharpe ORAZ płytszy spadek bez niższego CAGR o > 1 pp, w ≥ 2 z 3 poziomów, w obu połowach (Sharpe), i powyżej 95. centyla 60 losowych filtrów. 2008–11 osobno.
+Dopisek po obejrzeniu etapu 198 (opis, nie potwierdzenie): dwa najlepsze filtry („mały ostatni miesiąc”, „rosnący obrót”) i cel zmienności na stałych progach (ostatni miesiąc ≤ 10 / 15 / 20 / 30 %; obrót 3 mies. ÷ 12 mies. ≥ 1,0 / 1,1 / 1,2), osobno „tylko przy zakupie” i „także dla trzymanych”, w połączeniu ze sobą i z betą < 2; bez 3 najlepszych spółek; 2008–11.
+
+## Etap 199: pominięcie ostatniego miesiąca (6−1, 7−1, 12−1) a odrzucanie spółek po skoku (pytanie użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD, 6 ustawień z etapu 198 (N 5 / 10 / 20, sprzedaż poza 1×N / 3×N), II 2012 – XI 2026. Ranking: 6, 6−1, 7−1, 9−1, 12, 12−1; każdy bez filtra, z odrzucaniem ostatniego miesiąca > 15 % (także trzymane) i z betą < 2. Dodatkowo: jaki odsetek pierwszej 20 wg X−1 jest po skoku > 15 % i jak te spółki wypadają w następnym miesiącu i 3 miesiącach wobec reszty.
+
+## Etap 200: 6−1 / 12−1 z betą > 2 (prośba użytkownika)
+Zapisane przed uruchomieniem. Jak etap 199; beta 5 lat ≥ 1,5 / 2 / 2,5 / 3, ranking 6 / 6−1 / 7−1 / 12 / 12−1, N 5 / 10, sprzedaż poza 1×N / 3×N (4 ustawienia, mediana), wolne miejsca w SPY. Porównanie: beta < 2, cała pula po równo, połowy, 2026, bez 3 najlepszych spółek.
+
+## Etap 201: kanał regresji (TradingView „Standard Deviation Channel”, leojez) na spółkach jakościowych
+Zapisane przed uruchomieniem. (Etap 200 policzony, użytkownik przerwał przed omówieniem — wyniki w r250.) z = (kurs − linia regresji na ostatnim punkcie) ÷ odchylenie standardowe reszt; logarytm kursu; okna 12 / 24 / 36 / 60 miesięcy na danych ze spółkami wycofanymi, dodatkowo tygodniowo 20 / 50 / 100 tygodni (tylko spółki z notowaniami Yahoo). Linia liczona tylko z danych do dnia decyzji (na wykresie TradingView przerysowuje się z każdą świecą).
+**Spółki:** „Jakościowa” z aplikacji (ocena na dany kwartał); jakość S&P górna 1/3; wszystkie 1000 (kontrola).
+**A.** Zwrot następnych 1 / 3 / 6 / 12 mies. ponad średnią spółkę jakościową wg położenia: z < −2, −2…−1, −1…0, 0…1, 1…2, > 2; osobno przy linii rosnącej i spadającej; t Newey–West na szeregu miesięcznym; połowy.
+**B.** Portfele jakościowych: 20 najniżej pod linią; 20 najwyżej nad linią; wszystkie pod linią; wszystkie nad; reguła kup przy z < −1 (linia rosnąca) i sprzedaj przy z > +1, do 20 miejsc, wolne w SPY; porównanie: wszystkie jakościowe po równo, SPY, 60 losowych dwudziestek.
+Uznaję za dobre, gdy „pod linią” bije wszystkie jakościowe w ≥ 3 z 4 okien, w obu połowach i t ≥ 2.
+Dopisek przed częścią tygodniową etapu 201: kanał 20 / 50 / 100 tygodni, kupno na zamknięciu tygodnia, zwrot następnych 4 / 13 / 26 tygodni; dodatkowo „linia z przyszłością” = kanał dorysowany 26 tygodni później (tak widać go dziś na wykresie), żeby pokazać skalę złudzenia.
+
+## Etap 202: kąt nachylenia linii regresji 3–5 lat (metoda użytkownika)
+Zapisane przed uruchomieniem. Linia na logarytmie kursu (z dywidendami), okno 36 / 48 / 60 mies.; nachylenie w % rocznie, liczone tylko z danych do dnia decyzji; zmiana = nachylenie dziś − rok temu. Spółki „Jakościowe” z aplikacji (kontrola: wszystkie 1000). Koszt 0,1 %, II 2012 – XI 2026, przegląd co miesiąc.
+**A.** Następne 6 i 12 mies. ponad średnią grupy: wg poziomu nachylenia (≤ 0, 0–5, 5–10, 10–20, 20–30, > 30 % rocznie) i wg zmiany (rośnie > +2 pp, stałe ±2, maleje < −2); razem oba; t, połowy.
+**B.** Portfele: (1) wszystkie jakościowe; (2) nachylenie > 0; (3) rosnące lub stałe; (4) **reguła użytkownika**: kup jakościową, gdy nachylenie ≥ 10 % rocznie i nie maleje; pełna waga, gdy stałe / rośnie, połowa, gdy maleje; sprzedaj, gdy się wypłaszczy (< 5 %); utrata oceny jakości nie wymusza sprzedaży; (5) jak 4, bez redukcji; (6) jak 4, ale wyjście już przy malejącym; (7) odwrotnie: tylko malejące; (8) 20 najbardziej stromych; progi wejścia 5 / 10 / 15 i wyjścia 0 / 5 / 8 jako wrażliwość. Pieniądze zawsze rozłożone na trzymane spółki; wariant z wolnym w SPY dla reguły 4.
+**C.** Czy wyjście pomaga: co robi spółka 6 / 12 mies. po sygnale wyjścia i redukcji wobec nadal trzymanych; spadek typowej spółki przy „kup i trzymaj” i przy regule.
+Dobre = bije wszystkie jakościowe w 3 z 3 okien i obu połowach; osobno oceniam mniejszy spadek.
+Uzupełnienie etapu 202 (doprecyzowanie użytkownika, zapisane przed obejrzeniem wyników): wejście tylko, gdy kurs jest POD linią (z < 0; wariant z < −1) i nachylenie ≥ 10 % i nie maleje; redukcja / wyjście wg kąta jak w regule 4. Porównanie: to samo wejście NAD linią oraz bez warunku położenia; oraz zdarzenia: zwrot od zakupu do wyjścia i 12 mies. po zakupie.
+
+## Etap 203: ranking po kącie nachylenia, zakup w ±1 odchyleniu, okazja przy drugim odchyleniu (metoda użytkownika)
+Zapisane przed uruchomieniem. Linia na logarytmie kursu z 60 mies., a gdy spółka notowana krócej — od początku notowań (min. 12 mies.; wrażliwość: min. 24; oraz 36 mies.). Ranking malejąco po kącie (% rocznie). N = 10 / 20 po równo.
+**Zakup:** (a) bez warunku; (b) |z| ≤ 1; (c) z od −1 do 0; (d) z < −1 („drugie odchylenie”, okazja); (e) b lub d = z ≤ 1; (f) jak e, ale spółki z z < −1 podwójna waga i pierwszeństwo.
+**Trzymanie:** co miesiąc od nowa z rankingu (musi spełniać warunek) albo dopóki w pierwszych 3×N po kącie (położenie tylko przy zakupie).
+**Pule:** „Jakościowa” z aplikacji; wszystkie ≥ 10 mld USD; lista 1000. Porównanie: pula po równo, SPY, 60 losowych N z puli; połowy; bez 3 najlepszych spółek.
+**Zdarzenia:** następne 6 / 12 mies. ponad średnią puli: górne 10 / 20 % kąta × z (−2…−1, −1…0, 0…1, > 1, < −2), t i połowy.
+Dobre = bije pulę i SPY w obu połowach, dla N = 10 i 20, i > 90. centyla losowych.
+
+## Etap 204: wszystkie ≥ 10 mld USD, ranking tylko po kącie (prośba użytkownika)
+Zapisane przed uruchomieniem (wynik dla linii z 5 lat znany z etapu 203). Linia z 6 / 9 / 12 / 24 / 36 / 48 / 60 mies. albo od początku notowań (min. 6 mies. przy krótkich, 12 przy ≥ 24), malejąco po kącie, 10 i 20 spółek, co miesiąc albo trzymane w pierwszych 3×N, bez innych warunków; dodatkowo beta < 2. Porównanie: zwykły wzrost z 6 mies. na tych samych zasadach, SPY. Połowy, bez 3 najlepszych spółek, losowe.
+Dopisek po obejrzeniu etapu 204: kąt z 9 mies. wypadł najlepiej, więc odporność: 7 / 8 / 10 / 11 mies., lata II 2008 – I 2012, podokresy i dzisiejsza lista (39 tygodni, beta < 2).
+
+## Etap 205: kiedy sprzedawać i jaka wersja kąta (prośba użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD, beta < 2 przy zakupie, ranking po kącie linii. Każde wyjście oceniam na 9 ustawieniach naraz (linia 8 / 9 / 10 mies. × 5 / 10 / 20 spółek), mediana; decyzje na koniec miesiąca, koszt 0,1 %.
+**Wyjścia:** wypadnięcie z pierwszych 1 / 2 / 3 / 5 / 10 × N; kąt ≤ 0; kąt spadł do połowy tego z zakupu; kurs < −1 / −2 odch. pod linią; kurs < średnia 10 mies.; spadek od szczytu od zakupu 15 / 20 / 25 / 30 %; strata od zakupu 15 / 20 %; miesiąc ≤ −15 %; po 6 / 12 mies.; połączenia: 3×N lub 20 / 25 % od szczytu, 3×N lub średnia 10, 3×N lub kąt ≤ 0. Beta ≥ 2 u trzymanej: sprzedaż albo nie. Przegląd co miesiąc / co kwartał.
+**Całość portfela:** cel zmienności 25 / 30 %; SPY < średnia 10 → bez nowych zakupów albo gotówka; wagi po równo co miesiąc albo bez wyrównywania.
+**Wybór:** najlepsze wg Sharpe na II 2012 – VI 2019 sprawdzam na VII 2019 – XI 2026 i odwrotnie; „optymalna” = wysoko w obu połowach, z podobnymi sąsiadami, nie najwyższa liczba. 2008–11 osobno.
+Dopisek etapu 205: wybrana wersja (linia 9 mies., 10 spółek, wyjście poza 30, beta < 2, cel zmienności 25 / 30 %) — koszt 0,3 / 0,5 %, bez 3 i 5 najlepszych spółek, zakup miesiąc później, lata, t, losowe opuszczanie co piątej spółki.
+
+## Etap 206: wybrana wersja bez bety i z różnymi limitami (prośba użytkownika)
+Zapisane przed uruchomieniem. Reguły z etapu 205 (kąt, sprzedaż poza 3×N, z celem zmienności 25 % i bez). Limit bety 5 lat: brak (także młode spółki bez bety); brak, ale z historią ≥ 2 lat; < 3; < 2,5; < 2; < 1,5; < 1,2; < 1. Mediana 9 ustawień (8 / 9 / 10 mies. × 5 / 10 / 20) i osobno 9 mies. × 10 spółek; połowy, podokresy, bez 3 najlepszych spółek, 2008–11.
+
+## Etap 207: czy 9 miesięcy to dopasowanie do danych? I to samo na Nasdaq-100 (prośba użytkownika)
+Zapisane przed uruchomieniem. 9 mies. wybrano w etapie 204 z okien 6–12 na TYCH SAMYCH danych, więc trzeba to sprawdzić. Reguły z etapu 205 (sprzedaż poza 3×N, cel zmienności 25 %, koszt 0,1 %), beta < 2 i bez bety.
+1. Wszystkie okna 3–18 mies. (mediana 5 / 10 / 20 spółek): czy 9 to szczyt czy płaskowyż; które okno najlepsze w I i II połowie i ile daje w drugiej; 2008–11.
+2. Wybór bez podglądania: co styczeń okno najlepsze (Sharpe) tylko z wcześniejszych lat, stosowane przez następny rok (od 2012, historia od II 2008).
+3. Losowy podział spółek na pół (30 razy): okno najlepsze na jednej połowie spółek liczone na drugiej, wobec stałych 9 mies. i mediany okien.
+4. Średnia miejsc z okien 6–12 (bez wybierania jednego okna).
+5. Nasdaq-100: skład z archiwalnych wersji strony Wikipedii (stan znany w danym momencie, co pół roku), reszta reguł ta sama, wszystkie okna, porównanie z QQQ i średnią ze spółek indeksu. Podać pokrycie danymi.
+Kryterium: 9 uznać za dobrane pod dane, jeśli wyraźnie odstaje od sąsiadów albo wybór bez podglądania daje dużo mniej niż stałe 9.
+
+## Etap 208: długość linii w tygodniach, 26–52 (prośba użytkownika)
+Zapisane przed uruchomieniem. Kąt linii regresji z tygodniowych zamknięć (log), każda długość 26…52; decyzje dalej na koniec miesiąca, reguły z etapu 205 (sprzedaż poza 3×N, cel zmienności 25 %, koszt 0,1 %), beta < 2 i bez bety, 5 / 10 / 20 spółek. Spółki bez kursów tygodniowych (głównie wycofane) lub niezgodne: kursy z końca miesiąca połączone linią w skali log na tygodnie (podać ilu spółek dotyczy). Ocena: cały okres, połowy, 2008–11, wybór kroczący bez podglądania, bootstrap blokowy (jak często każda długość wygrywa), podział spółek na pół, średnia miejsc z 26–52. „Najlepszy” tydzień uznać za pewny tylko, gdy wygrywa w obu połowach i w > 50 % losowań bootstrapu.
+
+## Etap 209: 30 tygodni z betą < 2 wobec CEM10 z tej samej puli ≥ 10 mld (prośba użytkownika)
+Zapisane przed uruchomieniem. A: kąt linii z 30 tygodni, beta < 2 (z zakupem i trzymaniem), 10 spółek, sprzedaż poza 30, z celem zmienności 25 % i bez. B: CEM10 w dawnych regułach: wzrost 6 mies. > 30 % i kurs > SMA 10 mies., kolejność wg 6 mies., 10 miejsc po 1/10 portfela, sprzedaż gdy kurs < SMA 10, zakupy tylko przy SPY > SMA 12, bez wyrównywania; pula ≥ 10 mld USD (wszystkie sektory). Dodatkowo B z betą < 2 przy zakupie, B z celem zmienności 25 %, B na dawnej puli (100 największych). Koszt 0,1 %, gotówka 0 %. Miary: zysk, spadek, Sharpe, połowy, 5 / 20 spółek, bez 3 najlepszych, koszt 0,3 %, miesiąc opóźnienia, 2008–11, rok po roku, t różnicy A − B, wspólne spółki. „Lepszy” tylko, gdy lepszy w obu połowach i t > 2.
+
+## Etap 210: kiedy wymienić spółkę na lepszą (30 tygodni, beta < 2, 10 spółek, cel zmienności 25 %)
+Zapisane przed uruchomieniem, do opisu zasad na stronie. Sprzedaż, gdy spółka wypadnie poza miejsce 10 / 15 / 20 / 30 / 40 / 50 / 100, z wyrównywaniem wag co miesiąc i bez; także przegląd co kwartał i sprzedaż dodatkowo przy kursie < średnia 10 mies. Miary: zysk, spadek, Sharpe, połowy, zakupy na rok. Decyzja z góry: zostaje „poza 30” (etap 205), chyba że inny próg wygrywa w obu połowach.

@@ -10,32 +10,51 @@
 <main class="main">
 <section class="karta">
   <h1>Momentum: co widzi rynek?</h1>
-  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Najmocniej rosnące spółki z ostatnich 6 miesięcy z promptem AI. Nie zmienia werdyktu.</p>
+  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Spółki, które rosną najszybciej i najrówniej. Nie zmienia werdyktu.</p>
 </section>
 <section class="karta">
-  <h2>USA: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
-  <p class="mut male" style="max-width:100%">Spółki od 10 mld USD z betą poniżej 2, od najwyższego zwrotu z 6 miesięcy. Prompt pyta, co stoi za wzrostem i czy fundamenty nadążą.</p>
-  <label class="male"><input type="checkbox" id="prz-mom-slabe"> tylko spółki, których metoda nie przepuszcza (odrzuć)</label>
-  <p class="male mut" style="max-width:100%">Beta do S&amp;P 500 z 5 lat, miesięcznie; spółki notowane krócej niż 2 lata odpadają.</p>
-  <details class="male"><summary>Wyniki testu historycznego i zastrzeżenia</summary>
-    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:560px"><thead><tr><th>II 2012 – XI 2026</th><th>CAGR</th><th>Maks. obsunięcie</th></tr></thead><tbody>
-      <tr><td>10 pierwszych, beta &lt; 2</td><td>23,1 %</td><td>−39 %</td></tr>
-      <tr><td>20 pierwszych, beta &lt; 2</td><td>18,2 %</td><td>−30 %</td></tr>
-      <tr><td>SPY</td><td>14,2 %</td><td>−24 %</td></tr></tbody></table></div>
-    <p class="mut" style="max-width:100%">Mediana wymiany co miesiąc i co kwartał, ze spółkami wycofanymi, koszt 0,1 %, bez podatku. Przewaga nad SPY nie jest pewna statystycznie i pochodzi głównie z lat 2012–16 i 2024–26; w 2017–23 była bliska zera. W latach 2008–11 ten sposób przegrywał z SPY, ze spadkiem ponad 60 %. Informacyjnie, nie porada inwestycyjna.</p>
-  </details>
-  <label class="male" style="margin-left:14px"><input type="checkbox" id="prz-mom-pozna"> bez spółek w późnej fazie ruchu (kurs ≥ +200% od dołka, daleko nad średnią, emisja akcji…)</label>
-  <p class="male mut" style="max-width:100%">„Ruch”: faza (wczesna / środkowa / późna), czy fundamenty dołączają, kurs vs SMA10, zmiana liczby akcji.</p>
-  <h3 style="margin-top:14px">USA</h3>
+  <h2>USA: 10 spółek o najbardziej stromej linii z 30 tygodni</h2>
+  <p class="mut male" style="max-width:100%">Spółki od 10 mld USD z betą poniżej 2, od najszybciej rosnącej linii regresji. Kliknij spółkę, żeby zobaczyć kurs z linią i Ichimoku.</p>
   <div id="prz-mom-usa" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
+</section>
+<section class="karta" id="kat-zasady">
+  <h2>Kiedy kupić, kiedy wyjść i kiedy zamienić na lepszą</h2>
+  <p class="male">Sprawdzaj listę <b>raz w miesiącu</b>, najlepiej w ostatni weekend miesiąca. Między przeglądami nic nie rób.</p>
+  <ol class="kat-zasady">
+    <li><b>Kup</b> 10 pierwszych spółek, każdą za tyle samo. Ile razem włożyć w akcje, mówi pole „Dziś w akcjach”: przy dużych wahaniach mniej, reszta czeka w gotówce.</li>
+    <li><b>Trzymaj</b>, dopóki spółka jest w pierwszej 30. Spadek z miejsca 3. na 18. to jeszcze nie sygnał.</li>
+    <li><b>Sprzedaj</b>, gdy spółka wypadnie poza pierwszą 30, jej beta dojdzie do 2 albo kapitalizacja spadnie poniżej 10 mld USD.</li>
+    <li><b>Zamień na lepszą tylko wtedy, gdy zwolni się miejsce.</b> Za sprzedaną kup najwyżej stojącą spółkę z pierwszej 10, której jeszcze nie masz. Nowa spółka w dziesiątce nie jest powodem, żeby sprzedać starą.</li>
+    <li><b>Nie wyrównuj</b> wag co miesiąc. Zwycięzcom pozwól rosnąć.</li>
+    <li><b>Bez stop lossa.</b> W teście stopy pogarszały wynik.</li>
+  </ol>
+  <details class="male"><summary>Skąd te zasady: wyniki testu i zastrzeżenia</summary>
+    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>II 2012 – XI 2026</th><th>Zysk rocznie</th><th>Spadek</th></tr></thead><tbody>
+      <tr><td><b>Sprzedaż poza pierwszą 30</b></td><td><b>34 %</b></td><td><b>−21 %</b></td></tr>
+      <tr><td>To samo, z wyrównywaniem wag co miesiąc</td><td>30 %</td><td>−20 %</td></tr>
+      <tr><td>Zamiana zaraz po wypadnięciu z pierwszej 10</td><td>28 %</td><td>−30 %</td></tr>
+      <tr><td>Sprzedaż dopiero poza pierwszą 100</td><td>29 %</td><td>−36 %</td></tr>
+      <tr><td>Bez nowych zakupów, gdy S&amp;P 500 jest pod średnią z 10 miesięcy (z wyrównywaniem)</td><td>25 %</td><td>−26 %</td></tr>
+      <tr><td>S&amp;P 500</td><td>14 %</td><td>−24 %</td></tr></tbody></table></div>
+    <ul>
+      <li><b>Licz na mniej.</b> 30 tygodni i 10 spółek wybrano na tej samej historii. Gdy długość linii wybierać co roku tylko z wcześniejszych danych, wychodziło typowo 22–23 % rocznie.</li>
+      <li><b>W dużej bessie lista nie chroni.</b> W latach 2008–2011 dała około 1–4 % rocznie i spadek około −47 %. Wstrzymanie zakupów przy słabym S&amp;P 500 zmniejszało ten spadek do −16 %, ale w latach 2012–2026 kosztowało około 5 punktów zysku rocznie.</li>
+      <li>Zarabia kilka dużych zwycięzców. Bez trzech najlepszych spółek było 24 % rocznie (wersja z wyrównywaniem).</li>
+      <li>Średnio około 29 zakupów na rok, trzymanych około 4 miesięcy. Wynik ze spółkami wycofanymi i kosztem 0,1 %, bez podatku i bez opłat za przewalutowanie.</li>
+    </ul>
+    <p class="mut">Beta do S&amp;P 500 z 5 lat, miesięcznie; spółki notowane krócej niż 2 lata odpadają. Informacyjnie, nie porada inwestycyjna.</p>
+  </details>
 </section>
 <section class="karta">
   <h2>GPW: top 10 wzrostów kursu w 6 miesięcy — co widzi rynek?</h2>
-  <p class="mut male" style="max-width:100%">To samo dla WIG20 + mWIG40 + sWIG80 — osobna lista, bo polski rynek rośnie wolniej i na wspólnej liście spółki z GPW by się nie zmieściły. Opcje „tylko odrzucone” i „bez późnej fazy” z sekcji powyżej działają też tutaj.</p>
+  <p class="mut male" style="max-width:100%">WIG20 + mWIG40 + sWIG80 — osobna lista, bo polski rynek rośnie wolniej. Lista po staremu: od najwyższego zwrotu z 6 miesięcy.</p>
+  <label class="male"><input type="checkbox" id="prz-mom-slabe"> tylko spółki, których metoda nie przepuszcza (odrzuć)</label>
+  <label class="male" style="margin-left:14px"><input type="checkbox" id="prz-mom-pozna"> bez spółek w późnej fazie ruchu (kurs ≥ +200% od dołka, daleko nad średnią, emisja akcji…)</label>
+  <p class="male mut" style="max-width:100%">„Ruch”: faza (wczesna / środkowa / późna), czy fundamenty dołączają, kurs vs SMA10, zmiana liczby akcji.</p>
   <div id="prz-mom-gpw" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
 </section>
 <section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Momentum to Twoja strategia, nie metoda z książki — nie zmienia werdyktu i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/lista.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/wykres.js"></script><script src="js/kat.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/lista.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>

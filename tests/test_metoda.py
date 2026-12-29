@@ -503,6 +503,12 @@ def test_korelacje_pary():
     assert p == {"A": [["B", 1.0]], "B": [["A", 1.0]]}       # C odwrotnie (−1), D za krótka historia
 
 
+def test_kat_linii():
+    c = [10 * 1.02 ** i for i in range(40)]
+    assert abs(M.kat_linii({"c": c}) - 0.02) < 1e-9
+    assert M.kat_linii({"c": c[:29]}) is None and M.kat_linii(None) is None
+
+
 def test_beta_mies():
     import datetime as dt
     d0 = dt.date(2021, 1, 4)

@@ -185,6 +185,7 @@ svg.wyk .wart { fill: var(--tekst); font-size: 12px; font-weight: 600; }
 svg.wyk .poziom { stroke: var(--tekst2); stroke-width: 1; stroke-dasharray: 4 4; }
 svg.wyk .pasmo { fill: var(--s1-tlo); }
 svg.wyk .pasmo-kr { fill: none; stroke: var(--s1); stroke-width: 1; opacity: .45; }
+svg.wyk .chm-g { fill: var(--dobry); opacity: .16; } svg.wyk .chm-d { fill: var(--strata); opacity: .16; }
 svg.wyk .krzyz { stroke: var(--os); stroke-width: 1; }
 svg.wyk .kropka { stroke: var(--karta); stroke-width: 2; }
 svg.wyk .cel:hover path { opacity: .82; }
@@ -194,6 +195,18 @@ svg.wyk .cel:hover path { opacity: .82; }
 .legenda span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--k); margin-right: 6px; vertical-align: middle; }
 .legenda span.przer::before { background: repeating-linear-gradient(90deg, var(--k) 0 4px, transparent 4px 7px); }
 .legenda span.pas::before { height: 10px; background: var(--s1-tlo); border: 1px solid var(--s1); }
+.legenda span.chm::before { height: 10px; background: var(--dobry); opacity: .3; }
+.kat-wyk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+.kat-wyk h4 { margin: 4px 0 6px; }
+.kat-tab tr[data-kat] { cursor: pointer; } .kat-tab tr[data-kat]:hover { background: var(--karta2); }
+.kat-tab .kat-nazwa { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.kat-tab .kat-nazwa::after { content: " ▾"; color: var(--akcent-t); } .kat-tab [aria-expanded="true"].kat-nazwa::after { content: " ▴"; }
+.kat-tab td.firma small { display: block; }
+.kat-tab td.kat-szer { padding: 10px 4px 20px; }
+.kat-rez { margin: 12px 0; } .kat-rez summary { cursor: pointer; }
+.kat-zasady { padding-left: 20px; max-width: 100%; } .kat-zasady li { margin: 6px 0; }
+@media (max-width: 900px) { .kat-wyk { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { table.mob-karty.kat-tab tr[data-kat] { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } table.mob-karty.kat-tab td.c-firma { grid-column: 2 / -1; } table.mob-karty.kat-tab td.kat-nr { grid-column: 1; grid-row: 1 / 4; } table.mob-karty.kat-tab td.c-szer { grid-column: 2 / -1; } table.mob-karty.kat-tab tr.kat-roz { display: block; } }
 details.tabela { margin-top: 10px; }
 details.tabela summary { cursor: pointer; color: var(--akcent-t); font-size: 14px; }
 .tab-mala td, .tab-mala th { padding: 7px 8px; font-size: 13px; }
