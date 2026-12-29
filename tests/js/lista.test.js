@@ -200,7 +200,7 @@ test("ryzykowna: stan z raportu, a nie z kursu; udział w portfelu; zakup nie za
     assert.equal(L.wynik(k.stan, w, sp, 4, "ryzyko").n, 1);
 });
 
-test("odpowiedź AI: nowy model zastępuje starą, usunięta nie wraca z drugiego urządzenia, wybór zostaje", async () => {
+test("odpowiedź AI: ponowna ocena zastępuje starą, usunięta nie wraca z drugiego urządzenia, wybór zostaje", async () => {
     const rows = [usa("A"), usa("B")], w = dane(rows), odp = (model, ...t) => JSON.stringify({ decyzja: "lista", model, kandydaci: t.map((x) => ({ ticker: x, powod: model + " " + x })) });
     let s = L.zapiszOdpowiedz(null, "USA", odp("Model 1", "A", "B"), rows, DZIS);
     s = L.zmienListe(s, "USA:A", s.kand.USA.lista[0], w, DZIS);
@@ -255,11 +255,12 @@ test("prompt dla każdego modelu: AI odpowiada tak / nie, część i kolejność
     assert.deepEqual([s("tttttt").stabilna, s("nttttt").stabilna, s("tntbnn").stabilna, s("nntttt").stabilna, s("ttnttt").stabilna, s("ttbttt").stabilna, s("tttntt").stabilna, s().stabilna], [true, true, true, false, false, false, false, false]);
     assert.deepEqual([s("tnbttn").tak, s("tnbttn").nie, s("tnbttn").z], [3, 2, 5]);
     const rows = [wiersz("A", "nttttt", 99), wiersz("B", "tttttt", 85), wiersz("C", "tbttbb", 90), wiersz("D", "nnntnt", 95, 0.1), wiersz("E", "nnntnt", 81, 0.5)];
-    const wyslane = L.doPromptu(rows, "USA");
-    assert.deepEqual(wyslane.map((r) => r.t), ["C", "B", "A", "E", "D"]);
-    assert.equal(L.doPromptu(rows.concat(Array.from({ length: 40 }, (_, i) => wiersz("Z" + i, "nnnnnn", 80))), "USA").length, 23);
+    assert.deepEqual(L.doPromptu(rows, "USA").map((r) => r.t), ["B"]);                                              // tylko 6 z 6: „nie” (A) i brak danych (C) odpadają
+    const wyslane = ["C", "B", "A", "E", "D"].map((t) => rows.find((r) => r.t === t));
+    assert.deepEqual(L.doPromptu(rows.concat(Array.from({ length: 40 }, (_, i) => wiersz("Z" + i, "tttttt", 91 + i / 10))), "USA").map((r) => r.t), Array.from({ length: 10 }, (_, i) => "Z" + (39 - i)));
+    assert.equal(L.doPromptu(Array.from({ length: 19 }, (_, i) => gpw("G" + i)), "GPW").length, 19);                // GPW: wszystkie, które spełniają warunki z książki
     const p = L.promptRoczny(Array.from({ length: 30 }, (_, i) => usa("S" + i)), "USA", DZIS), g = L.promptRoczny([gpw("X")], "GPW", DZIS);
-    for (const x of [/od numeru 1 do 30/, /brak internetu/, /partiami po 25/, /2 punkty procentowe/, /material weakness/]) assert.match(p, x);
+    for (const x of [/od numeru 1 do 30/, /brak internetu/, /wszystkie 30 w jednym JSON-ie/, /2 punkty procentowe/, /material weakness/]) assert.match(p, x);
     assert.match(g, /w jednym JSON-ie/);
     const K = ["przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania"];
     const k = (ticker, o) => Object.assign({ ticker, powod: "p" }, Object.fromEntries(K.map((q, i) => [q, { odp: { t: "Tak", n: "nie", b: "brak danych" }[o[i]], dowod: "d " + q }])));
@@ -275,4 +276,18 @@ test("prompt dla każdego modelu: AI odpowiada tak / nie, część i kolejność
     assert.throws(() => L.czytajOdpowiedz('{"decyzja": "brak internetu"}', wyslane, "USA"), /internetu/);
     const z = L.zapiszOdpowiedz(null, "USA", odp([k("A", "nttt")]), wyslane, DZIS).kand.USA;
     assert.deepEqual([z.lista, z.ocenionych, z.zadanych], [[], 1, 5]);
+    // partie: prompt pokazuje tylko nieocenione, odpowiedzi się dopisują, ponowna ocena wygrywa
+    const duzo = Array.from({ length: 60 }, (_, i) => wiersz("S" + i, "tttttt", 90)), zap = (st, model, l) => L.zapiszOdpowiedz(st, "USA", JSON.stringify({ decyzja: "lista", model, kandydaci: l }), duzo, DZIS);
+    const po = (st, d) => { const p = L.postep(st, "USA", duzo, d || DZIS); return [p.ocenionych, p.nastepne.length, (p.nastepne[0] || {}).t]; };
+    assert.deepEqual(po(null), [0, 25, "S0"]);
+    let st = zap(null, "Grok", duzo.slice(0, 25).map((r) => k(r.t, "tttt")));
+    assert.deepEqual(po(st), [25, 25, "S25"]);
+    st = zap(st, "Claude", duzo.slice(25, 50).map((r) => k(r.t, "bttt")));
+    assert.deepEqual([po(st), st.kand.USA.model, st.kand.USA.lista.length, st.kand.USA.reszta.length], [[50, 10, "S50"], "Grok + Claude", 25, 25]);
+    st = zap(st, "Claude", [k("S0", "nttt"), k("S30", "tttt")]);
+    assert.deepEqual([po(st)[0], st.kand.USA.lista[0].t, st.kand.USA.lista[24].t, st.kand.USA.reszta[0].t, st.kand.USA.model], [50, "S1", "S30", "S0", "Grok + Claude"]);
+    st = zap(st, "Claude", duzo.slice(50).map((r) => k(r.t, "tttt")));
+    assert.deepEqual(po(st), [60, 0, undefined]);
+    assert.deepEqual(po(st, "2027-06-01"), [0, 25, "S0"]);                                 // nowy rok: od początku
+    assert.deepEqual(po(L.usunOdpowiedz(st, "USA", DZIS)), [0, 25, "S0"]);
 });

@@ -199,7 +199,7 @@
     // Prompt ma dawać podobny wynik w każdym modelu, a progi mają pochodzić z publikacji, nie z rozsądku (użytkownik, grudzień 2026; źródła: PLAN_CO_KUPIC.md).
     // Liczby z raportów liczy momentum/progi_literatura.py; AI odpowiada tak / nie na 4 pytania, a część i kolejność ustala poniższy kod.
     const KRYTERIA = ["przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania"];
-    const RYZYKOWNYCH = 20, PARTIA = 25;          // limity praktyczne (długość odpowiedzi AI), nie z badań
+    const NAJLEPSZYCH = 10, PARTIA = 25;          // 10 raportów: decyzja użytkownika („10 najlepszych raportów, a nie aż tyle”); partia: długość odpowiedzi AI
     /** ro.t: „t” / „n” / „b” (brak danych) w tej kolejności, jak SPRAWDZIANY w Pythonie. */
     const SPRAWDZIANY = [["roe", "ROE średnio ponad 20% w 10 lat i żaden rok poniżej 15%"], ["roic", "zwrot z kapitału (ROIC) średnio co najmniej 15% w 10 lat"], ["zysk", "zysk w każdym z 10 lat"],
         ["eps", "zysk na akcję wyższy o co najmniej 1/3 niż 10 lat temu"], ["gotowka", "gotówka z działalności wyższa od zysku"], ["beneish", "wskaźnik Beneisha nie wskazuje na upiększanie zysków"]];
@@ -207,13 +207,11 @@
         const t = String((r.ro || {}).t || ""), l = SPRAWDZIANY.map(([k, opis], i) => ({ k, opis, s: t[i] || "b" })), ile = (x) => l.filter((q) => q.s === x).length, m = (k) => l.find((q) => q.k === k).s;
         return { lista: l, tak: ile("t"), nie: ile("n"), z: ile("t") + ile("n"), stabilna: m("zysk") === "t" && m("eps") !== "n" && (m("roe") === "t" || m("roic") === "t") };
     }
-    /** Spółki do promptu. USA: wszystkie z rankingu, które spełniają liczby części stabilnej (najmniej niespełnionych sprawdzianów, potem lepszy raport), i 20 najszybciej rosnących z pozostałych. GPW: warunki z książki, bez zmian. */
+    /** Spółki do promptu. USA: 10 najlepszych raportów wśród spółek, które mają wszystkie 6 sprawdzianów na „tak” (użytkownik: „tylko 6 na 6”; brak danych = odpada). GPW: warunki z książki, bez zmian. */
     function doPromptu(rows, rynek) {
         const l = doAI(rows, rynek);
         if (rynek !== "USA") return l;
-        const s = new Map(l.map((r) => [r, sprawdziany(r)])), wzrost = (r) => ok((r.ro.w || [])[0]) ? r.ro.w[0] : -Infinity;
-        return l.filter((r) => s.get(r).stabilna).sort((a, b) => s.get(a).nie - s.get(b).nie || (b.ro.jp || 0) - (a.ro.jp || 0))
-            .concat(l.filter((r) => !s.get(r).stabilna).sort((a, b) => wzrost(b) - wzrost(a)).slice(0, RYZYKOWNYCH));
+        return l.filter((r) => sprawdziany(r).tak === SPRAWDZIANY.length).slice(0, NAJLEPSZYCH);   // doAI jest już ułożone od najlepszego raportu
     }
     /** "" stabilna, "ryzyko", null = poza propozycją. Brak danych nie blokuje, ale przewaga musi być potwierdzona. */
     function czescZOdpowiedzi(o, stabilna) {
@@ -245,7 +243,7 @@ PYTANIA
 KROKI
 1. Idź po kolei od numeru 1 do ${rows.length}. Nie pomijaj żadnej spółki, także mało znanej.
 2. Każdą sprawdź w internecie: ostatni raport roczny (${gpw ? "strona spółki, ESPI" : "10-K, a dla spółek zagranicznych 20-F lub 40-F"}) i wiadomości z ostatnich 3 miesięcy.
-3. ${rows.length > PARTIA ? `Podawaj wyniki partiami po ${PARTIA} spółek. Po każdej partii czekaj na moje "dalej". Każda partia to osobny, pełny JSON w układzie jak niżej.` : "Podaj wszystkie spółki w jednym JSON-ie."}
+3. Podaj wszystkie ${rows.length} w jednym JSON-ie.
 
 ZASADY
 - Bez dowodu z raportu lub wiarygodnego źródła wpisz "brak danych". Nie zgaduj, nie zmyślaj liczb ani źródeł.
@@ -295,10 +293,29 @@ ODPOWIEDŹ: tylko poprawny JSON w tym układzie, bez tekstu przed nim i po nim:
         });
         return { lista, reszta, ocenionych: lista.length + reszta.length };
     }
-    /** Zapisuje odpowiedź AI dla rynku w miejsce poprzedniej (odświeżenie albo inny model); wybrane spółki zostają i dostają nowe uzasadnienie. `rows` = spółki z promptu. */
+    const nr = (rows) => new Map(rows.map((r, i) => [r.t, i]));
+    /** Zapisana odpowiedź AI z tego roku (tylko spółki, które nadal są w `rows`); bez niej null. Odpowiedź na starszy prompt nie ma ocen, więc się nie dolicza. */
+    function oceny(stan, rynek, rows, dzis) {
+        const k = ((stan || {}).kand || {})[rynek], n = nr(rows);
+        if (!k || k.ocenionych == null || cykl(k.data) !== cykl(dzis)) return null;
+        return { model: k.model, lista: (k.lista || []).filter((x) => n.has(x.t)), reszta: (k.reszta || []).filter((x) => n.has(x.t)) };
+    }
+    /** Kolejne spółki do promptu: najwyżej PARTIA jeszcze nieocenionych (użytkownik: modele oddają tylko pierwszą partię). */
+    function postep(stan, rynek, rows, dzis) {
+        const o = oceny(stan, rynek, rows, dzis), byly = new Set(o ? o.lista.concat(o.reszta).map((x) => x.t) : []);
+        return { ocenionych: byly.size, zadanych: rows.length, nastepne: rows.filter((r) => !byly.has(r.t)).slice(0, PARTIA) };
+    }
+    /** Dopisuje odpowiedź AI do poprzednich partii; spółka oceniona ponownie dostaje nową ocenę. Od nowa: usunOdpowiedz. Wybrane spółki zostają i dostają nowe uzasadnienie. `rows` = spółki z promptu. */
     function zapiszOdpowiedz(stan, rynek, tekst, rows, dzis) {
-        const o = czytajOdpowiedz(tekst, rows, rynek), s = pelny(stan), zm = teraz(dzis);
-        s.kand[rynek] = Object.assign({ data: dzis, zm, model: String(odczytaj(tekst).model || "").trim(), zadanych: rows.length }, o);
+        const o = czytajOdpowiedz(tekst, rows, rynek), s = pelny(stan), zm = teraz(dzis), byly = o.ocenionych == null ? null : oceny(s, rynek, rows, dzis);
+        const model = String(odczytaj(tekst).model || "").trim(), z = { data: dzis, zm, model, zadanych: rows.length, lista: o.lista, reszta: o.reszta, ocenionych: o.ocenionych };
+        if (byly) {
+            const nowe = new Set(o.lista.concat(o.reszta).map((x) => x.t)), n = nr(rows), scal = (a, b) => a.filter((x) => !nowe.has(x.t)).concat(b).sort((x, y) => n.get(x.t) - n.get(y.t));
+            Object.assign(z, { lista: scal(byly.lista, o.lista), reszta: scal(byly.reszta, o.reszta) });
+            z.ocenionych = z.lista.length + z.reszta.length;
+            if (z.ocenionych > nowe.size) z.model = [...new Set(String(byly.model || "").split(" + ").concat(model))].filter(Boolean).join(" + ");
+        }
+        s.kand[rynek] = z;
         o.lista.forEach((k) => { const x = s.kto[rynek + ":" + k.t]; if (x && !x.usun) Object.assign(x, { powod: k.powod || x.powod, zlamie: k.zlamie || x.zlamie, zm }); });
         return s;
     }
@@ -342,6 +359,6 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
     }
 
     const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, doPromptu, sprawdziany, cena, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
-        promptRoczny, czytajOdpowiedz, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
+        promptRoczny, czytajOdpowiedz, zapiszOdpowiedz, postep, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);
