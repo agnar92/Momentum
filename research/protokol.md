@@ -2519,3 +2519,6 @@ Zapisane przed uruchomieniem. 9 mies. wybrano w etapie 204 z okien 6–12 na TYC
 4. Średnia miejsc z okien 6–12 (bez wybierania jednego okna).
 5. Nasdaq-100: skład z archiwalnych wersji strony Wikipedii (stan znany w danym momencie, co pół roku), reszta reguł ta sama, wszystkie okna, porównanie z QQQ i średnią ze spółek indeksu. Podać pokrycie danymi.
 Kryterium: 9 uznać za dobrane pod dane, jeśli wyraźnie odstaje od sąsiadów albo wybór bez podglądania daje dużo mniej niż stałe 9.
+
+## Etap 208: długość linii w tygodniach, 26–52 (prośba użytkownika)
+Zapisane przed uruchomieniem. Kąt linii regresji z tygodniowych zamknięć (log), każda długość 26…52; decyzje dalej na koniec miesiąca, reguły z etapu 205 (sprzedaż poza 3×N, cel zmienności 25 %, koszt 0,1 %), beta < 2 i bez bety, 5 / 10 / 20 spółek. Spółki bez kursów tygodniowych (głównie wycofane) lub niezgodne: kursy z końca miesiąca połączone linią w skali log na tygodnie (podać ilu spółek dotyczy). Ocena: cały okres, połowy, 2008–11, wybór kroczący bez podglądania, bootstrap blokowy (jak często każda długość wygrywa), podział spółek na pół, średnia miejsc z 26–52. „Najlepszy” tydzień uznać za pewny tylko, gdy wygrywa w obu połowach i w > 50 % losowań bootstrapu.
