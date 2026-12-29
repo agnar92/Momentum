@@ -6,7 +6,7 @@
     const MIES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
     const SWIATLO = { ok: ["dobry", "Zostaje", "nowy raport roczny nadal jest dobry"], nie_dokupuj: ["uwaga", "Nie dokupuj", "raport słabszy: trzymaj, ale nie dokładaj"],
         sprawdz: ["zly", "Sprawdź, czy sprzedać", "raport wyraźnie słabszy albo nowa czerwona flaga"], czeka: ["brak", "Czekamy na raport", "nowego raportu rocznego jeszcze nie ma w danych"] };
-    const KOD = { drogo: ["uwaga", "super drogo"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
+    const KOD = { drogo: ["uwaga", "poczekaj"], status: ["uwaga", "nie dokupuj"], weto: ["zly", "wstrzymana"], brak: ["zly", "brak danych"], stare: ["brak", "stare dane"], dziala: ["dobry", "dobry raport"], zly_raport: ["zly", "słaby raport"] };
     const dzis = () => new Date().toLocaleDateString("sv-SE");          // data lokalna RRRR-MM-DD
     const wczytaj = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
     const nazwaMies = (d) => MIES[+d.slice(5, 7) - 1], duza = (s) => s[0].toUpperCase() + s.slice(1);
@@ -36,8 +36,8 @@
           <ul class="kp-powody">
             <li>${pill("dobry", "Dobra firma")} raport roczny za okres do ${esc(x.r || "?")}${jp}</li>
             ${x.ai < 999 ? `<li>${pill("dobry", "Analiza miękka")} ${x.ai}. miejsce na liście AI</li>` : ""}
-            <li>${x.cena.brak ? pill("brak", "Ceny nie da się porównać") : pill("dobry", "Cena nie jest skrajna")} ${esc(x.cena.tekst)}</li>
-            <li>${pill("dobry", "Masz jej najmniej")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
+            <li>${cenaHTML(x.r_wiersz)}</li>
+            <li>${pill("neutr", "Twoja pozycja")} ${x.wartosc ? `w portfelu ${kwota(x.wartosc, "PLN")}` : "nie masz jej jeszcze w portfelu"}</li>
           </ul>
           <h3>1. Zapytaj AI, czy nie stało się nic złego</h3>
           ${promptHTML("kp-p-weto-" + x.market, L.promptWeto(x, dzis()))}
@@ -57,14 +57,14 @@
     const mies = (m) => L.miesiac({ stan, wiersze, portfel: portfel(), usdpln, dzis: dzis(), rynek: m });
     function rynekMiesiaca(m) {
         const x = mies(m), nast = duza(MIES[+dzis().slice(5, 7) % 12]);
-        if (x.wybor) return wyborHTML(Object.assign(x.wybor, { r_kurs: x.wybor.r.cena, r: stan.kto[x.wybor.id].r }));
+        if (x.wybor) return wyborHTML(Object.assign(x.wybor, { r_kurs: x.wybor.r.cena, r_wiersz: x.wybor.r, r: stan.kto[x.wybor.id].r }));
         if (x.powod === "lista") return `<h1>${m}: brak spółek na liście</h1><p class="mut">Dodaj spółki z tego rynku przyciskiem „Zmień listę”, jeśli chcesz dostawać stąd propozycje.</p>`;
         if (x.powod === "stare") return `<h1>${m}: dane są nieaktualne</h1><p>Ostatnie dane mają ponad 30 dni albo się nie wczytały, więc nie wskazuję spółki. Odśwież stronę, a jeśli to nie pomoże, uruchom na GitHubie Actions → „Dane spółek”.</p>`;
         if (x.powod === "zamkniety") {
             const k = x.zamkniety, s = k.id && stan.kto[k.id];
             return `<h1>${m}: na ten miesiąc gotowe</h1><p>${k.s === "kupione" ? `Kupione: <b>${esc(s ? s.n : k.id)}</b> (${esc(k.data)}).` : "Ten miesiąc jest pominięty."} Następny zakup: <b>${nast}</b>.</p>${k.s === "pominiety" ? `<p><button type="button" data-a="cofnij" data-m="${m}">Cofnij pominięcie</button></p>` : ""}`;
         }
-        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia (np. wszystkie są super drogie). Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
+        return `<h1>${m}: w tym miesiącu ETF</h1><p>Żadna spółka z tego rynku nie nadaje się teraz do dokupienia (np. wszystkie są droższe niż zwykle). Powody są poniżej. Następne sprawdzenie: <b>${nast}</b>.</p><p><button type="button" data-a="pomin" data-m="${m}">Gotowe, zamknij miesiąc</button></p>`;
     }
     function przegladHTML(p) {
         const wiersz = (x) => { const [k, t, o] = SWIATLO[x.swiatlo];
@@ -76,31 +76,38 @@
     }
 
     // ---------- układanie listy ----------
-    function cenaHTML(r) { const c = r && L.cena(r); return !c || c.brak ? "" : `${pill(c.drogo ? "uwaga" : "dobry", c.drogo ? "super drogo" : "cena nie jest skrajna")} <small class="mut">${esc(c.tekst)}</small>`; }
-    const OPIS = [["Przewaga", "przewaga"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
+    const CENA = { dobry: ["dobry", "dobry moment"], drogo: ["uwaga", "drożej niż zwykle"], mieszany: ["neutr", "cena mieszana"], brak: ["brak", "ceny nie da się porównać"] };
+    function cenaHTML(r) { const c = r && L.cena(r); return c ? `${pill(...CENA[c.stan])} <small class="mut">${esc(c.tekst)}</small>` : ""; }
+    const OPIS = [["Przewaga", "przewaga"], ["Udział w rynku nie spada", "udzial"], ["Brak poważnego zagrożenia", "bez_zagrozenia"], ["Czyste sprawozdania", "czyste_sprawozdania"], ["Przyszłość", "przyszlosc"], ["Zarząd i raport", "zarzad"], ["Analitycy o biznesie", "analitycy"], ["Ryzyko", "ryzyko"]];
+    /** Sprawdziany z raportów rocznych (progi z literatury), tylko USA. */
+    const raportHTML = (r) => { const s = r && r.ro && r.ro.t ? L.sprawdziany(r) : null; return s ? pill(s.nie ? "neutr" : "dobry", `raport ${s.tak} z ${s.z}`) : ""; };
+    const raportOpis = (r) => { const s = r && r.ro && r.ro.t ? L.sprawdziany(r) : null; return s ? s.lista.map((q) => `${{ t: "✓", n: "✗", b: "–" }[q.s]} ${esc(q.opis)}${q.s === "b" ? " (brak danych lub nie dotyczy)" : ""}`).join("<br>") : ""; };
     function rynekHTML(m) {
-        const rows = (wiersze[m] || {}).rows || [], ai = L.doAI(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
+        const rows = (wiersze[m] || {}).rows || [], ai = L.doPromptu(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
             kand = kandZap && L.cykl(kandZap.data) === L.cykl(dzis()) ? kandZap.lista : [];   // propozycje z poprzedniego roku już się nie liczą
         const moje = L.aktywne(stan).concat(L.ryzykowne(stan)).filter((x) => x.market === m), wyb = new Map(moje.map((x) => [x.t, x.k || ""]));
         const nazwa = (t) => (rows.find((q) => q.t === t) || { n: t }).n;
         const lista = kand.concat(moje.filter((x) => !kand.some((k) => k.t === x.t)).map((x) => ({ t: x.t, k: x.k, powod: x.powod, zlamie: x.zlamie })));
         const czesc = (k) => wyb.has(k.t) ? wyb.get(k.t) : k.k || "";                            // Twój wybór części ważniejszy niż AI
         const poz = (k) => {
-            const op = OPIS.filter(([, q]) => k[q]), wiecej = [["Kiedy przestać kupować", k.zlamie], ["Źródła", (k.zrodla || []).join("; ")]].filter((q) => q[1]);
-            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label> ${cenaHTML(rows.find((q) => q.t === k.t))}
-              ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${op.map(([n, q]) => `<p><b>${n}:</b> ${esc(k[q])}</p>`).join("")}${wiecej.length ? `<details class="male"><summary>${wiecej.map((q) => q[0]).join(", ")}</summary><p>${wiecej.map((q) => `<b>${q[0]}:</b> ${esc(q[1])}`).join("<br>")}</p></details>` : ""}</li>`; };
+            const r = rows.find((q) => q.t === k.t), akapit = ([n, q]) => `<p><b>${n}:</b> ${k.odp && q in k.odp ? `${{ tak: "tak", nie: "<b>nie</b>", brak: "brak danych" }[k.odp[q]]}${k[q] ? ". " : ""}` : ""}${esc(k[q])}</p>`;
+            const op = OPIS.filter(([, q]) => k[q] || (k.odp && q in k.odp)), widac = ([, q]) => !k.odp || q === "ryzyko" || k.odp[q] === "nie";   // lista bywa długa: od razu widać tylko ryzyko i odpowiedzi „nie”
+            const wiecej = op.filter((q) => !widac(q)).map(akapit).concat([["Liczby z raportów", raportOpis(r)], ["Kiedy przestać kupować", esc(k.zlamie || "")], ["Źródła", esc((k.zrodla || []).join("; "))]].filter((q) => q[1]).map(([n, h]) => `<p><b>${n}:</b> ${n === "Liczby z raportów" ? "<br>" : ""}${h}</p>`));
+            return `<li><label><input type="checkbox" data-wyb="${m}:${esc(k.t)}" data-k="${czesc(k)}"${wyb.has(k.t) ? " checked" : ""}> <b>${esc(nazwa(k.t))}</b> <small class="mut">${esc(k.t)}</small></label> ${raportHTML(r)} ${cenaHTML(r)}
+              ${k.powod ? `<p>${esc(k.powod)}</p>` : ""}${op.filter(widac).map(akapit).join("")}${wiecej.length ? `<details class="male"><summary>Szczegóły</summary>${wiecej.join("")}</details>` : ""}</li>`; };
         const grupa = (k, tytul) => { const l = lista.filter((x) => czesc(x) === k); return l.length ? `<h4>${tytul}</h4><ul class="kp-kand">${l.map(poz).join("")}</ul>` : ""; };
         const w = (r, i) => (r.ro.w || [])[i] == null ? "–" : pct(r.ro.w[i]);
         const rzad = (r, i) => { const id = `${m}:${esc(r.t)}`;
             return `<tr data-szukaj="${esc((r.t + " " + r.n).toLowerCase())}"><td class="firma c-firma"><b>${i + 1}. ${link({ t: r.t, n: r.n, market: m })}</b><small>${esc(r.t)}</small></td>${m === "USA" ? `<td class="n" data-l="Jakość">${Math.round(r.ro.jp)}</td>` : ""}<td class="n" data-l="Przychody">${w(r, 0)}</td><td class="n" data-l="Zysk operacyjny">${w(r, 1)}</td>
               <td class="kp-akcje">${wyb.has(r.t) ? pill("neutr", wyb.get(r.t) ? "ryzykowna" : "stabilna") : `<button type="button" class="link" data-dodaj="${id}" data-k="">+ stabilna</button> <button type="button" class="link" data-dodaj="${id}" data-k="ryzyko">+ ryzykowna</button>`}</td></tr>`; };
         return `<h2>${m} <small class="mut">wybrane: ${moje.length}</small></h2>
-          <p class="mut">${m === "USA" ? `Najmocniejsze raporty roczne ma ${wsz.length} spółek (jakość co najmniej 80 na 100). Do AI idą te warte od 10 mld USD: ${ai.length}.` : `Warunki z książki spełnia ${wsz.length} spółek. Do AI idą wszystkie.`}</p>
+          <p class="mut">${m === "USA" ? `Najmocniejsze raporty roczne ma ${wsz.length} spółek (jakość co najmniej 80 na 100). Do AI idzie ${ai.length}: warte od 10 mld USD, które spełniają progi z literatury, i 20 najszybciej rosnących z pozostałych.` : `Warunki z książki spełnia ${wsz.length} spółek. Do AI idą wszystkie.`}</p>
           ${!ai.length ? '<p class="blad">Brak danych tego rynku.</p>' : `<h3>1. Zapytaj AI (model z dostępem do internetu)</h3>${promptHTML("kp-p-" + m, L.promptRoczny(ai, m, dzis()))}
-          <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">${kand.length ? "Zastąp odpowiedź" : "Pokaż kandydatów"}</button></p>
-          ${kand.length ? `<p class="mut">Zapisana odpowiedź: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedź</button></p>` : ""}`}
+          <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI (kilka partii: jedna pod drugą)" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">${kand.length ? "Zastąp odpowiedź" : "Pokaż kandydatów"}</button></p>
+          ${kand.length ? `<p class="mut">Zapisana odpowiedź: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedź</button></p>${kandZap.ocenionych != null && kandZap.ocenionych < kandZap.zadanych ? `<p class="blad">AI oceniło ${kandZap.ocenionych} z ${kandZap.zadanych} spółek. Poproś je o resztę i wklej wszystkie partie naraz, jedna pod drugą.</p>` : ""}` : ""}`}
           <h3>2. Zaznacz spółki, które chcesz mieć</h3>
-          ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}` : '<p class="mut">Tu pojawią się kandydaci AI. Możesz też wybrać z rankingu poniżej.</p>'}
+          ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}` : '<p class="mut">${kandZap && (kandZap.reszta || []).length ? "Żadna oceniona spółka nie spełnia zasad części stabilnej ani ryzykownej." : "Tu pojawią się kandydaci AI."} Możesz też wybrać z rankingu poniżej.</p>'}
+          ${kand.length || (kandZap && L.cykl(kandZap.data) === L.cykl(dzis())) ? ((r) => r.length ? `<details class="male"><summary>Ocenione, ale poza propozycją (${r.length})</summary><p>${r.map((x) => `${esc(nazwa(x.t))} (${esc(x.t)}): ${esc(x.czemu || "")}`).join(", ")}</p></details>` : "")(kandZap.reszta || []) : ""}
           <details class="kp-ranking" id="kp-rank-${m}"><summary><b>Cały ranking</b></summary>
             <input type="search" id="kp-szuk-${m}" data-szuk="${m}" placeholder="Szukaj spółki, np. ${m === "USA" ? "Nvidia" : "LPP"}" aria-label="Szukaj w rankingu, ${m}"><div class="kp-poza mut" aria-live="polite"></div>
             <div class="tabela-wrap"><table class="mob-karty tab-mala"><thead><tr><th>Spółka</th>${m === "USA" ? '<th class="n">Jakość</th>' : ""}<th class="n">Przychody, rocznie z 5 lat</th><th class="n">Zysk operacyjny, rocznie z 5 lat</th><th></th></tr></thead><tbody>${wsz.map(rzad).join("")}</tbody></table></div></details>`;
@@ -124,7 +131,7 @@
                 const [k, t] = s === x.wybor ? ["dobry", "teraz"] : s.nr ? ["neutr", `${s.nr}. w kolejce`] : KOD[s.kod];
                 return `<tr><td class="firma c-firma"><b>${link(s)}</b><small>${esc(s.t)}</small></td><td data-l="Kolejność">${pill(k, t)}</td><td data-l="Dlaczego" class="male">${esc(s.tekst)}${s.kod === "weto" ? ` <button type="button" class="link" data-cofnij="${esc(s.id)}">cofnij</button>` : ""}</td><td class="n" data-l="W portfelu">${s.wartosc ? kwota(s.wartosc, "PLN") : "–"}</td></tr>`; }).join("")}</tbody></table></div>`;
         };
-        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw ta, której masz najmniej, a przy remisie wyżej oceniona przez AI. Super drogie czekają na niższą cenę.</p>${L.RYNKI.map(tabela).join("")}
+        return `<h2>Twoja lista</h2><p class="mut">Co miesiąc jedna spółka z USA i jedna z GPW: najpierw tańsza niż zwykle, potem ta, której masz najmniej, a przy remisie wyżej oceniona przez AI. Droższe niż zwykle czekają.</p>${L.RYNKI.map(tabela).join("")}
           ${w ? `<div class="liczby"><div class="liczba"><small>Zakupy z listy (${w.n})</small><b class="${w.moje >= 0 ? "plus" : "minus"}">${pct(w.moje)}</b></div><div class="liczba"><small>S&amp;P 500 od tych samych dni</small><b>${pct(w.sp)}</b></div></div><p class="mut male">Bez dywidend, prowizji i zmian kursu dolara. Krótki okres niewiele mówi: porównuj po kilku latach.</p>` : ""}
           <p><button type="button" data-a="uloz">Zmień listę</button></p>`;
     }
@@ -167,7 +174,7 @@
             (navigator.clipboard ? navigator.clipboard.writeText(pre.textContent) : Promise.reject()).then(() => { b.textContent = "Skopiowano ✓"; setTimeout(() => { b.textContent = "Kopiuj prompt"; }, 1500); }).catch(zaznacz);
         } else if (b.dataset.kand) akcja(() => {
             const m = b.dataset.kand, pole = $("kp-odp-" + m);
-            zapisz(L.zapiszOdpowiedz(stan, m, pole.value, L.doAI(wiersze[m].rows, m), d));
+            zapisz(L.zapiszOdpowiedz(stan, m, pole.value, L.doPromptu(wiersze[m].rows, m), d));
             pole.value = "";
         });
         else if (b.dataset.kusun) { if (window.confirm(`Usunąć odpowiedź AI (${b.dataset.kusun})? Wybrane spółki zostaną na liście.`)) akcja(() => zapisz(L.usunOdpowiedz(stan, b.dataset.kusun, d))); }

@@ -206,7 +206,7 @@ svg.wyk .cel:hover path { opacity: .82; }
 .kat-rez { margin: 12px 0; } .kat-rez summary { cursor: pointer; }
 .kat-zasady { padding-left: 20px; max-width: 100%; } .kat-zasady li { margin: 6px 0; }
 @media (max-width: 900px) { .kat-wyk { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { table.mob-karty.kat-tab tr[data-kat] { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } table.mob-karty.kat-tab td.c-firma { grid-column: 2 / -1; } table.mob-karty.kat-tab td.kat-nr { grid-column: 1; grid-row: 1; } table.mob-karty.kat-tab td.c-szer { grid-column: 2 / -1; } table.mob-karty.kat-tab tr.kat-roz { display: block; } }
+@media (max-width: 760px) { table.mob-karty.kat-tab tr[data-kat] { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } table.mob-karty.kat-tab td.c-firma { grid-column: 2 / -1; } table.mob-karty.kat-tab td.kat-nr { grid-column: 1; grid-row: 1 / 4; } table.mob-karty.kat-tab td.c-szer { grid-column: 2 / -1; } table.mob-karty.kat-tab tr.kat-roz { display: block; } }
 details.tabela { margin-top: 10px; }
 details.tabela summary { cursor: pointer; color: var(--akcent-t); font-size: 14px; }
 .tab-mala td, .tab-mala th { padding: 7px 8px; font-size: 13px; }

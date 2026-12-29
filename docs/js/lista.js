@@ -1,6 +1,6 @@
 /* „Co kupić”: lista na rok i po jednej spółce z USA i z GPW na miesiąc — same reguły, bez widoku (widok: kupic.js).
    Użytkownik, grudzień 2026: „nie interesuje mnie oczekiwany zwrot, to są spekulacje; interesuje mnie, co reprezentuje raport finansowy, i analiza miękka”
-   — dlatego żadnych prognoz zwrotu ani cen docelowych, także w promptach. Cena dopiero na końcu, po AI: odpada tylko skrajnie droga (patrz cena).
+   — dlatego żadnych prognoz zwrotu ani cen docelowych, także w promptach. Cena dopiero na końcu, po AI: porównanie z własną historią spółki (patrz cena).
    Wskazują liczby, AI może tylko zawetować. Projekt: PLAN_CO_KUPIC.md. W przeglądarce window.LISTA, w Node require(). */
 "use strict";
 (function (root) {
@@ -61,14 +61,14 @@
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
-    const PE_KOSMOS = 60, PS_KROTNOSC = 1.5;
-    /** Czy nie kupujemy skrajnie drogo (użytkownik: „jakieś kosmiczne P/E lub bardzo poza medianą P/S z 3 lat”). r.cs = [P/E, P/S, mediana P/S z 3 lat] z momentum/cena.py.
-        Brak danych nie blokuje. Na dzień wdrożenia odpadało ok. 9 % dużych spółek z rankingu USA. */
+    /** Cena wobec własnej historii spółki, bez sztywnych progów (użytkownik: „jeżeli jest poniżej mediany z 3 lat, to dobry moment; wszystko jest relatywne do historii własnej spółki”).
+        r.cs = [P/E, P/S, mediana P/S, mediana P/E] z momentum/cena.py. stan: „dobry” = wszystko, co da się porównać, najwyżej na medianie; „drogo” = wszystko powyżej; „mieszany”; „brak” danych (nie blokuje). */
     function cena(r) {
-        const [pe, ps, med] = (r || {}).cs || [], l = (x) => x.toLocaleString("pl-PL", { maximumFractionDigits: x < 1 ? 2 : x < 10 ? 1 : 0 });
-        const powody = [ok(pe) && pe > PE_KOSMOS ? "bardzo wysokie P/E" : "", ok(ps) && ps > 0 && ok(med) && med > 0 && ps / med >= PS_KROTNOSC ? "P/S dużo powyżej mediany" : ""].filter(Boolean);
-        const liczby = `P/E ${ok(pe) ? l(pe) : "brak"}, P/S ${ok(ps) ? l(ps) : "brak"} (mediana z 3 lat: ${ok(med) ? l(med) : "brak"})`;
-        return { drogo: powody.length > 0, brak: !ok(pe) && !(ok(ps) && ok(med)), tekst: powody.length ? `${powody.join(" i ")}: ${liczby}` : liczby };
+        const [pe, ps, mps, mpe] = (r || {}).cs || [], l = (x) => x.toLocaleString("pl-PL", { maximumFractionDigits: x < 1 ? 2 : x < 10 ? 1 : 0 });
+        const p = [["P/E", pe, mpe], ["P/S", ps, mps]].map(([n, v, m]) => ({ n, v, m, s: ok(v) && ok(m) && m > 0 ? (v <= m ? "nizej" : "wyzej") : null })), z = p.filter((x) => x.s);
+        const opis = (x) => !ok(x.v) ? `${x.n} brak` : !x.s ? `${x.n} ${l(x.v)} (brak mediany)` : `${x.n} ${l(x.v)}, zwykle ${l(x.m)} (${((d) => d ? `${d > 0 ? "+" : "−"}${Math.abs(d)}%` : "tyle samo")(Math.round((x.v / x.m - 1) * 100))})`;
+        const stan = !z.length ? "brak" : z.every((x) => x.s === "nizej") ? "dobry" : z.every((x) => x.s === "wyzej") ? "drogo" : "mieszany";
+        return { stan, drogo: stan === "drogo", tekst: p.map(opis).join("; ") };
     }
     const BEZ_AI = 999;
     const jakosc = (r) => ok(((r || {}).ro || {}).jp) ? `jakość raportu ${Math.round(r.ro.jp)}/100` : "raport spełnia warunki z książki";
@@ -112,8 +112,8 @@
             if (b.cena.drogo) return Object.assign(b, { kod: "drogo", tekst: b.cena.tekst });
             return Object.assign(b, { ok: true, kod: "kolejna", tekst: [b.raport, b.ai < BEZ_AI ? `${b.ai}. miejsce w analizie AI` : "", b.cena.tekst].filter(Boolean).join("; ") });
         });
-        // najmniej w portfelu → wyżej w analizie AI → lepszy raport
-        const klucz = (x) => [x.wartosc, x.ai, -(((x.r || {}).ro || {}).jp || 0)];
+        // dobry moment (cena poniżej własnej mediany) → najmniej w portfelu → wyżej w analizie AI → lepszy raport
+        const klucz = (x) => [x.cena.stan === "dobry" ? 0 : 1, x.wartosc, x.ai, -(((x.r || {}).ro || {}).jp || 0)];
         const dobre = w.filter((x) => x.ok).sort((a, b) => { const p = klucz(a), q = klucz(b), i = p.findIndex((v, j) => v !== q[j]); return i < 0 ? 0 : p[i] - q[i]; });
         dobre.forEach((x, i) => { x.nr = i + 1; });
         const inne = w.filter((x) => !x.ok), zamkniety = zamkniecie(stan, dzis, rynek);
@@ -196,58 +196,110 @@
     }
 
     // ---------- AI ----------
+    // Prompt ma dawać podobny wynik w każdym modelu, a progi mają pochodzić z publikacji, nie z rozsądku (użytkownik, grudzień 2026; źródła: PLAN_CO_KUPIC.md).
+    // Liczby z raportów liczy momentum/progi_literatura.py; AI odpowiada tak / nie na 4 pytania, a część i kolejność ustala poniższy kod.
+    const KRYTERIA = ["przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania"];
+    const RYZYKOWNYCH = 20, PARTIA = 25;          // limity praktyczne (długość odpowiedzi AI), nie z badań
+    /** ro.t: „t” / „n” / „b” (brak danych) w tej kolejności, jak SPRAWDZIANY w Pythonie. */
+    const SPRAWDZIANY = [["roe", "ROE średnio ponad 20% w 10 lat i żaden rok poniżej 15%"], ["roic", "zwrot z kapitału (ROIC) średnio co najmniej 15% w 10 lat"], ["zysk", "zysk w każdym z 10 lat"],
+        ["eps", "zysk na akcję wyższy o co najmniej 1/3 niż 10 lat temu"], ["gotowka", "gotówka z działalności wyższa od zysku"], ["beneish", "wskaźnik Beneisha nie wskazuje na upiększanie zysków"]];
+    function sprawdziany(r) {
+        const t = String((r.ro || {}).t || ""), l = SPRAWDZIANY.map(([k, opis], i) => ({ k, opis, s: t[i] || "b" })), ile = (x) => l.filter((q) => q.s === x).length, m = (k) => l.find((q) => q.k === k).s;
+        return { lista: l, tak: ile("t"), nie: ile("n"), z: ile("t") + ile("n"), stabilna: m("zysk") === "t" && m("eps") !== "n" && (m("roe") === "t" || m("roic") === "t") };
+    }
+    /** Spółki do promptu. USA: wszystkie z rankingu, które spełniają liczby części stabilnej (najmniej niespełnionych sprawdzianów, potem lepszy raport), i 20 najszybciej rosnących z pozostałych. GPW: warunki z książki, bez zmian. */
+    function doPromptu(rows, rynek) {
+        const l = doAI(rows, rynek);
+        if (rynek !== "USA") return l;
+        const s = new Map(l.map((r) => [r, sprawdziany(r)])), wzrost = (r) => ok((r.ro.w || [])[0]) ? r.ro.w[0] : -Infinity;
+        return l.filter((r) => s.get(r).stabilna).sort((a, b) => s.get(a).nie - s.get(b).nie || (b.ro.jp || 0) - (a.ro.jp || 0))
+            .concat(l.filter((r) => !s.get(r).stabilna).sort((a, b) => wzrost(b) - wzrost(a)).slice(0, RYZYKOWNYCH));
+    }
+    /** "" stabilna, "ryzyko", null = poza propozycją. Brak danych nie blokuje, ale przewaga musi być potwierdzona. */
+    function czescZOdpowiedzi(o, stabilna) {
+        if (o.przewaga !== "tak" || o.czyste_sprawozdania === "nie") return null;
+        return stabilna && o.udzial !== "nie" && o.bez_zagrozenia !== "nie" ? "" : "ryzyko";
+    }
     function promptRoczny(rows, rynek, dzis) {
         const gpw = rynek === "GPW", f = (x) => ok(x) ? pr(x) : "brak";
-        const l = rows.map((r, i) => `${i + 1}. ${r.t} — ${r.n} (${[r.s, r.i].filter(Boolean).join(", ") || "branża nieznana"}): ${ok((r.ro || {}).jp) ? `jakość ${Math.round(r.ro.jp)}/100, ` : ""}raport roczny za okres do ${(r.ro || {}).r || "?"}, wzrost przychodów na akcję ${f(((r.ro || {}).w || [])[0])} i zysku operacyjnego ${f(((r.ro || {}).w || [])[1])} rocznie z 5 lat`).join("\n");
+        const l = rows.map((r, i) => `${i + 1}. ${r.t} — ${r.n} (${[r.s, r.i].filter(Boolean).join(", ") || "branża nieznana"}): raport roczny za okres do ${(r.ro || {}).r || "?"}, wzrost przychodów na akcję ${f(((r.ro || {}).w || [])[0])} i zysku operacyjnego ${f(((r.ro || {}).w || [])[1])} rocznie z 5 lat`).join("\n");
         return `Jesteś doświadczonym analitykiem. Dziś jest ${dzis}. Rynek: ${gpw ? "GPW (Warszawa)" : "USA"}.
 
-Poniżej jest ranking spółek z najmocniejszymi fundamentami, policzony wyłącznie z raportów rocznych${gpw ? " według warunków z mojej książki" : " złożonych w SEC (100 = najlepsza)"}. Liczby mam już ocenione. Twoje zadanie to analiza miękka: wskaż, które z tych firm są najlepszymi biznesami z trwałą przewagą i przyszłością. Podaj do ${KANDYDATOW} spółek w dwóch częściach:
-- "stabilna" (do 14): świetne biznesy z przyszłością, do trzymania latami;
-- "ryzykowna" (do 6): dobre biznesy z najsilniejszym motorem wzrostu na najbliższe lata, ale mniej pewne.
-W każdej części ułóż od najlepszej. Jeśli mniej zasługuje na wybór, podaj mniej.
+Poniżej są spółki z najmocniejszymi raportami rocznymi${gpw ? " według warunków z mojej książki" : ""}. Liczby z raportów mam już policzone. Potrzebuję tego, czego w liczbach nie widać.
 
-SPÓŁKI:
+TWOJE ZADANIE: dla każdej spółki odpowiedz na 4 pytania niżej: "tak", "nie" albo "brak danych". Nie wybieraj ulubionych i nie układaj kolejności: zrobi to moja strona, dla każdego modelu AI tak samo. Popularność i wielkość firmy, kurs akcji oraz Twoja ogólna opinia nie mają znaczenia.
+
+Potrzebujesz dostępu do internetu. Jeśli go nie masz, odpowiedz tylko: {"decyzja": "brak internetu"}
+
+SPÓŁKI (${rows.length}):
 ${l}
 
-Miejsce w rankingu nie przesądza o wyborze: przejrzyj całą listę. Potem każdego kandydata sprawdź w internecie (${gpw ? "ostatni raport roczny, raporty ESPI, rekomendacje biur maklerskich" : "ostatni 10-K, komentarze zarządu, oceny analityków"}, wiadomości z ostatnich 3 miesięcy) i oceń:
-1. przewagę konkurencyjną: co konkretnie nie pozwala konkurentom odebrać klientów i marży;
-2. przyszłość: z czego firma będzie rosła i czy nowa technologia (np. AI) jej pomaga, czy ją zastępuje;
-3. zarząd i wiarygodność: czy dotrzymuje obietnic, jak wydaje pieniądze firmy, czy raport ma zastrzeżenia audytora lub zdarzenia jednorazowe;
-4. co analitycy i branża mówią o samym biznesie: mocne strony, słabości, zmiany pozycji wobec konkurentów;
-5. czy dobre wyniki to stała cecha biznesu, czy szczyt cyklu lub zdarzenie jednorazowe; firmę cykliczną można dać najwyżej do części ryzykownej, z wyjaśnieniem;
-6. największe ryzyko dla biznesu.
+PYTANIA
+1. "przewaga": czy firma ma co najmniej jedno z 5 źródeł trwałej przewagi według Morningstar?
+   a) wartości niematerialne: marka, za którą klienci płacą więcej, patent, licencja lub koncesja; b) koszty zmiany dostawcy: odejście jest dla klienta drogie, długie lub ryzykowne; c) efekt sieci: każdy nowy użytkownik zwiększa wartość usługi dla pozostałych; d) przewaga kosztowa: firma wytwarza trwale taniej niż konkurenci; e) efektywna skala: rynek jest za mały, żeby opłacało się wejść kolejnej firmie.
+   "tak" tylko wtedy, gdy podasz, które to źródło, i fakt, który je potwierdza. Sama jakość produktu, dobry zarząd, duży udział w rynku albo szybki wzrost to nie przewaga: wtedy "nie".
+2. "udzial": czy udział firmy w jej głównym rynku nie spadł w ostatnich 5 latach o więcej niż 2 punkty procentowe? "tak" = nie spadł albo spadł najwyżej o 2; "nie" = spadł bardziej.
+3. "bez_zagrozenia": czy firma jest wolna od poważnego zagrożenia, które już niszczy jej wartość? "nie" tylko wtedy, gdy ostatni raport roczny albo późniejsze wyniki pokazują, że przez konkurenta, nową technologię (np. AI) lub zmianę prawa już spadają klienci, sprzedaż lub ceny głównego produktu. Samo ryzyko opisane w raporcie albo obawy inwestorów to "tak".
+4. "czyste_sprawozdania": czy w ostatnim raporcie rocznym i po nim NIE ma: poprawiania opublikowanych wcześniej sprawozdań z powodu błędu, istotnej słabości kontroli wewnętrznej (material weakness), zastrzeżeń audytora? "tak" = nie ma żadnego z nich; "nie" = jest co najmniej jedno.
 
-ZASADY:
-- Wybieraj tylko spółki z listy, "ticker" dokładnie jak na liście. Każda spółka tylko raz, najwyżej 4 z tej samej branży.
-- Nie podawaj cen docelowych, oczekiwanego zwrotu ani oceny, czy akcje są tanie: to spekulacje i nie mogą wpływać na wybór.
-- Oddziel fakty od opinii, podaj źródła z datami, nie zmyślaj. Przy braku danych napisz "brak danych".
+KROKI
+1. Idź po kolei od numeru 1 do ${rows.length}. Nie pomijaj żadnej spółki, także mało znanej.
+2. Każdą sprawdź w internecie: ostatni raport roczny (${gpw ? "strona spółki, ESPI" : "10-K, a dla spółek zagranicznych 20-F lub 40-F"}) i wiadomości z ostatnich 3 miesięcy.
+3. ${rows.length > PARTIA ? `Podawaj wyniki partiami po ${PARTIA} spółek. Po każdej partii czekaj na moje "dalej". Każda partia to osobny, pełny JSON w układzie jak niżej.` : "Podaj wszystkie spółki w jednym JSON-ie."}
+
+ZASADY
+- Bez dowodu z raportu lub wiarygodnego źródła wpisz "brak danych". Nie zgaduj, nie zmyślaj liczb ani źródeł.
+- "dowod" to jedno krótkie zdanie z faktem i rokiem.
+- "ticker" dokładnie jak na liście, każda spółka tylko raz.
+- Nie podawaj cen docelowych, oczekiwanego zwrotu ani oceny, czy akcje są tanie.
 - Pisz prosto, po polsku.
 
-Odpowiedz wyłącznie JSON-em:
+ODPOWIEDŹ: tylko poprawny JSON w tym układzie, bez tekstu przed nim i po nim:
 \`\`\`json
 {"decyzja": "lista", "model": "nazwa i wersja modelu AI, który odpowiada", "kandydaci": [
-  {"ticker": "…", "czesc": "stabilna", "powod": "jedno zdanie: dlaczego warto ją mieć", "przewaga": "co chroni firmę przed konkurencją", "przyszlosc": "z czego będzie rosła", "zarzad": "czy zarząd i raport są wiarygodne", "analitycy": "co mówią o biznesie, bez cen docelowych, z datą", "ryzyko": "co może zaszkodzić biznesowi", "zlamie_teze": "co musiałoby się stać, żeby przestać kupować albo wysiąść", "zrodla": ["dokument lub adres, data"]}
+  {"ticker": "…",
+   "przewaga": {"odp": "tak | nie | brak danych", "dowod": "…"}, "udzial": {"odp": "…", "dowod": "…"},
+   "bez_zagrozenia": {"odp": "…", "dowod": "…"}, "czyste_sprawozdania": {"odp": "…", "dowod": "…"},
+   "powod": "jedno zdanie: co to za firma i co jest jej siłą", "przyszlosc": "z czego może rosnąć", "analitycy": "co analitycy mówią o biznesie, bez cen docelowych, z datą", "ryzyko": "co najbardziej może zaszkodzić biznesowi", "zlamie_teze": "co musiałoby się stać, żeby przestać kupować albo wysiąść", "zrodla": ["dokument lub adres, data"]}
 ]}
 \`\`\``;
     }
+    /** Jedna odpowiedź albo kilka partii wklejonych jedna po drugiej. */
     function odczytaj(tekst) {
-        const d = json(tekst);
-        if (!d) throw new Error("Nie widzę w odpowiedzi poprawnego JSON-a. Skopiuj całą odpowiedź AI.");
-        return d;
+        const t = String(tekst || ""), od = [...t.matchAll(/\{\s*"decyzja"/g)].map((m) => m.index);
+        const czesci = (od.length > 1 ? od.map((p, i) => json(t.slice(p, od[i + 1]))) : [json(t)]), d = czesci.filter(Boolean);
+        if (!d.length) throw new Error("Nie widzę w odpowiedzi poprawnego JSON-a. Skopiuj całą odpowiedź AI.");
+        if (d.length < czesci.length) throw new Error(`Nie da się odczytać ${czesci.length - d.length} z ${czesci.length} partii. Skopiuj je jeszcze raz w całości.`);
+        return d.length === 1 ? d[0] : Object.assign({}, d[0], { kandydaci: d.flatMap((x) => Array.isArray(x.kandydaci) ? x.kandydaci : []) });
     }
-    function czytajKandydatow(tekst, rows) {
-        const d = odczytaj(tekst), byly = new Set(), zn = new Map(rows.map((r) => [r.t.toUpperCase(), r.t])), s = (x) => typeof x === "string" ? x.trim() : "";
-        const l = (Array.isArray(d.kandydaci) ? d.kandydaci : []).filter((k) => k && typeof k === "object")
-            .map((k) => ({ t: zn.get(s(k.ticker).toUpperCase()), k: s(k.czesc).toLowerCase().startsWith("ryz") ? "ryzyko" : "", powod: s(k.powod), przewaga: s(k.przewaga), przyszlosc: s(k.przyszlosc), analitycy: s(k.analitycy), zarzad: s(k.zarzad), ryzyko: s(k.ryzyko), zlamie: s(k.zlamie_teze), zrodla: (Array.isArray(k.zrodla) ? k.zrodla : []).map(s).filter(Boolean) }))
-            .filter((k) => k.t && !byly.has(k.t) && byly.add(k.t)).slice(0, KANDYDATOW);
-        if (!l.length) throw new Error("AI nie wskazało żadnej spółki z wysłanej listy.");
-        return l;
+    const POLA = ["powod", "przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania", "przyszlosc", "zarzad", "analitycy", "ryzyko"];
+    /** Odpowiedź AI → { lista: propozycje po kolei, reszta: [{t, czemu}], ocenionych }. Odpowiedź na starszy prompt (bez „odp”) zachowuje część i kolejność podane przez AI. */
+    function czytajOdpowiedz(tekst, rows, rynek) {
+        const d = odczytaj(tekst), byly = new Set(), zn = new Map(rows.map((r, i) => [r.t.toUpperCase(), { r, i }]));
+        if (/^brak internetu/i.test(String(d.decyzja || "").trim())) throw new Error("Ten model nie ma dostępu do internetu. Włącz w nim wyszukiwanie albo użyj innego.");
+        const s = (x) => typeof x === "string" ? x.trim() : x && typeof x === "object" ? s(x.dowod) : "";
+        const odp = (x) => { const v = x && typeof x === "object" ? s(x.odp).toLowerCase() : ""; return /^(tak|yes)$/.test(v) ? "tak" : /^(nie|no)$/.test(v) ? "nie" : "brak"; };
+        const l = (Array.isArray(d.kandydaci) ? d.kandydaci : []).filter((k) => k && typeof k === "object").map((k) => {
+            const z = zn.get(s(k.ticker).toUpperCase()), w = { t: z && z.r.t, k: s(k.czesc).toLowerCase().startsWith("ryz") ? "ryzyko" : "", zlamie: s(k.zlamie_teze), zrodla: (Array.isArray(k.zrodla) ? k.zrodla : []).map(s).filter(Boolean) };
+            POLA.forEach((q) => { w[q] = s(k[q]); });
+            if (KRYTERIA.some((q) => k[q] && typeof k[q] === "object")) w.odp = Object.fromEntries(KRYTERIA.map((q) => [q, odp(k[q])]));
+            return w;
+        }).filter((k) => k.t && !byly.has(k.t) && byly.add(k.t));
+        if (!l.length) throw new Error("AI nie oceniło żadnej spółki z wysłanej listy.");
+        if (!l.some((k) => k.odp)) return { lista: l.slice(0, KANDYDATOW), reszta: [], ocenionych: null };
+        const lista = [], reszta = [];
+        l.filter((k) => k.odp).sort((a, b) => zn.get(a.t.toUpperCase()).i - zn.get(b.t.toUpperCase()).i).forEach((k) => {
+            const cz = czescZOdpowiedzi(k.odp, rynek === "GPW" || sprawdziany(zn.get(k.t.toUpperCase()).r).stabilna);
+            if (cz === null) reszta.push({ t: k.t, czemu: k.odp.czyste_sprawozdania === "nie" ? "problem ze sprawozdaniami" : "brak potwierdzonej przewagi" });
+            else lista.push(Object.assign(k, { k: cz }));
+        });
+        return { lista, reszta, ocenionych: lista.length + reszta.length };
     }
-    /** Zapisuje odpowiedź AI dla rynku w miejsce poprzedniej (odświeżenie albo inny model); wybrane spółki zostają i dostają nowe uzasadnienie. */
+    /** Zapisuje odpowiedź AI dla rynku w miejsce poprzedniej (odświeżenie albo inny model); wybrane spółki zostają i dostają nowe uzasadnienie. `rows` = spółki z promptu. */
     function zapiszOdpowiedz(stan, rynek, tekst, rows, dzis) {
-        const lista = czytajKandydatow(tekst, rows), s = pelny(stan), zm = teraz(dzis);
-        s.kand[rynek] = { data: dzis, zm, model: String(odczytaj(tekst).model || "").trim(), lista };
-        lista.forEach((k) => { const x = s.kto[rynek + ":" + k.t]; if (x && !x.usun) Object.assign(x, { powod: k.powod || x.powod, zlamie: k.zlamie || x.zlamie, zm }); });
+        const o = czytajOdpowiedz(tekst, rows, rynek), s = pelny(stan), zm = teraz(dzis);
+        s.kand[rynek] = Object.assign({ data: dzis, zm, model: String(odczytaj(tekst).model || "").trim(), zadanych: rows.length }, o);
+        o.lista.forEach((k) => { const x = s.kto[rynek + ":" + k.t]; if (x && !x.usun) Object.assign(x, { powod: k.powod || x.powod, zlamie: k.zlamie || x.zlamie, zm }); });
         return s;
     }
     /** Usuwa odpowiedź AI; pusty wpis zostaje, żeby synchronizacja nie przywróciła jej z drugiego urządzenia. Wybrane spółki zostają. */
@@ -289,7 +341,7 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
         return s;
     }
 
-    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, cena, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
-        promptRoczny, czytajKandydatow, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
+    const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, doPromptu, sprawdziany, cena, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
+        promptRoczny, czytajOdpowiedz, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);
