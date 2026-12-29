@@ -227,7 +227,7 @@
             const w = { t: M.werdyktTekst(r.wdU, rynek) }, et = r.et ? WYCENA[r.et] : null, id = rynek + ":" + r.t;
             return `<tr data-t="${esc(r.t)}">
               <td class="c-gw"><button class="gw ${obs.includes(id) ? "" : "off"}" data-obs="${esc(id)}" aria-label="Obserwuj ${esc(r.t)}">★</button>${potw && r.potw ? `<button class="gw arch" data-arch="${esc(id)}" title="Do archiwum — znika z rankingu, analiza zostaje (możesz ją przywrócić)" aria-label="Archiwizuj ${esc(r.t)}">🗄</button>` : ""}</td>
-              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Smith: ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku. Nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ` <span class="znacznik-kl" title="${Array.isArray(r.jk) ? "Krótka lista: jakościowa, dowozi wyniki, oczekiwany zwrot ≥ progu, bez czerwonej flagi potwierdzonej przez AI" : "Krótka lista: spełnia metodę, rośnie marża, zobowiązania < 2× kapitał, płynność > 1, dowozi wyniki, wycena nie wyprzedza wartości o lata"}">krótka lista</span>` : ""}${korelacja(r)}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small></td>
+              <td class="firma c-firma"><b>${esc(r.n)}</b>${r.ai ? ' <span class="ai-zn">dane z AI</span>' : ""}${r.uz ? ' <span class="ai-zn" title="Brakujące liczby uzupełnione z AI na karcie spółki — metoda policzona od nowa">uzup. z AI</span>' : ""}${M.podwojenie(r, r.wdU) ? ` <span class="znacznik-kl" title="Smith: ROCE ≥ 25 % przez 5 lat, przychody rosną 5 lat, OCF ≥ zysk operacyjny po podatku. Nie zmienia werdyktu.">🚀 Smith</span>` : ""}${r.kl ? ` <span class="znacznik-kl" title="${Array.isArray(r.jk) ? "Krótka lista: jakościowa, dowozi wyniki, oczekiwany zwrot ≥ progu, bez czerwonej flagi potwierdzonej przez AI" : "Krótka lista: spełnia metodę, rośnie marża, zobowiązania < 2× kapitał, płynność > 1, dowozi wyniki, wycena nie wyprzedza wartości o lata"}">krótka lista</span>` : ""}${r.ri ? ` <span class="znacznik-kl" title="${esc(M.opisRI(r.ri))}">💎 rentowna, mało inwestuje</span>` : ""}${korelacja(r)}<small>${esc(r.t)} · ${esc(r.s || "")}${r.ind ? " · " + esc(r.ind) : ""}</small>${AI.prognozyZnacznik(analizy[id])}</td>
               <td class="c-wd">${M.werdyktPill(r.wdU, r.ai || r.uz, w.t)}${r.wdU === "spelnia" && Array.isArray(r.jk) && r.skU[0] !== "ok" ? ' <span class="ai-zn" title="Przychody na akcję rosną wolniej niż 10 % rocznie">stabilna</span>' : ""}${r.wdU !== "odrzuc" ? "<br>" + AI.znacznik(AI.stan(analizy[id], r.kw, pilnuj(r)), esc) : ""}${AI.znacznikRyzyk(AI.ryzykaWpisu(analizy[id]), esc)}${analizy[id] && analizy[id].ai ? AI.znacznikSugestii(AI.sugestia(AI.dane(analizy[id])), esc) : ""}</td>
               ${potw ? `<td class="n" data-l="Razem" title="Warunki metody + ocena miękka" style="white-space:nowrap"><b>${num(r.razem, r.razem % 1 ? 1 : 0)}</b><small class="mut"> / ${M.PUNKTY_MAX + AI.PYT_DECYZJE.length}</small></td>
               <td class="n" data-l="Ocena miękka" title="Ocena miękka: ${rynek === "USA" ? "pytania o tezę" : "pytania kroku 5"} — Twoje decyzje i odpowiedzi AI">${num(r.ms.suma, r.ms.suma % 1 ? 1 : 0)}<small class="mut"> / ${r.ms.max}</small>${r.czeka ? `<br><small class="mut">${r.czeka} do decyzji</small>` : ""}</td>` : ""}
@@ -256,7 +256,7 @@
         };
         // „do odświeżenia” po nowym kwartale tylko na krótkiej liście i w portfelu (audyt, grudzień 2026) — reszta zostaje potwierdzona
         const pf = new Set((load("fundamenta_portfel", { pozycje: [] }).pozycje || []).map((p) => (p.market || "USA") + ":" + p.t));
-        const pilnuj = (r) => !!r.kl || (rynek === "GPW" && r.wdU === "spelnia") || pf.has(rynek + ":" + r.t);
+        const pilnuj = (r) => !AI.naLiscieRocznej(rynek + ":" + r.t) && (!!r.kl || (rynek === "GPW" && r.wdU === "spelnia") || pf.has(rynek + ":" + r.t));
         // stan analizy miękkiej liczony dla wszystkich spółek (lista potwierdzonych pomija filtr werdyktu — to spółki, które już przeanalizowałeś)
         rows.forEach((r) => {
             const st = AI.stan(analizy[rynek + ":" + r.t], r.kw, pilnuj(r));
@@ -369,12 +369,15 @@
     const pkBezAI = (r) => M.punkty(bezAI(r), r.skU, r.klW);
     function kandydaciPrognoz() {
         const dzis = Date.now(), pomin = $("prog-pomin").checked;
-        const kand = rows.filter((r) => r.klW.spelnia && r.klW.dzwignia && r.klW.dlug && r.klW.plynnosc && r.klW.dowozi);
+        // wszystkie warunki krótkiej listy poza wyceną (USA i GPW mają inne zestawy warunków — M.krotka)
+        const kand = rows.filter((r) => Object.entries(r.klW).every(([k, v]) => v || k === "zwrot" || k === "bez_przewart"));
         // jedna klasa akcji na spółkę (GOOG / GOOGL — ta sama prognoza zysku): zostaje większa kapitalizacja, jak na krótkiej liście
         return kand.filter((r) => !kand.some((x) => x !== r && x.n === r.n && ((x.mc || 0) > (r.mc || 0) || ((x.mc || 0) === (r.mc || 0) && x.t < r.t))))
             .filter((r) => {
                 if (!pomin) return true;
                 const w = analizy[rynek + ":" + r.t], p = AI.prognozaWpisu(w);
+                // USA: odpowiedź sprzed pytania o rewizje nie liczy się jako świeża — pytamy jeszcze raz (użytkownik, grudzień 2026)
+                if (rynek === "USA" && !JSON.stringify(w || {}).includes("rewizja_eps_60_dni_proc")) return true;
                 if (p && p.data && (dzis - Date.parse(p.data)) / 864e5 <= DNI_PROG) return false;
                 // aktualna analiza miękka (z tego kwartału) z prognozą zysku — prognoza już jest, nie pytamy drugi raz
                 const a = w && AI.stan(w, r.kw).s === "ok" ? AI.dane(w) : null;
@@ -443,7 +446,7 @@
         // bez filtra „pomiń” wszystkie; z filtrem — tylko spółki bez aktualnej analizy miękkiej (braki danych sprawdzimy dopiero po pobraniu karty)
         // … oraz spółki USA, których czerwone flagi czekają na wyjaśnienie AI (analiza sprzed tej zmiany mogła o nie nie pytać)
         const czeka = (r) => (r.jf || []).length > 0 && Object.values(AI.flagiJakosci(AI.dane(analizy[rynek + ":" + r.t]), r.jf)).includes("czeka");
-        return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s !== "ok" || czeka(r)) : kl;
+        return pomin ? kl.filter((r) => AI.stan(analizy[rynek + ":" + r.t], r.kw, !AI.naLiscieRocznej(rynek + ":" + r.t)).s !== "ok" || czeka(r)) : kl;
     }
     function zbiorczyListy() {
         $("zb-tyt").textContent = rynek === "GPW" ? "Analiza miękka i brakujące dane dla spółek spełniających metodę" : "Analiza miękka i brakujące dane dla krótkiej listy";
@@ -454,7 +457,7 @@
         zbNr = +sel.value || 0;
         const paczka = zbKand.slice(zbNr * PACZKA_ZB, (zbNr + 1) * PACZKA_ZB), dzis = new Date().toISOString().slice(0, 10), nr = ++zbLicznik;
         $("zb-ile").textContent = `${zbKand.length} spółek ${nazwaZb()}${n > 1 ? `, w tej paczce ${paczka.length}` : ""}`;
-        const ok = rows.filter((r) => wZb(r) && AI.stan(analizy[rynek + ":" + r.t], r.kw, true).s === "ok").length, kl = rows.filter(wZb).length;
+        const ok = rows.filter((r) => wZb(r) && AI.stan(analizy[rynek + ":" + r.t], r.kw, !AI.naLiscieRocznej(rynek + ":" + r.t)).s === "ok").length, kl = rows.filter(wZb).length;
         $("zb-stan").innerHTML = kl ? `<span class="ai-zn">analiza miękka: ${ok} z ${kl}</span>` : "";
         if (!paczka.length) { $("zb-prompt").textContent = kl ? `Wszystkie spółki ${nazwaZb()} mają aktualną analizę miękką — odznacz „pomiń”, aby zapytać ponownie.` : (rynek === "GPW" ? "Brak spółek spełniających metodę." : "Krótka lista jest pusta."); return; }
         $("zb-prompt").textContent = "Pobieram dane spółek…";
@@ -478,7 +481,7 @@
                 return { t: r.t, n: r.n, s: r.s, ind: r.ind, mc: r.mc, opis: opisZb(r), braki, flagi };
             });
             const flagaCzeka = (x, i) => x.flagi.length && Object.values(AI.flagiJakosci(AI.dane(analizy[rynek + ":" + x.t]), paczka[i].jf)).some((s) => s === "czeka");
-            const pozostale = $("zb-pomin").checked ? sp.filter((x, i) => AI.stan(analizy[rynek + ":" + x.t], paczka[i].kw, true).s !== "ok" || x.braki || flagaCzeka(x, i)) : sp;
+            const pozostale = $("zb-pomin").checked ? sp.filter((x, i) => AI.stan(analizy[rynek + ":" + x.t], paczka[i].kw, !AI.naLiscieRocznej(rynek + ":" + x.t)).s !== "ok" || x.braki || flagaCzeka(x, i)) : sp;
             $("zb-prompt").textContent = AI.promptKrotka(pozostale.length ? pozostale : sp, rynek, dzis, RAPORT.definicje(rynek, {}));
         });
     }

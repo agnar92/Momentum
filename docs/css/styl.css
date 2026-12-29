@@ -80,6 +80,7 @@ button.glowny { background: var(--akcent); border-color: var(--akcent); color: #
 .pill.zly { background: var(--zly-tlo); color: var(--zly); }
 .pill.brak { background: var(--brak-tlo); color: var(--brak); }
 .pill.neutr { background: var(--neutr-tlo); color: var(--neutr); }
+.prognozy-zn { display: block; margin-top: 4px; }
 .pill.duza { font-size: 16px; padding: 7px 16px; }
 
 /* --- SKANER --- */
@@ -689,3 +690,21 @@ body.stronice .str-dol { display: flex; align-items: center; justify-content: sp
 /* kalendarz raportów */
 .kal-opcje { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 12px; }
 .kal-opcje label { font-size: 14px; color: var(--tekst2); display: inline-flex; align-items: center; gap: 6px; }
+/* „Co kupić” */
+.kp-powody, .kp-kand { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 10px; }
+.kp-kand li { background: var(--karta2); border: 1px solid var(--linia); border-radius: 12px; padding: 10px 14px; }
+.kp-kand li > p { margin: 6px 0 0; }
+.kp-ranking input { margin: 12px 0; }
+.kp-ranking tr[hidden] { display: none !important; }
+#kp-uloz h4 { margin: 16px 0 0; }
+.kp-mies { scroll-margin-top: 90px; }
+#kp-lista h3 { margin-top: 18px; }
+.kp-form { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+.kp-form label { display: grid; gap: 4px; font-size: 13px; }
+#kp-glowna textarea, #kp-uloz textarea, .kp-ranking input { width: 100%; box-sizing: border-box; }
+#kp-glowna h3, #kp-uloz h3 { margin-top: 20px; }
+#kp-glowna .tabela-wrap + p, #kp-lista .tabela-wrap + p, #kp-lista .liczby + p, #kp-uloz hr + h2 { margin-top: 16px; }
+#kp-ryzyko .tabela-wrap + *, #kp-ryzyko .liczby + *, .kp-ranking { margin-top: 16px; }
+@media (max-width: 760px) { .mob-karty td.kp-akcje { grid-column: 1 / -1; } }
+#kp-glowna hr, #kp-uloz hr { border: 0; border-top: 1px solid var(--linia); margin: 28px 0; }
+#kp-uloz > p:last-child, .prompt-box + textarea { margin-top: 12px; }

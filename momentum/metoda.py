@@ -1467,6 +1467,39 @@ def progi_jakosci(lista_jk):
     return out
 
 
+def rentownosc_i_inwestycje(karta):
+    """(EBIT ÷ kapitał własny, wzrost aktywów r/r) z ostatniego roku obrotowego — znacznik „rentowna, mało inwestuje” (Fama i French: OP i INV,
+    etap 193 w research; nasze przybliżenie: EBIT bez odjęcia odsetek). None: spółka finansowa, kapitał ≤ 0 albo brak dwóch kolejnych lat."""
+    if finansowa(karta):
+        return None
+    L = lata_jakosci(karta)
+    if len(L) < 2:
+        return None
+    a, b = L[-2], L[-1]
+    if b["ebit"] is None or not b["eq"] or b["eq"] <= 0 or not a["assets"] or b["assets"] is None or not 300 <= _dni(b["rok"], a["rok"]) <= 430:
+        return None
+    return b["ebit"] / b["eq"], b["assets"] / a["assets"] - 1
+
+
+def oznacz_rentowne(karty):
+    """USA: karta["ri"] = [rentowność, wzrost aktywów] dla spółek z górnej ćwiartki rentowności i dolnej ćwiartki wzrostu aktywów
+    wśród wszystkich spółek z danymi. Tylko informacja — nie wchodzi do werdyktu, punktów ani kolejności."""
+    w = []
+    for k in karty:
+        k.pop("ri", None)
+        v = rentownosc_i_inwestycje(k)
+        if v:
+            w.append((k, v))
+    if len(w) < 20:
+        return 0
+    prog_op = statistics.quantiles([v[0] for _, v in w], n=4)[2]
+    prog_inw = statistics.quantiles([v[1] for _, v in w], n=4)[0]
+    oznaczone = [(k, v) for k, v in w if v[0] >= prog_op and v[1] <= prog_inw]
+    for k, v in oznaczone:
+        k["ri"] = [round(v[0], 4), round(v[1], 4)]
+    return len(oznaczone)
+
+
 def typ_usa(sk):
     """Etykieta jakościowej (informacja): „wzrostowa” = przychody na akcję ≥ progu (10 %), inaczej „stabilna”."""
     return "wzrostowa" if sk[0] == "ok" else "stabilna"
@@ -1587,6 +1620,8 @@ def wiersz_listy(karta, o, rynek):
     if o.get("jakosc"):   # USA: filary jakości (kolejność JAKOSC_FILARY), Jakość 0–100, czerwone flagi
         j = o["jakosc"]
         r.update(jk=[j["filary"][f] for f in JAKOSC_FILARY], jp=j["wynik"], jf=j["flagi"], jw=[j["war"][k] for k in JAKOSC_WARUNKI], oz=(o.get("zwrot") or {}).get("er"))
+    if karta.get("ri"):
+        r["ri"] = karta["ri"]
     return r
 
 
@@ -1665,6 +1700,8 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
                 o["werdykt"] = werdykt_usa([c["s"] for c in o["skaner"]], o["jakosc"]["wynik"], o["jakosc"]["war"])
         with open(os.path.join(os.path.dirname(plik_listy) or ".", PLIK_PROGI_JAKOSCI), "w") as fh:
             json.dump(progi_j, fh, ensure_ascii=False, separators=(",", ":"))
+    if rynek == "USA":
+        log(f"{rynek}: rentownych i mało inwestujących {oznacz_rentowne([k for _, k in karty])}.")
     rows = []
     for f, k in karty:
         o = k["metoda"]
@@ -1675,6 +1712,15 @@ def przelicz(katalog_kart, plik_listy, rynek, gpw_indeksy=None, log=print):
             bt = beta_mies(k.get("ceny"), (idx or {}).get("S&P 500"))
             if bt is not None:
                 rows[-1]["bt"] = round(bt, 2)   # beta 5 lat, tylko do listy Momentum
+    from momentum import cena as cena_kursu, roczna
+    kart = {k.get("t"): k for _, k in karty}
+    ro = roczna.oceny([k for _, k in karty], rynek, idx)   # tylko raporty roczne — strona „Co kupić”; nie zmienia werdyktu
+    for r in rows:
+        if r["t"] in ro:
+            r["ro"] = ro[r["t"]]
+            cs = cena_kursu.wskazniki(kart[r["t"]])   # P/E i P/S wobec mediany z 3 lat — też tylko „Co kupić”
+            if cs:
+                r["cs"] = cs
     rows.sort(key=lambda r: -(r.get("mc") or 0))
     # korelacja kursów (2 lata, tygodniowo) między spółkami spełniającymi metodę lub do obserwacji: pary ≥ 0,7 → „kr” w wierszu (tylko informacja)
     from momentum import korelacje

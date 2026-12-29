@@ -9,6 +9,7 @@
     const USTAWIENIA = new Set(["fundamenta_motyw", "fundamenta_rynek", "fundamenta_filtr_wd", "fundamenta_filtr_wd_v2", "fundamenta_filtr_dod", "fundamenta_sort_v4", "fundamenta_progi_v4", "fundamenta_przeglad_mom_v1", "fundamenta_filtry_panel", "fundamenta_nawigacja_v1", "fundamenta_migawka_v1", "fundamenta_objasnienia"]);
     // token i ID gista do synchronizacji — tylko na tym urządzeniu, nigdy w pliku kopii ani w gist
     const KEY_GIST = "fundamenta_gist", PLIK_GIST = "fundamenta-dane.json";
+    const LR = root.LISTA || (typeof require === "function" ? require("./lista.js") : null);   // reguła scalania listy rocznej
     const obiekt = (x) => x && typeof x === "object" && !Array.isArray(x);
     const czas = (e) => `${(e && e.kw) || ""}|${(e && e.data) || ""}`;   // kwartał danych, potem data odpowiedzi
 
@@ -99,6 +100,7 @@
                 out[k] = w;
             } else if (k === "fundamenta_przeglad_v1" || k === "fundamenta_uzupelnienia_v1") out[k] = polaczOdpowiedzi(l, v);
             else if (k === "fundamenta_portfel") out[k] = Object.assign({}, l, v, { pozycje: polaczListe(l.pozycje, v && v.pozycje, (p) => (p.market || "USA") + ":" + p.t) });
+            else if (k === "fundamenta_lista_roczna_v1") out[k] = LR.polacz(l, v);
             else if (k === "fundamenta_przeglad_obs_v1") out[k] = polaczListe(l, v, (p) => (p.market || "USA") + ":" + p.t);
             else if (Array.isArray(l) && Array.isArray(v)) out[k] = [...new Set(l.map((x) => JSON.stringify(x)).concat(v.map((x) => JSON.stringify(x))))].map((x) => JSON.parse(x));
             else if (obiekt(l) && obiekt(v)) out[k] = Object.assign({}, l, v);

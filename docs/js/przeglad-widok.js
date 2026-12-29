@@ -27,7 +27,7 @@
     const topMom = (rynek) => wiersze[rynek].filter((w) => ok(w.r6) && mcOk(rynek, w) && (!mom.slabe || w.wd === "odrzuc") && (!mom.bezPoznej || w.fr !== "pozna")).sort((a, b) => b.r6 - a.r6).slice(0, MOM_N);
     const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
     // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
-    const pilnuj = (p) => !p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl);
+    const pilnuj = (p) => !AI.naLiscieRocznej(id(p)) && (!p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl));
     const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
     const karty = {};
     try {
@@ -67,7 +67,7 @@
             const m = (kk && kk.m) || {}, odp = odpowiedzi(p), ag = PRZ.agreguj(odp);
             const kurs = ok(m.price) ? m.price : ag && ag.kurs;
             const wart = kurs && p.shares ? kurs * p.shares * (p.market === "GPW" ? 1 : usdpln || 0) : null;
-            return { p, k: k[i], ai, kk, kurs, wart, wynik: kurs && p.cost ? kurs / p.cost - 1 : null, odp, ag, st: PRZ.stan(zapis[id(p)], ostKw(k[i]), dzis()) };
+            return { p, k: k[i], ai, kk, kurs, wart, wynik: kurs && p.cost ? kurs / p.cost - 1 : null, odp, ag, st: ((s) => s === "stara" && AI.naLiscieRocznej(id(p)) ? "ok" : s)(PRZ.stan(zapis[id(p)], ostKw(k[i]), dzis())) };
         });
         const suma = w.filter((r) => !r.p.obs).reduce((a, r) => a + (r.wart || 0), 0);
         w.forEach((r) => { r.waga = !r.p.obs && suma && r.wart ? r.wart / suma : null; });
@@ -194,7 +194,7 @@
         return `<div class="tabela-wrap"><table class="mob-karty"><thead><tr><th>#</th><th>Spółka</th><th class="n">6 m</th><th class="n">12 m</th>${rynek === "USA" ? '<th class="n">Beta</th>' : ""}<th>Ruch (twarde dane)</th><th>Metoda</th><th>Co widzi rynek (AI)</th><th>Analiza miękka</th><th></th></tr></thead><tbody>${top.map((w, i) => {
             const r = wsz.find((x) => id(x.p) === rynek + ":" + w.t), kl2 = AI.kursy(miekkie()[rynek + ":" + w.t]), x = kl2[0], sk = AI.kursSkrot(kl2), sn = AI.sentymenty(miekkie()[rynek + ":" + w.t])[0];
             return `<tr><td data-l="#">${i + 1}</td>
-              <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")} ${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small></td>
+              <td class="firma c-firma"><a href="spolka.html?t=${encodeURIComponent(w.t)}&r=${rynek.toLowerCase()}"><b>${esc(w.n || w.t)}</b></a><small>${esc(w.t)} · ${esc(w.s || "")} ${pozycje.some((p) => p.market === rynek && p.t === w.t) ? " · w portfelu" : ""}</small>${AI.prognozyZnacznik(miekkie()[rynek + ":" + w.t])}</td>
               <td class="n ${kl(w.r6)}" data-l="6 m"><b>${pct(w.r6, 0)}</b></td><td class="n ${kl(w.r1)}" data-l="12 m">${pct(w.r1, 0)}</td>${rynek === "USA" ? `<td class="n" data-l="Beta">${ok(w.bt) ? M.num(w.bt, 1) : "–"}</td>` : ""}
               <td class="c-szer" data-l="Ruch">${ruchKomorka(w, r)}</td>
               <td class="c-wd" data-l="Metoda">${pill(WERDYKT, w.wd)}</td>

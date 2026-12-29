@@ -29,7 +29,7 @@
             const id = rynek + ":" + r.t, w = analizy[id];
             const powody = [pf.has(id) && "portfel", r.kl && "krótka lista", obs.has(id) && "obserwowana", w && w.ai && "analiza AI"].filter(Boolean);
             if (!powody.length) return;
-            const pilnuj = pf.has(id) || !!r.kl || (rynek === "GPW" && r.wd === "spelnia");
+            const pilnuj = !AI.naLiscieRocznej(id) && (pf.has(id) || !!r.kl || (rynek === "GPW" && r.wd === "spelnia"));
             out.push({ id, t: r.t, n: r.n || r.t, rynek, rd: r.rd, rs: r.rs, kw: r.kw, powody, pf: pf.has(id), st: AI.stan(w, r.kw, pilnuj) });
         }));
         return out;

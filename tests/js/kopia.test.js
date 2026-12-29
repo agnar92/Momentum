@@ -88,3 +88,10 @@ test("gist: token nie trafia do kopii, wysyłka łączy z gistem (wygrywa to urz
     assert.ok(w.fundamenta_analiza_v1["USA:B"]);
     assert.deepStrictEqual(w.fundamenta_obserwowane_v3, ["X"]);
 });
+
+test("łączenie: lista roczna — nowsza zmiana wygrywa, usunięta spółka nie wraca", () => {
+    const k = "fundamenta_lista_roczna_v1", x = (zm, o) => ({ kto: { "USA:A": Object.assign({ t: "A", market: "USA", zm }, o) } });
+    const out = K.polacz({ [k]: x("2027-01-02", { usun: true }) }, { [k]: x("2027-01-01") });
+    assert.equal(out[k].kto["USA:A"].usun, true);
+    assert.equal(K.polacz({ [k]: x("2027-01-01") }, { [k]: x("2027-01-02", { st: "sprawdz" }) })[k].kto["USA:A"].st, "sprawdz");
+});
