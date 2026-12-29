@@ -85,6 +85,7 @@
     function rynekHTML(m) {
         const rows = (wiersze[m] || {}).rows || [], ai = L.doPromptu(rows, m), wsz = L.filtr(rows, m), kandZap = ((stan || {}).kand || {})[m],
             kand = kandZap && L.cykl(kandZap.data) === L.cykl(dzis()) ? kandZap.lista : [];   // propozycje z poprzedniego roku już się nie liczą
+        const post = L.postep(stan, m, ai, dzis());
         const moje = L.aktywne(stan).concat(L.ryzykowne(stan)).filter((x) => x.market === m), wyb = new Map(moje.map((x) => [x.t, x.k || ""]));
         const nazwa = (t) => (rows.find((q) => q.t === t) || { n: t }).n;
         const lista = kand.concat(moje.filter((x) => !kand.some((k) => k.t === x.t)).map((x) => ({ t: x.t, k: x.k, powod: x.powod, zlamie: x.zlamie })));
@@ -102,9 +103,11 @@
               <td class="kp-akcje">${wyb.has(r.t) ? pill("neutr", wyb.get(r.t) ? "ryzykowna" : "stabilna") : `<button type="button" class="link" data-dodaj="${id}" data-k="">+ stabilna</button> <button type="button" class="link" data-dodaj="${id}" data-k="ryzyko">+ ryzykowna</button>`}</td></tr>`; };
         return `<h2>${m} <small class="mut">wybrane: ${moje.length}</small></h2>
           <p class="mut">${m === "USA" ? `Najmocniejsze raporty roczne ma ${wsz.length} spółek (jakość co najmniej 80 na 100). Do AI idzie ${ai.length}: warte od 10 mld USD, które spełniają progi z literatury, i 20 najszybciej rosnących z pozostałych.` : `Warunki z książki spełnia ${wsz.length} spółek. Do AI idą wszystkie.`}</p>
-          ${!ai.length ? '<p class="blad">Brak danych tego rynku.</p>' : `<h3>1. Zapytaj AI (model z dostępem do internetu)</h3>${promptHTML("kp-p-" + m, L.promptRoczny(ai, m, dzis()))}
-          <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI (kilka partii: jedna pod drugą)" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">${kand.length ? "Zastąp odpowiedź" : "Pokaż kandydatów"}</button></p>
-          ${kand.length ? `<p class="mut">Zapisana odpowiedź: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedź</button></p>${kandZap.ocenionych != null && kandZap.ocenionych < kandZap.zadanych ? `<p class="blad">AI oceniło ${kandZap.ocenionych} z ${kandZap.zadanych} spółek. Poproś je o resztę i wklej wszystkie partie naraz, jedna pod drugą.</p>` : ""}` : ""}`}
+          ${!ai.length ? '<p class="blad">Brak danych tego rynku.</p>' : `<h3>1. Zapytaj AI (model z dostępem do internetu)</h3>
+          ${post.ocenionych ? `<p>Ocenione: <b>${post.ocenionych} z ${post.zadanych}</b>. ${post.nastepne.length ? `Skopiuj prompt jeszcze raz: są w nim kolejne ${post.nastepne.length}. Odpowiedź dopisze się do poprzednich.` : "To już wszystkie."}</p>` : post.zadanych > post.nastepne.length ? `<p class="mut">Spółki idą do AI po ${post.nastepne.length}. Po wklejeniu odpowiedzi prompt pokaże kolejne.</p>` : ""}
+          ${post.nastepne.length ? promptHTML("kp-p-" + m, L.promptRoczny(post.nastepne, m, dzis())) : ""}
+          <textarea id="kp-odp-${m}" rows="3" placeholder="Wklej odpowiedź AI" aria-label="Odpowiedź AI, ${m}"></textarea><p><button type="button" data-kand="${m}">${post.ocenionych ? "Dopisz odpowiedź" : "Pokaż kandydatów"}</button></p>
+          ${kand.length || post.ocenionych ? `<p class="mut">Odpowiada: <b>${esc(kandZap.model || "model nieznany")}</b>, ${esc(kandZap.data)}. <button type="button" class="link" data-kusun="${m}">usuń odpowiedzi i zacznij od nowa</button></p>` : ""}`}
           <h3>2. Zaznacz spółki, które chcesz mieć</h3>
           ${lista.length ? `${grupa("", "Część stabilna")}${grupa("ryzyko", "Część ryzykowna (1–2 spółki wystarczą)")}` : '<p class="mut">${kandZap && (kandZap.reszta || []).length ? "Żadna oceniona spółka nie spełnia zasad części stabilnej ani ryzykownej." : "Tu pojawią się kandydaci AI."} Możesz też wybrać z rankingu poniżej.</p>'}
           ${kand.length || (kandZap && L.cykl(kandZap.data) === L.cykl(dzis())) ? ((r) => r.length ? `<details class="male"><summary>Ocenione, ale poza propozycją (${r.length})</summary><p>${r.map((x) => `${esc(nazwa(x.t))} (${esc(x.t)}): ${esc(x.czemu || "")}`).join(", ")}</p></details>` : "")(kandZap.reszta || []) : ""}
@@ -177,7 +180,7 @@
             zapisz(L.zapiszOdpowiedz(stan, m, pole.value, L.doPromptu(wiersze[m].rows, m), d));
             pole.value = "";
         });
-        else if (b.dataset.kusun) { if (window.confirm(`Usunąć odpowiedź AI (${b.dataset.kusun})? Wybrane spółki zostaną na liście.`)) akcja(() => zapisz(L.usunOdpowiedz(stan, b.dataset.kusun, d))); }
+        else if (b.dataset.kusun) { if (window.confirm(`Usunąć wszystkie odpowiedzi AI (${b.dataset.kusun})? Wybrane spółki zostaną na liście.`)) akcja(() => zapisz(L.usunOdpowiedz(stan, b.dataset.kusun, d))); }
         else if (b.dataset.a === "weto-usun") { $("kp-weto-" + b.dataset.m).value = ""; $("kp-weto-wynik-" + b.dataset.m).innerHTML = ""; }
         else if (b.dataset.dodaj) akcja(() => zapisz(L.zmienListe(stan, b.dataset.dodaj, { k: b.dataset.k }, wiersze, d)));
         else if (b.dataset.rusun) akcja(() => zapisz(L.usun(stan, b.dataset.rusun, d)));
