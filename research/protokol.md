@@ -2488,3 +2488,11 @@ Zapisane przed uruchomieniem. Linia na logarytmie kursu (z dywidendami), okno 36
 **C.** Czy wyjście pomaga: co robi spółka 6 / 12 mies. po sygnale wyjścia i redukcji wobec nadal trzymanych; spadek typowej spółki przy „kup i trzymaj” i przy regule.
 Dobre = bije wszystkie jakościowe w 3 z 3 okien i obu połowach; osobno oceniam mniejszy spadek.
 Uzupełnienie etapu 202 (doprecyzowanie użytkownika, zapisane przed obejrzeniem wyników): wejście tylko, gdy kurs jest POD linią (z < 0; wariant z < −1) i nachylenie ≥ 10 % i nie maleje; redukcja / wyjście wg kąta jak w regule 4. Porównanie: to samo wejście NAD linią oraz bez warunku położenia; oraz zdarzenia: zwrot od zakupu do wyjścia i 12 mies. po zakupie.
+
+## Etap 203: ranking po kącie nachylenia, zakup w ±1 odchyleniu, okazja przy drugim odchyleniu (metoda użytkownika)
+Zapisane przed uruchomieniem. Linia na logarytmie kursu z 60 mies., a gdy spółka notowana krócej — od początku notowań (min. 12 mies.; wrażliwość: min. 24; oraz 36 mies.). Ranking malejąco po kącie (% rocznie). N = 10 / 20 po równo.
+**Zakup:** (a) bez warunku; (b) |z| ≤ 1; (c) z od −1 do 0; (d) z < −1 („drugie odchylenie”, okazja); (e) b lub d = z ≤ 1; (f) jak e, ale spółki z z < −1 podwójna waga i pierwszeństwo.
+**Trzymanie:** co miesiąc od nowa z rankingu (musi spełniać warunek) albo dopóki w pierwszych 3×N po kącie (położenie tylko przy zakupie).
+**Pule:** „Jakościowa” z aplikacji; wszystkie ≥ 10 mld USD; lista 1000. Porównanie: pula po równo, SPY, 60 losowych N z puli; połowy; bez 3 najlepszych spółek.
+**Zdarzenia:** następne 6 / 12 mies. ponad średnią puli: górne 10 / 20 % kąta × z (−2…−1, −1…0, 0…1, > 1, < −2), t i połowy.
+Dobre = bije pulę i SPY w obu połowach, dla N = 10 i 20, i > 90. centyla losowych.
