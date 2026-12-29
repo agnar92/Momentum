@@ -235,7 +235,7 @@ test("USA i GPW osobno: zakup i pominięcie zamykają tylko swój rynek; stare w
 
 test("cena po AI: odpada tylko skrajnie droga; brak danych nie blokuje", () => {
     const d = (...cs) => L.cena({ cs }).drogo;
-    assert.deepEqual([d(60, 5, 5), d(60.1, 5, 5), d(20, 7.4, 5), d(20, 7.5, 5), d(null, 7.5, 5), d(null, 7.5, null), d(null, null, null)], [false, true, false, true, true, false, false]);
+    assert.deepEqual([d(49.9, 5, 5), d(50, 5, 5), d(20, 7.4, 5), d(20, 7.5, 5), d(null, 7.5, 5), d(null, 7.5, null), d(null, null, null)], [false, true, false, true, true, false, false]);
     assert.deepEqual([L.cena({}).drogo, L.cena({}).brak, L.cena({ cs: [20, null, null] }).brak], [false, true, false]);
     assert.match(L.cena({ cs: [190.87, 9, 5] }).tekst, /bardzo wysokie P\/E i P\/S dużo powyżej mediany: P\/E 191, P\/S 9 \(mediana z 3 lat: 5\)/);
     const w = dane([usa("A", { cs: [80, 5, 5] }), usa("B", { cs: [20, 5, 5] })]), s = lista(w, ["USA:A", "USA:B"]);

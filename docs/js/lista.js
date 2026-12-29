@@ -61,12 +61,12 @@
         const rynek = p.market || "USA", r = wiersz(wiersze, rynek + ":" + p.t), k = r && ok(r.cena) ? r.cena : +(p.cost || 0);
         return (+p.shares || 0) * k * (rynek === "GPW" ? 1 : usdpln || 4);   // 4 zł: awaryjnie, służy tylko do kolejności
     }
-    const PE_KOSMOS = 60, PS_KROTNOSC = 1.5;
+    const PE_KOSMOS = 50, PS_KROTNOSC = 1.5;   // 50: Nifty Fifty 1972 (Siegel; Smith: tylko 3 z 16 takich spółek pobiły indeks); 1,5: bez źródła, patrz PLAN_CO_KUPIC.md
     /** Czy nie kupujemy skrajnie drogo (użytkownik: „jakieś kosmiczne P/E lub bardzo poza medianą P/S z 3 lat”). r.cs = [P/E, P/S, mediana P/S z 3 lat] z momentum/cena.py.
-        Brak danych nie blokuje. Na dzień wdrożenia odpadało ok. 9 % dużych spółek z rankingu USA. */
+        Brak danych nie blokuje. */
     function cena(r) {
         const [pe, ps, med] = (r || {}).cs || [], l = (x) => x.toLocaleString("pl-PL", { maximumFractionDigits: x < 1 ? 2 : x < 10 ? 1 : 0 });
-        const powody = [ok(pe) && pe > PE_KOSMOS ? "bardzo wysokie P/E" : "", ok(ps) && ps > 0 && ok(med) && med > 0 && ps / med >= PS_KROTNOSC ? "P/S dużo powyżej mediany" : ""].filter(Boolean);
+        const powody = [ok(pe) && pe >= PE_KOSMOS ? "bardzo wysokie P/E" : "", ok(ps) && ps > 0 && ok(med) && med > 0 && ps / med >= PS_KROTNOSC ? "P/S dużo powyżej mediany" : ""].filter(Boolean);
         const liczby = `P/E ${ok(pe) ? l(pe) : "brak"}, P/S ${ok(ps) ? l(ps) : "brak"} (mediana z 3 lat: ${ok(med) ? l(med) : "brak"})`;
         return { drogo: powody.length > 0, brak: !ok(pe) && !(ok(ps) && ok(med)), tekst: powody.length ? `${powody.join(" i ")}: ${liczby}` : liczby };
     }

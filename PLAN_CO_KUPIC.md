@@ -99,7 +99,7 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 
 ## Cena na końcu (użytkownik, 2026-12-28: „dopiero po zbiorczym prompcie AI musimy podjąć decyzję, czy cena jest adekwatna … kosmiczne P/E lub bardzo poza medianą P/S z 3 lat”)
 - Kolejność: raport → AI → wybór użytkownika → cena. Ranking i prompt nadal bez ceny.
-- „Super drogo” = P/E > 60 (zysk netto z 12 miesięcy) albo P/S ≥ 1,5 × mediana z 3 lat (kurs × liczba akcji ÷ sprzedaż z 12 miesięcy znana po 60 dniach od końca okresu; min. 2 lata notowań). Brak danych nie blokuje.
+- „Super drogo” = P/E ≥ 50 (zysk netto z 12 miesięcy) albo P/S ≥ 1,5 × mediana z 3 lat (kurs × liczba akcji ÷ sprzedaż z 12 miesięcy znana po 60 dniach od końca okresu; min. 2 lata notowań). Brak danych nie blokuje.
 - Super droga spółka nie jest proponowana w tym miesiącu; wraca, gdy cena spadnie. W części ryzykownej tylko ostrzeżenie. Nie jest to sygnał sprzedaży.
 
 ## Prompt uniwersalny (użytkownik, 2026-12-29: „duże różnice w wyborze spółek pomiędzy modelami AI … jasne i precyzyjne instrukcje”)
@@ -125,4 +125,11 @@ Pytania do AI:
 
 Usunięte, bo bez potwierdzenia: punkty 0–2 i próg 9 z 12, limity 14 / 6 / 4 z branży, próg jednego klienta (badania sprzeczne: Dhaliwal i in. 2016 wobec Chan, Kumar, Yerramilli 2026), wzrost segmentu jako kryterium (Chan, Karceski, Lakonishok 2003: wzrost zysków prawie się nie powtarza).
 
-Nie z badań, tylko układ strony: część stabilna = zysk 10 lat + EPS (brak danych nie blokuje) + ROE albo ROIC + przewaga „tak” i żadnego „nie”; kolejność = najmniej niespełnionych sprawdzianów, potem ranking raportów; 20 najszybciej rosnących do części ryzykownej; partie po 25; jakość ≥ 80; granice ceny P/E 60 i 1,5 × mediana P/S.
+Nie z badań, tylko układ strony: część stabilna = zysk 10 lat + EPS (brak danych nie blokuje) + ROE albo ROIC + przewaga „tak” i żadnego „nie”; kolejność = najmniej niespełnionych sprawdzianów, potem ranking raportów; 20 najszybciej rosnących do części ryzykownej; partie po 25; jakość ≥ 80; granica 1,5 × mediana P/S.
+
+## Progi ceny w badaniach (użytkownik, 2026-12-29: „znajdź w badaniach progi dla ceny P/E i P/S”)
+- **P/E ≥ 50** (przyjęte): Smith, „The Nifty-Fifty Re-Revisited” (z wyników wyszukiwania): z 16 spółek z P/E ≥ 50 w grudniu 1972 tylko 3 pobiły S&P 500. Siegel 1998 (AAII, przeczytane): 25 najdroższych (średnio P/E 54) dało ok. połowy późniejszego zwrotu 25 najtańszych (średnio 30). Przeciw: ten sam Siegel ostrzega przed sztywną granicą — zysk najlepszych (Philip Morris, Coca-Cola) uzasadniał P/E 68–82. Jedna epoka, mała próba.
+- **P/S > 10**: GMO 2Q 2021 (omówienie): portfel spółek USA powyżej 10 × sprzedaż gorszy od rynku o ponad 4 % rocznie od 1980 do 2021. Alpha Architect (z wyników wyszukiwania): słabo w całym okresie, ale w ostatnich 10 latach lepiej od rynku. Man Group: brak stałej słabości.
+- **P/S > 25**: WisdomTree (z wyników wyszukiwania): z 231 dużych spółek tylko 9 % pobiło rynek w następne 3 lata.
+- **P/S Fishera** (0,75 / 1,5 / 3, „Super Stocks” 1984): notatki z książki, bez badania; autor uwag uważa część za nieaktualną.
+- **P/S wobec własnej mediany z 3 lat**: nie znaleziono badania z progiem. Najbliżej: Gerakos i Linnainmaa 2018 (premia za wartość bierze się ze zmian kapitalizacji), wynik nie powtórzył się w Australii. Granica 1,5 × zostaje umowna do decyzji użytkownika.
