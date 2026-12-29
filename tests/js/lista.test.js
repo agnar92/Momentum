@@ -158,7 +158,7 @@ test("ranking i prompt: bez kursu, wyceny i flag; AI dzieli na części", () => 
     const zla = usa("NVDA", { r6: -0.3, oz: -0.05, ro: { r: "2025-12-31", s: "ok", jp: 94, f: ["beneish"], w: [0.68, 0.97] } });
     assert.deepEqual(L.doAI([zla], "USA").map((r) => r.t), ["NVDA"]);
     const p = L.promptRoczny([zla], "USA", DZIS);
-    for (const x of [/jakość 94/, /SEC/, /przewag/, /analityk/i, /Nie podawaj cen docelowych/, /"pkt"/]) assert.match(p, x);
+    for (const x of [/NVDA/, /przewag/, /analityk/i, /Nie podawaj cen docelowych/, /"odp"/]) assert.match(p, x);
     assert.doesNotMatch(p, /beneish|flag/);
     assert.match(L.promptRoczny([gpw("X")], "GPW", DZIS), /z mojej książki/);
     const k = L.czytajOdpowiedz(JSON.stringify({ decyzja: "lista", kandydaci: [{ ticker: "NVDA", czesc: "Ryzykowna", analitycy: "kupuj", zarzad: "dobry", przewaga: "CUDA" }] }), [zla]).lista[0];
@@ -248,22 +248,30 @@ test("cena po AI: odpada tylko skrajnie droga; brak danych nie blokuje", () => {
     assert.equal(L.ryzyko({ stan: r, wiersze: w, portfel: null, usdpln: 4, dzis: DZIS }).pozycje[0].kod, "drogo");
 });
 
-test("prompt dla każdego modelu: AI punktuje według tabeli, wybór i kolejność liczy strona", () => {
-    const rows = Array.from({ length: 40 }, (_, i) => usa("S" + i, { i: "B" + i }));
-    const p = L.promptRoczny(rows, "USA", DZIS), g19 = L.promptRoczny(rows.slice(0, 19), "GPW", DZIS);
-    for (const x of [/dokładnie 30 spółek/, /od numeru 1 do 40/, /brak internetu/, /wszystkie 30 /, /4\. Podaj/]) assert.match(p, x);
-    assert.match(g19, /wszystkie spółki z listy \(19\)/); assert.match(g19, /3\. Podaj w odpowiedzi wszystkie 19 /);
-    const K = ["przewaga", "przyszlosc", "odpornosc", "powtarzalnosc", "zarzad", "niezaleznosc"];
-    const k = (ticker, pkt, x) => Object.assign({ ticker, powod: "p" }, Object.fromEntries(K.map((q, i) => [q, { pkt: pkt[i] === "-" ? undefined : +pkt[i], dowod: "d " + q }])), x);
-    const czytaj = (l, r = rows) => L.czytajOdpowiedz(JSON.stringify({ decyzja: "lista", kandydaci: l }), r);
-    const o = czytaj([k("S9", "222111"), k("S3", "222220"), k("S8", "122222"), k("S5", "221112"), k("S1", "222222"), k("S7", "212222"), k("S6", "222202"), k("S4", "2222-2"), k("S2", "022222"), k("S0", "221211", { czesc: "ryzykowna" })]);
-    assert.deepEqual(o.lista.map((x) => [x.t, x.k, x.suma]), [["S1", "", 12], ["S7", "", 11], ["S0", "", 9], ["S5", "", 9], ["S9", "", 9], ["S8", "ryzyko", 11], ["S3", "ryzyko", 10]]);
-    assert.deepEqual([o.reszta.map((x) => x.t), o.ocenionych, o.lista[0].przewaga], [["S4", "S6", "S2"], 10, "d przewaga"]);
-    const odwrotnie = czytaj(["S1", "S5", "S0"].map((t) => k(t, "222222")).reverse());
-    assert.deepEqual(odwrotnie.lista.map((x) => x.t), ["S0", "S1", "S5"]);                 // kolejność podana przez AI nic nie zmienia
-    assert.equal(czytaj(rows.map((r) => k(r.t, "222222"))).lista.length, 14);
-    assert.equal(czytaj(rows.map((r) => k(r.t, "222222")), rows.map((r) => Object.assign({}, r, { i: "Software" }))).lista.length, 4);
-    assert.throws(() => L.czytajOdpowiedz('{"decyzja": "brak internetu"}', rows), /internetu/);
-    const z = L.zapiszOdpowiedz(null, "USA", JSON.stringify({ decyzja: "lista", kandydaci: [k("S1", "000000")] }), rows, DZIS).kand.USA;
-    assert.deepEqual([z.lista, z.reszta, z.ocenionych, z.zadanych], [[], [{ t: "S1", suma: 0 }], 1, 30]);
+test("prompt dla każdego modelu: AI odpowiada tak / nie, część i kolejność liczy strona", () => {
+    const wiersz = (t, spr, jp, w) => usa(t, { ro: { r: "2025-12-31", s: "ok", jp, w: [w == null ? 0.1 : w, 0.1], t: spr } });
+    const s = (t) => L.sprawdziany({ ro: { t } });
+    assert.deepEqual([s("tttttt").stabilna, s("nttttt").stabilna, s("tntbnn").stabilna, s("nntttt").stabilna, s("ttnttt").stabilna, s("ttbttt").stabilna, s("tttntt").stabilna, s().stabilna], [true, true, true, false, false, false, false, false]);
+    assert.deepEqual([s("tnbttn").tak, s("tnbttn").nie, s("tnbttn").z], [3, 2, 5]);
+    const rows = [wiersz("A", "nttttt", 99), wiersz("B", "tttttt", 85), wiersz("C", "tbttbb", 90), wiersz("D", "nnntnt", 95, 0.1), wiersz("E", "nnntnt", 81, 0.5)];
+    const wyslane = L.doPromptu(rows, "USA");
+    assert.deepEqual(wyslane.map((r) => r.t), ["C", "B", "A", "E", "D"]);
+    assert.equal(L.doPromptu(rows.concat(Array.from({ length: 40 }, (_, i) => wiersz("Z" + i, "nnnnnn", 80))), "USA").length, 23);
+    const p = L.promptRoczny(Array.from({ length: 30 }, (_, i) => usa("S" + i)), "USA", DZIS), g = L.promptRoczny([gpw("X")], "GPW", DZIS);
+    for (const x of [/od numeru 1 do 30/, /brak internetu/, /partiami po 25/, /2 punkty procentowe/, /material weakness/]) assert.match(p, x);
+    assert.match(g, /w jednym JSON-ie/);
+    const K = ["przewaga", "udzial", "bez_zagrozenia", "czyste_sprawozdania"];
+    const k = (ticker, o) => Object.assign({ ticker, powod: "p" }, Object.fromEntries(K.map((q, i) => [q, { odp: { t: "Tak", n: "nie", b: "brak danych" }[o[i]], dowod: "d " + q }])));
+    const odp = (l) => JSON.stringify({ decyzja: "lista", model: "M", kandydaci: l });
+    const o = L.czytajOdpowiedz(odp([k("E", "tttt"), k("A", "tbbb"), k("B", "tttt"), k("C", "tntt"), k("D", "tttn")]), wyslane, "USA");
+    assert.deepEqual(o.lista.map((x) => [x.t, x.k]), [["C", "ryzyko"], ["B", ""], ["A", ""], ["E", "ryzyko"]]);
+    assert.deepEqual([o.reszta, o.ocenionych, o.lista[0].przewaga], [[{ t: "D", czemu: "problem ze sprawozdaniami" }], 5, "d przewaga"]);
+    assert.equal(L.czytajOdpowiedz(odp([k("A", "bttt")]), wyslane, "USA").reszta[0].czemu, "brak potwierdzonej przewagi");
+    assert.equal(L.czytajOdpowiedz(odp([k("X", "tttt")]), [gpw("X")], "GPW").lista[0].k, "");                       // GPW: liczby z książki już sprawdzone
+    const partie = "```json\n" + odp([k("A", "tttt")]) + "\n```\ndalej\n```json\n" + odp([k("B", "tttt")]) + "\n```";
+    assert.deepEqual(L.czytajOdpowiedz(partie, wyslane, "USA").lista.map((x) => x.t), ["B", "A"]);
+    assert.throws(() => L.czytajOdpowiedz(odp([k("A", "tttt")]) + '{"decyzja": "lista", "kandydaci": [{"ticker": ', wyslane, "USA"), /1 z 2 partii/);
+    assert.throws(() => L.czytajOdpowiedz('{"decyzja": "brak internetu"}', wyslane, "USA"), /internetu/);
+    const z = L.zapiszOdpowiedz(null, "USA", odp([k("A", "nttt")]), wyslane, DZIS).kand.USA;
+    assert.deepEqual([z.lista, z.ocenionych, z.zadanych], [[], 1, 5]);
 });

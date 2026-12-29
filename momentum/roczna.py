@@ -2,12 +2,13 @@
 
 Ta sama metoda co w skanerze, ale bez kwartałów po ostatnim roku obrotowym; na GPW także bez warunku trendu kursu. Nie zmienia werdyktu.
 Wynik trafia do wiersza listy jako `ro` = {r: koniec roku obrotowego, s: status, jp: jakość 0–100 (USA),
-w: [wzrost przychodów, wzrost EBIT] na akcję rocznie z 5 lat}.
+w: [wzrost przychodów, wzrost EBIT] na akcję rocznie z 5 lat, t: sprawdziany z literatury (USA, `progi_literatura`)}.
 USA = czysty ranking raportów między sobą, bez czerwonych flag, bez kursu i bez innych warunków (użytkownik, grudzień 2026:
 „lista to czysta lista fundamentów, ranking najmocniejszych fundamentalnie spółek”); GPW = warunki z książki."""
 from __future__ import annotations
 
 from momentum import metoda as M
+from momentum import progi_literatura as P
 
 Z_KURSU = ("beta", "altman")    # wskaźniki jakości liczone z notowań — w ocenie rocznej pominięte
 
@@ -56,13 +57,13 @@ def oceny(karty, rynek, indeksy=None):
     for k in karty:
         r = karta_roczna(k)
         if r:
-            w.append((k.get("t"), max(x[0] for x in r["hist"]["y"] if x and x[0]), M.ocena(r, rynek, None, indeksy)))
+            w.append((k.get("t"), max(x[0] for x in r["hist"]["y"] if x and x[0]), M.ocena(r, rynek, None, indeksy), P.sprawdziany(r) if rynek == "USA" else None))
     if rynek != "USA":
-        return {t: dict(r=rok, s=status_gpw(o), w=_wzrost(o)) for t, rok, o in w}
-    jk = {t: bez_kursu(o["jakosc"]) for t, _, o in w if o.get("jakosc")}
+        return {t: dict(r=rok, s=status_gpw(o), w=_wzrost(o)) for t, rok, o, _ in w}
+    jk = {t: bez_kursu(o["jakosc"]) for t, _, o, _ in w if o.get("jakosc")}
     progi = M.progi_jakosci(list(jk.values()))
     out = {}
-    for t, rok, o in w:
+    for t, rok, o, spr in w:
         jp = M.ocen_jakosc(jk[t], progi)["wynik"] if t in jk else None
-        out[t] = dict(r=rok, s=status_usa(jp), jp=jp, w=_wzrost(o))
+        out[t] = dict(r=rok, s=status_usa(jp), jp=jp, w=_wzrost(o), t=spr)
     return out
