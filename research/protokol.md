@@ -2469,3 +2469,14 @@ Dopisek po obejrzeniu etapu 198 (opis, nie potwierdzenie): dwa najlepsze filtry 
 
 ## Etap 199: pominięcie ostatniego miesiąca (6−1, 7−1, 12−1) a odrzucanie spółek po skoku (pytanie użytkownika)
 Zapisane przed uruchomieniem. ≥ 10 mld USD, 6 ustawień z etapu 198 (N 5 / 10 / 20, sprzedaż poza 1×N / 3×N), II 2012 – XI 2026. Ranking: 6, 6−1, 7−1, 9−1, 12, 12−1; każdy bez filtra, z odrzucaniem ostatniego miesiąca > 15 % (także trzymane) i z betą < 2. Dodatkowo: jaki odsetek pierwszej 20 wg X−1 jest po skoku > 15 % i jak te spółki wypadają w następnym miesiącu i 3 miesiącach wobec reszty.
+
+## Etap 200: 6−1 / 12−1 z betą > 2 (prośba użytkownika)
+Zapisane przed uruchomieniem. Jak etap 199; beta 5 lat ≥ 1,5 / 2 / 2,5 / 3, ranking 6 / 6−1 / 7−1 / 12 / 12−1, N 5 / 10, sprzedaż poza 1×N / 3×N (4 ustawienia, mediana), wolne miejsca w SPY. Porównanie: beta < 2, cała pula po równo, połowy, 2026, bez 3 najlepszych spółek.
+
+## Etap 201: kanał regresji (TradingView „Standard Deviation Channel”, leojez) na spółkach jakościowych
+Zapisane przed uruchomieniem. (Etap 200 policzony, użytkownik przerwał przed omówieniem — wyniki w r250.) z = (kurs − linia regresji na ostatnim punkcie) ÷ odchylenie standardowe reszt; logarytm kursu; okna 12 / 24 / 36 / 60 miesięcy na danych ze spółkami wycofanymi, dodatkowo tygodniowo 20 / 50 / 100 tygodni (tylko spółki z notowaniami Yahoo). Linia liczona tylko z danych do dnia decyzji (na wykresie TradingView przerysowuje się z każdą świecą).
+**Spółki:** „Jakościowa” z aplikacji (ocena na dany kwartał); jakość S&P górna 1/3; wszystkie 1000 (kontrola).
+**A.** Zwrot następnych 1 / 3 / 6 / 12 mies. ponad średnią spółkę jakościową wg położenia: z < −2, −2…−1, −1…0, 0…1, 1…2, > 2; osobno przy linii rosnącej i spadającej; t Newey–West na szeregu miesięcznym; połowy.
+**B.** Portfele jakościowych: 20 najniżej pod linią; 20 najwyżej nad linią; wszystkie pod linią; wszystkie nad; reguła kup przy z < −1 (linia rosnąca) i sprzedaj przy z > +1, do 20 miejsc, wolne w SPY; porównanie: wszystkie jakościowe po równo, SPY, 60 losowych dwudziestek.
+Uznaję za dobre, gdy „pod linią” bije wszystkie jakościowe w ≥ 3 z 4 okien, w obu połowach i t ≥ 2.
+Dopisek przed częścią tygodniową etapu 201: kanał 20 / 50 / 100 tygodni, kupno na zamknięciu tygodnia, zwrot następnych 4 / 13 / 26 tygodni; dodatkowo „linia z przyszłością” = kanał dorysowany 26 tygodni później (tak widać go dziś na wykresie), żeby pokazać skalę złudzenia.
