@@ -255,7 +255,7 @@ test("prompt dla każdego modelu: AI odpowiada tak / nie, część i kolejność
     assert.deepEqual([s("tttttt").stabilna, s("nttttt").stabilna, s("tntbnn").stabilna, s("nntttt").stabilna, s("ttnttt").stabilna, s("ttbttt").stabilna, s("tttntt").stabilna, s().stabilna], [true, true, true, false, false, false, false, false]);
     assert.deepEqual([s("tnbttn").tak, s("tnbttn").nie, s("tnbttn").z], [3, 2, 5]);
     const rows = [wiersz("A", "nttttt", 99), wiersz("B", "tttttt", 85), wiersz("C", "tbttbb", 90), wiersz("D", "nnntnt", 95, 0.1), wiersz("E", "nnntnt", 81, 0.5)];
-    assert.deepEqual(L.doPromptu(rows, "USA").map((r) => r.t), ["C", "B", "A"]);                                    // D i E: nie spełniają progów
+    assert.deepEqual(L.doPromptu(rows, "USA").map((r) => r.t), ["B"]);                                              // tylko 6 z 6: „nie” (A) i brak danych (C) odpadają
     const wyslane = ["C", "B", "A", "E", "D"].map((t) => rows.find((r) => r.t === t));
     assert.deepEqual(L.doPromptu(rows.concat(Array.from({ length: 40 }, (_, i) => wiersz("Z" + i, "tttttt", 91 + i / 10))), "USA").map((r) => r.t), Array.from({ length: 10 }, (_, i) => "Z" + (39 - i)));
     assert.equal(L.doPromptu(Array.from({ length: 19 }, (_, i) => gpw("G" + i)), "GPW").length, 19);                // GPW: wszystkie, które spełniają warunki z książki
