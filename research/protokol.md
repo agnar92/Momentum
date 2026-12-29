@@ -2500,3 +2500,10 @@ Dobre = bije pulę i SPY w obu połowach, dla N = 10 i 20, i > 90. centyla losow
 ## Etap 204: wszystkie ≥ 10 mld USD, ranking tylko po kącie (prośba użytkownika)
 Zapisane przed uruchomieniem (wynik dla linii z 5 lat znany z etapu 203). Linia z 6 / 9 / 12 / 24 / 36 / 48 / 60 mies. albo od początku notowań (min. 6 mies. przy krótkich, 12 przy ≥ 24), malejąco po kącie, 10 i 20 spółek, co miesiąc albo trzymane w pierwszych 3×N, bez innych warunków; dodatkowo beta < 2. Porównanie: zwykły wzrost z 6 mies. na tych samych zasadach, SPY. Połowy, bez 3 najlepszych spółek, losowe.
 Dopisek po obejrzeniu etapu 204: kąt z 9 mies. wypadł najlepiej, więc odporność: 7 / 8 / 10 / 11 mies., lata II 2008 – I 2012, podokresy i dzisiejsza lista (39 tygodni, beta < 2).
+
+## Etap 205: kiedy sprzedawać i jaka wersja kąta (prośba użytkownika)
+Zapisane przed uruchomieniem. ≥ 10 mld USD, beta < 2 przy zakupie, ranking po kącie linii. Każde wyjście oceniam na 9 ustawieniach naraz (linia 8 / 9 / 10 mies. × 5 / 10 / 20 spółek), mediana; decyzje na koniec miesiąca, koszt 0,1 %.
+**Wyjścia:** wypadnięcie z pierwszych 1 / 2 / 3 / 5 / 10 × N; kąt ≤ 0; kąt spadł do połowy tego z zakupu; kurs < −1 / −2 odch. pod linią; kurs < średnia 10 mies.; spadek od szczytu od zakupu 15 / 20 / 25 / 30 %; strata od zakupu 15 / 20 %; miesiąc ≤ −15 %; po 6 / 12 mies.; połączenia: 3×N lub 20 / 25 % od szczytu, 3×N lub średnia 10, 3×N lub kąt ≤ 0. Beta ≥ 2 u trzymanej: sprzedaż albo nie. Przegląd co miesiąc / co kwartał.
+**Całość portfela:** cel zmienności 25 / 30 %; SPY < średnia 10 → bez nowych zakupów albo gotówka; wagi po równo co miesiąc albo bez wyrównywania.
+**Wybór:** najlepsze wg Sharpe na II 2012 – VI 2019 sprawdzam na VII 2019 – XI 2026 i odwrotnie; „optymalna” = wysoko w obu połowach, z podobnymi sąsiadami, nie najwyższa liczba. 2008–11 osobno.
+Dopisek etapu 205: wybrana wersja (linia 9 mies., 10 spółek, wyjście poza 30, beta < 2, cel zmienności 25 / 30 %) — koszt 0,3 / 0,5 %, bez 3 i 5 najlepszych spółek, zakup miesiąc później, lata, t, losowe opuszczanie co piątej spółki.
