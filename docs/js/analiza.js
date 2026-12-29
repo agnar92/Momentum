@@ -369,7 +369,7 @@
           <summary class="krok-nag"><span class="nr">M</span><span class="krok-t"><h2>Ruch kursu${usa ? " i co widzi rynek" : ", katalizator i nastroje"}</h2><span class="krok-wynik">${usa ? `kurs ${pct(k.r1, 0)} w rok · ${pct(k.r5, 0)} w 5 lat — poza oceną jakości` : "poza metodą z książki — szczegóły do pytań z kroku 5"}</span></span><span class="krok-strz" aria-hidden="true"></span></summary><div class="krok-tresc">
           <div class="zasada">${usa ? "Kurs, sentyment i „co widzi rynek”. Nie zmienia oceny jakości; pomaga przy pytaniu „FOMO” w tezie." : "Ruch kursu, sentyment i „co widzi rynek”. Szczegóły do pytań „katalizator”, „nastroje” i „skok” z kroku 5 (Twoje ✓ przy nich liczy się do oceny miękkiej). Nie zmienia werdyktu metody ani wyceny."}</div>
           ${kd ? kd.html : ""}${ruch}${kursRozjazdHTML()}${odp}
-          ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla top 10 spółek wg zwrotu z 6 miesięcy: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
+          ${rz ? `<p class="male">„Co widzi rynek” pytamy jednym zbiorczym promptem dla 10 pierwszych spółek listy Momentum: <a href="momentum.html#prz-mom-${RYNEK === "GPW" ? "gpw" : "usa"}">zakładka Momentum →</a></p>` : ""}
         </div></details></section>`;
     }
     function opisSpolki() {

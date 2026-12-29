@@ -119,8 +119,11 @@ def kursy(waluty, log=print):
     return out
 
 
+HL_TYG = 130   # tyle ostatnich tygodni maksimów i minimów w karcie (Ichimoku: 52 tyg. na wykresie + 52 + 26)
+
+
 def ceny(tickers, log=print):
-    """{ticker: (daty, zamknięcia)} — tygodniowe, 5 lat, skorygowane (yfinance)."""
+    """{ticker: (daty, zamknięcia, splity, (maksima, minima))} — tygodniowe, 5 lat, skorygowane (yfinance)."""
     import yfinance as yf
     out = {}
     for i in range(0, len(tickers), 100):
@@ -138,7 +141,8 @@ def ceny(tickers, log=print):
                     sp = spl[t].fillna(0) if spl is not None and t in spl else None
                     # splity (data, mnożnik liczby akcji) — do porównania liczby akcji w czasie (skup / rozwodnienie)
                     sp = [(x.strftime("%Y-%m-%d"), float(v)) for x, v in sp[sp > 0].items()] if sp is not None else []
-                    out[t] = ([x.strftime("%Y-%m-%d") for x in s.index], [round(float(v), 2) for v in s.values], sp)
+                    hl = tuple([round(float(v), 2) for v in dd_[k][t].reindex(s.index).fillna(s).values] for k in ("High", "Low"))
+                    out[t] = ([x.strftime("%Y-%m-%d") for x in s.index], [round(float(v), 2) for v in s.values], sp, hl)
         log(f"ceny: {min(i + 100, len(tickers))}/{len(tickers)}")
     return out
 
@@ -409,6 +413,8 @@ def zapisz(rows, out=OUT, today=None, usdpln=None):
                           fundamental=None))
         karta = {k: r.get(k) for k in ("t", "n", "sector", "industry", "country", "www", "m", "hist")}
         karta["ceny"] = {"d": r["ceny"][0], "c": r["ceny"][1]} if r.get("ceny") else None
+        if karta["ceny"] and len(r["ceny"]) > 3 and (m.get("mcap") or 0) >= metoda.MOM_MC:   # maksima i minima tygodni tylko do Ichimoku na stronie Momentum
+            karta["ceny"].update({k: v[-HL_TYG:] for k, v in zip("hl", r["ceny"][3])})
         karta["generated_at"] = today.isoformat()
         karta["m"] = {k: v for k, v in (karta.get("m") or {}).items() if k not in ocena.M_NIEUZYWANE}
         json.dump(_czysc(karta), open(os.path.join(out, "spolki", f"{r['t']}.json"), "w"),
