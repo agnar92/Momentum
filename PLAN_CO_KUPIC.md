@@ -102,7 +102,7 @@ Te punkty zastępują wcześniejsze liczby (5, 8, 40) w tym dokumencie.
 - Reguła: patrz „Cena wobec własnej historii” na końcu pliku (sztywne progi P/E i P/S wycofane przez użytkownika 2026-12-29).
 
 ## Prompt uniwersalny (użytkownik, 2026-12-29: „duże różnice w wyborze spółek pomiędzy modelami AI … jasne i precyzyjne instrukcje”)
-- Przyczyna: „wskaż najlepsze biznesy” bez definicji i kroków. Teraz AI odpowiada tak / nie na 4 pytania o każdej wysłanej spółce, a część i kolejność ustala strona. Odpowiedź w partiach po 25 (można wkleić wszystkie naraz). Odpowiedzi na stary prompt nadal się wczytują.
+- Przyczyna: „wskaż najlepsze biznesy” bez definicji i kroków. Teraz AI odpowiada tak / nie na 4 pytania o każdej wysłanej spółce, a część i kolejność ustala strona. Prompt zawiera tylko kolejne 25 nieocenionych spółek, a odpowiedzi się dopisują (`LISTA.postep`; użytkownik, 2026-12-29: modele oddawały tylko pierwszą partię). Odpowiedzi na stary prompt nadal się wczytują.
 
 ## Progi z literatury (użytkownik, 2026-12-29: „trzymaj się tych liczb, nie dobieraj na rozsądek … wolę liczby z potwierdzonych badań lub obserwacji”)
 Liczone z raportów rocznych (USA; GPW zostaje przy książce):

@@ -245,7 +245,7 @@ PYTANIA
 KROKI
 1. Idź po kolei od numeru 1 do ${rows.length}. Nie pomijaj żadnej spółki, także mało znanej.
 2. Każdą sprawdź w internecie: ostatni raport roczny (${gpw ? "strona spółki, ESPI" : "10-K, a dla spółek zagranicznych 20-F lub 40-F"}) i wiadomości z ostatnich 3 miesięcy.
-3. ${rows.length > PARTIA ? `Podawaj wyniki partiami po ${PARTIA} spółek. Po każdej partii czekaj na moje "dalej". Każda partia to osobny, pełny JSON w układzie jak niżej.` : "Podaj wszystkie spółki w jednym JSON-ie."}
+3. Podaj wszystkie ${rows.length} w jednym JSON-ie.
 
 ZASADY
 - Bez dowodu z raportu lub wiarygodnego źródła wpisz "brak danych". Nie zgaduj, nie zmyślaj liczb ani źródeł.
@@ -295,10 +295,29 @@ ODPOWIEDŹ: tylko poprawny JSON w tym układzie, bez tekstu przed nim i po nim:
         });
         return { lista, reszta, ocenionych: lista.length + reszta.length };
     }
-    /** Zapisuje odpowiedź AI dla rynku w miejsce poprzedniej (odświeżenie albo inny model); wybrane spółki zostają i dostają nowe uzasadnienie. `rows` = spółki z promptu. */
+    const nr = (rows) => new Map(rows.map((r, i) => [r.t, i]));
+    /** Zapisana odpowiedź AI z tego roku (tylko spółki, które nadal są w `rows`); bez niej null. Odpowiedź na starszy prompt nie ma ocen, więc się nie dolicza. */
+    function oceny(stan, rynek, rows, dzis) {
+        const k = ((stan || {}).kand || {})[rynek], n = nr(rows);
+        if (!k || k.ocenionych == null || cykl(k.data) !== cykl(dzis)) return null;
+        return { model: k.model, lista: (k.lista || []).filter((x) => n.has(x.t)), reszta: (k.reszta || []).filter((x) => n.has(x.t)) };
+    }
+    /** Kolejne spółki do promptu: najwyżej PARTIA jeszcze nieocenionych (użytkownik: modele oddają tylko pierwszą partię). */
+    function postep(stan, rynek, rows, dzis) {
+        const o = oceny(stan, rynek, rows, dzis), byly = new Set(o ? o.lista.concat(o.reszta).map((x) => x.t) : []);
+        return { ocenionych: byly.size, zadanych: rows.length, nastepne: rows.filter((r) => !byly.has(r.t)).slice(0, PARTIA) };
+    }
+    /** Dopisuje odpowiedź AI do poprzednich partii; spółka oceniona ponownie dostaje nową ocenę. Od nowa: usunOdpowiedz. Wybrane spółki zostają i dostają nowe uzasadnienie. `rows` = spółki z promptu. */
     function zapiszOdpowiedz(stan, rynek, tekst, rows, dzis) {
-        const o = czytajOdpowiedz(tekst, rows, rynek), s = pelny(stan), zm = teraz(dzis);
-        s.kand[rynek] = Object.assign({ data: dzis, zm, model: String(odczytaj(tekst).model || "").trim(), zadanych: rows.length }, o);
+        const o = czytajOdpowiedz(tekst, rows, rynek), s = pelny(stan), zm = teraz(dzis), byly = o.ocenionych == null ? null : oceny(s, rynek, rows, dzis);
+        const model = String(odczytaj(tekst).model || "").trim(), z = { data: dzis, zm, model, zadanych: rows.length, lista: o.lista, reszta: o.reszta, ocenionych: o.ocenionych };
+        if (byly) {
+            const nowe = new Set(o.lista.concat(o.reszta).map((x) => x.t)), n = nr(rows), scal = (a, b) => a.filter((x) => !nowe.has(x.t)).concat(b).sort((x, y) => n.get(x.t) - n.get(y.t));
+            Object.assign(z, { lista: scal(byly.lista, o.lista), reszta: scal(byly.reszta, o.reszta) });
+            z.ocenionych = z.lista.length + z.reszta.length;
+            if (z.ocenionych > nowe.size) z.model = [...new Set(String(byly.model || "").split(" + ").concat(model))].filter(Boolean).join(" + ");
+        }
+        s.kand[rynek] = z;
         o.lista.forEach((k) => { const x = s.kto[rynek + ":" + k.t]; if (x && !x.usun) Object.assign(x, { powod: k.powod || x.powod, zlamie: k.zlamie || x.zlamie, zm }); });
         return s;
     }
@@ -342,6 +361,6 @@ Odpowiedz wyłącznie JSON-em, w polu "decyzja" wpisz jedną z dwóch wartości:
     }
 
     const API = { KEY, RYNKI, UDZIAL_RYZYKA, cykl, aktywne, ryzykowne, ryzyko, filtr, doAI, doPromptu, sprawdziany, cena, zmienListe, usun, miesiac, wstrzymaj, pomin, cofnijWeto, cofnijPominiecie, kup, przeglad, zatwierdzPrzeglad, wynik,
-        promptRoczny, czytajOdpowiedz, zapiszOdpowiedz, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
+        promptRoczny, czytajOdpowiedz, zapiszOdpowiedz, postep, usunOdpowiedz, promptWeto, czytajWeto, polacz, pelny, wiersz };
     if (typeof module !== "undefined" && module.exports) module.exports = API; else root.LISTA = API;
 })(typeof window !== "undefined" ? window : globalThis);
