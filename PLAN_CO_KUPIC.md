@@ -140,6 +140,6 @@ Nie z badań, tylko układ strony: część stabilna = zysk 10 lat + EPS (brak d
 - To decyzja użytkownika; badania z takim porównaniem nie znaleziono (patrz wyżej).
 
 ## 10 najlepszych raportów (użytkownik, 2026-12-29: „miało być 10 najlepszych raportów, a nie aż tyle; mamy wybrać najlepsze spółki z najlepszych”)
-- USA: do AI idzie 10 spółek zamiast 104: od 10 mld USD, spełniają progi z literatury, kolejność: najmniej niespełnionych sprawdzianów, potem jakość raportu. Liczba 10 to decyzja użytkownika.
+- USA: do AI idzie 10 spółek zamiast 104: od 10 mld USD, wszystkie 6 sprawdzianów z literatury na „tak” (użytkownik: „tylko 6 na 6”; brak danych = odpada), kolejność według jakości raportu. Liczba 10 to decyzja użytkownika.
 - 20 najszybciej rosnących nie idzie już do AI; spółkę do części ryzykownej dodaje się z całego rankingu.
 - GPW bez zmian: wszystkie, które spełniają warunki z książki (nie ma tam punktów za raport, więc nie da się uczciwie wskazać 10 najlepszych).

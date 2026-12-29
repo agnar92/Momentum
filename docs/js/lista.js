@@ -207,12 +207,11 @@
         const t = String((r.ro || {}).t || ""), l = SPRAWDZIANY.map(([k, opis], i) => ({ k, opis, s: t[i] || "b" })), ile = (x) => l.filter((q) => q.s === x).length, m = (k) => l.find((q) => q.k === k).s;
         return { lista: l, tak: ile("t"), nie: ile("n"), z: ile("t") + ile("n"), stabilna: m("zysk") === "t" && m("eps") !== "n" && (m("roe") === "t" || m("roic") === "t") };
     }
-    /** Spółki do promptu. USA: 10 najlepszych raportów wśród spółek, które spełniają liczby części stabilnej (najmniej niespełnionych sprawdzianów, potem jakość raportu). GPW: warunki z książki, bez zmian. */
+    /** Spółki do promptu. USA: 10 najlepszych raportów wśród spółek, które mają wszystkie 6 sprawdzianów na „tak” (użytkownik: „tylko 6 na 6”; brak danych = odpada). GPW: warunki z książki, bez zmian. */
     function doPromptu(rows, rynek) {
         const l = doAI(rows, rynek);
         if (rynek !== "USA") return l;
-        const s = new Map(l.map((r) => [r, sprawdziany(r)]));
-        return l.filter((r) => s.get(r).stabilna).sort((a, b) => s.get(a).nie - s.get(b).nie || (b.ro.jp || 0) - (a.ro.jp || 0)).slice(0, NAJLEPSZYCH);
+        return l.filter((r) => sprawdziany(r).tak === SPRAWDZIANY.length).slice(0, NAJLEPSZYCH);   // doAI jest już ułożone od najlepszego raportu
     }
     /** "" stabilna, "ryzyko", null = poza propozycją. Brak danych nie blokuje, ale przewaga musi być potwierdzona. */
     function czescZOdpowiedzi(o, stabilna) {
