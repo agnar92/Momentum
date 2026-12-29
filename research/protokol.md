@@ -2496,3 +2496,7 @@ Zapisane przed uruchomieniem. Linia na logarytmie kursu z 60 mies., a gdy spół
 **Pule:** „Jakościowa” z aplikacji; wszystkie ≥ 10 mld USD; lista 1000. Porównanie: pula po równo, SPY, 60 losowych N z puli; połowy; bez 3 najlepszych spółek.
 **Zdarzenia:** następne 6 / 12 mies. ponad średnią puli: górne 10 / 20 % kąta × z (−2…−1, −1…0, 0…1, > 1, < −2), t i połowy.
 Dobre = bije pulę i SPY w obu połowach, dla N = 10 i 20, i > 90. centyla losowych.
+
+## Etap 204: wszystkie ≥ 10 mld USD, ranking tylko po kącie (prośba użytkownika)
+Zapisane przed uruchomieniem (wynik dla linii z 5 lat znany z etapu 203). Linia z 6 / 9 / 12 / 24 / 36 / 48 / 60 mies. albo od początku notowań (min. 6 mies. przy krótkich, 12 przy ≥ 24), malejąco po kącie, 10 i 20 spółek, co miesiąc albo trzymane w pierwszych 3×N, bez innych warunków; dodatkowo beta < 2. Porównanie: zwykły wzrost z 6 mies. na tych samych zasadach, SPY. Połowy, bez 3 najlepszych spółek, losowe.
+Dopisek po obejrzeniu etapu 204: kąt z 9 mies. wypadł najlepiej, więc odporność: 7 / 8 / 10 / 11 mies., lata II 2008 – I 2012, podokresy i dzisiejsza lista (39 tygodni, beta < 2).
