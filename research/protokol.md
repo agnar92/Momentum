@@ -2589,3 +2589,6 @@ Zapisane przed uruchomieniem. Jak etap 223, ale linia = Tenkan, środek z maksim
 
 ## Etap 225: tygodniowe przecięcie Tenkan < Kijun (pytanie użytkownika)
 Zapisane przed uruchomieniem. Jak etapy 223–224, sygnał = tygodniowy Tenkan (9) poniżej Kijuna (26) na koniec miesiąca: sprzedaż spółki i hamulec na S&P 500. Te same wersje, miary i kryterium.
+
+## Etap 226: CEM10 wobec obecnych zasad z linią regresji (prośba użytkownika)
+Zapisane przed uruchomieniem. Jeden kod dla obu, pula ≥ 10 mld USD, 10 miejsc, zakup za 1/10 portfela, bez wyrównywania, koszt 0,1 %, przegląd co miesiąc. Linia: beta < 2, zakup z pierwszej 10, sprzedaż poza 30 / z puli; osobno z hamulcem (S&P tydz. pod chmurą → bez zakupów). CEM10: zwrot 6 mies. > 30 %, kurs i SPY nad średnią 10 mies. przy zakupie, kolejność wg zwrotu 6 mies., sprzedaż pod średnią 10 mies., bez bety. Miary: jak dotąd + 40 połówek spółek, rok po roku, t różnicy oraz wynik po podatku 19 % (zysk zrealizowany netto na koniec roku, straty przechodzą na następne lata bez limitu 5 lat i 50 %, na końcu wszystko sprzedane; bez różnic kursowych i podatku od dywidend). Zgodność kontrolna: linia ok. 28,3 / −30, CEM10 ok. 24,9 / −47. „Lepsza” = obie połowy, mediana połówek spółek i t > 2.
