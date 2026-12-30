@@ -1120,7 +1120,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
         return lp.data > gl.data ? lp : gl;
     }
     /** Ocena prognoz „jak Zacks” (użytkownik, grudzień 2026): progi z filmów o analizie fundamentalnej + kierunek rewizji z 60 dni.
-        Osobna informacja z odpowiedzi AI (analiza miękka, wspólny prompt prognoz i listy momentum) — nie zmienia werdyktu, punktów ani kolejności.
+        Osobna informacja z odpowiedzi AI (analiza miękka, wspólny prompt prognoz i listy momentum) — nie zmienia werdyktu; słabe lub obniżane prognozy odejmują 1 punkt w rankingu skanera USA (`kara`).
         Pola bierze z najnowszej odpowiedzi, która je ma; null = AI nie podało żadnego. */
     const PROGI_PROGNOZ = [["przychody2", "Przychody, 2 lata: co najmniej +5% rocznie", 5], ["wzrost2", "Zysk na akcję, 2 lata: co najmniej +10% rocznie", 10], ["wzrost", "Zysk długoterminowo: co najmniej +10% rocznie", 10]];
     const REWIZJA_PROG = 1;   // ±1 % w 60 dni = podniesione / obniżone; mniej = bez zmian
@@ -1147,7 +1147,7 @@ Napisz je na końcu, gdy masz już punkty 1–6:
             : dobre ? ["✓ prognozy dobre", "dobry"] : slabe ? ["prognozy słabe", "uwaga"] : ["prognozy bez zmian", "neutr"];
         const liczby = [p.wzrost2 != null ? `zysk ${proc(p.wzrost2)}` : "", p.przychody2 != null ? `przychody ${proc(p.przychody2)}` : "",
             `rewizje ${rew.length ? rew.map(proc).join(" / ") : "– brak danych"}`].filter(Boolean).join(" · ");
-        return { wiersze, kierunek, etykieta, klasa, liczby };
+        return { wiersze, kierunek, etykieta, klasa, liczby, kara: klasa === "zly" || klasa === "uwaga" ? 1 : 0 };   // kara = punkty odejmowane w rankingu skanera USA
     }
     function prognozyZnacznik(wpis) {
         const o = ocenaPrognoz(wpis);

@@ -617,6 +617,7 @@ test("ocena prognoz: progi 5 / 10 / 10 %, kierunek rewizji, prompt i podział li
     assert.equal(bez.etykieta, "✓ prognozy dobre"); assert.equal(bez.liczby, "zysk +16,2% · przychody +12% · rewizje – brak danych");
     assert.equal(oc({ wzrost_eps_2_lata_proc_rocznie: 16, rewizja_eps_60_dni_proc: "−2.5 %" }).kierunek, "dol");
     assert.equal(oc({ rewizja_eps_60_dni_proc: 0.2 }).etykieta, "prognozy bez zmian");
+    assert.deepEqual([oc({ wzrost_eps_2_lata_proc_rocznie: 4 }), oc({ rewizja_eps_60_dni_proc: -3 }), bez, oc({ wzrost_eps_2_lata_proc_rocznie: 4, rewizja_eps_60_dni_proc: 3 })].map((o) => o.kara), [1, 1, 0, 0]);
     assert.equal(AI.ocenaPrognoz({ ai_prog: [{ model: "S", data: "2026-11-01", ai: JSON.stringify({ prognoza_zysku: { wzrost_zysku_5_lat_proc_rocznie: 12 } }) }] }), null); assert.equal(AI.prognozyZnacznik(undefined), "");
     assert.ok(AI.promptLista([{ t: "AAA", opis: "A" }], "USA", "2026-12-07").includes("rewizja_przychodow_60_dni_proc"));
     assert.ok(!AI.promptLista([{ t: "PKN", opis: "O" }], "GPW", "2026-12-07").includes("prognoza_zysku"));
