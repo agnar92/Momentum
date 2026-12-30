@@ -1,0 +1,17 @@
+"""Etap 242: opis wersji „stromość × staż”, 20 spółek: skład, zależność od zwycięzców, spadki, dzisiejsza dwudziestka."""
+from d249_cala_historia import *   # noqa: F403
+if __name__ == '__main__':
+    h = pd.read_parquet('historia242.parquet'); h['m'] = pd.PeriodIndex(h.m, freq='M'); Hp = h.pivot_table(index='m', columns='t', values='c', aggfunc='last'); osM = pd.period_range('1962-01', IDX[-1], freq='M'); Hp = np.log(Hp.where(Hp > 0)).reindex(osM); d0 = len(osM) - len(IDX); LM = np.where(FIN, CUM, np.nan); H = np.full((len(osM), len(TK)), np.nan); ma = np.zeros(len(TK), bool)
+    for j, t in enumerate(TK):
+        H[d0:, j] = LM[:, j]
+        if t in Hp:
+            y = Hp[t].values; a, b = np.diff(y[d0:]), np.diff(LM[:, j]); g = np.isfinite(a) & np.isfinite(b)
+            if g.sum() >= 12 and np.corrcoef(a[g], b[g])[0, 1] > .8: q = np.nonzero(np.isfinite(LM[:, j]) & np.isfinite(y[d0:]))[0][0]; H[:d0 + q, j] = y[:d0 + q] + LM[q, j] - y[d0 + q]; ma[j] = True
+    ss = SR.reindex(IDX).fillna(0).values; E = []; IL = {}; B = []
+    with np.errstate(all='ignore'):
+        for m in pd.period_range('2008-01', '2021-11', freq='M'):
+            i = IDX.get_loc(m); P = np.array(pula('10mld', m)); P = P[FIN[i, P]]; f = FIN[i + 1:i + 61][:, P]; R = np.nan_to_num(np.where(f, RW[i + 1:i + 61][:, P], ss[i + 1:i + 61][:, None])); C = np.cumprod(1 + R, 0); b, s, l = regr(H[:, P], d0 + i); ok = np.isfinite(b) & (l >= 4.9); v = np.where(ok, b * np.minimum(l / 30, 1), -9); q = np.argsort(-v, kind='stable')[:20]; zw = C[-1]; spy = np.cumprod(1 + ss[i + 1:i + 61]); r5 = lambda x: (x ** .2 - 1) * 100; w = zw[q]; kr = np.r_[1, C[:, q].mean(1)]; ks = np.r_[1, spy]; sp = lambda c: 100 * (c / np.maximum.accumulate(c) - 1).min(); E.append((m, r5(w.mean()) - r5(spy[-1]), r5(np.sort(w)[:-1].mean()) - r5(spy[-1]), r5(np.sort(w)[:-3].mean()) - r5(spy[-1]), sp(kr), sp(ks), 100 * np.mean(w < spy[-1]), 100 * ma[P[q]].mean(), 100 * ma[P[ok]].mean(), r5(zw[ok & ma[P]].mean()) - r5(zw[ok & ~ma[P]].mean()) if (ok & ~ma[P]).any() else np.nan))
+            for t, x in zip(P[q], w): IL.setdefault(TK[t], []).append(x)
+            if m.month == 11 and m.year in (2011, 2016, 2021): print(m, 'rocznie', round(r5(w.mean()), 1), 'SPY', round(r5(spy[-1]), 1), [(TK[P[t]], round(l[t]), round(100 * (zw[t] - 1))) for t in q])
+        E = pd.DataFrame(E, columns=['m', 'nad', 'bez1', 'bez3', 'sp', 'spSPY', 'gorsze', 'yah20', 'yahP', 'ocal']); print(E.drop(columns='m').median().round(1).to_dict()); print('bez najlepszej / 3 najlepszych: wygrywa %', round(100 * (E.bez1 > 0).mean()), round(100 * (E.bez3 > 0).mean()), 'spadek płytszy niż SPY %', round(100 * (E.sp > E.spSPY).mean())); print('rok startu, mediana nad SPY', E.groupby(E.m.dt.year).nad.median().round(1).to_dict()); print('najczęściej wybierane', [(t, len(x), round(np.mean(x), 1)) for t, x in sorted(IL.items(), key=lambda q: -len(q[1]))[:15]])
+        m = IDX[-1]; i = len(IDX) - 1; P = np.array(pula('10mld', m)); P = P[FIN[i, P]]; b, s, l = regr(H[:, P], d0 + i); ok = np.isfinite(b) & (l >= 4.9); v = np.where(ok, b * np.minimum(l / 30, 1), -9); q = np.argsort(-v, kind='stable')[:20]; print('dziś', m, [(TK[P[t]], f'{100 * (np.exp(12 * b[t]) - 1):.0f}%/rok', f'{l[t]:.0f} lat', f'kurs {100 * (np.exp(H[d0 + i, P[t]] - (np.nanmean(H[:, P[t]]) + b[t] * (d0 + i - np.nanmean(np.nonzero(np.isfinite(H[:, P[t]]))[0])))) - 1):.0f}% wobec linii') for t in q])
