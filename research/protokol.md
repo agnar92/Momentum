@@ -2657,3 +2657,6 @@ Zapisane przed uruchomieniem. Linia z całej historii (miesięcznie) znana w dni
 ## Etap 246: wzrost roczny linii × R² z całej historii (pomysł użytkownika; u Clenowa na 90 dniach)
 Zapisane przed uruchomieniem. Punkty = (exp(12·nachylenie) − 1) × R², linia z całej historii znanej w dniu wyboru, staż ≥ 5 lat. Koszyki: 100 największych (główny) i ≥ 10 mld USD; 10 spółek (też 20), raz w roku, sprzedaż poza 10 / 20. Porównania: sam wzrost roczny; wzrost × staż; wzrost × R² × staż; wzrost × R² przy stażu ≥ 10 lat. Kryterium jak w 243 oraz lepiej niż wzrost × staż. Lista na XI 2026.
 Dopisane po wyniku (wersja „od 10 lat” spełniła kryterium): kontrola sąsiadów – próg stażu 7 / 8 / 9 / 11 / 12 / 15 lat, koszyki 75 / 125 / 150 największych, sam wzrost od 10 lat (czy R² cokolwiek wnosi), 8 / 12 / 15 spółek, sprzedaż poza 12 / 15, bez samego Broadcoma.
+
+## Etap 247: wzrost roczny × R² z całej historii, jedyny warunek: rok na giełdzie (wersja użytkownika)
+Zapisane przed uruchomieniem. Jak etap 246, ale staż ≥ 1 rok (13 zamknięć miesięcznych); koszyki 100 i 500 największych; 10 i 20 spółek, przegląd raz w roku, sprzedaż poza 10 / 20. Obok staż ≥ 3, 5 i 10 lat. Opis: wiek wybieranych spółek i ich następny rok ponad SPY według wieku; lista na XI 2026 z odchyleniem od linii. Kryterium jak w 243.
