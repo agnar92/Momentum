@@ -2553,3 +2553,17 @@ Miara 1 (mało szumu): co miesiąc kupujemy pierwsze 10 spełniających wg cechy
 
 ## Etap 218: audyt wyniku listy z 30 tygodni (użytkownik: „mam wrażenie, że to błąd”)
 Zapisane przed uruchomieniem. (1) Czy daty kursów tygodniowych nie zdradzają przyszłości: porównanie z kursami dziennymi. (2) Nowy, niezależny kod (tylko pandas, surowe `ceny_m`, `uniwersum178`), linia z 7 mies. zamknięć EODHD, bez kursów tygodniowych. (3) Placebo: losowy i odwrócony ranking w tym samym kodzie; ranking z podglądem o miesiąc (musi być dużo wyższy) i z opóźnieniem o miesiąc. (4) Miesięczne zwroty trzymanych spółek EODHD wobec Yahoo; największe miesięczne zwroty. (5) Udział spółek w wyniku, wynik bez 1 / 3 / 5 / 10 najlepszych. (6) Przedział ufności (bootstrap). Jeśli (1) pokaże podgląd, wszystkie etapy 208–216 do przeliczenia.
+
+## Etap 219: skaner + tygodniowe Ichimoku, żeby wynik mniej zależał od przypadku (prośba użytkownika)
+Zapisane przed uruchomieniem. Skaner wybiera kandydatów, Ichimoku (tygodniowe 9 / 26 / 52, prawdziwe maksima i minima z Yahoo; brakujące spółki z zamknięć) decyduje o wejściu i wyjściu; przegląd na koniec miesiąca, tylko tygodnie zakończone do tego dnia; zwroty miesięczne EODHD; ≥ 10 mld USD, beta < 2; koszt 0,1 %; II 2012 – XI 2026, osobno 2008–11.
+- Skanery: 20 / 30 / 50 / 100 najbardziej stromych linii 30 tyg.; 50 o najwyższym ROIC; bez skanera.
+- Wejście: brak warunku; W1 cena nad chmurą i Tenkan > Kijun; W2 pełne (W1 + cena nad Kijun, Chikou nad kursem sprzed 26 tyg., przyszła chmura rosnąca); W3 cofnięcie: W1 i kurs najwyżej 5 % nad Kijun.
+- Wyjście: poza skanerem (dla kąta: poza 3× liczba miejsc, min. 30); Tenkan < Kijun; pod chmurą; pod Kijun; poza skanerem lub Tenkan < Kijun.
+- Portfel: 10 i 20 miejsc (kolejność skanera), wszystkie spełniające po równo.
+Najważniejsze: efekt każdego elementu uśredniony po wszystkich pozostałych ustawieniach (nie pojedynczy rekord), osobno w połowach. „Przypadek” mierzony: wynik bez 10 najlepszych spółek, rozrzut na 30 losowych połówkach spółek (10 % najgorszych), spadek. Wybór zestawu tylko na I połowie → sprawdzenie w II. Ichimoku „pomaga”, gdy ten sam skaner z nim ma wyższy Sharpe i lepszy wynik najgorszych 10 % połówek w obu połowach.
+
+## Etap 219b: trzy inne zastosowania Ichimoku (dopisane po wynikach siatki, przed uruchomieniem)
+Siatka pokazała, że pierwsze 30 wg kąta w 96 % już jest nad chmurą z Tenkan > Kijun. Dlatego: (1) skaner daje 30, Ichimoku wybiera 10: wg odległości od Kijun (najbliżej / najdalej), Tenkan − Kijun, odległości od chmury, grubości chmury, najkrótszego / najdłuższego trwania sygnału, wobec losowej 10 z 30 (40 razy) i 10 wg kąta; (2) Ichimoku na SPY (tygodniowe i miesięczne) jako hamulec: pod chmurą albo Tenkan < Kijun → bez nowych zakupów / cała gotówka, wobec średniej 10 mies.; (3) mieszanka: 10 wg kąta + 10 wg ROIC z W1. Odporność: 40 losowych połówek spółek (te same dla każdej wersji), bez 10 najlepszych, połowy, 2008–11.
+
+## Etap 219c: hamulec Ichimoku na S&P 500 od 1950 r. i zestaw końcowy (dopisane przed uruchomieniem)
+Hamulec w 219b oceniony właściwie na jednej bessie (2008). Dlatego: indeks S&P 500 (^GSPC, bez dywidend) 1950–2026, sygnał na koniec miesiąca, następny miesiąc: w rynku albo gotówka (0 %); te same cztery sygnały i średnia 10 mies.; osobno 1957–1989, 1990–2026; spadki w bessach 1973–74, 2000–02, 2007–09, 2020, 2022. Potem zestaw: 10 kąt + 10 ROIC z hamulcem „bez zakupów” / „gotówka” (tydz. pod chmurą; mies. Tenkan < Kijun).
