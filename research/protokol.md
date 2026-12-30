@@ -2583,3 +2583,6 @@ Kontrola po pierwszym przebiegu: NVDA, META i in. odpadały nie przez warunki, l
 
 ## Etap 223: miesięczny Kijun (pytanie użytkownika „a kijun miesięczny?”)
 Zapisane przed uruchomieniem. Kijun = środek z maksimum i minimum 26 miesięcy; decyzja na koniec miesiąca. (a) Sprzedaż spółki, lista 10 linii, ≥ 10 mld, beta < 2: poza 30 (baza); poza 30 lub pod Kijunem; tylko pod Kijunem (miejsce bez znaczenia); poza 30 i zarazem pod Kijunem; poza 10 i zarazem pod Kijunem; to samo z Kijunem tygodniowym; Tenkan < Kijun mies. Spółka bez 26 mies. historii nie ma Kijuna: wtedy obowiązuje tylko poza 30. (b) Hamulec: S&P 500 pod miesięcznym Kijunem → bez zakupów / gotówka, wobec tygodniowej chmury i średniej 10 mies.; indeks od 1957 i lista (z 2008–11). Miary jak w 219b: zysk, spadek, połowy, bez 10 najlepszych, 40 połówek spółek, 2008–11, z celem zmienności i bez. Lepsze od bazy tylko, gdy mediana połówek spółek wyższa, spadek nie głębszy, żadna połowa okresu gorsza o > 2 pp.
+
+## Etap 224: miesięczny Tenkan (pytanie użytkownika „tenkan miesięczny?”)
+Zapisane przed uruchomieniem. Jak etap 223, ale linia = Tenkan, środek z maksimum i minimum 9 miesięcy: (a) sprzedaż spółki, (b) hamulec na S&P 500. Te same wersje, miary i kryterium. Przecięcie Tenkan < Kijun policzone w etapach 219 i 223.
