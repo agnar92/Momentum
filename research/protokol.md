@@ -2586,3 +2586,6 @@ Zapisane przed uruchomieniem. Kijun = środek z maksimum i minimum 26 miesięcy;
 
 ## Etap 224: miesięczny Tenkan (pytanie użytkownika „tenkan miesięczny?”)
 Zapisane przed uruchomieniem. Jak etap 223, ale linia = Tenkan, środek z maksimum i minimum 9 miesięcy: (a) sprzedaż spółki, (b) hamulec na S&P 500. Te same wersje, miary i kryterium. Przecięcie Tenkan < Kijun policzone w etapach 219 i 223.
+
+## Etap 225: tygodniowe przecięcie Tenkan < Kijun (pytanie użytkownika)
+Zapisane przed uruchomieniem. Jak etapy 223–224, sygnał = tygodniowy Tenkan (9) poniżej Kijuna (26) na koniec miesiąca: sprzedaż spółki i hamulec na S&P 500. Te same wersje, miary i kryterium.
