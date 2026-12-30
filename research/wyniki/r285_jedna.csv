@@ -1,0 +1,11 @@
+kraj,zasada,spolek,CAGR,sr,DD,zysk_lepszy,spadek_plytszy
+USA,trzymaj zawsze,915,8.543,6.034,-48.365,0.0,0.0
+USA,"sprzedaj, gdy opada → indeks",915,10.15,9.903,-37.217,58.579,78.798
+USA,"sprzedaj, gdy opada → gotówka",915,4.192,3.783,-42.533,26.339,62.732
+USA,"sprzedaj, gdy opada lub pod kanałem → indeks",915,10.822,10.559,-33.257,61.639,84.59
+USA,"sprzedaj, gdy wolniej niż indeks → indeks",915,11.252,11.145,-32.908,61.311,85.137
+GPW,trzymaj zawsze,107,5.848,5.117,-66.165,0.0,0.0
+GPW,"sprzedaj, gdy opada → indeks",107,5.112,5.705,-46.863,43.925,81.308
+GPW,"sprzedaj, gdy opada → gotówka",107,3.731,4.729,-48.032,41.121,82.243
+GPW,"sprzedaj, gdy opada lub pod kanałem → indeks",107,4.378,5.068,-47.259,39.252,82.243
+GPW,"sprzedaj, gdy wolniej niż indeks → indeks",107,5.019,6.127,-45.785,45.794,85.047
