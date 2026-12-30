@@ -2567,3 +2567,6 @@ Siatka pokazała, że pierwsze 30 wg kąta w 96 % już jest nad chmurą z Tenkan
 
 ## Etap 219c: hamulec Ichimoku na S&P 500 od 1950 r. i zestaw końcowy (dopisane przed uruchomieniem)
 Hamulec w 219b oceniony właściwie na jednej bessie (2008). Dlatego: indeks S&P 500 (^GSPC, bez dywidend) 1950–2026, sygnał na koniec miesiąca, następny miesiąc: w rynku albo gotówka (0 %); te same cztery sygnały i średnia 10 mies.; osobno 1957–1989, 1990–2026; spadki w bessach 1973–74, 2000–02, 2007–09, 2020, 2022. Potem zestaw: 10 kąt + 10 ROIC z hamulcem „bez zakupów” / „gotówka” (tydz. pod chmurą; mies. Tenkan < Kijun).
+
+## Etap 220: czemu linia działa, a Ichimoku nie – zamiana ról (pytanie użytkownika)
+Zapisane przed uruchomieniem. Hipoteza: decyduje ranking (skrajne 10 z ok. 450) a nie samo narzędzie. (a) Linia jako „tak / nie”: wszystkie spółki z linią 30 tyg. rosnącą, po równo; (b) Ichimoku jako „tak / nie”: wszystkie W1; (c) Ichimoku jako ranking całej puli: odległość od Kijun, od chmury, Tenkan − Kijun (tygodniowo), 10 / 20 pierwszych, sprzedaż poza 3×N; (d) linia jako ranking. Ta sama pula (≥ 10 mld, beta < 2), koszt 0,1 %, II 2012 – XI 2026, połowy, 40 połówek spółek.
