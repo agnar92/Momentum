@@ -2650,3 +2650,6 @@ Zapisane przed uruchomieniem. Koszyki wg kapitalizacji w dniu wyboru: 100 najwi�
 
 ## Etap 244: ta sama metoda dla wszystkich spółek od 10 mld USD (prośba użytkownika)
 Zapisane przed uruchomieniem. Jak etap 243, koszyk = kapitalizacja ≥ 10 mld USD w dniu wyboru (główna wersja) oraz ≥ 20 / 50 / 100 / 200 mld; 10, 20 i 30 spółek; sprzedaż poza N lub 2N; z premią za staż i bez. Opis: skład, w którym punkcie szeroki koszyk przegrywa (wielkość wybranych spółek, zwrot następnego roku według wielkości wśród 30 najwyżej punktowanych). Kryterium jak w 243.
+
+## Etap 245: „spółki jak Apple i Broadcom” – równy wzrost przez całą historię (prośba użytkownika)
+Zapisane przed uruchomieniem. Linia z całej historii (miesięcznie) znana w dniu wyboru. Warunki główne: staż ≥ 10 lat, R² ≥ 0,80, kurs w kanale ± 2 odchylenia, linia rośnie ≥ 15 % rocznie. Kolejność: stromość × staż min(lata/30, 1). Koszyki: ≥ 10 mld USD i 100 największych; 10 i 20 spółek, przegląd raz w roku, sprzedaż dopiero, gdy spółka przestaje spełniać warunki (główna) albo wypada poza N. Porównania: bez warunku R², R² ≥ 0,90, R² < 0,80, kurs pod linią, kolejność wg R². Opis: następny rok i następne 5 lat ponad SPY według R² i według miejsca w kanale (tylko linie ≥ 15 % rocznie). Kryterium jak w 243: po podatku lepiej od SPY w obu połowach i ≥ 65 % startów. Poza konkursem: lista na dziś.
