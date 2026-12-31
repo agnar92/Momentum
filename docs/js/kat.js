@@ -87,16 +87,10 @@
     const mies = (d) => `${String(d).slice(5, 7)}.${String(d).slice(0, 4)}`;
     const kreski = (n) => [0, 1, 2, 3].map((i) => Math.round(i * (n - 1) / 3));
 
-    /** Dwa wykresy tygodniowe: kurs z linią 30 tygodni i Ichimoku. */
-    function wykresyHTML(ce) {
-        const c = (ce && ce.c) || [], l = linia(c);
-        if (!l) return '<p class="mut">Za mało notowań na wykres.</p>';
-        const od = Math.max(0, c.length - POK), x = ce.d.slice(od), v = c.slice(od), lv = new Array(x.length - TYG).fill(null).concat(l.v);
-        const w1 = WY.linia({ tytul: "Kurs tygodniowy i linia regresji z 30 tygodni", szer: 760, wys: 300, log: true, x, xfmt: mies, xTicks: kreski(x.length), fmt: cena,
-            serie: [{ v, kolor: F.kurs, nazwa: "Kurs" }, { v: lv, kolor: F.linia, nazwa: "Linia z 30 tygodni", szer: 3, koniec: false }] });
-        const op1 = `<p class="male">Linia ${l.kat >= 0 ? "rośnie" : "opada"} o <b>${liczba(Math.abs(l.kat) * 100, 1)} % na tydzień</b>. Kurs jest ${Math.abs(l.z) < 0.005 ? "na linii" : `<b>${liczba(Math.abs(l.z) * 100, 0)} % ${l.z > 0 ? "nad" : "pod"} linią</b>`}. </p>`;
+    /** Ichimoku tygodniowe na karcie spółki — tylko podgląd (kurs z linią rysuje js/momentum.js). */
+    function ichimokuHTML(ce) {
         const k = ichimoku(ce);
-        let w2 = '<p class="mut male">Ichimoku: brak tygodniowych maksimów i minimów tej spółki.</p>';
+        let w2 = '<p class="mut male">Brak tygodniowych maksimów i minimów tej spółki.</p>';
         if (k) {
             const o2 = Math.max(0, k.n - POK), t = (a) => a.slice(o2), q = k.odczyt;
             w2 = WY.linia({ tytul: "Ichimoku tygodniowe", szer: 760, wys: 300, log: true, x: t(k.x), xfmt: mies, xTicks: kreski(k.x.length - o2), fmt: cena, chmura: { a: t(k.a), b: t(k.b) }, dzis: k.n - 1 - o2,
@@ -105,10 +99,10 @@
                 + `<div class="legenda"><span style="--k:${F.kurs}">kurs</span><span style="--k:${F.kijun}">Kijun 26</span><span style="--k:${F.tenkan}">Tenkan 9</span><span class="przer" style="--k:${F.chikou}">Chikou</span><span class="chm">chmura</span></div>
               <p class="male">Kurs <b>${{ nad: "nad chmurą", pod: "pod chmurą", w: "w chmurze" }[q.chmura] || "– brak chmury"}</b>, ${proc(q.kijun)} od Kijun, Tenkan ${q.tenkanNad ? "nad" : "pod"} Kijun. <span class="mut">Tylko podgląd: Ichimoku nie zmienia miejsca ani zasad listy.</span></p>`;
         }
-        return `<div class="kat-wyk"><div><h4>Kurs i linia z 30 tygodni</h4>${w1}<div class="legenda"><span style="--k:${F.kurs}">kurs</span><span style="--k:${F.linia}">linia regresji</span></div>${op1}</div><div><h4>Ichimoku (tygodnie)</h4>${w2}</div></div>`;
+        return w2;
     }
 
-    const API = { TYG, KUP, TRZYMAJ, ranking, miejsce, linia, ichimoku, miesiace, udzial, trend, wykresyHTML, proc };
+    const API = { TYG, KUP, TRZYMAJ, ranking, miejsce, linia, ichimoku, miesiace, udzial, trend, ichimokuHTML, proc };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.KAT = API;
 })(typeof window !== "undefined" ? window : this);

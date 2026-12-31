@@ -8,6 +8,7 @@
     // na telefonie węższy układ współrzędnych, żeby tekst osi nie malał przy skalowaniu SVG do ekranu
     const szerokosc = (o) => {
         const w = o.szer || 560;
+        if (WY.waski) return Math.min(w, 400);   // plik na telefon
         return typeof root.matchMedia === "function" && root.matchMedia("(max-width: 760px)").matches ? Math.min(w, 400) : w;
     };
 
@@ -16,6 +17,8 @@
         let out = [];
         for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) [1, 2, 5].forEach((m) => { const v = m * Math.pow(10, e); if (v >= min * 0.8 && v <= max * 1.25) out.push(v); });
         if (out.length < 4 && max / min < 5) out = podzialki(min, max).filter((v) => v > 0);   // wąski zakres: zwykłe podziałki, bo 1-2-5 daje jedną lub dwie
+        const w = out.filter((v) => v >= min / 1.05 && v <= max * 1.05);   // podziałki daleko poza danymi robiły puste miejsce
+        if (w.length >= 3) out = w;
         while (out.length > 6) out = out.filter((_, i) => i % 2 === 0);
         return out.length >= 2 ? out : [min, max];
     }
@@ -67,14 +70,15 @@
         return s;
     }
 
-    /** Linia: o = {x:[etykiety], serie:[{v, kolor, nazwa, przer}], pasmo:{dol,gora}, poziomy:[{v, nazwa}], chmura:{a,b}, dzis:indeks, fmt, tytul, wys, xfmt} */
+    /** Linia: o = {x:[etykiety], serie:[{v, kolor, nazwa, przer}], pasmo:{dol,gora}, poziomy:[{v, nazwa}], chmura:{a,b}, dzis:indeks, ohlc, fmt, tytul, wys, xfmt} */
     function linia(o) {
-        const W = szerokosc(o), H = o.wys || 240, L = 56, R = 64, T = 16, B = 26;
+        const W = szerokosc(o), H = o.wys || 240, L = 56, R = o.prawy || 64, T = 16, B = 26;
         const wszystkie = [];
         o.serie.forEach((s) => s.v.forEach((x) => ok(x) && wszystkie.push(x)));
         if (o.pasmo) [o.pasmo.dol, o.pasmo.gora].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         (o.poziomy || []).forEach((p) => ok(p.v) && wszystkie.push(p.v));
         if (o.chmura) [o.chmura.a, o.chmura.b].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
+        if (o.ohlc) [o.ohlc.h, o.ohlc.l].forEach((a) => a.forEach((x) => ok(x) && wszystkie.push(x)));
         if (wszystkie.length < 2) return '<p class="mut">Brak danych do wykresu.</p>';
         const mn = Math.min(...wszystkie), mx = Math.max(...wszystkie);
         // o.log: skala logarytmiczna (np. kurs, który urósł kilkadziesiąt razy) — podziałki 1-2-5 × 10^n
@@ -95,12 +99,8 @@
         }
         xs.forEach((i) => { s += `<text x="${sx(i)}" y="${H - 8}" class="os-t" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}">${esc((o.xfmt || String)(o.x[i]))}</text>`; });
         if (o.pasmo) {
-            const g = o.pasmo.gora, d = o.pasmo.dol;
-            let p = "";
-            g.forEach((x, i) => { p += (i ? "L" : "M") + sx(i).toFixed(1) + "," + sy(x).toFixed(1); });
-            for (let i = d.length - 1; i >= 0; i--) p += "L" + sx(i).toFixed(1) + "," + sy(d[i]).toFixed(1);
-            s += `<path d="${p}Z" class="pasmo"/>`;
-            s += `<path d="${sciezka(g)}" class="pasmo-kr"/><path d="${sciezka(d)}" class="pasmo-kr"/>`;
+            const g = o.pasmo.gora, d = o.pasmo.dol, ix = g.map((_, i) => i).filter((i) => ok(g[i]) && ok(d[i])), pk = (a) => (i) => `${sx(i).toFixed(1)},${sy(a[i]).toFixed(1)}`;
+            if (ix.length > 1) s += `<path d="M${ix.map(pk(g)).join("L")}L${ix.slice().reverse().map(pk(d)).join("L")}Z" class="pasmo"/><path d="${sciezka(g)}" class="pasmo-kr"/><path d="${sciezka(d)}" class="pasmo-kr"/>`;
         }
         // o.chmura {a, b}: wypełnienie między dwiema liniami (Ichimoku), zielone gdy a ≥ b, czerwone gdy a < b; o.dzis: pionowa linia „dziś”
         if (o.chmura) {
@@ -111,19 +111,32 @@
         }
         if (ok(o.dzis) && o.dzis >= 0 && o.dzis < n) s += `<line x1="${sx(o.dzis)}" x2="${sx(o.dzis)}" y1="${T}" y2="${H - B}" class="poziom"/><text x="${sx(o.dzis) + 4}" y="${H - B - 6}" class="os-t">dziś</text>`;
         (o.poziomy || []).forEach((p) => { if (!ok(p.v)) return; s += `<line x1="${L}" x2="${W - R}" y1="${sy(p.v)}" y2="${sy(p.v)}" class="poziom"/><text x="${W - R + 6}" y="${sy(p.v) + 4}" class="os-t">${esc(p.nazwa)}</text>`; });
+        // o.ohlc {o, h, l, c}: słupki (kreska min–maks, z lewej otwarcie, z prawej zamknięcie)
+        if (o.ohlc) {
+            const b = o.ohlc, w = Math.min(3, (W - L - R) / n * 0.42);
+            for (let i = 0; i < b.c.length; i++) {
+                if (![b.o[i], b.h[i], b.l[i], b.c[i]].every(ok)) continue;
+                const x = sx(i), p = (v) => sy(v).toFixed(1);
+                s += `<path d="M${x.toFixed(1)},${p(b.h[i])}V${p(b.l[i])}M${(x - w).toFixed(1)},${p(b.o[i])}H${x.toFixed(1)}M${x.toFixed(1)},${p(b.c[i])}H${(x + w).toFixed(1)}" class="${b.c[i] >= b.o[i] ? "sl-g" : "sl-d"}"/>`;
+            }
+        }
+        const konce = [];   // podpisy na końcach linii, rozsunięte tak, żeby na siebie nie zachodziły
         o.serie.forEach((se) => {
-            s += `<path d="${sciezka(se.v)}" fill="none" stroke="${se.kolor}" stroke-width="${se.szer || 2}" stroke-linejoin="round" stroke-linecap="round"${se.przer ? ' stroke-dasharray="5 4"' : ""}/>`;
+            const kl = se.klasa ? ` class="${se.klasa}"` : "";
+            if (!se.bezLinii) s += `<path${kl} d="${sciezka(se.v)}" fill="none" stroke="${se.kolor}" stroke-width="${se.szer || 2}" stroke-linejoin="round" stroke-linecap="round"${se.przer ? ' stroke-dasharray="5 4"' : ""}/>`;
             let k = se.v.length - 1; while (k >= 0 && !ok(se.v[k])) k--;
             if (k >= 0 && se.koniec !== false) {
-                s += `<circle cx="${sx(k)}" cy="${sy(se.v[k])}" r="4.5" fill="${se.kolor}" class="kropka"/>`;
-                if (se.nazwa) s += `<text x="${sx(k) + 8}" y="${sy(se.v[k]) + 4}" class="wart">${esc(se.etykieta || fmt(se.v[k]))}</text>`;
+                s += `<circle cx="${sx(k)}" cy="${sy(se.v[k])}" r="4.5" fill="${se.kolor}" class="kropka ${se.klasa || ""}"/>`;
+                if (se.nazwa) konce.push({ x: sx(k) + 8, y: sy(se.v[k]) + 4, t: se.etykieta || fmt(se.v[k]), k: se.kolor, kl: se.klasa || "" });
             }
         });
+        konce.sort((a, b) => a.y - b.y).forEach((e, i) => { if (i) e.y = Math.max(e.y, konce[i - 1].y + 14); });
+        konce.forEach((e) => { s += `<text x="${e.x}" y="${e.y}" class="wart ${e.kl}" style="fill:${o.kolorPodpisow ? e.k : ""}">${esc(e.t)}</text>`; });
         // o.punkty: zaznaczone miejsca z podpisem (np. „tu dół kanału przebija cenę zakupu”, s. 234)
         (o.punkty || []).forEach((p) => { if (!ok(p.v) || p.i < 0 || p.i > n - 1) return;
             s += `<circle cx="${sx(p.i)}" cy="${sy(p.v)}" r="4.5" class="punkt"/><text x="${sx(p.i)}" y="${sy(p.v) + 18}" class="os-t punkt-t" text-anchor="middle">${esc(p.tekst)}</text>`; });
         // warstwa kursora
-        const dane = JSON.stringify({ x: o.x.map((x) => (o.xfmt || String)(x)), s: o.serie.map((se) => ({ n: se.nazwa || "", v: se.v.map((x) => ok(x) ? fmt(x) : null), y: se.v.map((x) => ok(x) ? +sy(x).toFixed(1) : null), k: se.kolor })), L, R, W, T, B, H });
+        const dane = JSON.stringify({ x: o.x.map((x) => (o.xfmt || String)(x)), s: o.serie.map((se) => ({ n: se.nazwa || "", v: se.v.map((x) => ok(x) ? (se.fmt || fmt)(x) : null), y: se.v.map((x) => ok(x) ? +sy(x).toFixed(1) : null), k: se.kolor })), L, R, W, T, B, H });
         s += `<g class="kursor" style="display:none"><line y1="${T}" y2="${H - B}" class="krzyz"/></g>`;
         s += `<rect class="trafienie" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" data-linia='${esc(dane)}'/></svg>`;
         return s;
@@ -138,6 +151,13 @@
         let s = `<svg class="mini" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">`;
         v.forEach((x, i) => { if (x == null) return; const h = Math.max(1, Math.abs(x) / span * H); s += `<rect x="${i * (bw + 2)}" y="${x >= 0 ? y0 - h : y0}" width="${bw}" height="${h}" rx="1.5" fill="${x < 0 ? "var(--strata)" : kolor}"/>`; });
         return s + "</svg>";
+    }
+
+    /** Mini-wykres do tabeli: kurs z 30 tygodni i prosta regresji (skala logarytmiczna). l = [początek, koniec] linii. */
+    function miniLinia(c, l) {
+        const W = 132, H = 38, y = c.concat(l).map(Math.log), mn = Math.min(...y), sp = Math.max(...y) - mn || 1;
+        const sx = (i) => 3 + (W - 6) * i / (c.length - 1), sy = (v) => H - 4 - (H - 8) * (Math.log(v) - mn) / sp, k = c.length - 1;
+        return `<svg class="mini" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><path d="M${sx(0)},${sy(l[0]).toFixed(1)}L${sx(k)},${sy(l[1]).toFixed(1)}" stroke="var(--s2)" stroke-width="2.5" stroke-linecap="round"/><path d="M${c.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join("L")}" fill="none" stroke="var(--tekst)" stroke-width="1.4" stroke-linejoin="round"/><circle cx="${sx(k)}" cy="${sy(c[k]).toFixed(1)}" r="2.6" fill="var(--tekst)"/></svg>`;
     }
 
     // wspólny dymek: elementy z data-tip i warstwa kursora linii
@@ -166,7 +186,7 @@
         doc.addEventListener("mouseleave", ukryj);
     }
 
-    const WY = { slupki, linia, mini, podzialki, podlacz };
+    const WY = { slupki, linia, mini, miniLinia, podzialki, podlacz };
     if (typeof module !== "undefined" && module.exports) module.exports = WY;
     else { root.WY = WY; if (root.document) root.addEventListener("DOMContentLoaded", () => podlacz(root.document)); }
 })(typeof window !== "undefined" ? window : this);
