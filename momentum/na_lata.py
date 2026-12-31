@@ -1,7 +1,7 @@
-"""Lista Momentum „Na lata” (zasada użytkownika, grudzień 2026, research etapy 255–257): 100 największych spółek z USA, prosta regresji z 10 lat.
+"""Lista Momentum „Na lata” (zasada użytkownika, grudzień 2026, research etapy 255–258): 100 największych spółek z USA, prosta regresji z 10 lat.
 
 Kanał = prosta ± 2 × odchylenie standardowe wartości SAMEJ PROSTEJ z 36 miesięcy (nie kursu: skoki kursu go nie poszerzają, szybsza spółka ma szerszy).
-Na listę wchodzą spółki, które były w kanale ponad 80 % czasu i są w nim dziś; kolejność = ile prosta rośnie na rok; 10 spółek po równo, przegląd co 3 miesiące.
+Na listę wchodzą spółki, które były w kanale ponad 70 % czasu i są w nim dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 spółek po równo, przegląd co 3 miesiące.
 Młodsza spółka liczy się z tylu lat, ile ma (min. 3). Miesięczne zamknięcia z Yahoo z dywidendami, tylko pełne miesiące. Ten sam wzór w docs/js/nalata.js i w programie Momentum (desktop/regresja.py).
 
     python -m momentum.na_lata docs/data          # pobiera historię i zapisuje docs/data/na_lata.json
@@ -14,7 +14,7 @@ import sys
 
 PULA, KUP, POKAZ = 100, 10, 30
 OKNO, MIN_MIES = 120, 36          # prosta z 10 lat
-KANAL, KANAL_MIES, CZAS = 2.0, 36, 0.8
+KANAL, KANAL_MIES, CZAS = 2.0, 36, 0.7
 # test obejmował spółki z USA i te z siedzibą poza USA, które są notowane głównie w USA (bez ADR-ów, np. TSM, ASML)
 SPOZA_USA = {"SHOP", "ACN", "ETN", "MDT", "CB", "MELI", "TT", "CRH", "AON", "JCI", "TEL", "NXPI", "WCN", "GRMN", "ACGL", "LIN", "STX"}
 KRAJE_USA = {"USA", "United States"}
@@ -47,7 +47,7 @@ def ocen(c, okno=OKNO):
     bez = math.exp(12 * bn) - 1
     ok = b > 0 and czas > CZAS and abs(e[n - 1]) <= kanal
     return {"lat": lat, "rok": math.exp(12 * b) - 1, "bez": bez, "r2": b * b * vx / vy if vy > 0 else 0.0, "odl": math.exp(e[n - 1]) - 1, "kanal": kanal, "czas": czas,
-            "pkt": 100 * (math.exp(12 * b) - 1) if ok else None, "v0": math.exp(my - b * mx), "v1": math.exp(my + b * (n - 1 - mx))}
+            "pkt": 100 * (math.exp(12 * b) - 1) * czas if ok else None, "v0": math.exp(my - b * mx), "v1": math.exp(my + b * (n - 1 - mx))}
 
 
 def pula(rows, kraj, ile=PULA):

@@ -1,8 +1,8 @@
-/* Lista Momentum „Na lata” (zasada użytkownika, grudzień 2026, research etapy 255–257): ten sam rachunek co momentum/na_lata.py.
-   Prosta regresji z 10 lat, kanał = prosta ± 2 × odchylenie standardowe samej prostej z 36 miesięcy; w kanale ponad 80 % czasu i dziś; kolejność = ile prosta rośnie na rok; 10 po równo. */
+/* Lista Momentum „Na lata” (zasada użytkownika, grudzień 2026, research etapy 255–258): ten sam rachunek co momentum/na_lata.py.
+   Prosta regresji z 10 lat, kanał = prosta ± 2 × odchylenie standardowe samej prostej z 36 miesięcy; w kanale ponad 70 % czasu i dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 po równo. */
 "use strict";
 (function (root) {
-    const KUP = 10, POKAZ = 30, OKNO = 120, MIN_MIES = 36, KANAL = 2, KANAL_MIES = 36, CZAS = 0.8;
+    const KUP = 10, POKAZ = 30, OKNO = 120, MIN_MIES = 36, KANAL = 2, KANAL_MIES = 36, CZAS = 0.7;
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
 
     /** `c0` = miesięczne zamknięcia od debiutu (null = brak), `okno` = ile miesięcy bierze prosta (0 = cała historia) → {lat, rok, bez, r2, odl, kanal, czas, pkt, v0, v1, od: ile miesięcy pominięto} albo null. */
@@ -17,7 +17,7 @@
         let naj = null;
         for (let i = 12; i < n; i++) if (y[i] != null && y[i - 12] != null) naj = Math.max(naj == null ? -Infinity : naj, y[i] - y[i - 12]);
         const bn = (y[n - 1] - y[0] - (naj || 0)) / (n - 13), bez = Math.exp(12 * bn) - 1, dobra = b > 0 && czas > CZAS && Math.abs(e(n - 1)) <= kanal;
-        return { lat: (c.length - 1 - d0) / 12, rok: Math.exp(12 * b) - 1, bez, r2: vy > 0 ? b * b * vx / vy : 0, odl: Math.exp(e(n - 1)) - 1, kanal, czas, pkt: dobra ? 100 * (Math.exp(12 * b) - 1) : null, v0: Math.exp(my - b * mx), v1: Math.exp(my + b * (n - 1 - mx)), od };
+        return { lat: (c.length - 1 - d0) / 12, rok: Math.exp(12 * b) - 1, bez, r2: vy > 0 ? b * b * vx / vy : 0, odl: Math.exp(e(n - 1)) - 1, kanal, czas, pkt: dobra ? 100 * (Math.exp(12 * b) - 1) * czas : null, v0: Math.exp(my - b * mx), v1: Math.exp(my + b * (n - 1 - mx)), od };
     }
 
     const ranking = (rows) => (rows || []).filter((w) => ok(w.pkt)).sort((a, b) => b.pkt - a.pkt);

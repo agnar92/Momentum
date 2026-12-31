@@ -2695,3 +2695,10 @@ Zapisane przed uruchomieniem. Okno 4 / 5 / 7 / 8 / 10 / 12 / 15 / 20 / 25 lat i 
 ## Etap 257: wersja do wstawienia: prosta z 10 lat, w kanale ponad 80 % czasu (decyzja użytkownika)
 Zapisane przed uruchomieniem. N = 36, próg udziału > 80 %; wśród nich kolejność wg wzrostu bez najlepszego roku (główna) albo × udział; z warunkiem „dziś w kanale” i bez. Gdy spółek jest mniej niż 10, reszta czeka w gotówce (0 %) – druga wersja: wtedy pieniądze dzielone po równo między te, które są. Kontrola progu 70 / 75 / 85 / 90 %.
 Doprecyzowane przez użytkownika przed wstawieniem: wśród spółek z udziałem > 80 % kolejność = roczny wzrost samej prostej (bez odejmowania najlepszego roku). Sprawdzamy z warunkiem „dziś w kanale” i bez, progi 70 / 75 / 85 / 90 %, okna 8 / 12 / 15 lat, bez AVGO i NVDA.
+
+## Etap 258: punkty = roczny wzrost prostej × udział czasu w kanale (użytkownik, zamiast progu 80 %)
+Zapisane przed uruchomieniem. Prosta z 10 lat, N = 36, 100 największych, 10 po równo, co 3 miesiące. Bez warunku na dziś (dosłownie jak w opisie) i z warunkiem „dziś w kanale”; obok wersja z progiem 80 %; okna 8 / 12 / 15 lat; bez AVGO i NVDA.
+Doprecyzowane przez użytkownika przed wstawieniem: próg udziału > 70 %, kolejność = wzrost prostej × udział. Z warunkiem „dziś w kanale” (główna) i bez; progi 60 / 65 / 75; okna 12 / 15 lat; bez AVGO i NVDA.
+
+## Etap 259: nowa zasada „na lata” na GPW (prośba użytkownika)
+Zapisane przed uruchomieniem. Zasada z etapu 258 bez zmian: prosta z 10 lat (młodsza: ile ma, min. 3), kanał ± 2 × stdev(prosta, 36 mies.), w kanale > 70 % czasu i dziś, punkty = wzrost prostej × czas, 10 po równo, co 3 miesiące, koszt 0,3 %. Pule i porównania jak w etapie 249 (najważniejsze: cała pula po równo, bo skład jest dzisiejszy). Kontrole: okno 7 lat, bez progu, bez warunku na dziś, 5 / 15 spółek, lista z 30 tygodni. Gdy warunki spełnia mniej niż 10 spółek, reszta w gotówce (0 %).

@@ -19,13 +19,13 @@ test("na_lata.json: JS liczy to samo co Python dla każdej spółki", () => {
     assert.ok(ile > 80);
 });
 
-test("ranking: ponad 80 % czasu w kanale i dziś w kanale, malejąco po wzroście prostej", () => {
+test("ranking: ponad 70 % czasu w kanale i dziś w kanale, malejąco po wzrost × czas", () => {
     const r = N.ranking(D.rows);
-    assert.ok(r.length >= N.POKAZ && r.every((w) => w.czas > 0.8 && Math.abs(Math.log(1 + w.odl)) <= w.kanal + 1e-6 && w.lat >= 3));
-    assert.ok(r.every((w, i) => !i || r[i - 1].rok >= w.rok));
+    assert.ok(r.length >= N.POKAZ && r.every((w) => w.czas > 0.7 && Math.abs(Math.log(1 + w.odl)) <= w.kanal + 1e-6 && w.lat >= 3));
+    assert.ok(r.every((w, i) => !i || r[i - 1].pkt >= w.pkt && Math.abs(w.pkt - 100 * w.rok * w.czas) < 1e-3));
 });
 
-test("kanał z samej prostej: skoki kursu go nie poszerzają, strzał odpada, 10 lat zamiast całej historii", () => {
+test("kanał z samej prostej: skoki kursu go nie poszerzają, 10 lat zamiast całej historii", () => {
     const rowny = Array.from({ length: 80 }, (_, i) => 10 * 1.02 ** i), a = N.ocen(rowny);
     assert.ok(Math.abs(a.rok - (1.02 ** 12 - 1)) < 1e-9 && Math.abs(a.bez - a.rok) < 1e-9 && a.czas === 1 && a.pkt > 26);
     assert.ok(Math.abs(a.kanal - 2 * Math.log(1.02) * Math.sqrt((36 * 36 - 1) / 12)) < 1e-9);
