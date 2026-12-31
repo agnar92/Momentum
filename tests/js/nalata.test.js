@@ -36,3 +36,11 @@ test("kanał z samej prostej: skoki kursu go nie poszerzają, 10 lat zamiast ca�
     assert.ok(Math.abs(N.ocen(stara).rok - a.rok) < 1e-9 && N.ocen(stara, 0).rok < 0.2 && N.ocen(stara).od === 200);
     assert.deepStrictEqual(N.miesiace({ od: "2025-11", c: [1, 2, 3] }), ["2025-11", "2025-12", "2026-01"]);
 });
+
+test("krótsze zakresy i cała historia: ten sam kanał, odchylenie prostej z 30 % zakresu", () => {
+    const c = Array.from({ length: 200 }, (_, i) => 10 * 1.01 ** i), l = N.linia(c, 104), h = N.ocen(c, 0);
+    assert.strictEqual(l.km, 31);
+    assert.ok(Math.abs(l.kanal - 2 * Math.log(1.01) * Math.sqrt((31 * 31 - 1) / 12)) < 1e-9 && l.czas === 1 && Math.abs(l.odl) < 1e-9);
+    assert.strictEqual(h.km, 60);
+    assert.strictEqual(N.ocen(c).km, 36);
+});

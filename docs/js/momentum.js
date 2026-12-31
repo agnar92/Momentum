@@ -42,6 +42,10 @@
         if (h) [["max", 0], ["10l", 120]].forEach(([z, okno]) => { const x = N.ocen(h.c, okno); if (x) o[z] = Object.assign(x, { h }); });
         return o;
     }
+    // te same kafelki i ten sam kanał w każdym zakresie: prosta ± 2 × odchylenie standardowe samej prostej z 30 % zakresu (10 lat: 36 miesięcy)
+    const opisK = (l, co) => `kanał: prosta ± 2 × odchylenie prostej z ${l.km} ${co}`;
+    const kafle = (l, tytul, ile, op, prog = "") => blok(tytul, ile, op, kol(l.rok != null ? l.rok : l.kat)) + blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, prog, l.czas > N.CZAS ? "plus" : "minus")
+        + blok("Dziś od prostej", proc(l.odl), Math.abs(Math.log(1 + l.odl)) <= l.kanal ? "w kanale" : l.odl > 0 ? "nad kanałem" : "pod kanałem") + blok("Szerokość kanału", `${proc(Math.exp(-l.kanal) - 1)} / ${proc(Math.exp(l.kanal) - 1)}`, l.kanal < 0.02 ? "prosta prawie płaska, brak trendu" : "dół / góra");
     function wykresy(k) {
         const L = k.zak, jest = Z.filter(([z]) => L[z]);
         if (!jest.length) return '<section class="karta"><p class="mut">Za mało notowań na wykres.</p></section>';
@@ -49,33 +53,31 @@
         const rys = (o) => WY.linia(Object.assign({ szer: 1180, prawy: 118, kolorPodpisow: true, log: true }, o));
         let w1, kaf, op;
         if (max) {
-            const x = N.miesiace(l.h).slice(l.od), v = l.h.c.slice(l.od), kr = Math.log(l.v1 / l.v0) / (v.length - 1), pas = (m) => v.map((_, i) => l.v0 * Math.exp(kr * i + m * l.kanal)), wK = Math.abs(Math.log(1 + l.odl)) <= l.kanal;
+            const x = N.miesiace(l.h).slice(l.od), v = l.h.c.slice(l.od), kr = Math.log(l.v1 / l.v0) / (v.length - 1), pas = (m) => v.map((_, i) => l.v0 * Math.exp(kr * i + m * l.kanal));
             const co = v.length > 360 ? 10 : v.length > 150 ? 5 : 2, xt = x.map((q, i) => i).filter((i) => x[i].slice(5) === "01" && +x[i].slice(0, 4) % co === 0 && i > v.length * 0.05 && i < v.length * 0.94);
             w1 = rys({ tytul: `Kurs, prosta regresji i kanał: ${NAZWA[z]}`, wys: 460, x, xfmt: (q) => q.slice(0, 4), xTicks: [0, ...xt, v.length - 1], fmt: cena, pasmo: { dol: pas(-1), gora: pas(1) },
                 serie: [{ v: pas(0), kolor: F.linia, nazwa: "Prosta", szer: 3.5, etykieta: `prosta ${cena(l.v1)}` }, { v, kolor: F.kurs, nazwa: "Kurs", szer: 1.6, etykieta: `${k.t} ${cena(v[v.length - 1])}` }] })
-                + leg([[F.kurs, "kurs"], [F.linia, `prosta regresji: ${NAZWA[z].toLowerCase()}`], ["color-mix(in srgb, var(--s2) 35%, transparent)", "kanał: prosta ± 2 × odchylenie prostej z 36 miesięcy"]]);
-            kaf = blok("Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 2)} na miesiąc`, kol(l.rok)) + blok("Kurs bez najlepszego roku", proc(l.bez), "rocznie", kol(l.bez)) + blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, z === "10l" ? "na listę: ponad 80 %" : "", l.czas > N.CZAS ? "plus" : "minus")
-                + blok("Dziś od prostej", proc(l.odl), wK ? "w kanale" : l.odl > 0 ? "nad kanałem" : "pod kanałem") + blok("Szerokość kanału", `${proc(Math.exp(-l.kanal) - 1)} / ${proc(Math.exp(l.kanal) - 1)}`, "dół / góra");
+                + leg([[F.kurs, "kurs"], [F.linia, `prosta regresji: ${NAZWA[z].toLowerCase()}`], ["color-mix(in srgb, var(--s2) 35%, transparent)", opisK(l, "miesięcy")]]);
+            kaf = kafle(l, "Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 2)} na miesiąc`, z === "10l" ? "na listę: ponad 80 %" : "") + blok("Kurs bez najlepszego roku", proc(l.bez), "rocznie", kol(l.bez));
             op = `Kurs na koniec miesiąca, ${mies(x[0])} – ${mies(x[x.length - 1])}, z dywidendami i splitami, skala logarytmiczna.${l.rok > 0 ? "" : " Prosta opada, więc to nie jest spółka na lata."}`;
         } else {
             const c = k.ceny.c, D = k.ceny.d, od = c.length - l.n, baza = c[od], x = D.slice(od), pr = (v) => Math.abs(v - 1) < 0.005 ? "0 %" : proc(v - 1), kurs = c.slice(od).map((v) => v / baza), war = (v) => cena(v * baza), l3 = L[30];
-            const m = ix ? Object.fromEntries(ix.d.map((q, i) => [q, ix.c[i]])) : {}, iv = x.map((q) => m[q]), ib = iv.find(ok), ind = ib ? iv.map((v) => ok(v) ? v / ib : null) : null, ost = ind && ind.filter(ok).slice(-1)[0], pas = (q) => l.v.map((v) => v / baza * Math.exp(q * l.s));
+            const m = ix ? Object.fromEntries(ix.d.map((q, i) => [q, ix.c[i]])) : {}, iv = x.map((q) => m[q]), ib = iv.find(ok), ind = ib ? iv.map((v) => ok(v) ? v / ib : null) : null, ost = ind && ind.filter(ok).slice(-1)[0], pas = (q) => l.v.map((v) => v / baza * Math.exp(q * l.kanal));
             const s3 = l30 && z !== 30 && l3 ? new Array(l.n - 30).fill(null).concat(l3.v.map((v) => v / baza)) : null;
-            w1 = rys({ tytul: `Kurs i linia regresji (${NAZWA[z]})`, wys: 440, x, xfmt: mies, xTicks: [0, 1, 2, 3, 4, 5].map((i) => Math.round(i * (x.length - 1) / 5)), fmt: pr, pasmo: { dol: pas(-2), gora: pas(2) },
+            w1 = rys({ tytul: `Kurs i linia regresji (${NAZWA[z]})`, wys: 440, x, xfmt: mies, xTicks: [0, 1, 2, 3, 4, 5].map((i) => Math.round(i * (x.length - 1) / 5)), fmt: pr, pasmo: { dol: pas(-1), gora: pas(1) },
                 serie: [...(tlo && ind ? [{ v: ind, kolor: F.indeks, nazwa: rynekN(k.rk), szer: 1.5, etykieta: `${rynekN(k.rk)} ${pr(ost)}` }] : []), { v: pas(0), kolor: F.linia, nazwa: "Linia", szer: 3.5, koniec: false, fmt: war },
                     ...(s3 ? [{ v: s3, kolor: F.l30, nazwa: "Linia, 30 tygodni", szer: 3, koniec: false, fmt: war }] : []), { v: kurs, kolor: F.kurs, nazwa: "Kurs", szer: 1.7, fmt: (v) => `${war(v)} (${pr(v)})`, etykieta: `${k.t} ${pr(kurs[kurs.length - 1])}` }] })
-                + leg([[F.kurs, "kurs"], [F.linia, `linia regresji: ${NAZWA[z]}`], ...(s3 ? [[F.l30, "linia: 30 tygodni"]] : []), ["color-mix(in srgb, var(--s2) 35%, transparent)", "kanał: tu mieści się ok. 95 % tygodni"], ...(tlo && ind ? [[F.indeks, rynekN(k.rk)]] : [])]);
+                + leg([[F.kurs, "kurs"], [F.linia, `prosta regresji: ${NAZWA[z]}`], ...(s3 ? [[F.l30, "linia: 30 tygodni"]] : []), ["color-mix(in srgb, var(--s2) 35%, transparent)", opisK(l, "tygodni")], ...(tlo && ind ? [[F.indeks, rynekN(k.rk)]] : [])]);
             const sila = ind ? kurs.map((v, i) => ok(ind[i]) ? v / ind[i] : null) : null, nad = sila && sila.filter(ok).slice(-1)[0] - 1;
             if (sila) w1 += `<h3>Siła wobec rynku (${esc(rynekN(k.rk))})</h3><p class="mut male">Linia w górę = spółka rośnie szybciej niż rynek.</p>` + rys({ tytul: "Siła wobec rynku", wys: 190, x, xfmt: mies, xTicks: [0, Math.round((x.length - 1) / 2), x.length - 1], fmt: pr, poziomy: [{ v: 1, nazwa: "" }], serie: [{ v: sila, kolor: F.indeks, nazwa: `Wobec ${rynekN(k.rk)}`, szer: 2.2, etykieta: pr(nad + 1) }] });
-            const od2 = Math.log(1 + l.z) / Math.max(l.s, 0.005);
-            kaf = (z > 100 ? blok("Linia na miesiąc", proc(Math.pow(1 + l.kat, 52.18 / 12) - 1, 1), `${proc(l.razem)} przez cały zakres`, kol(l.kat)) : blok("Linia na tydzień", proc(l.kat, 1), `${proc(l.razem)} przez cały zakres`, kol(l.kat))) + blok("Kurs wobec linii", proc(l.z), od2 > 2 ? "nad kanałem" : od2 < -2 ? "pod kanałem" : "w kanale")
-                + blok("Wahania wokół linii", `± ${num((Math.exp(l.s) - 1) * 100, 0)} %`, "typowe odchylenie kursu") + (ok(nad) ? blok(`Wobec ${esc(rynekN(k.rk))}`, proc(nad), nad < 0 ? "słabsza od rynku" : "silniejsza od rynku", kol(nad)) : "");
+            kaf = z > 100 ? kafle(l, "Prosta rośnie na miesiąc", proc(Math.pow(1 + l.kat, 52.18 / 12) - 1, 1), `${proc(l.razem)} przez cały zakres`) : kafle(l, "Prosta rośnie na tydzień", proc(l.kat, 1), `${proc(l.razem)} przez cały zakres`);
+            if (ok(nad)) kaf += blok(`Wobec ${esc(rynekN(k.rk))}`, proc(nad), nad < 0 ? "słabsza od rynku" : "silniejsza od rynku", kol(nad));
             op = `Zmiana w procentach od ${x[0]}, z dywidendami, skala logarytmiczna.`;
         }
         const kat = (a) => a.kat != null ? a.kat : Math.pow(1 + a.rok, 1 / 52.18) - 1;
         return `<section class="karta" id="mom-wykresy"><div class="mom-nag"><h2>Kurs i linia regresji</h2><span class="mom-prz">${przyc}</span>${max ? "" : `<span class="mom-pola"><label><input type="checkbox" id="mom-tlo"${tlo ? " checked" : ""}> ${esc(rynekN(k.rk))}</label>${z === 30 ? "" : `<label><input type="checkbox" id="mom-l30"${l30 ? " checked" : ""}> linia 30 tygodni</label>`}</span>`}</div>
             <div class="liczby">${kaf}</div><p class="mut male">${op}</p>${w1}
-            <h3>Czy rośnie w każdym zakresie?</h3><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Zakres</th><th>Kierunek</th><th class="n">Na miesiąc</th><th class="n">Kurs wobec linii</th></tr></thead><tbody>${jest.map(([a, n]) => { const q = L[a], t = kat(q); return `<tr><td>${n}</td><td class="${kol(t)}">${t > 0 ? "▲ rośnie" : "▼ opada"}</td><td class="n"><b>${proc(Math.pow(1 + t, 52.18 / 12) - 1, 1)}</b></td><td class="n">${proc(q.kat != null ? q.z : q.odl)}</td></tr>`; }).join("")}</tbody></table></div></section>`;
+            <h3>Czy rośnie w każdym zakresie?</h3><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Zakres</th><th>Kierunek</th><th class="n">Na miesiąc</th><th class="n">Czas w kanale</th><th class="n">Dziś od prostej</th></tr></thead><tbody>${jest.map(([a, n]) => { const q = L[a], t = kat(q); return `<tr><td>${n}</td><td class="${kol(t)}">${t > 0 ? "▲ rośnie" : "▼ opada"}</td><td class="n"><b>${proc(Math.pow(1 + t, 52.18 / 12) - 1, 1)}</b></td><td class="n">${num(q.czas * 100, 0)} %</td><td class="n">${proc(q.odl)}</td></tr>`; }).join("")}</tbody></table></div></section>`;
     }
     function miejsca(k) {
         const o = [];
