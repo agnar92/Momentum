@@ -199,6 +199,9 @@ svg.wyk .cel:hover path { opacity: .82; }
 .kat-tab tbody tr { cursor: pointer; } .kat-tab tbody tr:hover { background: var(--karta2); }
 .mom-nazwa { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-align: left; }
 /* strona Momentum: listy pod przyciskami i zakładki spółek jak w programie na Windows */
+#mom-szukaj { position: relative; display: flex; gap: 8px; max-width: 560px; margin: 0 0 14px; } #mom-q { flex: 1; min-width: 0; }
+#mom-pod { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; padding: 4px; box-shadow: 0 8px 24px rgb(0 0 0 / .14); } #mom-pod[hidden] { display: none; }
+#mom-pod button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 9px 11px; border-radius: 8px; } #mom-pod button:hover, #mom-pod button:focus-visible { background: var(--karta2); } #mom-pod p { margin: 9px 11px; }
 #mom-karty { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 12px; } #mom-karty[hidden] { display: none; }
 #mom-karty span { display: inline-flex; align-items: center; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; } #mom-karty span.akt { background: var(--akcent-tlo); border-color: var(--akcent); }
 #mom-karty button { border: 0; background: none; padding: 7px 13px; } #mom-karty .x { padding: 7px 11px 7px 0; color: var(--tekst2); } #mom-karty .akt button { font-weight: 600; }

@@ -38,10 +38,24 @@
     }
     /** Dlaczego spółka nie spełnia warunków ("" = spełnia). */
     const powod = (o) => !o ? "za krótko na giełdzie" : o.ok ? "" : o.rok <= 0 ? "prosta opada" : o.czas <= CZAS ? `w kanale tylko ${Math.floor(o.czas * 100 + 1e-9)} % czasu` : `kurs dziś ${o.odl > 0 ? "nad kanałem" : "pod kanałem"}`;
+    /** Wyszukiwarka: `listy` = {USA: [{t, n}], GPW: […]} → najwyżej `ile` trafień [{r, t, n}]: najpierw dokładny ticker, potem początek tickera, potem nazwa. „ALE.WA” i „NVDA.US” wskazują rynek. */
+    function szukaj(listy, tekst, ile = 8) {
+        const pl = (s) => String(s || "").toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, ""), q0 = pl(tekst).trim(), k = /\.(wa|pl|us)$/.exec(q0), q = q0.replace(/\.(wa|pl|us)$/, "").replace(/\./g, "-");
+        if (!q) return [];
+        const o = [];
+        for (const r of ["USA", "GPW"]) {
+            if (k && (k[1] === "us") !== (r === "USA")) continue;
+            (listy[r] || []).forEach((w, i) => {
+                const t = pl(w.t), n = pl(w.n), p = t === q ? 0 : t.startsWith(q) ? 1 : n.startsWith(q) ? 2 : (" " + n.replace(/[^a-z0-9]+/g, " ")).includes(" " + q) ? 3 : 9;
+                if (p < 9) o.push({ r, t: w.t, n: w.n || w.t, p, i });
+            });
+        }
+        return o.sort((a, b) => a.p - b.p || a.i - b.i).slice(0, ile).map(({ r, t, n }) => ({ r, t, n }));
+    }
     /** Etykiety miesięcy „RRRR-MM” dla serii {od, c}. */
     const miesiace = (h) => { const r = +h.od.slice(0, 4), m = +h.od.slice(5) - 1; return h.c.map((_, i) => `${r + Math.floor((m + i) / 12)}-${String((m + i) % 12 + 1).padStart(2, "0")}`); };
 
-    const API = { KUP, POKAZ, CZAS, ocen, tydzien, punkty, ranking, powod, miesiace };
+    const API = { KUP, POKAZ, CZAS, ocen, tydzien, punkty, ranking, powod, miesiace, szukaj };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.NALATA = API;
 })(typeof window !== "undefined" ? window : this);

@@ -54,3 +54,13 @@ test("tygodnie i cała historia: ten sam kanał, odchylenie prostej z 30 % zakre
     assert.strictEqual(N.tydzien(c, 260), null);
     assert.strictEqual(N.powod(N.tydzien(c.slice().reverse(), 30)), "prosta opada");
 });
+
+test("wyszukiwarka: ticker przed nazwą, końcówka wskazuje rynek, polskie litery", () => {
+    const L = { USA: [{ t: "ALGN", n: "Align" }, { t: "ALE", n: "Allete Inc" }, { t: "BRK-B", n: "Berkshire" }, { t: "NVDA", n: "NVIDIA Corp" }], GPW: [{ t: "ALE", n: "Allegro.eu" }, { t: "ZAB", n: "Żabka Group" }] }, t = (q) => N.szukaj(L, q).map((w) => w.r + ":" + w.t);
+    assert.deepStrictEqual(t("ale"), ["GPW:ALE", "USA:ALE"]);
+    assert.deepStrictEqual(t("ALE.WA"), ["GPW:ALE"]);
+    assert.deepStrictEqual(t("al.us"), ["USA:ALGN", "USA:ALE"]);
+    assert.deepStrictEqual(t(" nvidia "), ["USA:NVDA"]);
+    assert.deepStrictEqual([t("BRK.B"), t("zabka"), t("żab"), t("xyz"), t("  ")], [["USA:BRK-B"], ["GPW:ZAB"], ["GPW:ZAB"], [], []]);
+    assert.strictEqual(N.szukaj(D.USA.rows.length ? { USA: D.USA.rows } : L, "a", 5).length, 5);
+});

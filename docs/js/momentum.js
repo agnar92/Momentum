@@ -60,10 +60,10 @@
         const wyk = WY.linia({ szer: 1180, prawy: 118, wys: 460, kolorPodpisow: true, log: true, tytul: `Kurs, prosta regresji i kanał: ${NAZWA[z]}`, x, xfmt: mies, xTicks: [0, 1, 2, 3, 4, 5].map((i) => Math.round(i * (n - 1) / 5)), fmt: cena, pasmo: { dol: pas(-1), gora: pas(1) },
             serie: [{ v: pas(0), kolor: F.linia, nazwa: "Prosta", szer: 3.5, etykieta: `prosta ${cena(l.v1)}` }, { v, kolor: F.kurs, nazwa: "Kurs", szer: 1.7, etykieta: `${k.t} ${cena(v[n - 1])}` }] });
         return `<section class="karta" id="mom-wykresy"><div class="mom-nag"><h2>Kurs i linia regresji</h2><span class="mom-prz" role="group" aria-label="Zakres czasu">${przyciskiZ(jest, z, "data-zakres")}</span></div>
-            <div class="liczby">${blok("Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 1)} na miesiąc`, kol(l.rok))}${blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, "warunek: ponad 80 %", l.czas > N.CZAS ? "plus" : "minus")}${blok("Punkty", l.rok > 0 ? pkt(l) : "0", l.ok ? m ? `miejsce ${m} w rankingu` : "spełnia warunki" : N.powod(l), l.ok ? "plus" : "minus")}
+            <div class="liczby">${blok("Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 1)} na miesiąc`, kol(l.rok))}${blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, "warunek: ponad 80 %", l.czas > N.CZAS ? "plus" : "minus")}${blok("Punkty", l.rok > 0 ? pkt(l) : "0", l.ok ? m ? `miejsce ${m} w rankingu` : "spełnia warunki, poza rankingiem" : N.powod(l), l.ok ? "plus" : "minus")}
             ${blok("Dziś od prostej", proc(l.odl), Math.abs(Math.log(1 + l.odl)) <= l.kanal ? "w kanale" : l.odl > 0 ? "nad kanałem" : "pod kanałem")}${blok("Szerokość kanału", `${proc(Math.exp(-l.kanal) - 1)} / ${proc(Math.exp(l.kanal) - 1)}`, "dół / góra")}${blok("Równość wzrostu (R²)", num(l.r2, 2), `1 = idealnie równo, z ${dlugi(z) ? `${num((n - 1) / 12, 0)} lat` : `${n} tygodni`}`)}</div>${wyk}
             ${leg([[F.kurs, `kurs (${w}, z dywidendami)`], [F.linia, "prosta regresji"], ["color-mix(in srgb, var(--s2) 35%, transparent)", `kanał: prosta ± 2 × odchylenie prostej z ${l.km} ${dlugi(z) ? "miesięcy" : "tygodni"}`]])}
-            <h3>Wszystkie zakresy</h3><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Zakres</th><th class="n">Prosta na rok</th><th class="n">Czas w kanale</th><th class="n">Dziś od prostej</th><th class="n">Punkty</th><th>Ranking ${k.rk}</th></tr></thead><tbody>${jest.map(([a, t]) => { const q = L[a], y = miejsce(k, a); return `<tr><td>${t}</td><td class="n ${kol(q.rok)}"><b>${proc(q.rok)}</b></td><td class="n">${num(q.czas * 100, 0)} %</td><td class="n">${proc(q.odl)}</td><td class="n">${q.rok > 0 ? pkt(q) : "0"}</td><td>${y ? `<b>miejsce ${y}</b>` : `<span class="mut">${N.powod(q) || "–"}</span>`}</td></tr>`; }).join("")}</tbody></table></div></section>`;
+            <h3>Wszystkie zakresy</h3><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Zakres</th><th class="n">Prosta na rok</th><th class="n">Czas w kanale</th><th class="n">Dziś od prostej</th><th class="n">Punkty</th><th>Ranking ${k.rk}</th></tr></thead><tbody>${jest.map(([a, t]) => { const q = L[a], y = miejsce(k, a); return `<tr><td>${t}</td><td class="n ${kol(q.rok)}"><b>${proc(q.rok)}</b></td><td class="n">${num(q.czas * 100, 0)} %</td><td class="n">${proc(q.odl)}</td><td class="n">${q.rok > 0 ? pkt(q) : "0"}</td><td>${y ? `<b>miejsce ${y}</b>` : `<span class="mut">${N.powod(q) || (k.rk === "USA" ? "spełnia warunki, ale nie jest w 100 największych" : "spełnia warunki, poza rankingiem")}</span>`}</td></tr>`; }).join("")}</tbody></table></div></section>`;
     }
     // siła wobec rynku: zawsze z 5 lat, niezależnie od wybranego zakresu
     function silaHTML(k) {
@@ -100,12 +100,21 @@
         if (d) $("mom-ranking").innerHTML = rankingHTML();
         if (widok) $("mom-karta").innerHTML = karta(widok);
     }
+    // wyszukiwarka: wszystkie spółki z USA (od 2 mld USD) i GPW, nie tylko te z rankingów
+    function podpowiedzi() {
+        const q = $("mom-q").value, l = d ? N.szukaj(d.wiersze, q) : [];
+        $("mom-pod").hidden = !q.trim();
+        $("mom-pod").innerHTML = l.length ? l.map((w) => `<button type="button" data-szukana="${w.r}:${esc(w.t)}"><b>${esc(w.t)}</b> ${esc(w.n)} <span class="mut male">${w.r}</span></button>`).join("") : `<p class="mut male">${d ? "Nie ma takiej spółki. Są tu spółki z USA od 2 mld USD oraz WIG20, mWIG40 i sWIG80." : "Wczytywanie…"}</p>`;
+        return l;
+    }
+    const zamknijSzukanie = () => { $("mom-q").value = ""; $("mom-pod").hidden = true; };
     async function otworz(klucz) {
         if (!d) return;
         if (!otwarte.includes(klucz)) { otwarte.push(klucz); zakres = zakresListy[klucz.split(":")[0]]; }
         widok = klucz; rysuj(); window.scrollTo(0, 0);
         if (d.karty[klucz]) return;
         const [r, t] = klucz.split(":"), k = await d.karta({ t, market: r });
+        if (k && r === "USA" && !NL.h[klucz]) { const h = await fetch(`data/mies/${encodeURIComponent(t)}.json`, { cache: "no-cache" }).then((x) => x.ok ? x.json() : null).catch(() => null); if (h) NL.h[klucz] = h; }   // spoza rankingu: długa historia w osobnym pliku
         d.karty[klucz] = k ? Object.assign({}, k, { klucz, rk: r }) : { brak: true };
         if (k) d.karty[klucz].zak = zakresy(d.karty[klucz]);
         if (widok === klucz) rysuj();
@@ -116,11 +125,16 @@
         const b = e.target.closest("button"), tr = e.target.closest("tr[data-mom]"), x = b ? b.dataset : {};
         if (tr) { zamknijAI(); otworz(tr.dataset.mom); return; }
         if (!b) return;
-        if (x.lista) { rk = x.lista; rysuj(); } else if (x.zlisty) { zakresListy[rk] = x.zlisty; $("mom-ranking").innerHTML = rankingHTML(); top10(rk); } else if (x.widok != null) { zamknijAI(); widok = x.widok; rysuj(); window.scrollTo(0, 0); }
+        if (x.szukana) { zamknijSzukanie(); zamknijAI(); otworz(x.szukana); } else if (x.lista) { rk = x.lista; rysuj(); } else if (x.zlisty) { zakresListy[rk] = x.zlisty; $("mom-ranking").innerHTML = rankingHTML(); top10(rk); } else if (x.widok != null) { zamknijAI(); widok = x.widok; rysuj(); window.scrollTo(0, 0); }
         else if (x.zamknij) { zamknijAI(); otwarte = otwarte.filter((t) => t !== x.zamknij); if (widok === x.zamknij) widok = ""; rysuj(); }
         else if (x.zakres) { zakres = x.zakres; $("mom-wykresy").outerHTML = wykresy(d.karty[widok]); }
         else if (x.otworz && widok) d.analizuj(x.otworz);
     });
+    $("mom-q").addEventListener("input", podpowiedzi);
+    $("mom-q").addEventListener("focus", () => { if ($("mom-q").value.trim()) podpowiedzi(); });
+    $("mom-szukaj").addEventListener("submit", (e) => { e.preventDefault(); const l = podpowiedzi(); if (l.length) { zamknijSzukanie(); zamknijAI(); $("mom-q").blur(); otworz(`${l[0].r}:${l[0].t}`); } });
+    document.addEventListener("click", (e) => { if (!e.target.closest("#mom-szukaj")) $("mom-pod").hidden = true; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("mom-pod").hidden = true; });
     document.addEventListener("toggle", (e) => { if (e.target.dataset && e.target.dataset.roz) rozw[e.target.dataset.roz] = e.target.open; }, true);
     // pierwsza dziesiątka wybranego zakresu idzie do promptu AI pod rankingiem
     const top10 = (r) => { if (NL[r]) d.ustawTop(r, N.ranking(NL[r].rows, zakresListy[r]).dobre.slice(0, N.KUP).map((w) => w.t)); };

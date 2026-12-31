@@ -5,7 +5,7 @@ kanał = prosta ± 2 × odchylenie standardowe wartości SAMEJ PROSTEJ z 30 % za
 Warunki: prosta rośnie, w kanale ponad 80 % czasu i dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 spółek po równo, przegląd co 3 miesiące.
 10 lat i cała historia: miesięczne zamknięcia z Yahoo z dywidendami (młodsza spółka liczy się z tylu lat, ile ma, min. 3), krótsze: tygodnie z kart spółek. Ten sam wzór w docs/js/nalata.js i w programie Momentum (desktop/regresja.py).
 
-    python -m momentum.na_lata docs/data          # pobiera historię i zapisuje docs/data/na_lata.json
+    python -m momentum.na_lata docs/data          # pobiera historię i zapisuje docs/data/na_lata.json oraz docs/data/mies/ (pozostałe spółki USA, do wyszukiwarki)
 """
 import datetime as dt
 import json
@@ -177,10 +177,33 @@ def pobierz(katalog, log=print, miesiace=_miesiace, dzis=None):
     return True
 
 
+def pobierz_reszte(katalog, log=print, miesiace=_miesiace, dzis=None):
+    """Miesięczna historia spółek z USA spoza rankingu → mies/<T>.json, żeby karta z wyszukiwarki miała też 10 lat i całą historię. Czego Yahoo nie zwróci, zostaje ze starego pliku."""
+    kat = os.path.join(katalog, "mies")
+    os.makedirs(kat, exist_ok=True)
+    w_rankingu = set(_wczytaj(os.path.join(katalog, "na_lata.json")).get("h") or {})
+    t = [w["t"] for w in _wczytaj(os.path.join(katalog, "lista.json")).get("rows") or []]
+    if not t:
+        return 0
+    reszta = [x for x in t if f"USA:{x}" not in w_rankingu]
+    h = miesiace(reszta, log, dzis)
+    for x, v in h.items():
+        with open(os.path.join(kat, f"{x}.json"), "w") as fh:
+            json.dump(v, fh, separators=(",", ":"))
+    for f in os.listdir(kat):
+        if f[:-5] not in reszta:
+            os.remove(os.path.join(kat, f))
+    log(f"historia pozostałych spółek: {len(h)} z {len(reszta)}")
+    return len(h)
+
+
 def _koniec(x):
     r, m = int(x["od"][:4]), int(x["od"][5:]) + len(x["c"]) - 2
     return f"{r + m // 12}-{m % 12 + 1:02d}"
 
 
 if __name__ == "__main__":
-    sys.exit(0 if pobierz(sys.argv[1] if len(sys.argv) > 1 else "docs/data") else 1)
+    kat_ = sys.argv[1] if len(sys.argv) > 1 else "docs/data"
+    ok_ = pobierz(kat_)
+    pobierz_reszte(kat_)
+    sys.exit(0 if ok_ else 1)
