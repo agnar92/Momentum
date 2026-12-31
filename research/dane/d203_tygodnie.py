@@ -4,7 +4,7 @@ import os
 WT = list(range(26, 53))
 def tygodnie():
     D = pd.read_pickle(os.environ['TYG']); ix = pd.date_range('2006-01-01', '2026-12-27', freq='W'); me = IDX.to_timestamp(how='end').normalize(); xm = me.values.astype('datetime64[D]').astype(float); xw = ix.values.astype('datetime64[D]').astype(float); L = np.full((len(ix), len(TK)), np.nan); zr = np.zeros(len(TK), int)
-    LM = np.where(FIN, CUM, np.nan); km = np.searchsorted(xw, xm, side='right') - 1
+    LM = np.where(FIN, CUM, np.nan); km = np.searchsorted(xw - 2, xm, side='right') - 1   # tydzień (etykieta = niedziela po nim) jest znany, gdy jego piątek nie wypada po końcu miesiąca
     for t, n in enumerate(TK):
         f = np.nonzero(FIN[:, t])[0]
         if len(f) < 3: continue
@@ -12,7 +12,7 @@ def tygodnie():
         if q is not None:
             y = np.log(q.where(q > 0)).reindex(ix).ffill(limit=2).values; a = np.diff(y[np.clip(km, 0, len(ix) - 1)]); b = np.diff(LM[:, t]); g = np.isfinite(a) & np.isfinite(b); ok = g.sum() >= 6 and np.isfinite(y[km[f[-1]]]) and np.median(np.abs(a[g] - b[g])) < .05 and np.corrcoef(a[g], b[g])[0, 1] > .8
         if ok: L[:, t] = y; zr[t] = 2
-        else: w = (xw >= xm[f[0]]) & (xw <= xm[f[-1]] + 6); L[w, t] = np.interp(xw[w], xm[f], LM[f, t]); zr[t] = 1
+        else: w = (xw >= xm[f[0]]) & (xw <= xm[f[-1]] + 6); L[w, t] = np.interp(xw[w] - 2, xm[f], LM[f, t]); zr[t] = 1
     return L, km, zr
 def katy(a):
     m, i = a; o = {}

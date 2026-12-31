@@ -1,0 +1,31 @@
+"""Etap 245: równy wzrost przez całą historię (R² ≥ 0,80, w kanale, linia ≥ 15 % rocznie)."""
+import sys
+from d251_large_cap import *   # noqa: F403
+if __name__ == '__main__':
+    H, d0 = historia(); u = pd.read_parquet('uniwersum178.parquet'); j_ = {t: j for j, t in enumerate(TK)}; KA = {}
+    for y, g in u.groupby('rok'): v = np.zeros(len(TK)); g = g[g.t.isin(j_)]; v[[j_[t] for t in g.t]] = g.kap.values; KA[y] = v
+    KART = {}; RA = {}; IL = {}; W = []; ss = SR.reindex(IDX).fillna(0).values; dod = lambda k, m, P, v: RA.setdefault(k, {}).__setitem__(m, P[np.argsort(-v[P], kind='stable')].tolist())
+    with np.errstate(all='ignore'):
+        for m in pd.period_range('2012-01', IDX[-1], freq='M'):
+            i = IDX.get_loc(m); y = m.year; i0 = max(IDX.get_loc(pd.Period(f'{y}-01', 'M')) - 1, 0); kap = np.nan_to_num(np.where(FIN[i] & FIN[i0], KA[y] * np.exp(CUM[i] - CUM[i0]), np.where(FIN[i], KA[y], 0))); k = d0 + i; b, sd, l = regr(H, k); g = np.isfinite(H[:k + 1]); n = np.maximum(g.sum(0), 1); x = np.arange(k + 1)[:, None]; mx = (x * g).sum(0) / n; vx = (x ** 2 * g).sum(0) / n - mx ** 2; my = np.nansum(H[:k + 1], 0) / n; r2 = b ** 2 * vx / (b ** 2 * vx + sd ** 2); z = (H[k] - my - b * (k - mx)) / np.maximum(sd, 1e-9); rok = (np.exp(12 * b) - 1) * 100; ok = np.isfinite(b) & (l >= 10) & (b > 0); pk = b * np.minimum(l / 30, 1); kol = np.argsort(-kap, kind='stable'); KART[m] = (kap, r2, z, l, rok, b); st = ok & (rok >= 15); kan = np.abs(z) <= 2
+            for kn, B in (('≥ 10 mld', kap >= 1e10), ('100 najw.', np.isin(np.arange(len(kap)), kol[:100]))):
+                w = {'główna': st & kan & (r2 >= .8), 'R² ≥ 0,90': st & kan & (r2 >= .9), 'bez R²': st & kan, 'R² < 0,80': st & kan & (r2 < .8), 'pod linią': st & kan & (r2 >= .8) & (z < 0)}
+                for a, f in w.items(): P = np.nonzero(f & B)[0]; dod(f'{kn} {a}', m, P, pk); IL.setdefault(f'{kn} {a}', []).append(len(P))
+                dod(f'{kn} wg R²', m, np.nonzero(w['główna'] & B)[0], r2)
+            if m == IDX[-1]: P = np.nonzero((kap >= 1e10) & st & kan & (r2 >= .8))[0]; DZ = pd.DataFrame(dict(t=[TK[t] for t in P], kap=kap[P] / 1e9, lata=l[P], rok=rok[P], r2=r2[P], z=z[P], pkt=1200 * pk[P])).sort_values('pkt', ascending=False); DZ.round(3).to_csv('../wyniki/r295_dzis.csv', index=False)
+            for hor in (12, 60):
+                if i + hor < len(IDX):
+                    f = FIN[i + 1:i + hor + 1]; zw = np.prod(1 + np.nan_to_num(np.where(f, RW[i + 1:i + hor + 1], ss[i + 1:i + hor + 1][:, None])), 0); sp = np.prod(1 + ss[i + 1:i + hor + 1]); W += [(hor, r2[t], z[t], ((zw[t]) ** (12 / hor) - sp ** (12 / hor)) * 100, zw[t] / sp) for t in np.nonzero(st & (kap >= 1e10))[0]]
+    if sys.argv[1:] == ['skad']:
+        for od in ('2012-01', '2016-01'):
+            m = pd.Period(od, 'M'); i = IDX.get_loc(m); kap, r2, z, l, rok, b = KART[m]; f = FIN[i + 1:]; tr = 100 * (np.prod(1 + np.nan_to_num(np.where(f, RW[i + 1:], ss[i + 1:][:, None])), 0) - 1); sp = 100 * (np.prod(1 + ss[i + 1:]) - 1); P = np.nonzero(kap >= 1e10)[0]; sw = (l >= 10) & (rok >= 15) & (np.abs(z) <= 2) & (r2 >= .8) & np.isfinite(b); q = P[np.argsort(-tr[P])][:25]
+            print(od, 'SPY', round(sp), '% | spółek ≥ 10 mld', len(P), 'spełnia', sw[P].sum(), '| średni zysk: spełnia', round(tr[P][sw[P]].mean()), 'typowo', round(np.median(tr[P][sw[P]])), 'reszta', round(tr[P][~sw[P]].mean()), 'typowo', round(np.median(tr[P][~sw[P]])), '| ≥ 1000 %: spełnia', (tr[P][sw[P]] >= 1000).sum(), 'reszta', (tr[P][~sw[P]] >= 1000).sum()); print('  ', '; '.join(f'{TK[t]} +{tr[t]:.0f}% R2 {r2[t]:.2f} staż {l[t]:.0f} linia {rok[t]:.0f}%{" TAK" if sw[t] else ""}' for t in q))
+        for t in ('AAPL', 'AVGO', 'NVDA', 'MU'): print(t, {m: (round(float(KART[pd.Period(m, 'M')][1][j_[t]]), 2), round(float(KART[pd.Period(m, 'M')][4][j_[t]]), 2), round(float(KART[pd.Period(m, 'M')][3][j_[t]]), 2)) for m in ('2012-01', '2014-01', '2016-01', '2018-01', '2020-01', '2023-01', '2026-11')})
+        kap = KART[IDX[-1]][0]; pr = np.sort(kap)[-100]; print('próg 100', round(pr / 1e9)); print(DZ[DZ.kap >= pr / 1e9].round(2).to_string(index=False)); sys.exit()
+    if len(sys.argv) > 1: print(len(DZ)); print(DZ.head(45).round(2).to_string(index=False)); print(DZ[DZ.t.isin(['AAPL', 'AVGO', 'NVDA', 'MU'])]); sys.exit()
+    W = pd.DataFrame(W, columns=['h', 'r2', 'z', 'n', 'k']); W['R'] = pd.cut(W.r2, [0, .6, .7, .8, .9, 1]); W['Z'] = pd.cut(W.z, [-9, -2, -1, 0, 1, 2, 9])
+    for c, X in (('R', W), ('Z', W[W.r2 >= .8])): print(X.groupby(['h', c], observed=True).agg(ile=('n', 'size'), srednio=('n', 'mean'), typowo=('n', 'median'), lepsze=('n', lambda x: 100 * (x > 0).mean()), krotnosc_do_SPY=('k', 'mean')).round(2).to_string())
+    V = [(f'{k} główna', N, p) for k in ('≥ 10 mld', '100 najw.') for N, p in ((10, 999), (10, 10), (20, 999))] + [(f'{k} {a}', 10, 999) for k in ('≥ 10 mld', '100 najw.') for a in ('R² ≥ 0,90', 'bez R²', 'R² < 0,80', 'pod linią', 'wg R²')]; ST = pd.period_range('2012-02', '2021-12', freq='M')
+    with mp.Pool(initializer=ini22, initargs=(RA,)) as p: R = p.map(bieg23, [(*v, mr, pod, T1, ()) for v in V for pod in (0, 1) for mr in range(1, 13)], 6); G = lambda j, q: R[24 * j + 12 * q:24 * j + 12 * q + 12]; Z = p.map(bieg23, [(*v, (m - 1).month, 0, (str(m), T1[1]), ()) for v in V for m in ST], 6)
+    md = lambda f, X: np.median([f(x[0]) for x in X]); nad = lambda j: np.array([cagr(Z[j * len(ST) + q][0]) - cagr(SR.loc[str(m):T1[1]].values) for q, m in enumerate(ST)]); T = pd.DataFrame([dict(wersja=v[0], N=v[1], poza=v[2], spelnia=np.mean(IL.get(v[0], [np.nan])), CAGR=md(cagr, G(j, 0)), mn=min(cagr(x[0]) for x in G(j, 0)), mx=max(cagr(x[0]) for x in G(j, 0)), DD=md(dd, G(j, 0)), Sh=md(sh, G(j, 0)), po_pod=md(cagr, G(j, 1)), I=md(lambda x: cagr(x[:89]), G(j, 1)), II=md(lambda x: cagr(x[89:]), G(j, 1)), zak=np.mean([x[1] for x in G(j, 0)]), starty=100 * np.mean(nad(j) > 0), nadSPY=np.median(nad(j)), p10=np.quantile(nad(j), .1)) for j, v in enumerate(V)])
+    print(T.round(1).assign(Sh=T.Sh.round(2)).to_string(index=False)); T.round(3).to_csv('../wyniki/r295_rowne.csv', index=False); [print(m, ' '.join(TK[t] for t in RA['≥ 10 mld główna'][pd.Period(m, 'M')][:10]), '|| 100:', ' '.join(TK[t] for t in RA['100 najw. główna'][pd.Period(m, 'M')][:10])) for m in ('2012-01', '2016-01', '2020-01', '2023-01')]

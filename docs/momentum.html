@@ -8,21 +8,51 @@
   <nav><a href="index.html">Co kupić</a><a href="portfel.html">Portfel</a><a class="akt" href="momentum.html">Momentum</a><a href="skaner.html">Zaawansowane</a></nav>
 </div></header>
 <main class="main">
+<nav id="mom-karty" aria-label="Otwarte karty" hidden></nav>
+<div id="mom-karta" hidden></div>
+<div id="mom-listy">
 <section class="karta">
-  <h1>Momentum: co widzi rynek?</h1>
-  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Spółki, które rosną najszybciej. Nie zmienia werdyktu.</p>
+  <h1>Momentum</h1>
+  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Kliknij spółkę, żeby otworzyć jej kartę.</p>
 </section>
-<section class="karta">
+<p class="mom-prz" role="group" aria-label="Lista"><button type="button" data-lista="LATA" aria-pressed="true">Na lata (USA)</button><button type="button" data-lista="USA" aria-pressed="false">USA, 30 tygodni</button><button type="button" data-lista="GPW" aria-pressed="false">GPW, 30 tygodni</button></p>
+<section class="karta" data-panel="LATA">
+  <h2>Na lata: 10 spółek, które rosną najrówniej przez całą historię</h2>
+  <p class="mut male" style="max-width:100%">100 największych spółek z USA. Liczy się wzrost roczny z całej historii bez najlepszego roku, pomnożony przez równość wzrostu (R²). Kurs musi być w kanale.</p>
+  <div id="mom-lata"><p class="mut">Wczytywanie…</p></div>
+</section>
+<section class="karta" data-panel="LATA">
+  <h2>Zasady (sprawdzaj co 3 miesiące)</h2>
+  <ol class="kat-zasady">
+    <li><b>Kup</b> 10 pierwszych spółek. Pieniądze podziel według kolumny „Część pieniędzy”: więcej w tych, co przyspieszają, mniej w tych, co zwalniają.</li>
+    <li><b>Co 3 miesiące</b> sprzedaj spółki, które wypadły z pierwszej 10, i kup nowe z listy. Potem dopasuj wielkość pozycji do nowych części.</li>
+    <li><b>Zwolnienie to nie powód do sprzedaży.</b> Zmniejsz pozycję, ale trzymaj, dopóki spółka jest w pierwszej 10.</li>
+  </ol>
+  <details class="male"><summary>Wyniki testu i zastrzeżenia</summary>
+    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>II 2012 – XI 2026</th><th>Zysk rocznie</th><th>Po podatku</th><th>Spadek</th></tr></thead><tbody>
+      <tr><td><b>Ta lista</b></td><td><b>18,3 %</b></td><td><b>15,8 %</b></td><td><b>−37 %</b></td></tr>
+      <tr><td>Te same spółki po równo</td><td>17,7 %</td><td>15,4 %</td><td>−39 %</td></tr>
+      <tr><td>S&amp;P 500</td><td>14,2 %</td><td>12,9 %</td><td>−24 %</td></tr></tbody></table></div>
+    <ul>
+      <li><b>Licz na mniej.</b> Zasady wybrano po obejrzeniu kilkunastu wersji na tej samej historii.</li>
+      <li>W drugiej połowie okresu lista dała po podatku 12,5 % rocznie, a S&amp;P 500 12,8 %. W 2022 roku straciła 31 %.</li>
+      <li>Bez Broadcoma było 16,5 %. Na 500 największych spółkach ten pomysł nie działał.</li>
+      <li>Pominięte są zagraniczne spółki notowane w USA jako ADR (np. TSMC, ASML), bo test ich nie obejmował.</li>
+      <li>Ok. 6 zakupów na rok, do tego dopasowania co kwartał. Koszt 0,1 %, bez opłat za przewalutowanie. Informacyjnie, nie porada inwestycyjna.</li>
+    </ul>
+  </details>
+</section>
+<section class="karta" data-panel="USA" hidden>
   <h2>USA: 10 spółek o najbardziej stromej linii z 30 tygodni</h2>
-  <p class="mut male" style="max-width:100%">Spółki od 10 mld USD z betą poniżej 2, od najszybciej rosnącej linii regresji. Kliknij spółkę, żeby zobaczyć kurs z linią i Ichimoku.</p>
+  <p class="mut male" style="max-width:100%">Spółki od 10 mld USD z betą poniżej 2, od najszybciej rosnącej linii regresji.</p>
   <div id="prz-mom-usa" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
 </section>
-<section class="karta">
+<section class="karta" data-panel="GPW" hidden>
   <h2>GPW: 10 spółek o najbardziej stromej linii z 30 tygodni</h2>
   <p class="mut male" style="max-width:100%">WIG20 + mWIG40 + sWIG80, beta do WIG20 poniżej 2, bez progu wielkości. Te same zasady co dla USA.</p>
   <div id="prz-mom-gpw" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
 </section>
-<section class="karta" id="kat-zasady">
+<section class="karta" id="kat-zasady" data-panel="USA GPW" hidden>
   <h2>Kiedy kupić, kiedy wyjść i kiedy zamienić na lepszą</h2>
   <p class="male">Sprawdzaj listę <b>raz w miesiącu</b>, najlepiej w ostatni weekend miesiąca. Między przeglądami nic nie rób.</p>
   <ol class="kat-zasady">
@@ -36,16 +66,16 @@
   <details class="male"><summary>Skąd te zasady: wyniki testu i zastrzeżenia</summary>
     <h3>USA</h3>
     <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>II 2012 – XI 2026</th><th>Zysk rocznie</th><th>Spadek</th></tr></thead><tbody>
-      <tr><td><b>Sprzedaż poza pierwszą 30</b></td><td><b>34 %</b></td><td><b>−21 %</b></td></tr>
-      <tr><td>To samo, z wyrównywaniem wag co miesiąc</td><td>30 %</td><td>−20 %</td></tr>
-      <tr><td>Zamiana zaraz po wypadnięciu z pierwszej 10</td><td>28 %</td><td>−30 %</td></tr>
-      <tr><td>Sprzedaż dopiero poza pierwszą 100</td><td>29 %</td><td>−36 %</td></tr>
-      <tr><td>Bez nowych zakupów, gdy S&amp;P 500 jest pod średnią z 10 miesięcy (z wyrównywaniem)</td><td>25 %</td><td>−26 %</td></tr>
+      <tr><td><b>Sprzedaż poza pierwszą 30</b></td><td><b>28 %</b></td><td><b>−30 %</b></td></tr>
+      <tr><td>To samo, z wyrównywaniem wag co miesiąc</td><td>26 %</td><td>−26 %</td></tr>
+      <tr><td>Zamiana zaraz po wypadnięciu z pierwszej 10</td><td>25 %</td><td>−31 %</td></tr>
+      <tr><td>Sprzedaż dopiero poza pierwszą 100</td><td>30 %</td><td>−30 %</td></tr>
+      <tr><td>Bez nowych zakupów, gdy S&amp;P 500 jest pod średnią z 10 miesięcy (z wyrównywaniem)</td><td>23 %</td><td>−29 %</td></tr>
       <tr><td>S&amp;P 500</td><td>14 %</td><td>−24 %</td></tr></tbody></table></div>
     <ul>
-      <li><b>Licz na mniej.</b> 30 tygodni i 10 spółek wybrano na tej samej historii. Gdy długość linii wybierać co roku tylko z wcześniejszych danych, wychodziło typowo 22–23 % rocznie.</li>
-      <li><b>W dużej bessie lista nie chroni.</b> W latach 2008–2011 dała około 1–4 % rocznie i spadek około −47 %. Wstrzymanie zakupów przy słabym S&amp;P 500 zmniejszało ten spadek do −16 %, ale w latach 2012–2026 kosztowało około 5 punktów zysku rocznie.</li>
-      <li>Zarabia kilka dużych zwycięzców. Bez trzech najlepszych spółek było 24 % rocznie (wersja z wyrównywaniem).</li>
+      <li><b>Licz na mniej.</b> 30 tygodni i 10 spółek wybrano na tej samej historii. Gdy długość linii wybierać co roku tylko z wcześniejszych danych, wychodziło typowo około 24 % rocznie, a pozostałe zasady też dobrano na tej historii. Rozsądny przedział z testu jest bardzo szeroki: od 14 do 40 % rocznie.</li>
+      <li><b>W dużej bessie lista nie chroni.</b> W latach 2008–2011 nie zarobiła prawie nic (od −1 do +2 % rocznie), przy spadku około −45 %. Wstrzymanie zakupów przy słabym S&amp;P 500 zmniejszało ten spadek do −15 %, ale w latach 2012–2026 kosztowało około 3 punktów zysku rocznie.</li>
+      <li>Zarabia kilka dużych zwycięzców. Bez trzech najlepszych spółek było 20 % rocznie, a bez dziesięciu 12 %, czyli mniej niż S&amp;P 500 (wersje z wyrównywaniem).</li>
       <li>Średnio około 29 zakupów na rok, trzymanych około 4 miesięcy. Wynik ze spółkami wycofanymi i kosztem 0,1 %, bez podatku i bez opłat za przewalutowanie.</li>
     </ul>
     <h3>GPW: test dużo słabszy, traktuj go ostrożnie</h3>
@@ -60,8 +90,9 @@
     <p class="mut">Beta do S&amp;P 500 (GPW: do WIG20) z 5 lat, miesięcznie; spółki notowane krócej niż 2 lata odpadają. Informacyjnie, nie porada inwestycyjna.</p>
   </details>
 </section>
+</div>
 <section class="karta" id="prz-szczegoly" hidden></section>
 <div class="stopka">Momentum to Twoja strategia, nie metoda z książki — nie zmienia werdyktu i nie jest rekomendacją inwestycyjną. Odpowiedzi zapisują się tylko w tej przeglądarce.</div>
 </main>
-<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/wykres.js"></script><script src="js/kat.js"></script><script src="js/przeglad-widok.js"></script><script src="js/theme.js"></script><script src="js/lista.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
+<script src="js/metoda.js"></script><script src="js/ai.js"></script><script src="js/silnik.js"></script><script src="js/raport.js"></script><script src="js/przeglad.js"></script><script src="js/wykres.js"></script><script src="js/kat.js"></script><script src="js/nalata.js"></script><script src="js/przeglad-widok.js"></script><script src="js/momentum.js"></script><script src="js/theme.js"></script><script src="js/lista.js"></script><script src="js/kopia.js"></script><script src="js/pola.js"></script>
 </body></html>

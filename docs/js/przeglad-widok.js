@@ -2,7 +2,7 @@
 "use strict";
 (() => {
     const $ = (id) => document.getElementById(id);
-    const { esc, pct, cena, pill, WERDYKT, ok } = M;
+    const { esc, pct, cena, pill, ok } = M;
     const { DECYZJA, TEZA, SYGNALY } = PRZ;
     const KEY = "fundamenta_przeglad_v1", KEY_PF = "fundamenta_portfel", CEL = 12;
     const STAN = { brak: { t: "Brak analizy", k: "brak", i: "❔" }, stara: { t: "Do odświeżenia", k: "uwaga", i: "⟳" }, ok: { t: "Aktualna", k: "dobry", i: "✓" } };
@@ -19,7 +19,7 @@
     let wiersze = { USA: [], GPW: [] };
     // Momentum (użytkownik, grudzień 2026, po testach w research, etapy 204–210 i 215): KAT — kąt linii z 30 tygodni, beta < 2; USA od 10 mld USD, GPW całe indeksy
     const topMom = (rynek) => KAT.ranking(wiersze[rynek], rynek).slice(0, KAT.KUP);
-    const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true })));
+    const momPoz = () => ["USA", "GPW"].flatMap((rk) => topMom(rk).map((w) => ({ t: w.t, market: rk, n: w.n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true }))).concat(dodatkowe);
     // „do odświeżenia” tylko dla portfela i krótkiej listy (audyt, grudzień 2026); spółki tylko obserwowane — starsza analiza wystarcza
     const pilnuj = (p) => !AI.naLiscieRocznej(id(p)) && (!p.obs || wiersze[p.market === "GPW" ? "GPW" : "USA"].some((w) => w.t === p.t && w.kl));
     const wTop = (p) => ["USA", "GPW"].some((rk) => p.market === rk && topMom(rk).some((w) => w.t === p.t));
@@ -176,14 +176,13 @@
     }
 
     // ---------- ranking po kącie linii z 30 tygodni (js/kat.js), osobno USA i GPW ----------
-    const otwarteKat = new Set();   // rozwinięte wykresy — zostają po ponownym rysowaniu (np. po wklejeniu odpowiedzi AI)
     const wPf = (t, rk) => pozycje.some((p) => p.market === rk && p.t === t);
     const INDEKS = { USA: "S&P 500", GPW: "WIG20" };
     function katTabela(l, od, rk) {
         return `<div class="tabela-wrap"><table class="mob-karty kat-tab"><thead><tr><th>#</th><th>Spółka</th><th class="n">Linia na tydzień</th><th class="n">6 m</th><th class="n">Beta</th><th>Co zrobić</th></tr></thead><tbody>${l.map((w, i) => {
             const m = od + i + 1, ma = wPf(w.t, rk);
             const co = ma ? '<span class="pill dobry">masz — trzymaj</span>' : m <= KAT.KUP ? '<span class="pill neutr">do kupienia</span>' : '<span class="mut">nie kupuj, masz — trzymaj</span>';
-            return `<tr data-kat="${esc(rk + ":" + w.t)}"><td class="kat-nr"><b>${m}</b></td><td class="firma c-firma"><button type="button" class="kat-nazwa" aria-expanded="false">${esc(w.n || w.t)}</button><small>${esc(w.t)} · ${esc(w.s || "")}</small></td>
+            return `<tr data-kat="${esc(rk + ":" + w.t)}"><td class="kat-nr"><b>${m}</b></td><td class="firma c-firma"><button type="button" class="mom-nazwa">${esc(w.n || w.t)}</button><small>${esc(w.t)} · ${esc(w.s || "")}</small></td>
               <td class="n" data-l="Linia / tydz."><b>${KAT.proc(w.kt, 1)}</b></td><td class="n" data-l="6 m">${ok(w.r6) ? pct(w.r6, 0) : "–"}</td><td class="n" data-l="Beta">${M.num(w.bt, 1)}</td><td class="c-szer" data-l="Co zrobić">${co}</td></tr>`;
         }).join("")}</tbody></table></div>`;
     }
@@ -201,28 +200,14 @@
           <details class="kat-rez"${rezOtw ? " open" : ""}><summary>Miejsca 11–30: nie kupuj, ale jeśli masz — trzymaj</summary>${katTabela(rank.slice(KAT.KUP, KAT.TRZYMAJ), KAT.KUP, rk)}</details>
           ${poza.length ? `<p class="male"><b>Z Twojego portfela poza pierwszą 30:</b> ${poza.map((p) => `${esc(p.t)} (${esc(p.d)})`).join(", ")}. <span class="mut">Sygnał sprzedaży dotyczy tylko spółek kupionych z tej listy, nie pozycji kupionych metodą z książki.</span></p>` : ""}
           ${promptListyHTML(wsz, rk, top)}`;
-        [...otwarteKat].filter((t) => t.startsWith(rk + ":")).forEach((t) => { const tr = [...el.querySelectorAll("tr[data-kat]")].find((x) => x.dataset.kat === t); if (tr) katOtworz(tr); });
     }
-    async function katOtworz(tr) {
-        const klucz = tr.dataset.kat, [rk, t] = klucz.split(":"), nast = tr.nextElementSibling;
-        if (nast && nast.classList.contains("kat-roz")) return;
-        otwarteKat.add(klucz);
-        tr.querySelector(".kat-nazwa").setAttribute("aria-expanded", "true");
-        const roz = document.createElement("tr"); roz.className = "kat-roz";
-        roz.innerHTML = '<td class="kat-szer" colspan="6"><p class="mut">Wczytywanie…</p></td>';
-        tr.after(roz);
-        const w = wiersze[rk].find((x) => x.t === t), k = await karta({ t, market: rk }), wm = miekkie()[klucz], kl2 = AI.kursy(wm);
-        const jest = momPoz().some((p) => id(p) === klucz);
-        roz.firstElementChild.innerHTML = `${KAT.wykresyHTML(k && k.ceny)}
-          <p><a href="spolka.html?t=${encodeURIComponent(t)}&r=${rk.toLowerCase()}">Karta spółki →</a> · metoda z książki: ${pill(WERDYKT, w.wd)}${jest ? ` <button data-otworz="${esc(klucz)}">Analizuj z AI</button>` : ""}</p>
-          ${kl2.length ? `<details><summary>Co widzi rynek (AI)</summary><div class="rynek-ai">${rynekKomorka(w, kl2[0], kl2, AI.kursSkrot(kl2), AI.sentymenty(wm)[0])}</div></details>` : ""}`;
-    }
-    const katKlik = (e) => {
-        const tr = e.target.closest("tr[data-kat]");
-        if (!tr) return;
-        const nast = tr.nextElementSibling;
-        if (nast && nast.classList.contains("kat-roz")) { nast.remove(); otwarteKat.delete(tr.dataset.kat); tr.querySelector(".kat-nazwa").setAttribute("aria-expanded", "false"); } else katOtworz(tr);
+    // dane i analiza AI dla kart spółek na stronie Momentum (js/momentum.js)
+    const dodatekAI = (klucz) => {
+        const [rk, t] = klucz.split(":"), wm = miekkie()[klucz], kl2 = AI.kursy(wm), w = wiersze[rk].find((x) => x.t === t) || {};
+        AI.ustawRynek(rk);
+        return `<p>${AI.znacznik(AI.stan(wm, ""), esc)}</p>${kl2.length ? `<h3>Co widzi rynek</h3><div class="rynek-ai">${rynekKomorka(w, kl2[0], kl2, AI.kursSkrot(kl2), AI.sentymenty(wm)[0])}</div>` : '<p class="mut male">Jeszcze nie pytano AI, co widzi rynek.</p>'}`;
     };
+    const dodatkowe = [];   // spółki spoza pierwszych dziesiątek otwarte przyciskiem „Analizuj z AI”
 
     function szczegoly(r) {
         const s = $("prz-szczegoly"), p = r.p, o = r.kk && r.kk.metoda, ag = r.ag, wal = p.market === "GPW" ? "PLN" : "USD";
@@ -351,9 +336,7 @@
         render();
     };
     na("prz-mom-usa", "click", otworz);
-    na("prz-mom-usa", "click", katKlik);
     na("prz-mom-gpw", "click", otworz);
-    na("prz-mom-gpw", "click", katKlik);
     na("prz-mom-usa", "click", listaKlik);
     na("prz-mom-gpw", "click", listaKlik);
     na("prz-obs-form", "submit", (e) => {
@@ -409,12 +392,15 @@
         }
     });
     window.addEventListener("hashchange", render);
-    Promise.all([
+    const wczytane = Promise.all([
         fetch("data/lista.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { usdpln = d.usdpln || null; wiersze.USA = d.rows || []; }).catch(() => {}),
         fetch("data/gpw.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { wiersze.GPW = d.rows || []; }).catch(() => {}),
         fetch("data/indeksy.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : {}).then((d) => { IX = d || {}; }).catch(() => {}),
         SILNIK.wczytajProgiJakosci(),
-    ]).finally(() => {
+    ]);
+    window.MOM_DANE = wczytane.catch(() => {}).then(() => ({ wiersze, IX, karta, wPf, dodatek: dodatekAI, portfel: (rk) => pozycje.filter((p) => p.market === rk).map((p) => p.t),
+        analizuj: (klucz) => { const [market, t] = klucz.split(":"); if (!momPoz().some((p) => id(p) === klucz)) dodatkowe.push({ t, market, n: (wiersze[market].find((w) => w.t === t) || {}).n, shares: 0, cost: 0, thesis: "", added: null, obs: true, mom: true }); otworz({ target: { closest: (q) => q === "[data-otworz]" ? { dataset: { otworz: klucz } } : null } }); } }));
+    wczytane.finally(() => {
         render();
         // link z karty („co widzi rynek” → lista top 10): przewiń do sekcji po jej narysowaniu
         const el = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));

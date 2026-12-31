@@ -196,17 +196,20 @@ svg.wyk .cel:hover path { opacity: .82; }
 .legenda span.przer::before { background: repeating-linear-gradient(90deg, var(--k) 0 4px, transparent 4px 7px); }
 .legenda span.pas::before { height: 10px; background: var(--s1-tlo); border: 1px solid var(--s1); }
 .legenda span.chm::before { height: 10px; background: var(--dobry); opacity: .3; }
-.kat-wyk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
-.kat-wyk h4 { margin: 4px 0 6px; }
-.kat-tab tr[data-kat] { cursor: pointer; } .kat-tab tr[data-kat]:hover { background: var(--karta2); }
-.kat-tab .kat-nazwa { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
-.kat-tab .kat-nazwa::after { content: " ▾"; color: var(--akcent-t); } .kat-tab [aria-expanded="true"].kat-nazwa::after { content: " ▴"; }
+.kat-tab tbody tr { cursor: pointer; } .kat-tab tbody tr:hover { background: var(--karta2); }
+.mom-nazwa { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; text-align: left; }
+/* strona Momentum: listy pod przyciskami i zakładki spółek jak w programie na Windows */
+#mom-karty { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 12px; } #mom-karty[hidden] { display: none; }
+#mom-karty span { display: inline-flex; align-items: center; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; } #mom-karty span.akt { background: var(--akcent-tlo); border-color: var(--akcent); }
+#mom-karty button { border: 0; background: none; padding: 7px 13px; } #mom-karty .x { padding: 7px 11px 7px 0; color: var(--tekst2); } #mom-karty .akt button { font-weight: 600; }
+.mom-prz { display: flex; gap: 6px; flex-wrap: wrap; } .mom-prz button { padding: 7px 12px; } .mom-prz button[aria-pressed="true"] { background: var(--akcent); border-color: var(--akcent); color: #fff; font-weight: 600; }
+.mom-nag { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; } .mom-nag h2 { margin: 0; } .mom-nag .mom-tyt { font-size: 24px; } .mom-nag .mom-prz { margin-left: auto; } .mom-pola { display: flex; gap: 14px; font-size: 13px; }
+#mom-karta svg.wyk .pasmo { fill: var(--s2); opacity: .13; } #mom-karta svg.wyk .pasmo-kr { stroke: var(--s2); stroke-dasharray: 3 4; opacity: .7; } #mom-karta h3 { margin-top: 16px; }
+svg.mini { display: block; }
 .kat-tab td.firma small { display: block; }
-.kat-tab td.kat-szer { padding: 10px 4px 20px; }
 .kat-rez { margin: 12px 0; } .kat-rez summary { cursor: pointer; }
 .kat-zasady { padding-left: 20px; max-width: 100%; } .kat-zasady li { margin: 6px 0; }
-@media (max-width: 900px) { .kat-wyk { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { table.mob-karty.kat-tab tr[data-kat] { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } table.mob-karty.kat-tab td.c-firma { grid-column: 2 / -1; } table.mob-karty.kat-tab td.kat-nr { grid-column: 1; grid-row: 1 / 4; } table.mob-karty.kat-tab td.c-szer { grid-column: 2 / -1; } table.mob-karty.kat-tab tr.kat-roz { display: block; } }
+@media (max-width: 760px) { table.mob-karty.kat-tab tbody tr { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } table.mob-karty.kat-tab td.c-firma { grid-column: 2 / -1; } table.mob-karty.kat-tab td.mom-mini { grid-column: 2 / -1; } table.mob-karty.kat-tab td.kat-nr { grid-column: 1; grid-row: 1 / 4; } table.mob-karty.kat-tab td.c-szer { grid-column: 2 / -1; } table.mob-karty.mom-lata td.kat-nr { grid-row: 1 / 6; } }
 details.tabela { margin-top: 10px; }
 details.tabela summary { cursor: pointer; color: var(--akcent-t); font-size: 14px; }
 .tab-mala td, .tab-mala th { padding: 7px 8px; font-size: 13px; }

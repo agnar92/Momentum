@@ -1,0 +1,121 @@
+wejscie,dobor,N,wyjscie,CAGR,najg,najl,DD,Sh,I,II,t
+Ichimoku,3 najlepsze z I połowy razem,bez limitu,Tenkan<Kijun,13.672,13.672,13.897,-24.371,0.949,13.589,13.754,1.132
+Ichimoku,3 najlepsze z I połowy razem,bez limitu,poza30,13.54,13.54,13.765,-18.205,0.945,14.98,12.118,0.996
+Ichimoku,3 najlepsze z I połowy razem,10,Tenkan<Kijun,15.644,14.962,15.811,-25.227,1.034,15.539,15.748,1.976
+Ichimoku,3 najlepsze z I połowy razem,10,poza30,12.725,12.529,12.85,-23.34,0.877,13.571,11.884,0.629
+Ichimoku,3 najlepsze z I połowy razem,20,Tenkan<Kijun,12.363,12.139,13.089,-29.002,0.874,12.57,12.127,0.597
+Ichimoku,3 najlepsze z I połowy razem,20,poza30,12.877,12.817,12.957,-20.754,0.921,12.996,12.759,0.739
+Ichimoku,ROIC ↑,bez limitu,Tenkan<Kijun,16.024,16.024,16.207,-23.719,1.076,16.319,15.729,2.93
+Ichimoku,ROIC ↑,bez limitu,poza30,16.562,16.562,16.646,-22.977,1.088,17.197,15.931,2.706
+Ichimoku,ROIC ↑,10,Tenkan<Kijun,16.067,15.924,16.692,-28.5,1.055,17.218,15.002,2.404
+Ichimoku,ROIC ↑,10,poza30,17.688,17.444,17.841,-19.214,1.162,18.01,17.367,2.809
+Ichimoku,ROIC ↑,20,Tenkan<Kijun,15.013,14.884,15.31,-26.57,1.011,14.468,15.561,2.248
+Ichimoku,ROIC ↑,20,poza30,15.723,15.723,15.799,-22.789,1.029,14.673,16.783,3.042
+Ichimoku,marża operacyjna ↓,bez limitu,Tenkan<Kijun,14.145,13.891,14.793,-25.315,0.886,15.545,12.763,1.126
+Ichimoku,marża operacyjna ↓,bez limitu,poza30,16.45,16.076,16.854,-22.553,0.968,16.181,16.72,1.526
+Ichimoku,marża operacyjna ↓,10,Tenkan<Kijun,15.638,14.342,15.878,-29.968,0.899,14.567,16.718,1.235
+Ichimoku,marża operacyjna ↓,10,poza30,15.588,15.196,16.228,-26.195,0.905,14.039,17.158,1.207
+Ichimoku,marża operacyjna ↓,20,Tenkan<Kijun,11.374,10.99,12.243,-32.284,0.75,12.248,10.509,0.105
+Ichimoku,marża operacyjna ↓,20,poza30,14.194,13.913,14.194,-19.962,0.911,12.948,15.453,0.996
+Ichimoku,wiek sygnału ↑,bez limitu,Tenkan<Kijun,12.087,12.079,12.087,-19.907,0.932,13.147,11.037,0.211
+Ichimoku,wiek sygnału ↑,bez limitu,poza30,11.841,11.833,11.841,-19.485,0.9,11.858,11.823,0.131
+Ichimoku,wiek sygnału ↑,10,Tenkan<Kijun,12.212,12.204,12.212,-18.509,0.933,13.467,10.971,0.239
+Ichimoku,wiek sygnału ↑,10,poza30,11.914,11.906,11.914,-18.53,0.908,11.827,12.001,0.156
+Ichimoku,wiek sygnału ↑,20,Tenkan<Kijun,10.872,10.872,10.933,-18.769,0.875,11.862,9.891,-0.303
+Ichimoku,wiek sygnału ↑,20,poza30,10.41,10.41,10.414,-21.74,0.822,11.647,9.187,-0.494
+Ichimoku,kąt 12 mies. ↑,bez limitu,Tenkan<Kijun,14.23,14.034,14.691,-27.905,0.827,10.817,17.799,1.408
+Ichimoku,kąt 12 mies. ↑,bez limitu,poza30,16.481,16.481,16.521,-48.142,0.69,13.371,19.676,1.339
+Ichimoku,kąt 12 mies. ↑,10,Tenkan<Kijun,17.181,12.706,18.894,-48.73,0.823,19.166,14.33,1.349
+Ichimoku,kąt 12 mies. ↑,10,poza30,14.252,13.886,14.252,-49.302,0.594,9.132,19.612,0.929
+Ichimoku,kąt 12 mies. ↑,20,Tenkan<Kijun,14.754,12.773,16.469,-34.624,0.83,14.145,15.457,1.281
+Ichimoku,kąt 12 mies. ↑,20,poza30,13.914,13.831,14.032,-48.93,0.632,11.643,16.231,0.955
+Ichimoku,kąt 9 mies. ↑,bez limitu,Tenkan<Kijun,13.363,13.265,13.666,-26.245,0.811,10.963,15.884,1.173
+Ichimoku,kąt 9 mies. ↑,bez limitu,poza30,18.585,18.412,18.607,-45.24,0.764,14.489,22.827,1.692
+Ichimoku,kąt 9 mies. ↑,10,Tenkan<Kijun,17.769,15.71,20.536,-43.5,0.855,19.997,16.362,1.68
+Ichimoku,kąt 9 mies. ↑,10,poza30,21.18,20.791,21.279,-44.392,0.803,15.057,27.628,1.803
+Ichimoku,kąt 9 mies. ↑,20,Tenkan<Kijun,16.945,14.395,19.19,-34.123,0.924,16.29,18.563,2.046
+Ichimoku,kąt 9 mies. ↑,20,poza30,14.613,14.559,14.644,-45.483,0.663,10.48,18.901,1.146
+Ichimoku,kąt 3 mies. ↑,bez limitu,Tenkan<Kijun,12.751,12.62,12.895,-23.861,0.847,11.187,14.337,1.12
+Ichimoku,kąt 3 mies. ↑,bez limitu,poza30,13.889,13.857,13.889,-32.822,0.687,10.598,17.278,0.923
+Ichimoku,kąt 3 mies. ↑,10,Tenkan<Kijun,16.236,13.375,19.587,-34.578,0.83,16.483,16.348,1.615
+Ichimoku,kąt 3 mies. ↑,10,poza30,13.745,13.745,13.789,-34.595,0.66,10.593,16.986,0.861
+Ichimoku,kąt 3 mies. ↑,20,Tenkan<Kijun,14.023,11.621,17.425,-36.238,0.8,13.909,14.288,1.04
+Ichimoku,kąt 3 mies. ↑,20,poza30,10.797,10.797,10.843,-34.202,0.613,8.124,13.535,0.155
+Ichimoku,kąt 30 tyg. ↑,bez limitu,Tenkan<Kijun,12.924,12.817,13.31,-25.532,0.795,11.149,14.732,0.999
+Ichimoku,kąt 30 tyg. ↑,bez limitu,poza30,16.919,16.919,17.001,-43.128,0.706,13.224,20.734,1.366
+Ichimoku,kąt 30 tyg. ↑,10,Tenkan<Kijun,15.903,13.851,18.847,-37.267,0.788,16.699,14.256,1.466
+Ichimoku,kąt 30 tyg. ↑,10,poza30,19.506,19.399,19.668,-41.349,0.755,15.287,23.88,1.62
+Ichimoku,kąt 30 tyg. ↑,20,Tenkan<Kijun,15.186,14.036,17.355,-28.579,0.844,14.448,17.452,1.661
+Ichimoku,kąt 30 tyg. ↑,20,poza30,14.833,14.832,14.86,-39.918,0.686,12.294,17.429,1.173
+Ichimoku,ROE ↑,bez limitu,Tenkan<Kijun,13.296,13.246,13.396,-25.211,0.917,12.48,14.117,1.18
+Ichimoku,ROE ↑,bez limitu,poza30,12.957,12.881,13.033,-28.191,0.881,12.972,12.943,0.83
+Ichimoku,ROE ↑,10,Tenkan<Kijun,14.949,14.273,16.194,-23.301,1.001,12.847,16.936,1.702
+Ichimoku,ROE ↑,10,poza30,13.722,13.409,14.113,-29.538,0.892,15.419,12.051,0.89
+Ichimoku,ROE ↑,20,Tenkan<Kijun,14.332,13.785,14.843,-24.141,0.975,14.098,14.519,1.577
+Ichimoku,ROE ↑,20,poza30,12.408,12.377,12.521,-26.415,0.858,12.2,12.616,0.65
+Ichimoku,kąt 30 tyg. ↑,bez limitu,Tenkan<Kijun,12.924,12.817,13.31,-25.532,0.795,11.149,14.732,0.999
+Ichimoku,kąt 30 tyg. ↑,bez limitu,poza30,16.919,16.919,17.001,-43.128,0.706,13.224,20.734,1.366
+Ichimoku,kąt 30 tyg. ↑,10,Tenkan<Kijun,15.903,13.851,18.847,-37.267,0.788,16.699,14.256,1.466
+Ichimoku,kąt 30 tyg. ↑,10,poza30,19.506,19.399,19.668,-41.349,0.755,15.287,23.88,1.62
+Ichimoku,kąt 30 tyg. ↑,20,Tenkan<Kijun,15.186,14.036,17.355,-28.579,0.844,14.448,17.452,1.661
+Ichimoku,kąt 30 tyg. ↑,20,poza30,14.833,14.832,14.86,-39.918,0.686,12.294,17.429,1.173
+tylko 78 mies. historii,3 najlepsze z I połowy razem,bez limitu,Tenkan<Kijun,13.666,13.666,13.909,-22.453,0.931,13.163,14.17,1.042
+tylko 78 mies. historii,3 najlepsze z I połowy razem,bez limitu,poza30,13.629,13.629,13.876,-20.774,0.913,13.855,13.403,0.949
+tylko 78 mies. historii,3 najlepsze z I połowy razem,10,Tenkan<Kijun,15.451,14.828,15.48,-22.864,1.006,14.748,16.158,1.952
+tylko 78 mies. historii,3 najlepsze z I połowy razem,10,poza30,13.373,13.239,13.412,-21.871,0.896,12.952,13.796,0.801
+tylko 78 mies. historii,3 najlepsze z I połowy razem,20,Tenkan<Kijun,11.844,11.773,12.105,-25.621,0.856,11.551,12.139,0.243
+tylko 78 mies. historii,3 najlepsze z I połowy razem,20,poza30,11.62,11.567,11.762,-20.865,0.849,12.334,10.911,0.098
+tylko 78 mies. historii,ROIC ↑,bez limitu,Tenkan<Kijun,15.874,15.765,15.89,-21.644,1.046,14.795,16.964,2.335
+tylko 78 mies. historii,ROIC ↑,bez limitu,poza30,15.692,15.574,15.708,-20.851,1.035,15.184,16.202,1.99
+tylko 78 mies. historii,ROIC ↑,10,Tenkan<Kijun,15.69,15.381,16.047,-28.727,0.98,14.655,16.761,2.104
+tylko 78 mies. historii,ROIC ↑,10,poza30,15.684,15.066,16.415,-19.756,1.044,14.735,16.641,1.863
+tylko 78 mies. historii,ROIC ↑,20,Tenkan<Kijun,14.153,14.059,14.877,-24.874,0.96,12.18,16.161,1.692
+tylko 78 mies. historii,ROIC ↑,20,poza30,14.169,14.042,14.344,-23.46,0.961,13.78,14.56,1.495
+tylko 78 mies. historii,marża operacyjna ↓,bez limitu,Tenkan<Kijun,13.41,13.239,13.509,-30.245,0.769,11.547,15.304,0.832
+tylko 78 mies. historii,marża operacyjna ↓,bez limitu,poza30,14.968,14.709,15.114,-34.616,0.756,13.088,16.88,1.08
+tylko 78 mies. historii,marża operacyjna ↓,10,Tenkan<Kijun,11.076,11.016,13.984,-42.177,0.618,10.905,11.246,0.351
+tylko 78 mies. historii,marża operacyjna ↓,10,poza30,18.61,18.143,19.154,-37.372,0.882,15.642,21.654,1.571
+tylko 78 mies. historii,marża operacyjna ↓,20,Tenkan<Kijun,13.867,13.614,14.202,-37.84,0.787,11.074,17.011,0.937
+tylko 78 mies. historii,marża operacyjna ↓,20,poza30,12.502,12.455,12.748,-30.114,0.671,9.14,15.967,0.512
+tylko 78 mies. historii,wiek sygnału ↑,bez limitu,Tenkan<Kijun,12.087,12.079,12.087,-19.907,0.932,13.147,11.037,0.211
+tylko 78 mies. historii,wiek sygnału ↑,bez limitu,poza30,11.841,11.833,11.841,-19.485,0.9,11.858,11.823,0.131
+tylko 78 mies. historii,wiek sygnału ↑,10,Tenkan<Kijun,12.212,12.204,12.212,-18.509,0.933,13.467,10.971,0.239
+tylko 78 mies. historii,wiek sygnału ↑,10,poza30,11.914,11.906,11.914,-18.53,0.908,11.827,12.001,0.156
+tylko 78 mies. historii,wiek sygnału ↑,20,Tenkan<Kijun,10.872,10.872,10.933,-18.769,0.875,11.862,9.891,-0.303
+tylko 78 mies. historii,wiek sygnału ↑,20,poza30,10.41,10.41,10.414,-21.74,0.822,11.647,9.187,-0.494
+tylko 78 mies. historii,kąt 12 mies. ↑,bez limitu,Tenkan<Kijun,15.395,15.301,15.915,-27.126,0.869,11.548,19.501,1.8
+tylko 78 mies. historii,kąt 12 mies. ↑,bez limitu,poza30,21.047,21.047,21.083,-43.086,0.832,14.905,27.516,2.048
+tylko 78 mies. historii,kąt 12 mies. ↑,10,Tenkan<Kijun,13.927,10.972,17.491,-37.837,0.671,17.05,10.46,0.974
+tylko 78 mies. historii,kąt 12 mies. ↑,10,poza30,18.573,18.382,19.19,-44.746,0.704,10.35,27.408,1.458
+tylko 78 mies. historii,kąt 12 mies. ↑,20,Tenkan<Kijun,14.711,11.684,17.857,-30.96,0.802,14.575,14.364,1.294
+tylko 78 mies. historii,kąt 12 mies. ↑,20,poza30,17.093,17.063,17.104,-45.84,0.745,13.558,20.738,1.558
+tylko 78 mies. historii,kąt 9 mies. ↑,bez limitu,Tenkan<Kijun,14.589,14.488,15.284,-26.365,0.862,11.652,17.639,1.687
+tylko 78 mies. historii,kąt 9 mies. ↑,bez limitu,poza30,22.466,22.466,22.488,-36.68,0.889,17.031,28.153,2.19
+tylko 78 mies. historii,kąt 9 mies. ↑,10,Tenkan<Kijun,14.434,13.226,17.275,-46.764,0.678,16.66,12.084,1.133
+tylko 78 mies. historii,kąt 9 mies. ↑,10,poza30,27.135,27.135,27.489,-35.706,0.974,18.847,36.002,2.511
+tylko 78 mies. historii,kąt 9 mies. ↑,20,Tenkan<Kijun,16.265,13.755,17.48,-30.315,0.876,14.933,17.919,1.794
+tylko 78 mies. historii,kąt 9 mies. ↑,20,poza30,18.391,18.344,18.451,-40.409,0.791,12.182,24.944,1.724
+tylko 78 mies. historii,kąt 3 mies. ↑,bez limitu,Tenkan<Kijun,12.286,12.016,12.436,-25.29,0.789,10.105,14.511,0.714
+tylko 78 mies. historii,kąt 3 mies. ↑,bez limitu,poza30,11.284,11.274,11.284,-39.356,0.583,8.985,13.631,0.38
+tylko 78 mies. historii,kąt 3 mies. ↑,10,Tenkan<Kijun,17.262,15.687,19.18,-31.544,0.816,12.852,21.423,1.816
+tylko 78 mies. historii,kąt 3 mies. ↑,10,poza30,11.986,11.971,11.986,-40.145,0.6,8.384,15.708,0.503
+tylko 78 mies. historii,kąt 3 mies. ↑,20,Tenkan<Kijun,15.793,14.19,16.675,-29.696,0.835,12.262,19.544,1.509
+tylko 78 mies. historii,kąt 3 mies. ↑,20,poza30,10.24,10.2,10.241,-32.022,0.586,6.924,13.66,0.003
+tylko 78 mies. historii,kąt 30 tyg. ↑,bez limitu,Tenkan<Kijun,14.175,14.036,14.624,-25.586,0.857,12.292,16.077,1.558
+tylko 78 mies. historii,kąt 30 tyg. ↑,bez limitu,poza30,21.306,21.238,21.309,-36.373,0.864,19.481,23.158,1.843
+tylko 78 mies. historii,kąt 30 tyg. ↑,10,Tenkan<Kijun,16.157,14.363,16.956,-34.685,0.792,15.774,16.413,1.618
+tylko 78 mies. historii,kąt 30 tyg. ↑,10,poza30,24.354,24.354,24.604,-37.109,0.906,21.031,27.769,2.025
+tylko 78 mies. historii,kąt 30 tyg. ↑,20,Tenkan<Kijun,16.888,15.861,17.439,-27.054,0.896,14.762,19.339,2.078
+tylko 78 mies. historii,kąt 30 tyg. ↑,20,poza30,16.549,16.412,16.553,-35.301,0.755,14.991,18.128,1.34
+tylko 78 mies. historii,ROE ↑,bez limitu,Tenkan<Kijun,14.945,14.885,15.051,-24.816,1.002,13.413,16.401,2.055
+tylko 78 mies. historii,ROE ↑,bez limitu,poza30,15.218,15.054,15.304,-27.549,1.008,12.809,17.679,1.855
+tylko 78 mies. historii,ROE ↑,10,Tenkan<Kijun,13.018,12.749,13.363,-16.978,0.911,12.009,14.035,0.785
+tylko 78 mies. historii,ROE ↑,10,poza30,13.479,13.346,13.675,-26.629,0.916,13.85,13.501,0.84
+tylko 78 mies. historii,ROE ↑,20,Tenkan<Kijun,15.314,14.97,15.381,-22.757,1.032,14.263,16.347,2.468
+tylko 78 mies. historii,ROE ↑,20,poza30,14.215,14.125,14.461,-28.495,0.954,12.121,16.348,1.666
+tylko 78 mies. historii,kąt 30 tyg. ↑,bez limitu,Tenkan<Kijun,14.175,14.036,14.624,-25.586,0.857,12.292,16.077,1.558
+tylko 78 mies. historii,kąt 30 tyg. ↑,bez limitu,poza30,21.306,21.238,21.309,-36.373,0.864,19.481,23.158,1.843
+tylko 78 mies. historii,kąt 30 tyg. ↑,10,Tenkan<Kijun,16.157,14.363,16.956,-34.685,0.792,15.774,16.413,1.618
+tylko 78 mies. historii,kąt 30 tyg. ↑,10,poza30,24.354,24.354,24.604,-37.109,0.906,21.031,27.769,2.025
+tylko 78 mies. historii,kąt 30 tyg. ↑,20,Tenkan<Kijun,16.888,15.861,17.439,-27.054,0.896,14.762,19.339,2.078
+tylko 78 mies. historii,kąt 30 tyg. ↑,20,poza30,16.549,16.412,16.553,-35.301,0.755,14.991,18.128,1.34

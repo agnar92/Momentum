@@ -60,16 +60,15 @@ test("udział w akcjach i rynek", () => {
     assert.strictEqual(K.trend({ d, c: stale.c.slice().reverse() }).nad, false);
 });
 
-test("dane strony: `kt` z Pythona = kąt z JS; pierwsza 30 ma wykres i Ichimoku", () => {
+test("dane strony: `kt` z Pythona = kąt z JS; pierwsza 30 ma Ichimoku", () => {
     for (const [rk, plik, kat] of [["USA", "lista.json", "spolki"], ["GPW", "gpw.json", "gpw/spolki"]]) {
     const top = K.ranking(JSON.parse(fs.readFileSync(path.join(D, plik))).rows, rk).slice(0, 30);
     assert.strictEqual(top.length, 30);
     top.forEach((w) => {
         const ce = JSON.parse(fs.readFileSync(path.join(D, kat, w.t + ".json"))).ceny;
         assert.ok(Math.abs(K.linia(ce.c).kat - w.kt) < 1e-6, w.t);
-        const h = K.wykresyHTML(ce);
+        const h = K.ichimokuHTML(ce);
         assert.ok(!/NaN|undefined/.test(h), w.t);
-        assert.match(h, /tydzień/);
         assert.match(h, /chmur/, w.t);
     });
     }
