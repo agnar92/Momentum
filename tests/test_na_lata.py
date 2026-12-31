@@ -66,3 +66,13 @@ def test_r2():
     y = [0.01 * i + 0.1 * math.sin(i) for i in range(121)]
     assert N.ocen([math.exp(v) for v in y])["r2"] == pytest.approx(statistics.correlation(range(121), y) ** 2)
     assert N.tydzien([math.exp(v) for v in y], 104)["r2"] == pytest.approx(statistics.correlation(range(104), y[-104:]) ** 2)
+
+
+def test_pobierz_reszte(tmp_path):
+    (tmp_path / "lista.json").write_text(json.dumps({"rows": [{"t": t} for t in ("A", "B", "C")]}))
+    (tmp_path / "na_lata.json").write_text(json.dumps({"h": {"USA:A": {}}}))
+    (tmp_path / "mies").mkdir()
+    for t in ("A", "C", "STARA"):
+        (tmp_path / "mies" / f"{t}.json").write_text('{"od":"2020-01","c":[1]}')
+    assert N.pobierz_reszte(tmp_path, log=lambda m: None, miesiace=lambda s, log, dzis: {"B": {"od": "2021-01", "c": [2.0]}}) == 1
+    assert sorted(p.name for p in (tmp_path / "mies").iterdir()) == ["B.json", "C.json"]      # A jest w rankingu, STARA wypadła z listy, C zostaje ze starego pliku
