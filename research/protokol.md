@@ -2681,3 +2681,6 @@ Zapisane przed uruchomieniem. Okno 15 lat, 100 największych, po równo, co 3 mi
 
 ## Etap 253: odchylenie w procentach od linii zamiast kanału ze zmienności (uwaga użytkownika)
 Zapisane przed uruchomieniem. Okno 15 lat, 100 największych, po równo, co 3 miesiące. Warunek dziś: brak / ± 2 własne odchylenia (obecny) / stały pas ± 25 / ± 40 / ± 60 % / tylko nie niżej niż 40 % pod linią. Punkty: wzrost bez najlepszego roku × R² (główne) oraz wzrost ÷ (1 + typowa odległość od linii w %). Opis: następny rok ponad SPY według dzisiejszej odległości od linii w stałych przedziałach.
+
+## Etap 254: wstęga Bollingera wokół linii regresji (pomysł użytkownika)
+Zapisane przed uruchomieniem. Środek = linia regresji z 15 lat zamiast SMA, szerokość = ± 2 odchylenia logarytmu zamknięć z 20 ostatnich miesięcy (kontrola 12 / 36). Miara = udział miesięcy w pasie. Punkty: wzrost bez najlepszego roku × udział (główne, 20 mies.); wzrost × R² × udział; próg udział ≥ 80 % i × R². Bez warunku kanału. Pozostałe zasady i kryterium jak w etapie 253.
