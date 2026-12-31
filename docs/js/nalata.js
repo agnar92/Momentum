@@ -14,6 +14,7 @@
         const start = (a, od) => { let i = od; while (i < a.length && !(a[i] > 0)) i++; return i; };
         const c = c0 || [], d0 = start(c, 0), od = start(c, okno ? Math.max(d0, c.length - okno - 1) : d0), y = c.slice(od).map((x) => x > 0 ? Math.log(x) : null), n = y.length;
         const ix = y.map((_, i) => i).filter((i) => y[i] != null), m = ix.length;
+        if (okno && c.length - 1 - d0 < okno) return null;   // 10 lat = pełne 10 lat historii (użytkownik, research etap 268)
         if (n < MIN_MIES + 1 || y[n - 1] == null || m < MIN_MIES) return null;
         const sr = (f) => ix.reduce((a, i) => a + f(i), 0) / m, mx = sr((i) => i), my = sr((i) => y[i]);
         const vx = sr((i) => (i - mx) ** 2), b = sr((i) => (i - mx) * (y[i] - my)) / vx, e = (i) => y[i] - my - b * (i - mx);

@@ -3,7 +3,7 @@
 USA = 100 największych spółek, GPW = WIG20 + mWIG40 + sWIG80. Prosta regresji (log kursu) z 30 tygodni, 1 roku, 2, 5 i 10 lat albo z całej historii;
 kanał = prosta ± 2 × odchylenie standardowe wartości SAMEJ PROSTEJ z 30 % zakresu (10 lat: 36 miesięcy), nie kursu: skoki kursu go nie poszerzają, szybsza spółka ma szerszy.
 Warunki: prosta rośnie, w kanale ponad 80 % czasu i dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 spółek po równo, przegląd co 3 miesiące.
-10 lat i cała historia: miesięczne zamknięcia z Yahoo z dywidendami (młodsza spółka liczy się z tylu lat, ile ma, min. 3), krótsze: tygodnie z kart spółek. Ten sam wzór w docs/js/nalata.js i w programie Momentum (desktop/regresja.py).
+10 lat i cała historia: miesięczne zamknięcia z Yahoo z dywidendami (10 lat wymaga pełnych 10 lat historii, cała historia min. 3 lat), krótsze: tygodnie z kart spółek. Ten sam wzór w docs/js/nalata.js i w programie Momentum (desktop/regresja.py).
 
     python -m momentum.na_lata docs/data          # pobiera historię i zapisuje docs/data/na_lata.json oraz docs/data/mies/ (pozostałe spółki USA, do wyszukiwarki)
 """
@@ -30,12 +30,14 @@ def _r2(b, vx, reszta):
 
 
 def ocen(c, okno=OKNO):
-    """`c` = miesięczne zamknięcia od debiutu (None = brak), `okno` = ile miesięcy bierze prosta (None = cała historia)
+    """`c` = miesięczne zamknięcia od debiutu (None = brak), `okno` = ile miesięcy bierze prosta, tyle historii musi być (None = cała historia, min. 3 lata)
     → {lat, rok, odl, kanal, km, czas, ok, v0, v1} albo None (za krótka historia). rok = ile prosta rośnie na rok, odl = kurs wobec prostej, kanal = połowa szerokości (logarytm), czas = udział miesięcy w kanale, r2 = zwykłe R² prostej (tylko informacja), ok = spełnia warunki (1 / 0)."""
     y = [math.log(x) if x and x > 0 else None for x in c]
     while y and y[0] is None:
         y = y[1:]
     lat = (len(y) - 1) / 12
+    if okno and len(y) - 1 < okno:   # 10 lat = pełne 10 lat historii (użytkownik, research etap 268)
+        return None
     y = y[-(okno + 1):] if okno else y
     while y and y[0] is None:
         y = y[1:]
