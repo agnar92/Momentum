@@ -23,7 +23,7 @@ DRUGA_KLASA = {"GOOG", "BRK-A"}   # zostaje GOOGL i BRK-B
 
 def ocen(c, okno=OKNO):
     """`c` = miesięczne zamknięcia od debiutu (None = brak), `okno` = ile miesięcy bierze prosta (None = cała historia)
-    → {lat, rok, bez, r2, odl, kanal, czas, pkt, v0, v1} albo None (za krótka historia). odl = kurs wobec prostej, kanal = połowa szerokości (logarytm), czas = udział miesięcy w kanale; pkt = None: nie spełnia warunków."""
+    → {lat, rok, bez, r2, odl, kanal, km, czas, pkt, v0, v1} albo None (za krótka historia). odl = kurs wobec prostej, kanal = połowa szerokości (logarytm), czas = udział miesięcy w kanale; pkt = None: nie spełnia warunków."""
     y = [math.log(x) if x and x > 0 else None for x in c]
     while y and y[0] is None:
         y = y[1:]
@@ -40,13 +40,14 @@ def ocen(c, okno=OKNO):
     vx, vy = sum((k - mx) ** 2 for k in i) / m, sum((y[k] - my) ** 2 for k in i) / m
     b = sum((k - mx) * (y[k] - my) for k in i) / m / vx
     e = {k: y[k] - my - b * (k - mx) for k in i}
-    kanal = KANAL * abs(b) * math.sqrt((KANAL_MIES ** 2 - 1) / 12)   # odchylenie standardowe 36 kolejnych punktów prostej o nachyleniu b
+    km = KANAL_MIES if okno else max(KANAL_MIES, round(0.3 * (n - 1)))   # 10 lat: 36 miesięcy; cała historia: ta sama część zakresu (30 %)
+    kanal = KANAL * abs(b) * math.sqrt((km ** 2 - 1) / 12)   # odchylenie standardowe km kolejnych punktów prostej o nachyleniu b
     czas = sum(abs(v) <= kanal for v in e.values()) / m
     naj = max((y[k] - y[k - 12] for k in range(12, n) if y[k] is not None and y[k - 12] is not None), default=0.0)
     bn = (y[-1] - y[0] - naj) / (n - 1 - 12)
     bez = math.exp(12 * bn) - 1
     ok = b > 0 and czas > CZAS and abs(e[n - 1]) <= kanal
-    return {"lat": lat, "rok": math.exp(12 * b) - 1, "bez": bez, "r2": b * b * vx / vy if vy > 0 else 0.0, "odl": math.exp(e[n - 1]) - 1, "kanal": kanal, "czas": czas,
+    return {"lat": lat, "rok": math.exp(12 * b) - 1, "bez": bez, "r2": b * b * vx / vy if vy > 0 else 0.0, "odl": math.exp(e[n - 1]) - 1, "kanal": kanal, "km": km, "czas": czas,
             "pkt": 100 * (math.exp(12 * b) - 1) * czas if ok else None, "v0": math.exp(my - b * mx), "v1": math.exp(my + b * (n - 1 - mx))}
 
 
