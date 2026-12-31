@@ -2678,3 +2678,6 @@ Dopisane po wyniku (główna wersja nie spełnia kryterium; ściąganie do śred
 
 ## Etap 252: ile czasu kurs spędza blisko linii (pomysł użytkownika)
 Zapisane przed uruchomieniem. Okno 15 lat, 100 największych, po równo, co 3 miesiące. Udział miesięcy w ± 1 i ± 2 własnych odchyleniach (oczekiwanie: ok. 68 / 95 % u każdej spółki z definicji, więc nie rozróżnia) oraz w stałym pasie ± 25 % od linii, takim samym dla wszystkich (główna wersja). Punkty = wzrost bez najlepszego roku × udział zamiast × R²; kontrola pasa ± 15 / ± 40 %. Opis: rozrzut miary, związek z R², z następnym rokiem i z trafnością przedłużonej linii po 12 miesiącach.
+
+## Etap 253: odchylenie w procentach od linii zamiast kanału ze zmienności (uwaga użytkownika)
+Zapisane przed uruchomieniem. Okno 15 lat, 100 największych, po równo, co 3 miesiące. Warunek dziś: brak / ± 2 własne odchylenia (obecny) / stały pas ± 25 / ± 40 / ± 60 % / tylko nie niżej niż 40 % pod linią. Punkty: wzrost bez najlepszego roku × R² (główne) oraz wzrost ÷ (1 + typowa odległość od linii w %). Opis: następny rok ponad SPY według dzisiejszej odległości od linii w stałych przedziałach.
