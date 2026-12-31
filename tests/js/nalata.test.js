@@ -19,9 +19,9 @@ test("na_lata.json: JS liczy to samo co Python dla każdej spółki", () => {
     assert.ok(ile > 80);
 });
 
-test("ranking: ponad 70 % czasu w kanale i dziś w kanale, malejąco po wzrost × czas", () => {
+test("ranking: ponad 80 % czasu w kanale i dziś w kanale, malejąco po wzrost × czas", () => {
     const r = N.ranking(D.rows);
-    assert.ok(r.length >= N.POKAZ && r.every((w) => w.czas > 0.7 && Math.abs(Math.log(1 + w.odl)) <= w.kanal + 1e-6 && w.lat >= 3));
+    assert.ok(r.length >= N.POKAZ && r.every((w) => w.czas > 0.8 && Math.abs(Math.log(1 + w.odl)) <= w.kanal + 1e-6 && w.lat >= 3));
     assert.ok(r.every((w, i) => !i || r[i - 1].pkt >= w.pkt && Math.abs(w.pkt - 100 * w.rok * w.czas) < 1e-3));
 });
 

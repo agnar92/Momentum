@@ -17,7 +17,7 @@ def test_ocen():
     strzal = N.ocen([10] * 60 + [10 * 1.3 ** i for i in range(1, 11)] + [10 * 1.3 ** 10] * 10)
     assert strzal["pkt"] is None or strzal["pkt"] < 100 * strzal["rok"]          # skok zabiera punkty przez czas w kanale
     skok = N.ocen([10 * 1.02 ** i for i in range(79)] + [10 * 1.02 ** 79 * 3])
-    assert skok["czas"] > 0.7 and skok["pkt"] is None                           # dziś daleko nad kanałem
+    assert skok["czas"] > 0.8 and skok["pkt"] is None                           # dziś daleko nad kanałem
     stara = [100.0] * 200 + [100 * 1.02 ** i for i in range(121)]
     assert N.ocen(stara)["rok"] == pytest.approx(1.02 ** 12 - 1) and N.ocen(stara, None)["rok"] < 0.2 and N.ocen(stara)["lat"] == pytest.approx(320 / 12)
 

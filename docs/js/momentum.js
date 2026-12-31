@@ -54,7 +54,7 @@
             w1 = rys({ tytul: `Kurs, prosta regresji i kanał: ${NAZWA[z]}`, wys: 460, x, xfmt: (q) => q.slice(0, 4), xTicks: [0, ...xt, v.length - 1], fmt: cena, pasmo: { dol: pas(-1), gora: pas(1) },
                 serie: [{ v: pas(0), kolor: F.linia, nazwa: "Prosta", szer: 3.5, etykieta: `prosta ${cena(l.v1)}` }, { v, kolor: F.kurs, nazwa: "Kurs", szer: 1.6, etykieta: `${k.t} ${cena(v[v.length - 1])}` }] })
                 + leg([[F.kurs, "kurs"], [F.linia, `prosta regresji: ${NAZWA[z].toLowerCase()}`], ["color-mix(in srgb, var(--s2) 35%, transparent)", "kanał: prosta ± 2 × odchylenie prostej z 36 miesięcy"]]);
-            kaf = blok("Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 2)} na miesiąc`, kol(l.rok)) + blok("Kurs bez najlepszego roku", proc(l.bez), "rocznie", kol(l.bez)) + blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, z === "10l" ? "na listę: ponad 70 %" : "", l.czas > N.CZAS ? "plus" : "minus")
+            kaf = blok("Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 2)} na miesiąc`, kol(l.rok)) + blok("Kurs bez najlepszego roku", proc(l.bez), "rocznie", kol(l.bez)) + blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, z === "10l" ? "na listę: ponad 80 %" : "", l.czas > N.CZAS ? "plus" : "minus")
                 + blok("Dziś od prostej", proc(l.odl), wK ? "w kanale" : l.odl > 0 ? "nad kanałem" : "pod kanałem") + blok("Szerokość kanału", `${proc(Math.exp(-l.kanal) - 1)} / ${proc(Math.exp(l.kanal) - 1)}`, "dół / góra");
             op = `Kurs na koniec miesiąca, ${mies(x[0])} – ${mies(x[x.length - 1])}, z dywidendami i splitami, skala logarytmiczna.${l.rok > 0 ? "" : " Prosta opada, więc to nie jest spółka na lata."}`;
         } else {

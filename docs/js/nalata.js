@@ -1,8 +1,8 @@
 /* Lista Momentum „Na lata” (zasada użytkownika, grudzień 2026, research etapy 255–258): ten sam rachunek co momentum/na_lata.py.
-   Prosta regresji z 10 lat, kanał = prosta ± 2 × odchylenie standardowe samej prostej z 36 miesięcy; w kanale ponad 70 % czasu i dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 po równo. */
+   Prosta regresji z 10 lat, kanał = prosta ± 2 × odchylenie standardowe samej prostej z 36 miesięcy; w kanale ponad 80 % czasu i dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 po równo. */
 "use strict";
 (function (root) {
-    const KUP = 10, POKAZ = 30, OKNO = 120, MIN_MIES = 36, KANAL = 2, KANAL_MIES = 36, CZAS = 0.7;
+    const KUP = 10, POKAZ = 30, OKNO = 120, MIN_MIES = 36, KANAL = 2, KANAL_MIES = 36, CZAS = 0.8;
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
 
     /** `c0` = miesięczne zamknięcia od debiutu (null = brak), `okno` = ile miesięcy bierze prosta (0 = cała historia) → {lat, rok, bez, r2, odl, kanal, czas, pkt, v0, v1, od: ile miesięcy pominięto} albo null. */

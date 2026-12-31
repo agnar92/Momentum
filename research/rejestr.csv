@@ -319,3 +319,4 @@ R313,256,"Zakres prostej dla kanalu z etapu 255: 4-25 lat i cala historia x N 30
 R314,257,"Wersja wstawiona: prosta 10 lat, w kanale > 80 % czasu i dzis, kolejnosc wg wzrostu prostej (17 wersji) albo bez najlepszego roku (14)","21,4/-50, po podatku 18,9 (16,7/21,4), 100% startow, bez AVGO i NVDA 15,7; wg wzrostu bez najlepszego roku 20,7/-41, 18,4 (18,5/18,3)",na stronie i w programie
 R315,258,"Punkty = wzrost prostej x czas w kanale, prog 70 %, dzis w kanale (24 wersje)","22,7/-50, po podatku 20,2 (17,1/23,3) vs SPY 12,9, 100% startow; bez progu 22,9; bez AVGO i NVDA 16,6",na stronie i w programie
 R316,259,"Nowa zasada na lata na GPW, 4 pule (22 wersje)","WIG20+40+80: 10,1/-32 vs cala pula 18,1/-29, 0% startow; 60 obrot 10,1 vs 10,3; lista 30 tygodni lepsza wszedzie",check only
+R317,258,"Prog 80 % z kolejnoscia wzrost x czas, dzis w kanale (9 wersji)","21,7/-50, po podatku 19,1 (17,1/22,0), 100% startow; bez AVGO i NVDA 16,8",na stronie i w programie

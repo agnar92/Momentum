@@ -2702,3 +2702,4 @@ Doprecyzowane przez użytkownika przed wstawieniem: próg udziału > 70 %, kolej
 
 ## Etap 259: nowa zasada „na lata” na GPW (prośba użytkownika)
 Zapisane przed uruchomieniem. Zasada z etapu 258 bez zmian: prosta z 10 lat (młodsza: ile ma, min. 3), kanał ± 2 × stdev(prosta, 36 mies.), w kanale > 70 % czasu i dziś, punkty = wzrost prostej × czas, 10 po równo, co 3 miesiące, koszt 0,3 %. Pule i porównania jak w etapie 249 (najważniejsze: cała pula po równo, bo skład jest dzisiejszy). Kontrole: okno 7 lat, bez progu, bez warunku na dziś, 5 / 15 spółek, lista z 30 tygodni. Gdy warunki spełnia mniej niż 10 spółek, reszta w gotówce (0 %).
+Decyzja użytkownika po wyniku: próg 80 % zamiast 70 % (ta sama kolejność wzrost × czas); poniżej liczby tej wersji, progi 75 / 85 / 90.
