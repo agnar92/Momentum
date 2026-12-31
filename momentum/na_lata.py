@@ -23,16 +23,15 @@ KRAJE_USA = {"USA", "United States"}
 DRUGA_KLASA = {"GOOG", "BRK-A"}   # zostaje GOOGL i BRK-B
 
 
-def _r2(b, vx, reszta, ile=1.0):
-    """Równość wzrostu: R² prostej (`vx` = wariancja czasu, `reszta` = średni kwadrat odchyleń). `ile` = 120 / liczba miesięcy: przeliczenie na 10 lat, żeby długa historia nie zawyżała wyniku
-    (stosunek trendu do wahań R²/(1 − R²) rośnie z długością historii; research etap 261)."""
-    q = b * b * vx * ile
+def _r2(b, vx, reszta):
+    """Równość wzrostu: zwykłe R² prostej (`vx` = wariancja czasu, `reszta` = średni kwadrat odchyleń). Tylko informacja."""
+    q = b * b * vx
     return q / (q + reszta) if q else 0.0
 
 
 def ocen(c, okno=OKNO):
     """`c` = miesięczne zamknięcia od debiutu (None = brak), `okno` = ile miesięcy bierze prosta (None = cała historia)
-    → {lat, rok, odl, kanal, km, czas, ok, v0, v1} albo None (za krótka historia). rok = ile prosta rośnie na rok, odl = kurs wobec prostej, kanal = połowa szerokości (logarytm), czas = udział miesięcy w kanale, r2 = równość wzrostu przeliczona na 10 lat (tylko informacja), ok = spełnia warunki (1 / 0)."""
+    → {lat, rok, odl, kanal, km, czas, ok, v0, v1} albo None (za krótka historia). rok = ile prosta rośnie na rok, odl = kurs wobec prostej, kanal = połowa szerokości (logarytm), czas = udział miesięcy w kanale, r2 = zwykłe R² prostej (tylko informacja), ok = spełnia warunki (1 / 0)."""
     y = [math.log(x) if x and x > 0 else None for x in c]
     while y and y[0] is None:
         y = y[1:]
@@ -52,7 +51,7 @@ def ocen(c, okno=OKNO):
     km = KANAL_MIES if okno else max(KANAL_MIES, int(0.3 * (n - 1) + 0.5))   # 10 lat: 36 miesięcy; cała historia: ta sama część zakresu (30 %)
     kanal = KANAL * abs(b) * math.sqrt((km ** 2 - 1) / 12)   # odchylenie standardowe km kolejnych punktów prostej o nachyleniu b
     czas = sum(abs(v) <= kanal for v in e.values()) / m
-    return {"lat": lat, "rok": math.exp(12 * b) - 1, "odl": math.exp(e[n - 1]) - 1, "kanal": kanal, "km": km, "czas": czas, "r2": _r2(b, vx, sum(v * v for v in e.values()) / m, OKNO / (n - 1)),
+    return {"lat": lat, "rok": math.exp(12 * b) - 1, "odl": math.exp(e[n - 1]) - 1, "kanal": kanal, "km": km, "czas": czas, "r2": _r2(b, vx, sum(v * v for v in e.values()) / m),
             "ok": int(b > 0 and czas > CZAS and abs(e[n - 1]) <= kanal), "v0": math.exp(my - b * mx), "v1": math.exp(my + b * (n - 1 - mx))}
 
 
