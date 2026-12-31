@@ -1,5 +1,7 @@
 import datetime as dt
 import json
+import math
+import statistics
 
 import pytest
 
@@ -8,12 +10,16 @@ from momentum import na_lata as N
 
 def test_ocen():
     o = N.ocen([None] + [10 * 1.02 ** i for i in range(80)])
-    assert o["rok"] == pytest.approx(1.02 ** 12 - 1) and o["bez"] == pytest.approx(o["rok"]) and o["tempo"] == pytest.approx(1) and o["r2"] == pytest.approx(1)
-    strzal = [10] * 60 + [10 * 1.3 ** i for i in range(1, 11)] + [10 * 1.3 ** 10] * 10
-    assert N.ocen(strzal)["pkt"] is None          # cały wzrost w jednym roku
+    assert o["rok"] == pytest.approx(1.02 ** 12 - 1) and o["bez"] == pytest.approx(o["rok"]) and o["r2"] == pytest.approx(1) and o["czas"] == 1 and o["odl"] == pytest.approx(0) and o["pkt"] == pytest.approx(100 * o["rok"])
+    prosta = [math.log(1.02) * i for i in range(36)]
+    assert o["kanal"] == pytest.approx(2 * statistics.pstdev(prosta))          # 2 × stdev(prosta, 36)
     assert N.ocen([1.0] * 36) is None
-    szybciej = N.ocen([10 * 1.01 ** i for i in range(60)] + [10 * 1.01 ** 60 * 1.03 ** i for i in range(24)])
-    assert szybciej["czesc"] == 1.5
+    strzal = N.ocen([10] * 60 + [10 * 1.3 ** i for i in range(1, 11)] + [10 * 1.3 ** 10] * 10)
+    assert strzal["pkt"] is None                                                # cały wzrost w jednym roku
+    skok = N.ocen([10 * 1.02 ** i for i in range(79)] + [10 * 1.02 ** 79 * 3])
+    assert skok["czas"] > 0.8 and skok["pkt"] is None                           # dziś daleko nad kanałem
+    stara = [100.0] * 200 + [100 * 1.02 ** i for i in range(121)]
+    assert N.ocen(stara)["rok"] == pytest.approx(1.02 ** 12 - 1) and N.ocen(stara, None)["rok"] < 0.2 and N.ocen(stara)["lat"] == pytest.approx(320 / 12)
 
 
 def test_pula():

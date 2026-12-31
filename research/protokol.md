@@ -2691,3 +2691,7 @@ Dopisane po wyniku (wersja „udział w kanale N 36 × wzrost, dziś w kanale”
 
 ## Etap 256: jaki zakres prostej dla kanału z etapu 255 (pytanie użytkownika)
 Zapisane przed uruchomieniem. Okno 4 / 5 / 7 / 8 / 10 / 12 / 15 / 20 / 25 lat i cała historia (młodsza spółka: tyle, ile ma, min. 3 lata) × N 30 / 36 / 42; reszta jak w etapie 255. Oceniamy średnią z trzech N i sąsiednich okien, nie pojedynczy szczyt; także obie połowy po podatku i bez Broadcoma.
+
+## Etap 257: wersja do wstawienia: prosta z 10 lat, w kanale ponad 80 % czasu (decyzja użytkownika)
+Zapisane przed uruchomieniem. N = 36, próg udziału > 80 %; wśród nich kolejność wg wzrostu bez najlepszego roku (główna) albo × udział; z warunkiem „dziś w kanale” i bez. Gdy spółek jest mniej niż 10, reszta czeka w gotówce (0 %) – druga wersja: wtedy pieniądze dzielone po równo między te, które są. Kontrola progu 70 / 75 / 85 / 90 %.
+Doprecyzowane przez użytkownika przed wstawieniem: wśród spółek z udziałem > 80 % kolejność = roczny wzrost samej prostej (bez odejmowania najlepszego roku). Sprawdzamy z warunkiem „dziś w kanale” i bez, progi 70 / 75 / 85 / 90 %, okna 8 / 12 / 15 lat, bez AVGO i NVDA.

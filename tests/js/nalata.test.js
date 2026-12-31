@@ -1,4 +1,4 @@
-// Lista „Na lata”: ten sam wynik w JS i w Pythonie na prawdziwych danych, warunki i części portfela.
+// Lista „Na lata”: ten sam wynik w JS i w Pythonie na prawdziwych danych, warunki listy.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
@@ -14,23 +14,25 @@ test("na_lata.json: JS liczy to samo co Python dla każdej spółki", () => {
         const o = N.ocen(D.h["USA:" + w.t].c);
         if (!o) { assert.strictEqual(w.rok, undefined, w.t); return; }
         ile++;
-        Object.keys(o).forEach((k) => assert.ok(o[k] == null ? w[k] == null : Math.abs(o[k] - w[k]) < 1e-5 * Math.max(1, Math.abs(o[k])), `${w.t} ${k}: ${o[k]} vs ${w[k]}`));
+        Object.keys(o).filter((k) => k !== "od").forEach((k) => assert.ok(o[k] == null ? w[k] == null : Math.abs(o[k] - w[k]) < 1e-5 * Math.max(1, Math.abs(o[k])), `${w.t} ${k}: ${o[k]} vs ${w[k]}`));
     });
     assert.ok(ile > 80);
 });
 
-test("ranking i części portfela", () => {
-    const r = N.ranking(D.rows), c = N.czesci(r);
-    assert.ok(r.length >= N.POKAZ && r.every((w) => Math.abs(w.z) <= N.KANAL && w.lat >= 3));
-    assert.strictEqual(Object.keys(c).length, 10);
-    assert.ok(Math.abs(Object.values(c).reduce((a, b) => a + b, 0) - 1) < 1e-9 && Math.max(...Object.values(c)) <= 0.25);
+test("ranking: ponad 80 % czasu w kanale i dziś w kanale, malejąco po wzroście prostej", () => {
+    const r = N.ranking(D.rows);
+    assert.ok(r.length >= N.POKAZ && r.every((w) => w.czas > 0.8 && Math.abs(Math.log(1 + w.odl)) <= w.kanal + 1e-6 && w.lat >= 3));
+    assert.ok(r.every((w, i) => !i || r[i - 1].rok >= w.rok));
 });
 
-test("jednorazowy strzał odpada, równy wzrost zostaje, za krótka historia = null", () => {
-    const rowny = Array.from({ length: 80 }, (_, i) => 10 * 1.02 ** i), strzal = Array.from({ length: 80 }, (_, i) => i < 60 ? 10 : i < 70 ? 10 * 1.3 ** (i - 59) : 10 * 1.3 ** 10);
-    const a = N.ocen(rowny), b = N.ocen(strzal);
-    assert.ok(Math.abs(a.rok - (1.02 ** 12 - 1)) < 1e-9 && Math.abs(a.bez - a.rok) < 1e-9 && a.r2 > 0.999 && Math.abs(a.tempo - 1) < 1e-9 && a.pkt > 26);
-    assert.ok(b.rok > 0.2 && b.pkt == null);
+test("kanał z samej prostej: skoki kursu go nie poszerzają, strzał odpada, 10 lat zamiast całej historii", () => {
+    const rowny = Array.from({ length: 80 }, (_, i) => 10 * 1.02 ** i), a = N.ocen(rowny);
+    assert.ok(Math.abs(a.rok - (1.02 ** 12 - 1)) < 1e-9 && Math.abs(a.bez - a.rok) < 1e-9 && a.czas === 1 && a.pkt > 26);
+    assert.ok(Math.abs(a.kanal - 2 * Math.log(1.02) * Math.sqrt((36 * 36 - 1) / 12)) < 1e-9);
+    const skacze = N.ocen(rowny.map((x, i) => x * (i % 2 ? 1.6 : 1 / 1.6)));
+    assert.ok(Math.abs(skacze.kanal / a.kanal - 1) < 0.05 && skacze.czas < 0.1 && skacze.pkt == null);
     assert.strictEqual(N.ocen(rowny.slice(0, 36)), null);
+    const stara = Array(200).fill(100).concat(Array.from({ length: 121 }, (_, i) => 100 * 1.02 ** i));
+    assert.ok(Math.abs(N.ocen(stara).rok - a.rok) < 1e-9 && N.ocen(stara, 0).rok < 0.2 && N.ocen(stara).od === 200);
     assert.deepStrictEqual(N.miesiace({ od: "2025-11", c: [1, 2, 3] }), ["2025-11", "2025-12", "2026-01"]);
 });
