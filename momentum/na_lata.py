@@ -1,8 +1,8 @@
-"""Lista Momentum „Na lata” (użytkownik, grudzień 2026, research etap 248): 100 największych spółek z USA, linia regresji z całej historii.
+"""Lista Momentum „Na lata” (zasada użytkownika, grudzień 2026, research etapy 255–258): 100 największych spółek z USA, prosta regresji z 10 lat.
 
-Równy wzrost = wzrost roczny z całej historii BEZ najlepszych 12 miesięcy × R² linii; kurs w kanale ± 2 odchylenia, historia od 3 lat.
-Wielkość pozycji = tempo (linia z 24 miesięcy ÷ linia z całej historii, przycięte do 0,5–1,5). 10 spółek, przegląd co 3 miesiące.
-Miesięczne zamknięcia z Yahoo z dywidendami, tylko pełne miesiące. Ten sam wzór w docs/js/nalata.js i w programie Momentum (desktop/regresja.py).
+Kanał = prosta ± 2 × odchylenie standardowe wartości SAMEJ PROSTEJ z 36 miesięcy (nie kursu: skoki kursu go nie poszerzają, szybsza spółka ma szerszy).
+Na listę wchodzą spółki, które były w kanale ponad 80 % czasu i są w nim dziś; punkty = ile prosta rośnie na rok × udział czasu w kanale; 10 spółek po równo, przegląd co 3 miesiące.
+Młodsza spółka liczy się z tylu lat, ile ma (min. 3). Miesięczne zamknięcia z Yahoo z dywidendami, tylko pełne miesiące. Ten sam wzór w docs/js/nalata.js i w programie Momentum (desktop/regresja.py).
 
     python -m momentum.na_lata docs/data          # pobiera historię i zapisuje docs/data/na_lata.json
 """
@@ -12,42 +12,42 @@ import math
 import os
 import sys
 
-PULA, KUP, POKAZ, KANAL = 100, 10, 30, 2.0
-MIN_MIES, TEMPO_MIES, CZESC = 36, 24, (0.5, 1.5)
+PULA, KUP, POKAZ = 100, 10, 30
+OKNO, MIN_MIES = 120, 36          # prosta z 10 lat
+KANAL, KANAL_MIES, CZAS = 2.0, 36, 0.8
 # test obejmował spółki z USA i te z siedzibą poza USA, które są notowane głównie w USA (bez ADR-ów, np. TSM, ASML)
 SPOZA_USA = {"SHOP", "ACN", "ETN", "MDT", "CB", "MELI", "TT", "CRH", "AON", "JCI", "TEL", "NXPI", "WCN", "GRMN", "ACGL", "LIN", "STX"}
 KRAJE_USA = {"USA", "United States"}
 DRUGA_KLASA = {"GOOG", "BRK-A"}   # zostaje GOOGL i BRK-B
 
 
-def ocen(c):
-    """`c` = miesięczne zamknięcia od debiutu (None = brak) → {lat, rok, bez, r2, z, odch, tempo, czesc, pkt, v0, v1} albo None (za krótka historia). pkt = None: nie spełnia warunków."""
+def ocen(c, okno=OKNO):
+    """`c` = miesięczne zamknięcia od debiutu (None = brak), `okno` = ile miesięcy bierze prosta (None = cała historia)
+    → {lat, rok, bez, r2, odl, kanal, czas, pkt, v0, v1} albo None (za krótka historia). odl = kurs wobec prostej, kanal = połowa szerokości (logarytm), czas = udział miesięcy w kanale; pkt = None: nie spełnia warunków."""
     y = [math.log(x) if x and x > 0 else None for x in c]
+    while y and y[0] is None:
+        y = y[1:]
+    lat = (len(y) - 1) / 12
+    y = y[-(okno + 1):] if okno else y
     while y and y[0] is None:
         y = y[1:]
     n = len(y)
     i = [k for k in range(n) if y[k] is not None]
-    if n < MIN_MIES + 1 or y[-1] is None or len(i) < MIN_MIES:
-        return None
     m = len(i)
+    if n < MIN_MIES + 1 or y[-1] is None or m < MIN_MIES:
+        return None
     mx, my = sum(i) / m, sum(y[k] for k in i) / m
     vx, vy = sum((k - mx) ** 2 for k in i) / m, sum((y[k] - my) ** 2 for k in i) / m
     b = sum((k - mx) * (y[k] - my) for k in i) / m / vx
-    r2 = b * b * vx / vy if vy > 0 else 0.0
-    s = math.sqrt(max(vy * (1 - r2), 1e-9))
-    z = (y[-1] - my - b * (n - 1 - mx)) / s
+    e = {k: y[k] - my - b * (k - mx) for k in i}
+    kanal = KANAL * abs(b) * math.sqrt((KANAL_MIES ** 2 - 1) / 12)   # odchylenie standardowe 36 kolejnych punktów prostej o nachyleniu b
+    czas = sum(abs(v) <= kanal for v in e.values()) / m
     naj = max((y[k] - y[k - 12] for k in range(12, n) if y[k] is not None and y[k - 12] is not None), default=0.0)
     bn = (y[-1] - y[0] - naj) / (n - 1 - 12)
-    o = y[-TEMPO_MIES:]
-    te = None
-    if None not in o and b > 0:
-        sx = (TEMPO_MIES - 1) / 2
-        te = sum((k - sx) * v for k, v in enumerate(o)) / sum((k - sx) ** 2 for k in range(TEMPO_MIES)) / b
-    ok = b > 0 and bn > 0 and te is not None and abs(z) <= KANAL
     bez = math.exp(12 * bn) - 1
-    return {"lat": (n - 1) / 12, "rok": math.exp(12 * b) - 1, "bez": bez, "r2": r2, "z": z, "odch": s, "tempo": te,
-            "czesc": min(max(te, CZESC[0]), CZESC[1]) if te is not None else None, "pkt": 100 * bez * r2 if ok else None,
-            "v0": math.exp(my - b * mx), "v1": math.exp(my + b * (n - 1 - mx))}
+    ok = b > 0 and czas > CZAS and abs(e[n - 1]) <= kanal
+    return {"lat": lat, "rok": math.exp(12 * b) - 1, "bez": bez, "r2": b * b * vx / vy if vy > 0 else 0.0, "odl": math.exp(e[n - 1]) - 1, "kanal": kanal, "czas": czas,
+            "pkt": 100 * (math.exp(12 * b) - 1) * czas if ok else None, "v0": math.exp(my - b * mx), "v1": math.exp(my + b * (n - 1 - mx))}
 
 
 def pula(rows, kraj, ile=PULA):

@@ -11,22 +11,21 @@
     const cena = (x) => ok(x) ? num(x, x >= 100 ? 0 : x >= 10 ? 1 : 2) : "–";
     const kwota = (x) => !ok(x) ? "–" : Math.abs(x) >= 1e12 ? num(x / 1e12, 2) + " bln" : Math.abs(x) >= 1e9 ? num(x / 1e9, Math.abs(x) >= 1e11 ? 0 : 1) + " mld" : num(x / 1e6, 0) + " mln";
     const mies = (d) => `${d.slice(5, 7)}.${d.slice(0, 4)}`;
-    const Z = [["max", "Cała historia"], [260, "5 lat"], [104, "2 lata"], [52, "1 rok"], [30, "30 tygodni"]], NAZWA = Object.fromEntries(Z);
+    const Z = [["max", "Cała historia"], ["10l", "10 lat"], [260, "5 lat"], [104, "2 lata"], [52, "1 rok"], [30, "30 tygodni"]], NAZWA = Object.fromEntries(Z);
     const F = { kurs: "var(--tekst)", linia: "var(--s2)", l30: "#8b6fd6", indeks: "var(--s1)" };
-    let d = null, NL = {}, lista = "LATA", otwarte = [], widok = "", zakres = "max", tlo = true, l30 = false;
+    let d = null, NL = {}, lista = "LATA", otwarte = [], widok = "", zakres = "10l", tlo = true, l30 = false;
 
     // ---------- lista „na lata” ----------
-    function wierszLata(w, i, cz) {
-        const m = i + 1, ma = d.wPf(w.t, "USA"), h = NL.h["USA:" + w.t].c.filter(ok), krok = Math.max(1, Math.floor(h.length / 60)), mini = h.filter((_, k) => (h.length - 1 - k) % krok === 0);
-        const co = cz[w.t] ? `<span class="pill ${ma ? "dobry" : "neutr"}">${ma ? "masz — trzymaj" : "do kupienia"}</span>` : '<span class="mut">rezerwa</span>';
-        return `<tr data-mom="USA:${esc(w.t)}"><td class="kat-nr"><b>${m}</b></td><td class="firma c-firma"><button type="button" class="mom-nazwa">${esc(w.n || w.t)}</button><small>${esc(w.t)}${w.s ? " · " + esc(w.s) : ""}</small></td>
-            <td class="mom-mini">${WY.miniLinia(mini, [w.v0, w.v1])}</td><td class="n" data-l="Bez najl. roku"><b>${proc(w.bez)}</b></td><td class="n" data-l="R²">${num(w.r2, 2)}</td><td data-l="Tempo"><span class="${{ szybciej: "plus", wolniej: "minus", opada: "minus" }[N.slowo(w.tempo)] || ""}">${N.slowo(w.tempo)}</span></td>
-            <td class="n" data-l="Część"><b>${cz[w.t] ? `${num(cz[w.t] * 100, 0)} %` : "–"}</b></td><td class="c-szer" data-l="Co zrobić">${co}</td></tr>`;
+    function wierszLata(w, i) {
+        const ma = d.wPf(w.t, "USA"), h = NL.h["USA:" + w.t].c.slice(-121).filter(ok), krok = h.length > 60 ? 2 : 1, mini = h.filter((_, k) => (h.length - 1 - k) % krok === 0);
+        const co = i < N.KUP ? `<span class="pill ${ma ? "dobry" : "neutr"}">${ma ? "masz — trzymaj" : "do kupienia"}</span>` : '<span class="mut">rezerwa</span>';
+        return `<tr data-mom="USA:${esc(w.t)}"><td class="kat-nr"><b>${i + 1}</b></td><td class="firma c-firma"><button type="button" class="mom-nazwa">${esc(w.n || w.t)}</button><small>${esc(w.t)}${w.s ? " · " + esc(w.s) : ""}</small></td>
+            <td class="mom-mini">${WY.miniLinia(mini, [w.v0, w.v1])}</td><td class="n" data-l="Prosta na rok">${proc(w.rok)}</td><td class="n" data-l="W kanale">${num(w.czas * 100, 0)} % czasu</td><td class="n" data-l="Punkty"><b>${num(w.pkt)}</b></td><td class="n" data-l="Od prostej"><span class="${kol(w.odl)}">${proc(w.odl)}</span></td><td class="c-szer" data-l="Co zrobić">${co}</td></tr>`;
     }
     function lataHTML() {
-        const r = N.ranking(NL.rows), cz = N.czesci(r), poza = d.portfel("USA").filter((t) => NL.rows.some((w) => w.t === t) && !cz[t]);
+        const r = N.ranking(NL.rows), top = new Set(r.slice(0, N.KUP).map((w) => w.t)), poza = d.portfel("USA").filter((t) => NL.rows.some((w) => w.t === t) && !top.has(t));
         if (!r.length) return '<p class="mut">Nie udało się wczytać listy.</p>';
-        const tab = (l, od) => `<div class="tabela-wrap"><table class="mob-karty kat-tab mom-lata"><thead><tr><th>#</th><th>Spółka</th><th>Cała historia</th><th class="n" title="Średni wzrost roczny po odjęciu najlepszych 12 miesięcy">Na rok, bez najlepszego roku</th><th class="n" title="1 = idealnie równy wzrost">Równość R²</th><th title="Ostatnie 2 lata wobec całej historii">Tempo</th><th class="n">Część pieniędzy</th><th>Co zrobić</th></tr></thead><tbody>${l.map((w, i) => wierszLata(w, od + i, cz)).join("")}</tbody></table></div>`;
+        const tab = (l, od) => `<div class="tabela-wrap"><table class="mob-karty kat-tab mom-lata"><thead><tr><th>#</th><th>Spółka</th><th>10 lat</th><th class="n" title="O ile rocznie rośnie prosta regresji z 10 lat">Prosta rośnie na rok</th><th class="n" title="Ile miesięcy z ostatnich 10 lat kurs był w kanale">W kanale</th><th class="n" title="Wzrost prostej na rok × czas w kanale">Punkty</th><th class="n" title="Kurs wobec prostej regresji z 10 lat">Dziś od prostej</th><th>Co zrobić</th></tr></thead><tbody>${l.map((w, i) => wierszLata(w, od + i)).join("")}</tbody></table></div>`;
         return `<p class="mut male">Dane do końca ${mies(NL.mies)}. Warunki spełnia ${r.length} z ${NL.pula} spółek.</p>${tab(r.slice(0, N.KUP), 0)}
             <details class="kat-rez"><summary>Miejsca 11–30: rezerwa</summary>${tab(r.slice(N.KUP, N.POKAZ), N.KUP)}</details>
             ${poza.length ? `<p class="male"><b>Z Twojego portfela poza pierwszą 10:</b> ${poza.map(esc).join(", ")}. <span class="mut">To sygnał sprzedaży tylko dla spółek kupionych z tej listy.</span></p>` : ""}`;
@@ -38,26 +37,26 @@
     const blok = (n, v, o = "", k = "") => v === "–" ? "" : `<div class="liczba"><small>${n}</small><b class="${k}">${v}</b>${o ? `<small>${o}</small>` : ""}</div>`;
     function zakresy(k) {
         const c = k.ceny ? k.ceny.c : [], o = {};
-        Z.slice(1).forEach(([z]) => { const l = N.linia(c, c.length >= 0.96 * z ? Math.min(z, c.length) : z); if (l) o[z] = l; });
-        const h = NL.h[k.klucz], x = h && N.ocen(h.c);
-        if (x) o.max = Object.assign(x, { h });
+        Z.slice(2).forEach(([z]) => { const l = N.linia(c, c.length >= 0.96 * z ? Math.min(z, c.length) : z); if (l) o[z] = l; });
+        const h = NL.h[k.klucz];
+        if (h) [["max", 0], ["10l", 120]].forEach(([z, okno]) => { const x = N.ocen(h.c, okno); if (x) o[z] = Object.assign(x, { h }); });
         return o;
     }
     function wykresy(k) {
         const L = k.zak, jest = Z.filter(([z]) => L[z]);
         if (!jest.length) return '<section class="karta"><p class="mut">Za mało notowań na wykres.</p></section>';
-        const z = L[zakres] ? zakres : jest[0][0], l = L[z], max = z === "max", ix = d.IX[rynekN(k.rk)], przyc = jest.map(([a, n]) => `<button type="button" data-zakres="${a}" aria-pressed="${a === z}">${n}</button>`).join("");
+        const z = L[zakres] ? zakres : jest[0][0], l = L[z], max = z === "max" || z === "10l", ix = d.IX[rynekN(k.rk)], przyc = jest.map(([a, n]) => `<button type="button" data-zakres="${a}" aria-pressed="${a === z}">${n}</button>`).join("");
         const rys = (o) => WY.linia(Object.assign({ szer: 1180, prawy: 118, kolorPodpisow: true, log: true }, o));
         let w1, kaf, op;
         if (max) {
-            const n = l.h.c.findIndex(ok), x = N.miesiace(l.h).slice(n), v = l.h.c.slice(n), kr = Math.log(l.v1 / l.v0) / (v.length - 1), pas = (m) => v.map((_, i) => l.v0 * Math.exp(kr * i + m * l.odch));
+            const x = N.miesiace(l.h).slice(l.od), v = l.h.c.slice(l.od), kr = Math.log(l.v1 / l.v0) / (v.length - 1), pas = (m) => v.map((_, i) => l.v0 * Math.exp(kr * i + m * l.kanal)), wK = Math.abs(Math.log(1 + l.odl)) <= l.kanal;
             const co = v.length > 360 ? 10 : v.length > 150 ? 5 : 2, xt = x.map((q, i) => i).filter((i) => x[i].slice(5) === "01" && +x[i].slice(0, 4) % co === 0 && i > v.length * 0.05 && i < v.length * 0.94);
-            w1 = rys({ tytul: "Kurs i linia z całej historii", wys: 460, x, xfmt: (q) => q.slice(0, 4), xTicks: [0, ...xt, v.length - 1], fmt: cena, pasmo: { dol: pas(-2), gora: pas(2) },
-                serie: [{ v: pas(0), kolor: F.linia, nazwa: "Linia", szer: 3.5, etykieta: `linia ${cena(l.v1)}` }, { v, kolor: F.kurs, nazwa: "Kurs", szer: 1.6, etykieta: `${k.t} ${cena(v[v.length - 1])}` }] })
-                + leg([[F.kurs, "kurs"], [F.linia, "linia z całej historii"], ["color-mix(in srgb, var(--s2) 35%, transparent)", "kanał ± 2 odchylenia"]]);
-            kaf = blok("Wzrost linii na miesiąc", proc(Math.pow(1 + l.rok, 1 / 12) - 1, 2), `${proc(l.rok)} rocznie`, kol(l.rok)) + blok("Bez najlepszego roku", proc(l.bez), "rocznie", kol(l.bez)) + blok("Równość wzrostu R²", num(l.r2, 2), "1 = idealnie równo")
-                + blok("Tempo z 2 lat", N.slowo(l.tempo), "wobec całej historii", l.tempo > 1.2 ? "plus" : l.tempo < 0.8 ? "minus" : "") + blok("Kurs wobec linii", proc(v[v.length - 1] / l.v1 - 1), Math.abs(l.z) <= 2 ? "w kanale" : l.z > 0 ? "nad kanałem" : "pod kanałem");
-            op = `Kurs na koniec miesiąca, ${mies(x[0])} – ${mies(x[x.length - 1])} (${num(l.lat, 0)} lat), z dywidendami i splitami, skala logarytmiczna.`;
+            w1 = rys({ tytul: `Kurs, prosta regresji i kanał: ${NAZWA[z]}`, wys: 460, x, xfmt: (q) => q.slice(0, 4), xTicks: [0, ...xt, v.length - 1], fmt: cena, pasmo: { dol: pas(-1), gora: pas(1) },
+                serie: [{ v: pas(0), kolor: F.linia, nazwa: "Prosta", szer: 3.5, etykieta: `prosta ${cena(l.v1)}` }, { v, kolor: F.kurs, nazwa: "Kurs", szer: 1.6, etykieta: `${k.t} ${cena(v[v.length - 1])}` }] })
+                + leg([[F.kurs, "kurs"], [F.linia, `prosta regresji: ${NAZWA[z].toLowerCase()}`], ["color-mix(in srgb, var(--s2) 35%, transparent)", "kanał: prosta ± 2 × odchylenie prostej z 36 miesięcy"]]);
+            kaf = blok("Prosta rośnie na rok", proc(l.rok), `${proc(Math.pow(1 + l.rok, 1 / 12) - 1, 2)} na miesiąc`, kol(l.rok)) + blok("Kurs bez najlepszego roku", proc(l.bez), "rocznie", kol(l.bez)) + blok("Czas w kanale", `${num(l.czas * 100, 0)} %`, z === "10l" ? "na listę: ponad 80 %" : "", l.czas > N.CZAS ? "plus" : "minus")
+                + blok("Dziś od prostej", proc(l.odl), wK ? "w kanale" : l.odl > 0 ? "nad kanałem" : "pod kanałem") + blok("Szerokość kanału", `${proc(Math.exp(-l.kanal) - 1)} / ${proc(Math.exp(l.kanal) - 1)}`, "dół / góra");
+            op = `Kurs na koniec miesiąca, ${mies(x[0])} – ${mies(x[x.length - 1])}, z dywidendami i splitami, skala logarytmiczna.${l.rok > 0 ? "" : " Prosta opada, więc to nie jest spółka na lata."}`;
         } else {
             const c = k.ceny.c, D = k.ceny.d, od = c.length - l.n, baza = c[od], x = D.slice(od), pr = (v) => Math.abs(v - 1) < 0.005 ? "0 %" : proc(v - 1), kurs = c.slice(od).map((v) => v / baza), war = (v) => cena(v * baza), l3 = L[30];
             const m = ix ? Object.fromEntries(ix.d.map((q, i) => [q, ix.c[i]])) : {}, iv = x.map((q) => m[q]), ib = iv.find(ok), ind = ib ? iv.map((v) => ok(v) ? v / ib : null) : null, ost = ind && ind.filter(ok).slice(-1)[0], pas = (q) => l.v.map((v) => v / baza * Math.exp(q * l.s));
@@ -76,13 +75,13 @@
         const kat = (a) => a.kat != null ? a.kat : Math.pow(1 + a.rok, 1 / 52.18) - 1;
         return `<section class="karta" id="mom-wykresy"><div class="mom-nag"><h2>Kurs i linia regresji</h2><span class="mom-prz">${przyc}</span>${max ? "" : `<span class="mom-pola"><label><input type="checkbox" id="mom-tlo"${tlo ? " checked" : ""}> ${esc(rynekN(k.rk))}</label>${z === 30 ? "" : `<label><input type="checkbox" id="mom-l30"${l30 ? " checked" : ""}> linia 30 tygodni</label>`}</span>`}</div>
             <div class="liczby">${kaf}</div><p class="mut male">${op}</p>${w1}
-            <h3>Czy rośnie w każdym zakresie?</h3><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Zakres</th><th>Kierunek</th><th class="n">Na miesiąc</th><th class="n">Kurs wobec linii</th></tr></thead><tbody>${jest.map(([a, n]) => { const q = L[a], t = kat(q); return `<tr><td>${n}</td><td class="${kol(t)}">${t > 0 ? "▲ rośnie" : "▼ opada"}</td><td class="n"><b>${proc(Math.pow(1 + t, 52.18 / 12) - 1, 1)}</b></td><td class="n">${proc(q.kat != null ? q.z : Math.exp(q.z * q.odch) - 1)}</td></tr>`; }).join("")}</tbody></table></div></section>`;
+            <h3>Czy rośnie w każdym zakresie?</h3><div class="tabela-wrap"><table class="tab-mala"><thead><tr><th>Zakres</th><th>Kierunek</th><th class="n">Na miesiąc</th><th class="n">Kurs wobec linii</th></tr></thead><tbody>${jest.map(([a, n]) => { const q = L[a], t = kat(q); return `<tr><td>${n}</td><td class="${kol(t)}">${t > 0 ? "▲ rośnie" : "▼ opada"}</td><td class="n"><b>${proc(Math.pow(1 + t, 52.18 / 12) - 1, 1)}</b></td><td class="n">${proc(q.kat != null ? q.z : q.odl)}</td></tr>`; }).join("")}</tbody></table></div></section>`;
     }
     function miejsca(k) {
         const o = [];
         if (k.rk === "USA") {
-            const r = N.ranking(NL.rows), i = r.findIndex((w) => w.t === k.t), cz = N.czesci(r), w = NL.rows.find((x) => x.t === k.t);
-            o.push(i >= 0 && i < N.POKAZ ? `<b>Na lata:</b> miejsce ${i + 1}${cz[k.t] ? `, część pieniędzy ${num(cz[k.t] * 100, 0)} %` : " (rezerwa)"}` : `<b>Na lata:</b> ${i >= 0 ? "poza pierwszą 30" : !w ? "spoza 100 największych z USA" : !ok(w.rok) ? "krócej niż 3 lata na giełdzie" : Math.abs(w.z) > N.KANAL ? "kurs poza kanałem" : "za słaby wzrost"}`);
+            const i = N.ranking(NL.rows).findIndex((w) => w.t === k.t), w = NL.rows.find((x) => x.t === k.t), pct = (x) => `${num(x * 100, 0)} %`;
+            o.push(`<b>Na lata:</b> ${i >= 0 && i < N.POKAZ ? `miejsce ${i + 1}${i < N.KUP ? "" : " (rezerwa)"}` : i >= 0 ? "poza pierwszą 30" : !w ? "spoza 100 największych z USA" : !ok(w.rok) ? "krócej niż 3 lata na giełdzie" : w.rok <= 0 ? "prosta opada" : w.czas <= N.CZAS ? `w kanale tylko ${pct(w.czas)} czasu` : "kurs dziś poza kanałem"}`);
         }
         const m = root.KAT.miejsce(root.KAT.ranking(d.wiersze[k.rk], k.rk), d.wiersze[k.rk].find((w) => w.t === k.t), k.rk);
         o.push(`<b>30 tygodni:</b> ${m.m && m.m <= 30 ? `miejsce ${m.m}` : m.m ? "poza pierwszą 30" : esc(m.d)}`);
@@ -115,7 +114,7 @@
     }
     async function otworz(klucz) {
         if (!d) return;
-        if (!otwarte.includes(klucz)) { otwarte.push(klucz); zakres = lista === "LATA" ? "max" : 30; }
+        if (!otwarte.includes(klucz)) { otwarte.push(klucz); zakres = lista === "LATA" ? "10l" : 30; }
         widok = klucz; rysuj(); window.scrollTo(0, 0);
         if (d.karty[klucz]) return;
         const [rk, t] = klucz.split(":"), k = await d.karta({ t, market: rk });
@@ -131,7 +130,7 @@
         if (!b) return;
         if (x.lista) { lista = x.lista; rysuj(); } else if (x.widok != null) { zamknijAI(); widok = x.widok; rysuj(); window.scrollTo(0, 0); }
         else if (x.zamknij) { zamknijAI(); otwarte = otwarte.filter((t) => t !== x.zamknij); if (widok === x.zamknij) widok = ""; rysuj(); }
-        else if (x.zakres) { zakres = x.zakres === "max" ? "max" : +x.zakres; $("mom-wykresy").outerHTML = wykresy(d.karty[widok]); }
+        else if (x.zakres) { zakres = ok(+x.zakres) ? +x.zakres : x.zakres; $("mom-wykresy").outerHTML = wykresy(d.karty[widok]); }
         else if (x.otworz && widok) d.analizuj(x.otworz);
     });
     document.addEventListener("change", (e) => {

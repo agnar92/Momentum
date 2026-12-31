@@ -17,28 +17,36 @@
 </section>
 <p class="mom-prz" role="group" aria-label="Lista"><button type="button" data-lista="LATA" aria-pressed="true">Na lata (USA)</button><button type="button" data-lista="USA" aria-pressed="false">USA, 30 tygodni</button><button type="button" data-lista="GPW" aria-pressed="false">GPW, 30 tygodni</button></p>
 <section class="karta" data-panel="LATA">
-  <h2>Na lata: 10 spółek, które rosną najrówniej przez całą historię</h2>
-  <p class="mut male" style="max-width:100%">100 największych spółek z USA. Liczy się wzrost roczny z całej historii bez najlepszego roku, pomnożony przez równość wzrostu (R²). Kurs musi być w kanale.</p>
+  <h2>Na lata: 10 spółek, które rosną swoim tempem</h2>
+  <p class="mut male" style="max-width:100%">100 największych spółek z USA. Kurs był w swoim kanale ponad 80 % czasu z ostatnich 10 lat i jest w nim dziś. Punkty = wzrost prostej na rok × czas w kanale.</p>
   <div id="mom-lata"><p class="mut">Wczytywanie…</p></div>
 </section>
 <section class="karta" data-panel="LATA">
   <h2>Zasady (sprawdzaj co 3 miesiące)</h2>
   <ol class="kat-zasady">
-    <li><b>Kup</b> 10 pierwszych spółek. Pieniądze podziel według kolumny „Część pieniędzy”: więcej w tych, co przyspieszają, mniej w tych, co zwalniają.</li>
-    <li><b>Co 3 miesiące</b> sprzedaj spółki, które wypadły z pierwszej 10, i kup nowe z listy. Potem dopasuj wielkość pozycji do nowych części.</li>
-    <li><b>Zwolnienie to nie powód do sprzedaży.</b> Zmniejsz pozycję, ale trzymaj, dopóki spółka jest w pierwszej 10.</li>
+    <li><b>Kup</b> 10 pierwszych spółek, każdą za tyle samo.</li>
+    <li><b>Co 3 miesiące</b> sprzedaj spółki, które wypadły z pierwszej 10, i kup za nie nowe z listy.</li>
+    <li><b>Między przeglądami nic nie rób.</b> Spółek, które zostają, nie musisz wyrównywać.</li>
   </ol>
+  <details class="male"><summary>Jak liczony jest kanał</summary>
+    <ul>
+      <li><b>Prosta:</b> regresja liniowa z ostatnich 10 lat (młodsza spółka: tyle lat, ile ma, co najmniej 3).</li>
+      <li><b>Kanał:</b> prosta ± 2 × odchylenie standardowe samej prostej z 36 miesięcy. Szybsza spółka ma szerszy kanał, ale skoki kursu go nie poszerzają. Kto skacze, ten z niego wypada.</li>
+    </ul>
+  </details>
   <details class="male"><summary>Wyniki testu i zastrzeżenia</summary>
     <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>II 2012 – XI 2026</th><th>Zysk rocznie</th><th>Po podatku</th><th>Spadek</th></tr></thead><tbody>
-      <tr><td><b>Ta lista</b></td><td><b>18,3 %</b></td><td><b>15,8 %</b></td><td><b>−37 %</b></td></tr>
-      <tr><td>Te same spółki po równo</td><td>17,7 %</td><td>15,4 %</td><td>−39 %</td></tr>
+      <tr><td><b>Ta lista</b></td><td><b>21,7 %</b></td><td><b>19,1 %</b></td><td><b>−50 %</b></td></tr>
+      <tr><td>Bez Broadcoma</td><td>19,4 %</td><td>17,1 %</td><td>−52 %</td></tr>
+      <tr><td>Bez Broadcoma i Nvidii</td><td>16,8 %</td><td>14,7 %</td><td>−50 %</td></tr>
       <tr><td>S&amp;P 500</td><td>14,2 %</td><td>12,9 %</td><td>−24 %</td></tr></tbody></table></div>
     <ul>
-      <li><b>Licz na mniej.</b> Zasady wybrano po obejrzeniu kilkunastu wersji na tej samej historii.</li>
-      <li>W drugiej połowie okresu lista dała po podatku 12,5 % rocznie, a S&amp;P 500 12,8 %. W 2022 roku straciła 31 %.</li>
-      <li>Bez Broadcoma było 16,5 %. Na 500 największych spółkach ten pomysł nie działał.</li>
+      <li><b>Licz na mniej.</b> Zasadę wybrano po obejrzeniu wielu wersji na tej samej historii.</li>
+      <li><b>Licz się ze spadkiem o połowę.</b> W 2022 roku lista straciła 41 %, a S&amp;P 500 18 %.</li>
+      <li>Dużo zależy od kilku spółek: bez Broadcoma i Nvidii lista była tylko trochę lepsza od indeksu.</li>
+      <li>Próg czasu w kanale od 60 do 90 % dawał 18,8–22,9 %. Na 500 największych spółkach podobne zasady nie działały.</li>
       <li>Pominięte są zagraniczne spółki notowane w USA jako ADR (np. TSMC, ASML), bo test ich nie obejmował.</li>
-      <li>Ok. 6 zakupów na rok, do tego dopasowania co kwartał. Koszt 0,1 %, bez opłat za przewalutowanie. Informacyjnie, nie porada inwestycyjna.</li>
+      <li>Ok. 6 zakupów na rok, koszt 0,1 %, bez opłat za przewalutowanie. Informacyjnie, nie porada inwestycyjna.</li>
     </ul>
   </details>
 </section>
