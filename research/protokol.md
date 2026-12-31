@@ -2732,3 +2732,9 @@ Zapisane przed uruchomieniem. GPW, prosta z 30 tygodni, punkty = wzrost × czas,
 
 ## Etap 267: pula USA od 10 mld USD zamiast 100 największych (prośba użytkownika)
 Zapisane przed uruchomieniem. Obecna zasada (10 lat, > 80 % czasu i dziś w kanale, wzrost × czas, 10 / 10, co 3 miesiące, 0,1 %), II 2012 – XI 2026. Pule w dniu wyboru: 50 / 100 / 150 / 200 / 300 / 500 największych i wszystkie od 10 mld USD (oraz od 20, 50, 100 mld). Zysk, spadek, Sharpe, po podatku, połowy, 2022, starty co kwartał wobec S&P 500, bez AVGO i NVDA, ile spółek spełnia warunki i mediana kapitalizacji wybranych. Obok 20 spółek z puli od 10 mld.
+
+## Etap 268: kontrola etapu 267 (zarzut użytkownika: „coś jest nie tak z obliczeniami”)
+Zapisane przed uruchomieniem. (1) Wymagana długość historii: co najmniej 3 (jak na stronie) / 5 / 7 / 10 lat przy pulach 100, 200, od 10 mld USD. (2) Przegląd transakcji puli od 10 mld: największe straty, miesięczne zmiany poza −60…+100 %, spółki znikające z danych. (3) Niezależny, prosty rachunek portfela (bez funkcji bieg48) i niezależna regresja (numpy polyfit) na próbce. (4) Opis bez portfela: średni zwrot następnych 12 miesięcy dziesiątki wobec całej puli po równo.
+
+## Etap 269: prosta z 5 lat na trzech pulach USA (prośba użytkownika)
+Zapisane przed uruchomieniem. Prosta z 60 miesięcy (kanał ± 2 × odchylenie prostej z 18 miesięcy = 30 %), pełne 5 lat historii (obok min. 3), warunki, punkty i zasady jak w etapie 268; pule 100 / 200 / od 10 mld USD. Obok 10 lat z pełną historią oraz 5 lat liczone tylko wśród spółek z pełnymi 10 latami. Miesięczne kursy, żeby były też spółki wycofane (etap 260 liczył 5 lat z tygodni i miał ok. 86 % spółek).
