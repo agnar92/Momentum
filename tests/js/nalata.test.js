@@ -30,18 +30,20 @@ test("ranking: w każdym zakresie te same warunki i kolejność po wzrost × cza
         const { dobre, reszta } = N.ranking(D[rk].rows, z);
         assert.ok(dobre.length, rk + z);
         assert.ok(dobre.every((w) => w.z[z].czas > 0.8 && Math.abs(Math.log(1 + w.z[z].odl)) <= w.z[z].kanal + 1e-5 && N.powod(w.z[z]) === ""), rk + z);
+        if (z === "10l") assert.ok(dobre.concat(reszta).every((w) => w.z[z].lat >= 10), rk);
         assert.ok(reszta.every((w) => w.z[z].rok > 0 && N.powod(w.z[z])), rk + z);
         for (const l of [dobre, reszta]) assert.ok(l.every((w, i) => !i || N.punkty(l[i - 1].z[z]) >= N.punkty(w.z[z])));
     }
 });
 
 test("kanał z samej prostej: skoki kursu go nie poszerzają, 10 lat zamiast całej historii", () => {
-    const rowny = Array.from({ length: 80 }, (_, i) => 10 * 1.02 ** i), a = N.ocen(rowny);
+    const rowny = Array.from({ length: 121 }, (_, i) => 10 * 1.02 ** i), a = N.ocen(rowny);
     assert.ok(Math.abs(a.rok - (1.02 ** 12 - 1)) < 1e-9 && a.czas === 1 && a.ok === 1 && N.punkty(a) > 26);
     assert.ok(Math.abs(a.kanal - 2 * Math.log(1.02) * Math.sqrt((36 * 36 - 1) / 12)) < 1e-9);
     const skacze = N.ocen(rowny.map((x, i) => x * (i % 2 ? 1.6 : 1 / 1.6)));
     assert.ok(Math.abs(skacze.kanal / a.kanal - 1) < 0.05 && skacze.czas < 0.1 && !skacze.ok);
-    assert.strictEqual(N.ocen(rowny.slice(0, 36)), null);
+    assert.strictEqual(N.ocen(rowny.slice(1)), null);      // 119 miesięcy to jeszcze nie 10 lat
+    assert.ok(N.ocen(rowny.slice(1), 0) && N.ocen(rowny.slice(0, 36), 0) === null);
     const stara = Array(200).fill(100).concat(Array.from({ length: 121 }, (_, i) => 100 * 1.02 ** i));
     assert.ok(Math.abs(N.ocen(stara).rok - a.rok) < 1e-9 && N.ocen(stara, 0).rok < 0.2 && N.ocen(stara).od === 200);
     assert.deepStrictEqual(N.miesiace({ od: "2025-11", c: [1, 2, 3] }), ["2025-11", "2025-12", "2026-01"]);

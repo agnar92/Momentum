@@ -2726,3 +2726,15 @@ Zapisane przed uruchomieniem. USA: ranking z 10 lat, GPW: ranking z 30 tygodni, 
 
 ## Etap 265: po ile spółek na rynek przy podziale pół USA, pół GPW (pytanie użytkownika)
 Zapisane przed uruchomieniem. Zasady etapu 264 (USA 10 lat, GPW 30 tygodni, sprzedaż po wypadnięciu z pierwszych N, co 3 miesiące, puste miejsca w gotówce, złote, wyrównanie w styczniu). N = 3, 4, 5, 6, 8, 10, 12, 15, 20, najpierw tyle samo na obu rynkach, potem siatka osobno dla USA i GPW. Każda liczba to mediana z 9 par przesunięć przeglądu, z zakresem. Obok: połowy okresu, bez jednej najlepszej spółki z każdego rynku, GPW ostrożnie (− cała pula + WIG). Wybór: nie najwyższy zysk, tylko środek płaskiego obszaru, w którym zysk i zysk ÷ spadek są dobre w obu połowach i także bez najlepszych spółek.
+
+## Etap 266: czy próg czasu w kanale szkodzi na GPW (pytanie użytkownika)
+Zapisane przed uruchomieniem. GPW, prosta z 30 tygodni, punkty = wzrost × czas, 10 / 10, co 3 miesiące, koszt 0,3 %, puste miejsca w gotówce, II 2010 – XI 2026. Próg czasu 0 / 50 / 60 / 70 / 80 / 90 %, każdy z warunkiem „dziś w kanale” i bez. Obok: część w akcjach, połowy, bez najlepszej spółki, i to samo, gdy bez filtra trzymać w akcjach tylko tyle, ile miała wersja z filtrem (żeby oddzielić wybór spółek od gotówki). Opis: następne 3 miesiące spółek z pierwszej 30 wg punktów, które przechodzą warunek, wobec tych, które nie przechodzą.
+
+## Etap 267: pula USA od 10 mld USD zamiast 100 największych (prośba użytkownika)
+Zapisane przed uruchomieniem. Obecna zasada (10 lat, > 80 % czasu i dziś w kanale, wzrost × czas, 10 / 10, co 3 miesiące, 0,1 %), II 2012 – XI 2026. Pule w dniu wyboru: 50 / 100 / 150 / 200 / 300 / 500 największych i wszystkie od 10 mld USD (oraz od 20, 50, 100 mld). Zysk, spadek, Sharpe, po podatku, połowy, 2022, starty co kwartał wobec S&P 500, bez AVGO i NVDA, ile spółek spełnia warunki i mediana kapitalizacji wybranych. Obok 20 spółek z puli od 10 mld.
+
+## Etap 268: kontrola etapu 267 (zarzut użytkownika: „coś jest nie tak z obliczeniami”)
+Zapisane przed uruchomieniem. (1) Wymagana długość historii: co najmniej 3 (jak na stronie) / 5 / 7 / 10 lat przy pulach 100, 200, od 10 mld USD. (2) Przegląd transakcji puli od 10 mld: największe straty, miesięczne zmiany poza −60…+100 %, spółki znikające z danych. (3) Niezależny, prosty rachunek portfela (bez funkcji bieg48) i niezależna regresja (numpy polyfit) na próbce. (4) Opis bez portfela: średni zwrot następnych 12 miesięcy dziesiątki wobec całej puli po równo.
+
+## Etap 269: prosta z 5 lat na trzech pulach USA (prośba użytkownika)
+Zapisane przed uruchomieniem. Prosta z 60 miesięcy (kanał ± 2 × odchylenie prostej z 18 miesięcy = 30 %), pełne 5 lat historii (obok min. 3), warunki, punkty i zasady jak w etapie 268; pule 100 / 200 / od 10 mld USD. Obok 10 lat z pełną historią oraz 5 lat liczone tylko wśród spółek z pełnymi 10 latami. Miesięczne kursy, żeby były też spółki wycofane (etap 260 liczył 5 lat z tygodni i miał ok. 86 % spółek).

@@ -9,13 +9,14 @@ from momentum import na_lata as N
 
 
 def test_ocen():
-    o = N.ocen([None] + [10 * 1.02 ** i for i in range(80)])
+    assert N.ocen([None] + [10 * 1.02 ** i for i in range(120)]) is None                # 119 miesięcy to jeszcze nie 10 lat
+    o = N.ocen([None] + [10 * 1.02 ** i for i in range(121)])
     assert o["rok"] == pytest.approx(1.02 ** 12 - 1) and o["czas"] == 1 and o["odl"] == pytest.approx(0) and o["ok"] == 1 and N.punkty(o) == pytest.approx(100 * o["rok"])
     prosta = [math.log(1.02) * i for i in range(36)]
     assert o["kanal"] == pytest.approx(2 * statistics.pstdev(prosta))          # 2 × stdev(prosta, 36)
     assert N.ocen([1.0] * 36) is None
-    assert N.ocen([10] * 60 + [10 * 1.3 ** i for i in range(1, 11)] + [10 * 1.3 ** 10] * 10)["czas"] < 1      # skok zabiera punkty przez czas w kanale
-    skok = N.ocen([10 * 1.02 ** i for i in range(79)] + [10 * 1.02 ** 79 * 3])
+    assert N.ocen([10] * 101 + [10 * 1.3 ** i for i in range(1, 11)] + [10 * 1.3 ** 10] * 10)["czas"] < 1      # skok zabiera punkty przez czas w kanale
+    skok = N.ocen([10 * 1.02 ** i for i in range(120)] + [10 * 1.02 ** 120 * 3])
     assert skok["czas"] > 0.8 and not skok["ok"]                           # dziś daleko nad kanałem
     stara = [100.0] * 200 + [100 * 1.02 ** i for i in range(121)]
     assert N.ocen(stara)["rok"] == pytest.approx(1.02 ** 12 - 1) and N.ocen(stara, None)["rok"] < 0.2 and N.ocen(stara)["lat"] == pytest.approx(320 / 12)
@@ -46,7 +47,7 @@ def test_pobierz(tmp_path):
             d = tyg[:-2] if w["t"] == "G119" else tyg                          # zawieszona
             (tmp_path / kat / f"{w['t']}.json").write_text(json.dumps({"country": "USA", "ceny": {"d": d, "c": [10 * (1.001 + i / 1e5) ** k for k in range(len(d))]}}))
         (tmp_path / plik).write_text(json.dumps({"rows": rows}))
-    h = {f"T{i}": {"od": "2016-01", "c": [10 * (1.01 + i / 1e4) ** k for k in range(120)]} for i in range(110)} | {f"G{i}.WA": {"od": "2020-10", "c": [1.0] * 63} for i in range(120)}
+    h = {f"T{i}": {"od": "2015-12", "c": [10 * (1.01 + i / 1e4) ** k for k in range(121)]} for i in range(110)} | {f"G{i}.WA": {"od": "2020-10", "c": [1.0] * 63} for i in range(120)}
     assert N.pobierz(tmp_path, log=lambda m: None, miesiace=lambda s, log, dzis: {k: h[k] for k in s}, dzis=dt.date(2026, 1, 2))
     d = json.loads((tmp_path / "na_lata.json").read_text())
     u, g = d["USA"]["rows"], d["GPW"]["rows"]
