@@ -281,11 +281,8 @@ ${SYGNALY.map(([k, n]) => `    "${k}": {"wystepuje": "true | false", "uzasadnien
 Przed wysłaniem sprawdź: (1) cała odpowiedź to JEDEN blok \`\`\`json, bez tekstu przed nim i po nim; (2) są wszystkie klucze z szablonu; (3) JSON przechodzi JSON.parse (bez przecinka przed } i ]); (4) komentarze, zastrzeżenia i dodatkowe uwagi są w polu "uwagi", nie poza JSON-em.`;
     }
 
-    // lista Momentum USA: spółka ≥ 10 mld USD z betą z 5 lat < 2 (`bt` z momentum/metoda.beta_mies); brak bety = za krótka historia, odpada
-    const DUZE_USA = Object.freeze({ mc: 1e10, beta: 2 });
-    const duzaUSA = (w) => typeof w.mc === "number" && w.mc >= DUZE_USA.mc && typeof w.bt === "number" && w.bt < DUZE_USA.beta;
 
-    const API = { DUZE_USA, duzaUSA, oczysc, DECYZJA, TEZA, SYGNALY, WAGA, DNI_WAZNOSCI, decyzja, teza, pewnosc, znajdzJSON, normalizuj, agreguj, scal, mediana, stan, fakty, prompt };
+    const API = { oczysc, DECYZJA, TEZA, SYGNALY, WAGA, DNI_WAZNOSCI, decyzja, teza, pewnosc, znajdzJSON, normalizuj, agreguj, scal, mediana, stan, fakty, prompt };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.PRZ = API;
 })(typeof window !== "undefined" ? window : this);

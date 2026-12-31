@@ -1,35 +1,10 @@
-/* Lista Momentum (użytkownik, grudzień 2026, research etapy 204–210, GPW: 215): USA = spółki ≥ 10 mld USD, GPW = WIG20 + mWIG40 + sWIG80 bez progu wielkości; beta < 2 (do S&P 500 / WIG20), ranking po kącie linii regresji z 30 tygodni
-   (logarytm kursu; `kt` w wierszu listy = metoda.kat_linii). Kupujemy pierwsze 10, sprzedajemy po wypadnięciu z pierwszej 30, przegląd raz w miesiącu.
-   Ichimoku tygodniowe (9 / 26 / 52) to tylko podgląd — nie zmienia kolejności ani zasad. */
+/* Strona Momentum: Ichimoku tygodniowe na karcie spółki (tylko podgląd, 9 / 26 / 52) i indeks wobec średniej z 10 miesięcy (tylko ostrzeżenie). Rankingi liczy js/nalata.js. */
 "use strict";
 (function (root) {
-    const P = typeof require === "function" ? require("./przeglad.js") : root.PRZ;
     const WY = typeof require === "function" ? require("./wykres.js") : root.WY;
     const ok = (x) => typeof x === "number" && Number.isFinite(x);
-    const TYG = 30, KUP = 10, TRZYMAJ = 30, ZMIENNOSC = 0.25, SMA_MIES = 10;
+    const SMA_MIES = 10;
     const POK = 78;   // tyle tygodni na wykresach
-
-    /** Spółki spełniające warunki, od najbardziej stromej linii. */
-    const ranking = (rows, rynek) => (rows || []).filter((w) => (rynek === "GPW" ? ok(w.bt) && w.bt < P.DUZE_USA.beta : P.duzaUSA(w)) && ok(w.kt)).sort((a, b) => b.kt - a.kt);
-
-    /** Miejsce spółki z portfela i co z nią zrobić wg zasad listy: {m, s: "trzymaj" | "sprzedaj", d: powód}. `w` = wiersz listy (albo brak). */
-    function miejsce(rank, w, rynek) {
-        if (!w) return { m: null, s: "sprzedaj", d: `brak na liście ${rynek === "GPW" ? "GPW" : "USA"}` };
-        const m = rank.findIndex((x) => x.t === w.t) + 1;
-        if (m) return m <= TRZYMAJ ? { m, s: "trzymaj", d: `miejsce ${m}` } : { m, s: "sprzedaj", d: `miejsce ${m}` };
-        return { m: null, s: "sprzedaj", d: rynek !== "GPW" && (!ok(w.mc) || w.mc < P.DUZE_USA.mc) ? "poniżej 10 mld USD" : !ok(w.bt) ? "brak bety (za krótko na giełdzie)" : w.bt >= P.DUZE_USA.beta ? "beta od 2 w górę" : "za krótka historia kursu" };
-    }
-
-    /** Linia regresji z ostatnich 30 tygodni: {od: indeks startu, v: wartości linii, kat: wzrost na tydzień, z: kurs względem linii}. */
-    function linia(c) {
-        const n = (c || []).length;
-        if (n < TYG || !c.slice(-TYG).every((x) => ok(x) && x > 0)) return null;
-        const y = c.slice(-TYG).map(Math.log), sx = (TYG - 1) / 2, sy = y.reduce((a, b) => a + b, 0) / TYG;
-        let g = 0, d = 0;
-        y.forEach((v, i) => { g += (i - sx) * (v - sy); d += (i - sx) * (i - sx); });
-        const b = g / d, v = y.map((_, i) => Math.exp(sy + b * (i - sx)));
-        return { od: n - TYG, v, kat: Math.exp(b) - 1, z: c[n - 1] / v[TYG - 1] - 1 };
-    }
 
     /** Ichimoku z tygodni {d, c, h, l} — h i l to ostatnie tygodnie serii (krótsze niż c). Linie mają długość n + 26 (chmura do przodu). */
     function ichimoku(ce) {
@@ -57,20 +32,6 @@
         return m;
     }
 
-    /** Część w akcjach: 25 % ÷ roczna zmienność koszyka (równe wagi, miesięczne zmiany z 6 miesięcy), najwyżej 100 %. */
-    function udzial(listaCen) {
-        const s = (listaCen || []).filter(Boolean).map(miesiace);
-        if (!s.length) return null;
-        const mies = [...new Set(s.flatMap((x) => Object.keys(x)))].sort().slice(-7), r = [];
-        for (let i = 1; i < mies.length; i++) {
-            const z = s.map((x) => x[mies[i]] / x[mies[i - 1]] - 1).filter(ok);
-            if (z.length) r.push(z.reduce((a, b) => a + b, 0) / z.length);
-        }
-        if (r.length < 6) return null;
-        const sr = r.reduce((a, b) => a + b, 0) / r.length, zm = Math.sqrt(r.reduce((a, b) => a + (b - sr) * (b - sr), 0) / r.length * 12);
-        return { zm, u: zm > 0 ? Math.min(1, ZMIENNOSC / zm) : 1 };
-    }
-
     /** Indeks (S&P 500 albo WIG20) wobec średniej z 10 miesięcy — tylko ostrzeżenie. */
     function trend(ix) {
         const m = miesiace(ix), k = Object.keys(m).sort().slice(-SMA_MIES);
@@ -80,14 +41,14 @@
     }
 
     // ---------- wykresy ----------
-    const F = { kurs: "var(--s1)", linia: "var(--s2)", kijun: "var(--s2)", tenkan: "#8b6fd6", chikou: "#8a8f99" };
+    const F = { kurs: "var(--s1)", kijun: "var(--s2)", tenkan: "#8b6fd6", chikou: "#8a8f99" };
     const liczba = (x, k) => x.toFixed(k).replace(".", ",");
     const proc = (x, k = 0) => `${x >= 0 ? "+" : "−"}${liczba(Math.abs(x) * 100, k)} %`;
     const cena = (x) => ok(x) ? liczba(x, x >= 100 ? 0 : x >= 10 ? 1 : 2) : "–";
     const mies = (d) => `${String(d).slice(5, 7)}.${String(d).slice(0, 4)}`;
     const kreski = (n) => [0, 1, 2, 3].map((i) => Math.round(i * (n - 1) / 3));
 
-    /** Ichimoku tygodniowe na karcie spółki — tylko podgląd (kurs z linią rysuje js/momentum.js). */
+    /** Ichimoku tygodniowe na karcie spółki — tylko podgląd (kurs z prostą rysuje js/momentum.js). */
     function ichimokuHTML(ce) {
         const k = ichimoku(ce);
         let w2 = '<p class="mut male">Brak tygodniowych maksimów i minimów tej spółki.</p>';
@@ -102,7 +63,7 @@
         return w2;
     }
 
-    const API = { TYG, KUP, TRZYMAJ, ranking, miejsce, linia, ichimoku, miesiace, udzial, trend, ichimokuHTML, proc };
+    const API = { ichimoku, trend, ichimokuHTML };
     if (typeof module !== "undefined" && module.exports) module.exports = API;
     else root.KAT = API;
 })(typeof window !== "undefined" ? window : this);
