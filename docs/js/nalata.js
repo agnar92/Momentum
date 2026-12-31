@@ -6,6 +6,9 @@
     const polowa = (b, km) => KANAL * Math.abs(b) * Math.sqrt((km * km - 1) / 12);   // połowa szerokości kanału (logarytm) prostej o nachyleniu b
     const spelnia = (b, czas, e, kanal) => +(b > 0 && czas > CZAS && Math.abs(e) <= kanal);
 
+    // równość wzrostu: zwykłe R² prostej (tylko informacja)
+    const r2 = (b, vx, reszta) => { const q = b * b * vx; return q ? q / (q + reszta) : 0; };
+
     /** `c0` = miesięczne zamknięcia od debiutu (null = brak), `okno` = ile miesięcy bierze prosta (0 = cała historia) → {lat, rok, odl, kanal, km (z ilu miesięcy odchylenie prostej), czas, ok, v0, v1, od: ile miesięcy pominięto} albo null. */
     function ocen(c0, okno = OKNO) {
         const start = (a, od) => { let i = od; while (i < a.length && !(a[i] > 0)) i++; return i; };
@@ -13,9 +16,9 @@
         const ix = y.map((_, i) => i).filter((i) => y[i] != null), m = ix.length;
         if (n < MIN_MIES + 1 || y[n - 1] == null || m < MIN_MIES) return null;
         const sr = (f) => ix.reduce((a, i) => a + f(i), 0) / m, mx = sr((i) => i), my = sr((i) => y[i]);
-        const b = sr((i) => (i - mx) * (y[i] - my)) / sr((i) => (i - mx) ** 2), e = (i) => y[i] - my - b * (i - mx);
+        const vx = sr((i) => (i - mx) ** 2), b = sr((i) => (i - mx) * (y[i] - my)) / vx, e = (i) => y[i] - my - b * (i - mx);
         const km = okno ? KANAL_MIES : Math.max(KANAL_MIES, Math.round(0.3 * (n - 1))), kanal = polowa(b, km), czas = ix.filter((i) => Math.abs(e(i)) <= kanal).length / m;
-        return { lat: (c.length - 1 - d0) / 12, rok: Math.exp(12 * b) - 1, odl: Math.exp(e(n - 1)) - 1, kanal, km, czas, ok: spelnia(b, czas, e(n - 1), kanal), v0: Math.exp(my - b * mx), v1: Math.exp(my + b * (n - 1 - mx)), od };
+        return { lat: (c.length - 1 - d0) / 12, rok: Math.exp(12 * b) - 1, odl: Math.exp(e(n - 1)) - 1, kanal, km, czas, r2: r2(b, vx, sr((i) => e(i) ** 2)), ok: spelnia(b, czas, e(n - 1), kanal), v0: Math.exp(my - b * mx), v1: Math.exp(my + b * (n - 1 - mx)), od };
     }
 
     /** To samo z `z` ostatnich tygodni (5 lat to czasem 259 zamkniętych tygodni): {n, rok, odl, kanal, km, czas, ok, v0, v1} albo null. */
@@ -24,7 +27,7 @@
         if (k.length < n || !k.every((x) => x > 0)) return null;
         const y = k.map(Math.log), sx = (n - 1) / 2, my = y.reduce((a, b) => a + b, 0) / n, b = y.reduce((a, v, i) => a + (i - sx) * (v - my), 0) / y.reduce((a, _, i) => a + (i - sx) ** 2, 0);
         const e = y.map((v, i) => v - my - b * (i - sx)), km = Math.round(0.3 * n), kanal = polowa(b, km), czas = e.filter((v) => Math.abs(v) <= kanal).length / n;
-        return { n, rok: Math.exp(365.25 / 7 * b) - 1, odl: Math.exp(e[n - 1]) - 1, kanal, km, czas, ok: spelnia(b, czas, e[n - 1], kanal), v0: Math.exp(my - b * sx), v1: Math.exp(my + b * sx) };
+        return { n, rok: Math.exp(365.25 / 7 * b) - 1, odl: Math.exp(e[n - 1]) - 1, kanal, km, czas, r2: r2(b, (n * n - 1) / 12, e.reduce((a, v) => a + v * v, 0) / n), ok: spelnia(b, czas, e[n - 1], kanal), v0: Math.exp(my - b * sx), v1: Math.exp(my + b * sx) };
     }
 
     const punkty = (o) => 100 * o.rok * o.czas;

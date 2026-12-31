@@ -60,3 +60,9 @@ def test_pobierz(tmp_path):
 
 def test_seria_z_luka():
     assert N._seria({"2025-11": 1.0, "2026-01": 3.0}) == {"od": "2025-11", "c": [1.0, None, 3.0]}
+
+
+def test_r2():
+    y = [0.01 * i + 0.1 * math.sin(i) for i in range(121)]
+    assert N.ocen([math.exp(v) for v in y])["r2"] == pytest.approx(statistics.correlation(range(121), y) ** 2)
+    assert N.tydzien([math.exp(v) for v in y], 104)["r2"] == pytest.approx(statistics.correlation(range(104), y[-104:]) ** 2)
