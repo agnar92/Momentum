@@ -2729,3 +2729,6 @@ Zapisane przed uruchomieniem. Zasady etapu 264 (USA 10 lat, GPW 30 tygodni, sprz
 
 ## Etap 266: czy próg czasu w kanale szkodzi na GPW (pytanie użytkownika)
 Zapisane przed uruchomieniem. GPW, prosta z 30 tygodni, punkty = wzrost × czas, 10 / 10, co 3 miesiące, koszt 0,3 %, puste miejsca w gotówce, II 2010 – XI 2026. Próg czasu 0 / 50 / 60 / 70 / 80 / 90 %, każdy z warunkiem „dziś w kanale” i bez. Obok: część w akcjach, połowy, bez najlepszej spółki, i to samo, gdy bez filtra trzymać w akcjach tylko tyle, ile miała wersja z filtrem (żeby oddzielić wybór spółek od gotówki). Opis: następne 3 miesiące spółek z pierwszej 30 wg punktów, które przechodzą warunek, wobec tych, które nie przechodzą.
+
+## Etap 267: pula USA od 10 mld USD zamiast 100 największych (prośba użytkownika)
+Zapisane przed uruchomieniem. Obecna zasada (10 lat, > 80 % czasu i dziś w kanale, wzrost × czas, 10 / 10, co 3 miesiące, 0,1 %), II 2012 – XI 2026. Pule w dniu wyboru: 50 / 100 / 150 / 200 / 300 / 500 największych i wszystkie od 10 mld USD (oraz od 20, 50, 100 mld). Zysk, spadek, Sharpe, po podatku, połowy, 2022, starty co kwartał wobec S&P 500, bez AVGO i NVDA, ile spółek spełnia warunki i mediana kapitalizacji wybranych. Obok 20 spółek z puli od 10 mld.
