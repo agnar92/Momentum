@@ -109,10 +109,3 @@ test("prompt z częścią miękką: jedno pytanie do AI zapisuje się w obu miej
     assert.deepStrictEqual(P.normalizuj({ decyzja: "trzymaj", ryzyka: ["stare"] }).ryzyka, ["stare"]);   // stare odpowiedzi
 });
 
-test("duzaUSA: ≥ 10 mld USD i beta < 2; brak bety odpada", () => {
-    assert.ok(P.duzaUSA({ mc: 1e10, bt: 1.99 }));
-    assert.ok(P.duzaUSA({ mc: 5e11, bt: -0.2 }));
-    assert.ok(!P.duzaUSA({ mc: 9.9e9, bt: 1 }));
-    assert.ok(!P.duzaUSA({ mc: 5e11, bt: 2 }));
-    assert.ok(!P.duzaUSA({ mc: 5e11 }));
-});

@@ -13,90 +13,44 @@
 <div id="mom-listy">
 <section class="karta">
   <h1>Momentum</h1>
-  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Kliknij spółkę, żeby otworzyć jej kartę.</p>
+  <p class="mut" style="max-width:100%">Twoja strategia momentum, poza metodą z książki. Wybierz rynek i zakres czasu, a potem kliknij spółkę, żeby otworzyć jej kartę.</p>
 </section>
-<p class="mom-prz" role="group" aria-label="Lista"><button type="button" data-lista="LATA" aria-pressed="true">Na lata (USA)</button><button type="button" data-lista="USA" aria-pressed="false">USA, 30 tygodni</button><button type="button" data-lista="GPW" aria-pressed="false">GPW, 30 tygodni</button></p>
-<section class="karta" data-panel="LATA">
-  <h2>Na lata: 10 spółek, które rosną swoim tempem</h2>
-  <p class="mut male" style="max-width:100%">100 największych spółek z USA. Kurs był w swoim kanale ponad 80 % czasu z ostatnich 10 lat i jest w nim dziś. Punkty = wzrost prostej na rok × czas w kanale.</p>
-  <div id="mom-lata"><p class="mut">Wczytywanie…</p></div>
+<p class="mom-prz" role="group" aria-label="Ranking"><button type="button" data-lista="USA" aria-pressed="true">Ranking USA</button><button type="button" data-lista="GPW" aria-pressed="false">Ranking GPW</button></p>
+<section class="karta">
+  <h2 data-panel="USA">Ranking USA: 100 największych spółek</h2>
+  <h2 data-panel="GPW" hidden>Ranking GPW: WIG20 + mWIG40 + sWIG80</h2>
+  <p class="mut male" style="max-width:100%">Punkty = wzrost prostej na rok × czas w kanale. Warunki w każdym zakresie są te same: prosta rośnie, kurs był w kanale ponad 80 % czasu i jest w nim dziś.</p>
+  <div id="mom-ranking"><p class="mut">Wczytywanie…</p></div>
+  <div id="prz-mom-usa" class="prz-mom" data-panel="USA"></div>
+  <div id="prz-mom-gpw" class="prz-mom" data-panel="GPW" hidden></div>
 </section>
-<section class="karta" data-panel="LATA">
+<section class="karta" id="kat-zasady">
   <h2>Zasady (sprawdzaj co 3 miesiące)</h2>
   <ol class="kat-zasady">
-    <li><b>Kup</b> 10 pierwszych spółek, każdą za tyle samo.</li>
-    <li><b>Co 3 miesiące</b> sprzedaj spółki, które wypadły z pierwszej 10, i kup za nie nowe z listy.</li>
+    <li><b>Wybierz jeden zakres i trzymaj się go.</b> W teście najlepiej działało 10 lat w USA i 30 tygodni na GPW. Od nich zaczyna się każdy ranking.</li>
+    <li><b>Kup</b> 10 pierwszych spółek, każdą za tyle samo. Gdy warunki spełnia mniej niż 10, resztę pieniędzy trzymaj w gotówce.</li>
+    <li><b>Co 3 miesiące</b> sprzedaj spółki, które wypadły z pierwszej 10 tego zakresu, i kup za nie nowe.</li>
     <li><b>Między przeglądami nic nie rób.</b> Spółek, które zostają, nie musisz wyrównywać.</li>
   </ol>
   <details class="male"><summary>Jak liczony jest kanał</summary>
     <ul>
-      <li><b>Prosta:</b> regresja liniowa z ostatnich 10 lat (młodsza spółka: tyle lat, ile ma, co najmniej 3).</li>
-      <li><b>Kanał:</b> prosta ± 2 × odchylenie standardowe samej prostej z 36 miesięcy. Szybsza spółka ma szerszy kanał, ale skoki kursu go nie poszerzają. Kto skacze, ten z niego wypada.</li>
-      <li><b>Inne zakresy na karcie</b> (od 30 tygodni do całej historii) używają tego samego kanału. Odchylenie prostej liczy się z 30 % zakresu, tak jak 36 miesięcy z 10 lat.</li>
+      <li><b>Prosta:</b> regresja liniowa z wybranego zakresu. W zakresie 10 lat młodsza spółka liczy się z tylu lat, ile ma (co najmniej 3).</li>
+      <li><b>Kanał:</b> prosta ± 2 × odchylenie standardowe samej prostej z 30 % zakresu (10 lat: 36 miesięcy). Szybsza spółka ma szerszy kanał, ale skoki kursu go nie poszerzają. Kto skacze, ten z niego wypada.</li>
+      <li><b>Wzrost na rok</b> z krótkiego zakresu to tylko przeliczenie obecnego tempa. +200 % na rok z 30 tygodni nie znaczy, że spółka tyle urośnie.</li>
     </ul>
   </details>
-  <details class="male"><summary>Wyniki testu i zastrzeżenia</summary>
-    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>II 2012 – XI 2026</th><th>Zysk rocznie</th><th>Po podatku</th><th>Spadek</th></tr></thead><tbody>
-      <tr><td><b>Ta lista</b></td><td><b>21,7 %</b></td><td><b>19,1 %</b></td><td><b>−50 %</b></td></tr>
-      <tr><td>Bez Broadcoma</td><td>19,4 %</td><td>17,1 %</td><td>−52 %</td></tr>
-      <tr><td>Bez Broadcoma i Nvidii</td><td>16,8 %</td><td>14,7 %</td><td>−50 %</td></tr>
-      <tr><td>S&amp;P 500</td><td>14,2 %</td><td>12,9 %</td><td>−24 %</td></tr></tbody></table></div>
+  <details class="male"><summary>Wyniki testu dla każdego zakresu i zastrzeżenia</summary>
+    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>Zakres</th><th>USA rocznie</th><th>Spadek</th><th>GPW rocznie</th><th>Spadek</th></tr></thead><tbody>
+      <tr><td>30 tygodni</td><td>10,5 %</td><td>−29 %</td><td><b>30,3 %</b></td><td><b>−17 %</b></td></tr><tr><td>1 rok</td><td>13,4 %</td><td>−37 %</td><td>24,1 %</td><td>−27 %</td></tr><tr><td>2 lata</td><td>7,5 %</td><td>−37 %</td><td>15,2 %</td><td>−30 %</td></tr><tr><td>5 lat</td><td>13,5 %</td><td>−40 %</td><td>15,6 %</td><td>−23 %</td></tr><tr><td>10 lat</td><td><b>21,7 %</b></td><td><b>−50 %</b></td><td>7,7 %</td><td>−38 %</td></tr><tr><td>Cała historia</td><td>17,0 %</td><td>−44 %</td><td>7,5 %</td><td>−31 %</td></tr><tr><td>Wszystkie spółki po równo</td><td>13,9 %</td><td>−25 %</td><td>18,1 %</td><td>−29 %</td></tr><tr><td>S&amp;P 500 / WIG</td><td>14,2 %</td><td>−24 %</td><td>8,4 %</td><td>−38 %</td></tr></tbody></table></div>
     <ul>
-      <li><b>Licz na mniej.</b> Zasadę wybrano po obejrzeniu wielu wersji na tej samej historii.</li>
-      <li><b>Licz się ze spadkiem o połowę.</b> W 2022 roku lista straciła 41 %, a S&amp;P 500 18 %.</li>
-      <li>Dużo zależy od kilku spółek: bez Broadcoma i Nvidii lista była tylko trochę lepsza od indeksu.</li>
-      <li>Próg czasu w kanale od 60 do 90 % dawał 18,8–22,9 %. Na 500 największych spółkach podobne zasady nie działały.</li>
-      <li>Pominięte są zagraniczne spółki notowane w USA jako ADR (np. TSMC, ASML), bo test ich nie obejmował.</li>
-      <li>Ok. 6 zakupów na rok, koszt 0,1 %, bez opłat za przewalutowanie. Informacyjnie, nie porada inwestycyjna.</li>
+      <li>USA: II 2012 – XI 2026, GPW: II 2010 – XI 2026. Przegląd co 3 miesiące, przed podatkiem.</li>
+      <li><b>USA: tylko 10 lat i cała historia biły indeks.</b> Po podatku 10 lat dało 19,1 % (S&amp;P 500 12,9 %). W 2022 roku lista straciła 41 %, a indeks 18 %. Bez Broadcoma i Nvidii było 16,8 %.</li>
+      <li><b>GPW: działały tylko krótkie zakresy.</b> 5 lat i dłużej wypadało gorzej niż wszystkie spółki kupione po równo.</li>
+      <li><b>Liczby z GPW są zawyżone.</b> Test zna tylko spółki, które są w indeksach dzisiaj. Liczy się porównanie z wierszem „wszystkie spółki po równo”.</li>
+      <li>W krótkich zakresach warunki często spełnia mniej niż 10 spółek, więc część pieniędzy leżała w gotówce.</li>
+      <li><b>Licz na mniej.</b> Zasadę wybrano po obejrzeniu wielu wersji na tej samej historii. Pominięte są zagraniczne spółki notowane w USA jako ADR (np. TSMC).</li>
+      <li>Wiele spółek z sWIG80 ma małe obroty: kupuj ze zleceniem z limitem ceny. Informacyjnie, nie porada inwestycyjna.</li>
     </ul>
-  </details>
-</section>
-<section class="karta" data-panel="USA" hidden>
-  <h2>USA: 10 spółek o najbardziej stromej linii z 30 tygodni</h2>
-  <p class="mut male" style="max-width:100%">Spółki od 10 mld USD z betą poniżej 2, od najszybciej rosnącej linii regresji.</p>
-  <div id="prz-mom-usa" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
-</section>
-<section class="karta" data-panel="GPW" hidden>
-  <h2>GPW: 10 spółek o najbardziej stromej linii z 30 tygodni</h2>
-  <p class="mut male" style="max-width:100%">WIG20 + mWIG40 + sWIG80, beta do WIG20 poniżej 2, bez progu wielkości. Te same zasady co dla USA.</p>
-  <div id="prz-mom-gpw" class="prz-mom"><p class="mut">Wczytywanie…</p></div>
-</section>
-<section class="karta" id="kat-zasady" data-panel="USA GPW" hidden>
-  <h2>Kiedy kupić, kiedy wyjść i kiedy zamienić na lepszą</h2>
-  <p class="male">Sprawdzaj listę <b>raz w miesiącu</b>, najlepiej w ostatni weekend miesiąca. Między przeglądami nic nie rób.</p>
-  <ol class="kat-zasady">
-    <li><b>Kup</b> 10 pierwszych spółek, każdą za tyle samo. Ile razem włożyć w akcje, mówi pole „Dziś w akcjach”: przy dużych wahaniach mniej, reszta czeka w gotówce.</li>
-    <li><b>Trzymaj</b>, dopóki spółka jest w pierwszej 30. Spadek z miejsca 3. na 18. to jeszcze nie sygnał.</li>
-    <li><b>Sprzedaj</b>, gdy spółka wypadnie poza pierwszą 30, jej beta dojdzie do 2 albo (w USA) kapitalizacja spadnie poniżej 10 mld USD. Na GPW także, gdy wypadnie z indeksów.</li>
-    <li><b>Zamień na lepszą tylko wtedy, gdy zwolni się miejsce.</b> Za sprzedaną kup najwyżej stojącą spółkę z pierwszej 10, której jeszcze nie masz. Nowa spółka w dziesiątce nie jest powodem, żeby sprzedać starą.</li>
-    <li><b>Nie wyrównuj</b> wag co miesiąc. Zwycięzcom pozwól rosnąć.</li>
-    <li><b>Bez stop lossa.</b> W teście stopy pogarszały wynik.</li>
-  </ol>
-  <details class="male"><summary>Skąd te zasady: wyniki testu i zastrzeżenia</summary>
-    <h3>USA</h3>
-    <div style="overflow-x:auto"><table class="tab-mala" style="margin-top:8px;max-width:640px"><thead><tr><th>II 2012 – XI 2026</th><th>Zysk rocznie</th><th>Spadek</th></tr></thead><tbody>
-      <tr><td><b>Sprzedaż poza pierwszą 30</b></td><td><b>28 %</b></td><td><b>−30 %</b></td></tr>
-      <tr><td>To samo, z wyrównywaniem wag co miesiąc</td><td>26 %</td><td>−26 %</td></tr>
-      <tr><td>Zamiana zaraz po wypadnięciu z pierwszej 10</td><td>25 %</td><td>−31 %</td></tr>
-      <tr><td>Sprzedaż dopiero poza pierwszą 100</td><td>30 %</td><td>−30 %</td></tr>
-      <tr><td>Bez nowych zakupów, gdy S&amp;P 500 jest pod średnią z 10 miesięcy (z wyrównywaniem)</td><td>23 %</td><td>−29 %</td></tr>
-      <tr><td>S&amp;P 500</td><td>14 %</td><td>−24 %</td></tr></tbody></table></div>
-    <ul>
-      <li><b>Licz na mniej.</b> 30 tygodni i 10 spółek wybrano na tej samej historii. Gdy długość linii wybierać co roku tylko z wcześniejszych danych, wychodziło typowo około 24 % rocznie, a pozostałe zasady też dobrano na tej historii. Rozsądny przedział z testu jest bardzo szeroki: od 14 do 40 % rocznie.</li>
-      <li><b>W dużej bessie lista nie chroni.</b> W latach 2008–2011 nie zarobiła prawie nic (od −1 do +2 % rocznie), przy spadku około −45 %. Wstrzymanie zakupów przy słabym S&amp;P 500 zmniejszało ten spadek do −15 %, ale w latach 2012–2026 kosztowało około 3 punktów zysku rocznie.</li>
-      <li>Zarabia kilka dużych zwycięzców. Bez trzech najlepszych spółek było 20 % rocznie, a bez dziesięciu 12 %, czyli mniej niż S&amp;P 500 (wersje z wyrównywaniem).</li>
-      <li>Średnio około 29 zakupów na rok, trzymanych około 4 miesięcy. Wynik ze spółkami wycofanymi i kosztem 0,1 %, bez podatku i bez opłat za przewalutowanie.</li>
-    </ul>
-    <h3>GPW: test dużo słabszy, traktuj go ostrożnie</h3>
-    <div style="overflow-x:auto"><table class="tab-mala" style="max-width:640px"><thead><tr><th>II 2010 – XI 2026</th><th>Zysk rocznie</th><th>Spadek</th></tr></thead><tbody>
-      <tr><td><b>Ta lista, 10 spółek</b></td><td><b>30 %</b></td><td><b>−37 %</b></td></tr>
-      <tr><td>Wszystkie te spółki po równo</td><td>18 %</td><td>−29 %</td></tr></tbody></table></div>
-    <ul>
-      <li><b>Te liczby są zawyżone.</b> Mam tylko spółki, które są w indeksach dzisiaj, czyli te, którym się udało. Upadłych i wyrzuconych brakuje. Liczy się więc tylko porównanie obu wierszy: lista była lepsza w obu połowach okresu.</li>
-      <li>W latach 2007–2009 lista spadła o około 60–70 %, tak jak cała pula.</li>
-      <li>Wiele spółek z sWIG80 ma małe obroty. Kupuj ze zleceniem z limitem ceny i nie licz na wynik z testu.</li>
-    </ul>
-    <p class="mut">Beta do S&amp;P 500 (GPW: do WIG20) z 5 lat, miesięcznie; spółki notowane krócej niż 2 lata odpadają. Informacyjnie, nie porada inwestycyjna.</p>
   </details>
 </section>
 </div>

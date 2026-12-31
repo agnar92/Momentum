@@ -207,7 +207,7 @@ svg.wyk .cel:hover path { opacity: .82; }
 #mom-karta svg.wyk .pasmo { fill: var(--s2); opacity: .13; } #mom-karta svg.wyk .pasmo-kr { stroke: var(--s2); stroke-dasharray: 3 4; opacity: .7; } #mom-karta h3 { margin-top: 16px; }
 svg.mini { display: block; }
 .kat-tab td.firma small { display: block; }
-.kat-rez { margin: 12px 0; } .kat-rez summary { cursor: pointer; }
+.kat-tab tr.mom-nie { opacity: .75; } .kat-rez { margin: 12px 0; } .kat-rez summary { cursor: pointer; }
 .kat-zasady { padding-left: 20px; max-width: 100%; } .kat-zasady li { margin: 6px 0; }
 @media (max-width: 760px) { table.mob-karty.kat-tab tbody tr { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); } table.mob-karty.kat-tab td.c-firma { grid-column: 2 / -1; } table.mob-karty.kat-tab td.mom-mini { grid-column: 2 / -1; } table.mob-karty.kat-tab td.kat-nr { grid-column: 1; grid-row: 1 / 4; } table.mob-karty.kat-tab td.c-szer { grid-column: 2 / -1; } table.mob-karty.mom-lata td.kat-nr { grid-row: 1 / 6; } }
 details.tabela { margin-top: 10px; }
